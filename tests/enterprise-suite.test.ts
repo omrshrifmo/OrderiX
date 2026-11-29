@@ -3069,8 +3069,10 @@ async function main() {
 
     // 25.2 Granular Breakdowns & Deficit/Surplus in Cash Closures API
     await new Promise((resolve) => setTimeout(resolve, 1100));
-    const orderTs25 = new Date().toISOString().replace('T', ' ').replace(/\..*$/, '');
-    const testDate25 = orderTs25.slice(0, 10);
+    const now25 = new Date();
+    const orderTs25 = now25.toISOString().replace('T', ' ').replace(/\..*$/, '');
+    const { tenantTimezone } = require('../main/routes/cash-closures');
+    const testDate25 = new Intl.DateTimeFormat('en-CA', { timeZone: tenantTimezone() }).format(now25);
     // Insert test order with items & bill after Section 24 close so preview window includes it
     db.prepare(`
       INSERT INTO orders (id, order_number, type, status, total, subtotal, tax_amount, created_at)
