@@ -28,10 +28,17 @@ const target = process.argv.includes('--win') ? 'win' : process.argv.includes('-
 console.log(`Building OrderiX Owner Desktop v5.0.0 (Tauri 2, target=${target})...`);
 
 if (target === 'win') {
-  execSync('cargo xwin build --release --target x86_64-pc-windows-msvc --manifest-path owner-system/src-tauri/Cargo.toml', {
-    cwd: rootDir,
-    stdio: 'inherit',
-  });
+  if (process.platform === 'win32') {
+    execSync('tauri build --bundles nsis', {
+      cwd: ownerDir,
+      stdio: 'inherit',
+    });
+  } else {
+    execSync('cargo xwin build --release --target x86_64-pc-windows-msvc --manifest-path owner-system/src-tauri/Cargo.toml', {
+      cwd: rootDir,
+      stdio: 'inherit',
+    });
+  }
 } else {
   execSync('cargo tauri build --bundles appimage', {
     cwd: ownerDir,
