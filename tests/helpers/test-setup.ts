@@ -153,8 +153,29 @@ function seedTestRegionalDefaults(db: any): void {
 
 function seedTestLicenseDefaults(db: any): void {
   try {
-    const { autoSeedDevOrTestLicense } = require('../../main/services/hardware-license');
-    autoSeedDevOrTestLicense(db);
+    const hw = require('../../main/services/hardware-license');
+    hw.autoSeedDevOrTestLicense(db);
+    const existing = db.prepare('SELECT id FROM _flo_hardware_license WHERE id = 1').get();
+    if (!existing) {
+      const crypto = require('node:crypto');
+      const { publicKey, privateKey } = crypto.generateKeyPairSync('ed25519');
+      const pubPem = publicKey.export({ type: 'spki', format: 'pem' }).toString();
+      hw.TIER_PUBLIC_KEYS.forever = pubPem;
+      const hwid = hw.getHardwareFingerprint();
+      const now = Date.now();
+      const payload = JSON.stringify({
+        hwid,
+        tier: 'forever',
+        activated_at: now,
+        expires_at: null,
+        nonce: crypto.randomUUID(),
+      });
+      const signature = crypto.sign(null, Buffer.from(payload, 'utf8'), privateKey).toString('base64');
+      db.prepare(`
+        INSERT OR REPLACE INTO _flo_hardware_license (id, payload, signature, tier, hwid, activated_at, expires_at, max_seen_timestamp, updated_at)
+        VALUES (1, ?, ?, 'forever', ?, ?, NULL, ?, datetime('now'))
+      `).run(payload, signature, hwid, now, now);
+    }
   } catch {}
 }
 
