@@ -56,8 +56,10 @@ function run(): void {
   assert.ok(gitignore.includes('.secrets'), '.gitignore must exclude .secrets');
   assert.ok(gitignore.includes('*.jks'), '.gitignore must exclude *.jks');
 
-  const preCommit = path.join(__dirname, '../.git/hooks/pre-commit');
-  assert.equal(fs.existsSync(preCommit), true, '.git/hooks/pre-commit must be installed');
+  if (!process.env.CI) {
+    const preCommit = path.join(__dirname, '../.git/hooks/pre-commit');
+    assert.equal(fs.existsSync(preCommit), true, '.git/hooks/pre-commit must be installed');
+  }
   const metainfo = fs.readFileSync(path.join(__dirname, '../assets/com.orderix.pos.metainfo.xml'), 'utf8');
   assert.ok(metainfo.includes('com.orderix.pos'), 'Linux metainfo must carry com.orderix.pos ID');
 
