@@ -5,6 +5,7 @@ pub mod discovery;
 pub mod escpos;
 pub mod eta;
 pub mod finance_math;
+pub mod frontend_parity;
 pub mod license;
 pub mod loyalty;
 pub mod migration;

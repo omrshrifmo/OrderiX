@@ -112,6 +112,7 @@ pub fn build_api_router(state: AppState) -> Router {
         .route("/api/eta/preview", post(eta_preview_handler))
         .route("/api/network/validate-webhook", post(validate_webhook_url_handler))
         .route("/api/iroh/verify-ticket", post(iroh_verify_ticket_handler))
+        .merge(crate::frontend_parity::build_parity_router())
         .layer(cors)
         .with_state(state)
 }
