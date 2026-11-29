@@ -45,7 +45,7 @@ const isDarwin = targetTriple.includes('apple-darwin');
 const ext = isWindows ? '.exe' : '';
 const outBin = path.join(outDir, `orderix-api-worker-${targetTriple}${ext}`);
 
-const sqliteNodePath = path.join(
+const releaseNodePath = path.join(
   rootDir,
   'node_modules',
   'better-sqlite3',
@@ -53,8 +53,16 @@ const sqliteNodePath = path.join(
   'Release',
   'better_sqlite3.node',
 );
+const prebuildNodePath = path.join(
+  rootDir,
+  'node_modules',
+  'better-sqlite3',
+  'prebuilds',
+  `${process.platform}-${process.arch}.node`,
+);
+const sqliteNodePath = fs.existsSync(releaseNodePath) ? releaseNodePath : prebuildNodePath;
 if (!fs.existsSync(sqliteNodePath)) {
-  throw new Error(`Missing native addon: ${sqliteNodePath}. Run npm ci / npm rebuild better-sqlite3 first.`);
+  throw new Error(`Missing native addon: ${releaseNodePath} (and ${prebuildNodePath}). Run npm ci / npm rebuild better-sqlite3 first.`);
 }
 
 fs.rmSync(tmpDir, { recursive: true, force: true });
