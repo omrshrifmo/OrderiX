@@ -893,7 +893,7 @@ router.post('/', requirePermission('catalog.manage'), (req: Request, res: Respon
     });
     insertProduct();
 
-    const product = db.prepare('SELECT * FROM products WHERE id = ?').get(id);
+    const product = db.prepare('SELECT * FROM products WHERE id = ?').get(id) as Record<string, unknown> | undefined;
     res.status(201).json({ product: serializeProduct(product) });
   } catch (error: any) {
     console.error("[API] Internal error:", error);
@@ -1109,7 +1109,7 @@ router.put('/:id', requirePermission('catalog.manage'), (req: Request, res: Resp
     });
     updateProduct();
 
-    const updated = db.prepare('SELECT * FROM products WHERE id = ?').get(req.params.id);
+    const updated = db.prepare('SELECT * FROM products WHERE id = ?').get(req.params.id) as Record<string, unknown> | undefined;
     res.json({ product: serializeProduct(updated) });
   } catch (error: any) {
     console.error("[API] Internal error:", error);
@@ -1182,7 +1182,7 @@ router.post('/:id/stock', requirePermission('inventory.manage'), (req: Request, 
           actorUserId,
         });
       }
-      return db.prepare('SELECT * FROM products WHERE id = ?').get(req.params.id);
+      return db.prepare('SELECT * FROM products WHERE id = ?').get(req.params.id) as Record<string, unknown> | undefined;
     })();
     res.json({ product: serializeProduct(updated) });
   } catch (error: any) {

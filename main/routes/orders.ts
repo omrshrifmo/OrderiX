@@ -593,9 +593,9 @@ function batchHydrateOrders(db: ReturnType<typeof getDatabase>, orders: OrderRow
 
   return parsedOrders.map((order) => {
     const itemList = itemsByOrder.get(order.id) || [];
-    const tableRow = order.table_id ? tablesById.get(order.table_id) : null;
+    const tableRow = order.table_id ? tablesById.get(String(order.table_id)) : null;
     const table = tableRow ? { ...tableRow, name: tableRow.number } : null;
-    const customer = order.customer_id ? customersById.get(order.customer_id) : null;
+    const customer = order.customer_id ? customersById.get(String(order.customer_id)) : null;
     const bills = billsByOrderId.get(order.id) || [];
     for (const billRow of bills) {
       if (billRow.customer_id) {

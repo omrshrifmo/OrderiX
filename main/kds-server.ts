@@ -119,7 +119,7 @@ export function startKdsServer(): Promise<void> {
         const decoded = jwt.verify(token, getJWTSecret()) as { userId: string; iat?: number };
         const db = getDatabase();
         const user = db.prepare('SELECT id, email, role, category_ids, tokens_valid_after FROM users WHERE id = ? AND is_active = 1').get(decoded.userId) as { id: string; email: string; role: string; category_ids: string | null; tokens_valid_after: number | null } | undefined;
-        if (!user || isTokenStale(decoded.iat, user.tokens_valid_after)) {
+        if (!user || isTokenStale(decoded.iat, user.tokens_valid_after != null ? String(user.tokens_valid_after) : null)) {
           return res.status(401).json({ error: 'Invalid token' });
         }
         if (!hasPermission(user.id, 'kitchen.use')) {
@@ -357,7 +357,7 @@ export function startKdsServer(): Promise<void> {
         const isVisibleItem = (item: KdsRow, order: KdsRow) => item.status !== 'void_adjustment'
           && !['completed', 'cancelled', 'refunded'].includes(String(item.status))
           && (item.status !== 'voided' || isVoidedItemKdsVisible(item.voided_at as string | null))
-          && isKdsStationItemAllowed(stationIds, stationRoutingCategoryIds, order.kitchen_station_id as string | number | null, item.category_id as string | number | null, order.kitchen_station_id ? stationScope?.categoryIdsByStation[String(order.kitchen_station_id)] : undefined, stationScope.hasUnrestrictedStation);
+          && isKdsStationItemAllowed(stationIds, stationRoutingCategoryIds, order.kitchen_station_id != null ? String(order.kitchen_station_id) : null, item.category_id != null ? String(item.category_id) : null, order.kitchen_station_id ? stationScope?.categoryIdsByStation[String(order.kitchen_station_id)] : undefined, stationScope.hasUnrestrictedStation);
 
         const allVisibleItems = typedOrders
           .flatMap((order) => (itemsByOrder[String(order.id)] || []).filter((item) => isVisibleItem(item, order)));
