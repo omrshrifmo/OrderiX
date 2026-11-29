@@ -59,3 +59,6 @@ specs/
 .DS_Store
 .cache/
 android-staging/
+
+# Tauri compiled sidecar binaries (built in CI / locally via scripts/build-wa-worker-sea.mjs)
+src-tauri/binaries/

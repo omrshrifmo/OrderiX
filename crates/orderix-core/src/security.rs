@@ -115,10 +115,102 @@ pub fn spawn_whatsapp_sidecar(sidecar_bin: &str, api_port: u16, data_dir: &str) 
             &format!("http://127.0.0.1:{api_port}"),
             "--auth-dir",
             data_dir,
+            "--connect",
         ])
         .stdout(std::process::Stdio::piped())
         .stderr(std::process::Stdio::piped())
         .spawn()
         .with_context(|| format!("failed spawning WhatsApp sidecar {sidecar_bin}"))?;
     Ok(child)
+}
+
+/// Resolves the Tauri-bundled `orderix-wa-worker` sidecar binary next to the current executable,
+/// falling back to `orderix-wa-worker` on `PATH`.
+pub fn resolve_whatsapp_sidecar_bin() -> String {
+    let bin_name = if cfg!(windows) {
+        "orderix-wa-worker.exe"
+    } else {
+        "orderix-wa-worker"
+    };
+    if let Ok(exe) = std::env::current_exe() {
+        if let Some(dir) = exe.parent() {
+            let candidate = dir.join(bin_name);
+            if candidate.exists() {
+                return candidate.to_string_lossy().into_owned();
+            }
+        }
+    }
+    bin_name.to_string()
+}
+
+/// Manages lazy-start and isolated auto-restart for the WhatsApp sidecar.
+/// Consumes 0 MB RAM when disabled; spawns and supervises only when enabled.
+pub fn sync_whatsapp_sidecar(
+    enabled: bool,
+    wa_enabled_flag: std::sync::Arc<tokio::sync::RwLock<bool>>,
+    api_port: u16,
+    data_dir: String,
+) {
+    use std::sync::{Mutex, OnceLock};
+    static CHILD: OnceLock<Mutex<Option<Child>>> = OnceLock::new();
+    let slot = CHILD.get_or_init(|| Mutex::new(None));
+
+    if !enabled {
+        if let Ok(mut guard) = slot.lock() {
+            if let Some(mut child) = guard.take() {
+                let _ = child.kill();
+                let _ = child.wait();
+            }
+        }
+        return;
+    }
+
+    if let Ok(guard) = slot.lock() {
+        if guard.is_some() {
+            return;
+        }
+    }
+
+    tokio::spawn(async move {
+        let bin = resolve_whatsapp_sidecar_bin();
+        loop {
+            if !*wa_enabled_flag.read().await {
+                break;
+            }
+            match spawn_whatsapp_sidecar(&bin, api_port, &data_dir) {
+                Ok(child) => {
+                    if let Ok(mut guard) = slot.lock() {
+                        *guard = Some(child);
+                    }
+                    loop {
+                        tokio::time::sleep(std::time::Duration::from_secs(2)).await;
+                        if !*wa_enabled_flag.read().await {
+                            if let Ok(mut guard) = slot.lock() {
+                                if let Some(mut c) = guard.take() {
+                                    let _ = c.kill();
+                                    let _ = c.wait();
+                                }
+                            }
+                            return;
+                        }
+                        let exited = slot
+                            .lock()
+                            .ok()
+                            .and_then(|mut g| g.as_mut().and_then(|c| c.try_wait().ok().flatten()).map(|_| true))
+                            .unwrap_or(false);
+                        if exited {
+                            if let Ok(mut guard) = slot.lock() {
+                                *guard = None;
+                            }
+                            break;
+                        }
+                    }
+                }
+                Err(_) => {
+                    tokio::time::sleep(std::time::Duration::from_secs(3)).await;
+                }
+            }
+            tokio::time::sleep(std::time::Duration::from_secs(3)).await;
+        }
+    });
 }

@@ -891,6 +891,12 @@ async fn set_offline_mode_handler(State(st): State<AppState>, Json(req): Json<To
 
 async fn set_whatsapp_toggle_handler(State(st): State<AppState>, Json(req): Json<ToggleReq>) -> impl IntoResponse {
     *st.wa_enabled.write().await = req.enabled;
+    crate::security::sync_whatsapp_sidecar(
+        req.enabled,
+        st.wa_enabled.clone(),
+        3001,
+        "whatsapp-auth".to_string(),
+    );
     Json(serde_json::json!({ "whatsapp_enabled": req.enabled }))
 }
 
