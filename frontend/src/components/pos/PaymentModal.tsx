@@ -1,0 +1,883 @@
+'use client';
+
+import { useState, useEffect, useRef } from 'react';
+import { X, Wallet, ArrowLeftRight, CheckCircle2, Sparkles, User, Percent, Send, ChevronDown, Printer } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { usePrinterStore } from '@/hooks/usePrinter';
+import api from '@/lib/api';
+import toast from 'react-hot-toast';
+import type { Bill } from '@/lib/types';
+import TaxBreakdown from '@/components/pos/TaxBreakdown';
+import { resolveTaxComponents } from '@/lib/printer/tax-components';
+import { useCartStore } from '@/store/cart';
+import { useConfirm } from '@/hooks/use-confirm';
+import { useTranslations, useLocale, type AppConfig } from 'use-intl';
+import { PAYMENT_METHODS, type CustomPaymentMethod } from '@/lib/payment-methods';
+import { useFormatCurrency } from '@/hooks/useFormatCurrency';
+import { useFormatNumber } from '@/hooks/useFormatNumber';
+import { useCurrencyUnitAdapter } from '@/hooks/useCurrencyUnitAdapter';
+import { getCountryByCode, getCurrencyMinorUnitFactor } from '@/lib/countries';
+import { getDiscountInputStep, normalizeFixedDiscountValue } from '@/lib/currency-input';
+import { useWhatsAppReady } from '@/hooks/useWhatsAppReady';
+import { sendBillViaFlo, shareBillViaWhatsApp } from '@/lib/whatsapp-share';
+import { useAuthStore } from '@/store/auth';
+import { CurrencyTouchNumberPad } from '@/components/pos/TouchNumberPad';
+import {
+  defaultDiscountTypeForMode,
+  isDiscountTypeAllowed,
+  normalizeDiscountMode,
+  type DiscountMode,
+  type DiscountType,
+} from '@/lib/discount-settings';
+import { createPaymentIdempotencyKey } from '@/lib/payment-idempotency';
+import { useAppLanguage } from '@/lib/i18n/bilingual';
+
+interface Props {
+  bill: Bill;
+  currency: string;
+  onClose: () => void;
+  onPaid: () => void;
+  onBillUpdate?: (bill: Bill) => void;
+}
+
+interface Payment {
+  method: string;
+  payment_method_id?: number;
+  amount: string;
+  tendered?: number | string;
+}
+
+type AmountTarget = { kind: 'payment'; index: number } | { kind: 'wallet' } | { kind: 'discount' } | null;
+
+// Loyalty points are 1:1 with currency units. Must match LOYALTY_REDEMPTION_RATE in main/routes/bills.ts.
+const LOYALTY_REDEMPTION_RATE = 1;
+
+type PosKey = keyof AppConfig['Messages']['pos'];
+
+// Built-in payment method label keys mapped to typed `pos` leaf keys.
+const BUILT_IN_PAYMENT_KEYS = {
+  cash: 'methodCash',
+  card: 'methodCard',
+} as const satisfies Record<'cash' | 'card', PosKey>;
+
+export default function PaymentModal({ bill, onClose, onPaid, onBillUpdate }: Props) {
+  const remaining = Number(bill.balance);
+  const cartCustomerId = useCartStore((s) => s.customerId);
+  const cartCustomer = useCartStore((s) => s.customer);
+  const effectiveCustomerId = bill.customer_id || cartCustomerId || null;
+  const { confirm, ConfirmDialog } = useConfirm();
+  const t = useTranslations('pos');
+  const locale = useLocale();
+  const tCommon = useTranslations('common');
+  const tOrders = useTranslations('orders');
+  const tPrint = useTranslations('print');
+  const tReceipt = useTranslations('receipt');
+  const tWhatsappSend = useTranslations('whatsapp.send');
+
+  // sendBillViaFlo (shared with OrdersPage) takes a translator callback;
+  // bridge the typed `whatsapp.send` namespace to that contract.
+  const whatsappSendT = (key: string): string =>
+    tWhatsappSend(
+      key.replace(/^whatsapp\.send\./, '') as
+        | 'success'
+        | 'failed'
+        | 'error.notConnected'
+        | 'error.notOnWhatsapp'
+        | 'error.blocked'
+        | 'error.rateLimited',
+    );
+  const { currentTenant } = useAuthStore();
+  const isWhatsAppReady = useWhatsAppReady();
+  const unitAdapter = useCurrencyUnitAdapter();
+  const { toDisplay: toDisplayUnit, toStored: toStoredUnit, label: inputCurrencyLabel, step: inputCurrencyStep, formatInput } = unitAdapter;
+  const currencyCode =
+    currentTenant?.currency ||
+    (currentTenant?.country ? getCountryByCode(currentTenant.country)?.currency : undefined) ||
+    'INR';
+  const minorFactor = getCurrencyMinorUnitFactor(currencyCode);
+  const toMinorUnits = (amount: number) => Math.round(amount * minorFactor);
+
+  const idempotencyKeyRef = useRef<string | null>(null);
+  const idempotencyFingerprintRef = useRef<string | null>(null);
+  useEffect(() => {
+    idempotencyKeyRef.current = null;
+    idempotencyFingerprintRef.current = null;
+  }, [bill.id]);
+  const [justPaid, setJustPaid] = useState(false);
+  const [printingPreliminary, setPrintingPreliminary] = useState(false);
+  const printPreliminaryReceipt = usePrinterStore((s) => s.printPreliminaryReceipt);
+
+  const { tr } = useAppLanguage();
+
+  const handlePrintPreliminary = async () => {
+    if (printingPreliminary) return;
+    setPrintingPreliminary(true);
+    try {
+      const warnings = await printPreliminaryReceipt({
+        billId: bill.id,
+        orderId: bill.order_id,
+      });
+      if (bill.order_id) {
+        api.post(`/orders/${bill.order_id}/pre-bill-printed`).catch(() => {});
+      }
+      if (warnings.length > 0) {
+        toast(warnings[0].message || tPrint('preliminaryTitle'), { icon: '⚠️' });
+      } else {
+        toast.success(tPrint('preliminaryTitle'));
+      }
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : tr('Failed to print preliminary receipt', 'فشل في طباعة الفاتورة المبدئية'));
+    } finally {
+      setPrintingPreliminary(false);
+    }
+  };
+  const [sendingWa, setSendingWa] = useState(false);
+  const [pointsEarned, setPointsEarned] = useState(0);
+  const [payments, setPayments] = useState<Payment[]>(
+    PAYMENT_METHODS.map((method) => ({ method: method.key, amount: '' })),
+  );
+  // Tracks whether the cashier has manually typed a split amount — once true, we stop
+  // auto-rescaling payment splits (e.g. on discount edits) so we don't clobber their entry.
+  const [paymentsTouched, setPaymentsTouched] = useState(false);
+  const [processing, setProcessing] = useState(false);
+  const [walletBalance, setWalletBalance] = useState<number | null>(null);
+  const [walletAmount, setWalletAmount] = useState('');
+  const [customMethods, setCustomMethods] = useState<CustomPaymentMethod[]>([]);
+
+  // Discount state
+  const [showDiscount, setShowDiscount] = useState(false);
+  const [discountType, setDiscountType] = useState<DiscountType>('percentage');
+  const [discountValue, setDiscountValue] = useState('');
+  const [discountReason, setDiscountReason] = useState('');
+
+  const [discountMode, setDiscountMode] = useState<DiscountMode>('percentage');
+  const [discountRequiresApproval, setDiscountRequiresApproval] = useState(false);
+  const [discountPin, setDiscountPin] = useState('');
+  const [applyingDiscount, setApplyingDiscount] = useState(false);
+  const [loyaltySettings, setLoyaltySettings] = useState<{ loyalty_enabled: boolean } | null>(null);
+  const [amountTarget, setAmountTarget] = useState<AmountTarget>(null);
+
+  // Sync state with active bill discount during render before paint
+  // to prevent flashing stale values.
+  const [syncedBill, setSyncedBill] = useState(bill);
+  if (bill !== syncedBill) {
+    setSyncedBill(bill);
+    if (bill && Number(bill.discount_amount) > 0) {
+      const nextType = (bill.discount_type === 'percentage' || bill.discount_type === 'amount')
+        ? bill.discount_type
+        : defaultDiscountTypeForMode(discountMode);
+      setDiscountType(isDiscountTypeAllowed(discountMode, nextType) ? nextType : defaultDiscountTypeForMode(discountMode));
+      setDiscountValue(String(nextType === 'amount' ? toDisplayUnit(Number(bill.discount_value || 0)) : (bill.discount_value || '')));
+      setDiscountReason(bill.discount_reason || '');
+      setShowDiscount(true);
+    } else {
+      setDiscountType('percentage');
+      setDiscountValue('');
+      setDiscountReason('');
+      setShowDiscount(false);
+    }
+  }
+
+  if (!isDiscountTypeAllowed(discountMode, discountType)) {
+    setDiscountType(defaultDiscountTypeForMode(discountMode));
+    setDiscountValue('');
+    setDiscountReason('');
+    setDiscountPin('');
+    setAmountTarget((target) => target?.kind === 'discount' ? null : target);
+  }
+
+  // Proportionally update payment inputs when remaining balance changes,
+  // unless cashier has already edited inputs manually.
+  const [syncedRemaining, setSyncedRemaining] = useState(remaining);
+  if (!paymentsTouched && remaining !== syncedRemaining) {
+    setSyncedRemaining(remaining);
+    const totalAllocated = payments.reduce((sum, p) => sum + (parseFloat(p.amount) || 0), 0);
+    if (totalAllocated > 0) {
+      const displayRemaining = toDisplayUnit(remaining);
+      setPayments(payments.map(p => {
+        const ratio = (parseFloat(p.amount) || 0) / totalAllocated;
+        return { ...p, amount: formatInput(displayRemaining * ratio) };
+      }));
+    }
+  }
+
+  useEffect(() => {
+    const custId = bill.customer_id || cartCustomerId;
+    if (custId) {
+      api.get(`/customers/${custId}/wallet`)
+        .then((res) => {
+          setWalletBalance(Number(res.data.balance) || 0);
+        })
+        .catch(() => setWalletBalance(0));
+    }
+    api.get('/settings/loyalty')
+      .then((res) => setLoyaltySettings(res.data))
+      .catch(() => {});
+    api.get('/settings/discount')
+      .then((res) => {
+        setDiscountMode(normalizeDiscountMode(res.data.discount_mode));
+        setDiscountRequiresApproval(!!res.data.discount_requires_approval);
+      })
+      .catch(() => {});
+    api.get('/payment-methods')
+      .then((res) => {
+        const methods: CustomPaymentMethod[] = res.data.payment_methods || [];
+        setCustomMethods(methods);
+        setPayments((current) => [
+          ...PAYMENT_METHODS.map((method) => current.find((row) => row.method === method.key && row.payment_method_id === undefined) || { method: method.key, amount: '' }),
+          ...methods.map((method) => current.find((row) => row.payment_method_id === method.id) || { method: 'custom', payment_method_id: method.id, amount: '' }),
+        ]);
+      })
+      .catch(() => setCustomMethods([]));
+  }, [bill.customer_id, cartCustomerId]);
+
+  const walletAmt = toStoredUnit(parseFloat(walletAmount) || 0);
+  const totalPaymentMinor = payments.reduce((s, p) => s + toMinorUnits(toStoredUnit(parseFloat(p.amount) || 0)), 0) + toMinorUnits(walletAmt);
+  const totalPayment = totalPaymentMinor / minorFactor;
+  const remainingMinor = toMinorUnits(remaining);
+
+  const updatePaymentAmount = (idx: number, value: string) => {
+    setPaymentsTouched(true);
+    setPayments((current) => current.map((payment, index) => index === idx ? { ...payment, amount: value } : payment));
+  };
+
+  const allocateRemainingTo = (idx: number) => {
+    const allocatedElsewhere = payments.reduce((sum, payment, index) => index === idx ? sum : sum + toStoredUnit(parseFloat(payment.amount) || 0), walletAmt);
+    const dueStored = Math.max(0, remaining - allocatedElsewhere);
+    const dueDisplay = toDisplayUnit(dueStored);
+    setPaymentsTouched(true);
+    setPayments(payments.map((payment, index) => index === idx ? { ...payment, amount: dueDisplay > 0 ? String(dueDisplay) : '' } : payment));
+  };
+
+  const activeAmountValue = amountTarget?.kind === 'payment'
+    ? payments[amountTarget.index]?.amount || ''
+    : amountTarget?.kind === 'wallet'
+      ? walletAmount
+      : amountTarget?.kind === 'discount'
+        ? discountValue
+        : '';
+
+  const updateActiveAmount = (value: string) => {
+    if (!amountTarget) return;
+    if (amountTarget.kind === 'payment') {
+      updatePaymentAmount(amountTarget.index, value);
+      return;
+    }
+    if (amountTarget.kind === 'wallet') {
+      const maxWalletCurrencyStored = Math.floor((walletBalance || 0) / LOYALTY_REDEMPTION_RATE);
+      const maxDisplay = toDisplayUnit(Math.min(maxWalletCurrencyStored, remaining));
+      const clamped = parseFloat(value) > maxDisplay ? String(maxDisplay) : value;
+      setWalletAmount(clamped);
+      setPaymentsTouched(true);
+      return;
+    }
+    setDiscountValue(value);
+  };
+
+  const activeAmountMax = amountTarget?.kind === 'discount'
+    ? discountType === 'percentage' ? 100 : toDisplayUnit(Number(bill.subtotal))
+    : amountTarget?.kind === 'wallet'
+      ? toDisplayUnit(Math.min(Math.floor((walletBalance || 0) / LOYALTY_REDEMPTION_RATE), remaining))
+      : undefined;
+
+  const activeAmountQuickValues = (() => {
+    if (amountTarget?.kind === 'payment') {
+      const allocatedElsewhere = payments.reduce((sum, payment, index) => (
+        index === amountTarget.index ? sum : sum + toStoredUnit(parseFloat(payment.amount) || 0)
+      ), walletAmt);
+      const dueDisplay = toDisplayUnit(Math.max(0, remaining - allocatedElsewhere));
+      return dueDisplay > 0 ? [{ label: t('exactAmount'), value: String(dueDisplay) }] : [];
+    }
+    if (amountTarget?.kind === 'wallet') {
+      const allocatedElsewhere = payments.reduce((sum, payment) => sum + toStoredUnit(parseFloat(payment.amount) || 0), 0);
+      const maxWalletStored = Math.floor((walletBalance || 0) / LOYALTY_REDEMPTION_RATE);
+      const dueDisplay = toDisplayUnit(Math.min(maxWalletStored, Math.max(0, remaining - allocatedElsewhere)));
+      return dueDisplay > 0 ? [{ label: t('exactAmount'), value: String(dueDisplay) }] : [];
+    }
+    return [];
+  })();
+
+  const hasCash = payments.some((p) => p.method === 'cash' && (parseFloat(p.amount) || 0) > 0);
+
+  const change = hasCash && totalPaymentMinor > remainingMinor
+    ? (totalPaymentMinor - remainingMinor) / minorFactor
+    : 0;
+
+  const currencyFmt = useFormatCurrency();
+  const fmtNum = useFormatNumber();
+
+  const handleApplyDiscount = async (customVal?: number) => {
+    if (applyingDiscount) return;
+    const rawVal = customVal !== undefined ? customVal : parseFloat(discountValue);
+    if (customVal === undefined && (isNaN(rawVal) || rawVal < 0)) {
+      toast.error(t('discountInvalid'));
+      return;
+    }
+    const val = discountType === 'amount'
+      ? normalizeFixedDiscountValue(rawVal, unitAdapter.maxDecimals)
+      : rawVal;
+    if (discountType === 'amount' && rawVal > 0 && val <= 0) {
+      toast.error(t('discountInvalid'));
+      return;
+    }
+    // Check if PIN is required
+    if (discountRequiresApproval && val > 0 && !discountPin) {
+      toast.error(t('managerPinRequired'));
+      return;
+    }
+    if (val > 0 && !isDiscountTypeAllowed(discountMode, discountType)) {
+      toast.error(t('discountInvalid'));
+      return;
+    }
+    setApplyingDiscount(true);
+    try {
+      const storedDiscountValue = discountType === 'amount' && customVal === undefined ? toStoredUnit(val) : val;
+      await api.patch(`/orders/${bill.order_id}/discount`, {
+        discount_type: discountType,
+        discount_value: storedDiscountValue,
+        discount_reason: val > 0 ? discountReason || undefined : undefined,
+        override_pin: discountRequiresApproval && val > 0 ? discountPin : undefined,
+      });
+      toast.success(val === 0 ? t('discountRemoved') : t('discountUpdated'));
+      setDiscountPin('');
+      if (val === 0) {
+        setShowDiscount(false);
+        setDiscountValue('');
+        setDiscountReason('');
+      }
+      // Refresh bill without closing modal
+      const { data } = await api.get(`/bills/order/${bill.order_id}`);
+      if (data.bill && onBillUpdate) {
+        onBillUpdate(data.bill);
+      }
+    } catch {
+      toast.error(t('failedToUpdateDiscount'));
+      // Clear the PIN on any failure (wrong PIN or rate-limited) so a stale/rejected
+      // PIN doesn't sit in the field looking like it might still work on retry.
+      setDiscountPin('');
+    } finally {
+      setApplyingDiscount(false);
+    }
+  };
+
+  const handlePay = async () => {
+    const decimalPart = unitAdapter.maxDecimals > 0 ? `(?:\\.\\d{1,${unitAdapter.maxDecimals}})?` : '';
+    const amountPattern = new RegExp(`^\\d+${decimalPart}$`);
+    const amountIsValid = (value: string) => value.trim() === '' || amountPattern.test(value.trim());
+    if (payments.some((p) => (
+      !PAYMENT_METHODS.some((allowed) => allowed.key === p.method)
+      && !customMethods.some((method) => method.id === p.payment_method_id)
+    ) || !amountIsValid(p.amount))) {
+      toast.error(t('paymentFailed'));
+      return;
+    }
+    if (walletAmount.trim() && !amountPattern.test(walletAmount.trim())) {
+      toast.error(t('paymentFailed'));
+      return;
+    }
+    const nonCashTotalMinor = payments
+      .filter((p) => p.method !== 'cash')
+      .reduce((sum, p) => sum + toMinorUnits(toStoredUnit(Number(p.amount) || 0)), 0) + toMinorUnits(walletAmt);
+    if (nonCashTotalMinor > remainingMinor) {
+      toast.error(t('paymentAboveBalance'));
+      return;
+    }
+    if (totalPaymentMinor < remainingMinor) {
+      toast.error(t('paymentBelowBalance'));
+      return;
+    }
+    // Validate wallet amount against available balance (convert currency to points for comparison)
+    if (walletAmt > 0 && walletBalance !== null) {
+      const redemptionRate = LOYALTY_REDEMPTION_RATE;
+      const walletPointsRequired = walletAmt * redemptionRate;
+      if (walletPointsRequired > walletBalance) {
+        const maxCurrency = Math.floor(walletBalance / redemptionRate);
+        toast.error(t('walletMaxAmount', { max: currencyFmt(maxCurrency) }));
+        return;
+      }
+    }
+    setProcessing(true);
+    try {
+      let cashLineCount = 0;
+      const splitLines = payments
+        .map((p) => {
+          const customMethod = customMethods.find((m) => m.id === p.payment_method_id);
+          const methodName = customMethod?.name || (p.payment_method_id === undefined ? p.method : 'custom');
+          const amt = toStoredUnit(parseFloat(p.amount) || 0);
+          const isCash = p.method === 'cash';
+          const cashLineIndex = isCash ? cashLineCount++ : -1;
+          const assignedChange = isCash && cashLineIndex === 0 ? change : 0;
+          const tendered = isCash
+            ? (p.tendered && Number(p.tendered) >= amt ? Number(p.tendered) : Number((amt + assignedChange).toFixed(2)))
+            : undefined;
+          return {
+            method: p.payment_method_id === undefined ? p.method : 'custom',
+            ...(p.payment_method_id !== undefined ? { payment_method_id: p.payment_method_id, method_id: p.payment_method_id } : {}),
+            method_name: methodName,
+            amount: amt,
+            tendered,
+            change: assignedChange,
+          };
+        })
+        .filter((p) => p.amount > 0 && !isNaN(p.amount));
+      if (walletAmt > 0) splitLines.push({ method: 'wallet', method_name: 'wallet', amount: walletAmt, tendered: undefined, change: 0 });
+
+      // Atomic call ensures all split payment lines succeed together
+      // or fail together without leaving partial payments.
+      const currentFingerprint = JSON.stringify({
+        billId: bill.id,
+        payments: splitLines,
+        customer_id: effectiveCustomerId,
+      });
+      if (idempotencyFingerprintRef.current !== currentFingerprint) {
+        idempotencyKeyRef.current = createPaymentIdempotencyKey();
+        idempotencyFingerprintRef.current = currentFingerprint;
+      }
+      const idempotencyKey = idempotencyKeyRef.current || createPaymentIdempotencyKey();
+      idempotencyKeyRef.current = idempotencyKey;
+      const res = await api.post(
+        `/bills/${bill.id}/payments`,
+        { payments: splitLines, customer_id: effectiveCustomerId },
+        { headers: { 'Idempotency-Key': idempotencyKey } },
+      );
+      const updatedBill = res.data?.bill as Bill | undefined;
+      if (!updatedBill || updatedBill.payment_status !== 'paid') {
+        // This request committed a partial payment, so the next attempt is a
+        // new request and must not reuse the completed request's hash.
+        if (updatedBill) {
+          idempotencyKeyRef.current = null;
+          idempotencyFingerprintRef.current = null;
+        }
+        if (updatedBill && onBillUpdate) onBillUpdate(updatedBill);
+        toast.error(t('paymentIncomplete', {
+          amount: currencyFmt(Number(updatedBill?.balance) || 0),
+        }));
+        return;
+      }
+      const earned = res.data?.loyaltyPointsEarned > 0 ? res.data.loyaltyPointsEarned : 0;
+      setPointsEarned(earned);
+      if (earned > 0) {
+        toast.success(t('paymentRecordedWithPoints', { points: earned }));
+      } else {
+        toast.success(t('paymentRecorded'));
+      }
+      setJustPaid(true);
+    } catch (err: unknown) {
+      const status = (err as { response?: { status?: number } } | null)?.response?.status;
+      if (status && status >= 400 && status < 500) {
+        idempotencyKeyRef.current = null;
+        idempotencyFingerprintRef.current = null;
+      }
+      toast.error(t('paymentFailed'));
+    } finally {
+      setProcessing(false);
+    }
+  };
+
+  const tenantForShare = {
+    business_name: currentTenant?.business_name || tCommon('businessNameFallback'),
+    currency: currentTenant?.currency || '',
+    country: currentTenant?.country || '',
+  };
+
+  const handleSendWhatsApp = async () => {
+    const phone = cartCustomer?.phone;
+    if (!phone) {
+      toast.error(tWhatsappSend('customerPhoneRequired'));
+      return;
+    }
+    setSendingWa(true);
+    try {
+      await sendBillViaFlo(bill, phone, tenantForShare, whatsappSendT, { pointsEarned }, locale);
+    } finally {
+      setSendingWa(false);
+    }
+  };
+
+  const handleShareWhatsApp = async () => {
+    if (!cartCustomer?.phone) {
+      toast.error(tWhatsappSend('customerPhoneRequired'));
+      return;
+    }
+    try {
+      const opened = await shareBillViaWhatsApp(
+        bill,
+        { phone: cartCustomer.phone, country_code: cartCustomer.country_code },
+        tenantForShare,
+        { pointsEarned },
+        locale,
+      );
+      if (!opened) toast.error(tOrders('whatsappFailed'));
+    } catch {
+      toast.error(tOrders('whatsappFailed'));
+    }
+  };
+
+  return (
+    <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-end sm:items-center justify-center z-50 p-0 sm:p-4">
+      <div className="bg-card w-full sm:max-w-4xl sm:max-h-[95vh] sm:flex sm:flex-col rounded-t-3xl sm:rounded-2xl shadow-2xl overflow-hidden">
+
+        {/* Header */}
+        <div className="flex items-center justify-between px-5 pt-5 pb-4 border-b border-border">
+          <div>
+            <h2 className="text-lg font-bold text-foreground">{t('payment')}</h2>
+            <p className="text-xs text-muted-foreground mt-0.5">{t('billNumber', { number: bill.bill_number })}</p>
+          </div>
+          <button
+            onClick={onClose}
+            className="touch-target rounded-full bg-muted hover:bg-muted active:bg-muted text-muted-foreground transition-colors"
+            aria-label={t('close')}
+          >
+            <X size={16} />
+          </button>
+        </div>
+
+        <div className="px-5 py-4 max-h-[75vh] overflow-y-auto sm:min-h-0 lg:grid lg:grid-cols-2 lg:gap-5">
+
+          <div className="space-y-4">
+
+          {/* Amount + Customer Card */}
+          <div className="bg-gradient-to-br from-slate-800 to-slate-900 rounded-2xl px-5 py-4 text-white">
+            <div className="flex items-start justify-between mb-3">
+              <div>
+                <p className="text-xs font-medium text-slate-400 uppercase tracking-widest">{t('totalDue')}</p>
+                <p className="text-4xl font-bold mt-1 tracking-tight">{currencyFmt(remaining)}</p>
+              </div>
+              {cartCustomer && (
+                <div className="text-end ms-4 shrink-0">
+                  <div className="w-8 h-8 rounded-full bg-card/10 flex items-center justify-center mb-1 ms-auto">
+                    <User size={16} className="text-white/70" />
+                  </div>
+                  <p className="text-sm font-semibold text-white leading-tight">{cartCustomer.name}</p>
+                </div>
+              )}
+            </div>
+
+            <div className="border-t border-white/10 pt-3 space-y-1.5 text-xs">
+              <div className="flex justify-between text-slate-300">
+                <span>{t('subtotal')}</span>
+                <span>{currencyFmt(Number(bill.subtotal))}</span>
+              </div>
+              {Number(bill.discount_amount) > 0 && (
+                <div className="flex justify-between text-emerald-400 font-medium">
+                  <span>{t('discount')}</span>
+                  <span>− {currencyFmt(Number(bill.discount_amount))}</span>
+                </div>
+              )}
+              <TaxBreakdown taxAmount={Number(bill.tax_amount)} taxBreakdown={resolveTaxComponents(bill).map((component) => ({
+                ...component,
+                rate: component.rate ?? 0,
+              }))} />
+              {Number(bill.delivery_charge) > 0 && (
+                <div className="flex justify-between text-slate-300">
+                  <span>{t('delivery')}</span>
+                  <span>{currencyFmt(Number(bill.delivery_charge))}</span>
+                </div>
+              )}
+              {Number(bill.packaging_charge) > 0 && (
+                <div className="flex justify-between text-slate-300">
+                  <span>{t('packaging')}</span>
+                  <span>{currencyFmt(Number(bill.packaging_charge))}</span>
+                </div>
+              )}
+              {Number(bill.service_charge) > 0 && (
+                <div className="flex justify-between text-slate-300">
+                  <span>{tReceipt('serviceCharge')}</span>
+                  <span>{currencyFmt(Number(bill.service_charge))}</span>
+                </div>
+              )}
+              {Number(bill.round_off) !== 0 && (
+                <div className="flex justify-between text-slate-300">
+                  <span>{t('roundOff')}</span>
+                  <span>{Number(bill.round_off) > 0 ? '+' : ''}{currencyFmt(Number(bill.round_off))}</span>
+                </div>
+              )}
+              <div className="flex justify-between text-white font-semibold border-t border-white/10 pt-1.5 mt-1">
+                <span>{t('total')}</span>
+                <span>{currencyFmt(Number(bill.total))}</span>
+              </div>
+            </div>
+          </div>
+
+          {/* Loyalty Info Strip (staff reference) */}
+          {loyaltySettings?.loyalty_enabled && effectiveCustomerId && (
+            <div className="flex items-center gap-2 px-3.5 py-2.5 bg-muted border border-border rounded-xl">
+              <Sparkles size={13} className="text-muted-foreground shrink-0" />
+              <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs">
+                <span className="text-foreground font-medium">{t('loyalty')}</span>
+                <span className="font-semibold text-foreground">
+                  {walletBalance !== null
+                    ? t('pointsApproxValue', { count: fmtNum(walletBalance), value: currencyFmt(Math.floor(walletBalance / (LOYALTY_REDEMPTION_RATE))) })
+                    : '…'}
+                </span>
+              </div>
+            </div>
+          )}
+
+          {/* Discount */}
+          {!bill.split_group_id && discountMode !== 'none' && <div className="rounded-xl border border-border overflow-hidden">
+            <button type="button" onClick={() => setShowDiscount((open) => !open)} className="touch-target w-full justify-between gap-3 px-3 bg-muted text-start">
+              <span className="text-sm font-medium text-foreground">
+                {Number(bill.discount_amount) > 0
+                  ? `${t('discount')}: -${currencyFmt(Number(bill.discount_amount))}`
+                  : t('applyDiscount')}
+              </span>
+              <ChevronDown size={16} className={`text-muted-foreground transition-transform ${showDiscount ? 'rotate-180' : ''}`} />
+            </button>
+
+            {showDiscount && (
+              <div className="bg-purple-50 dark:bg-purple-950/40 border-t border-purple-200 dark:border-purple-800/40 p-3 space-y-2">
+                <div className="flex rounded-lg overflow-hidden border border-purple-200 dark:border-purple-800/40">
+                  {isDiscountTypeAllowed(discountMode, 'percentage') && (
+                    <button
+                      onClick={() => { setDiscountType('percentage'); }}
+                      className={`touch-target flex-1 gap-1.5 text-sm font-medium transition-colors ${discountType === 'percentage' ? 'bg-purple-600 text-white' : 'bg-card text-muted-foreground hover:bg-muted'}`}
+                    >
+                      <Percent size={14} />
+                      {t('percentage')}
+                    </button>
+                  )}
+                  {isDiscountTypeAllowed(discountMode, 'amount') && (
+                    <button
+                      onClick={() => { setDiscountType('amount'); }}
+                      className={`touch-target flex-1 gap-1.5 text-sm font-medium transition-colors ${discountType === 'amount' ? 'bg-purple-600 text-white' : 'bg-card text-muted-foreground hover:bg-muted'}`}
+                    >
+                      {t('flatAmount')}
+                    </button>
+                  )}
+                </div>
+                <div className="relative">
+                  <span className="absolute start-3 top-1/2 -translate-y-1/2 text-muted-foreground text-sm">
+                    {discountType === 'percentage' ? '%' : inputCurrencyLabel}
+                  </span>
+                  <input
+                    type="number"
+                    value={discountValue}
+                    onFocus={() => setAmountTarget({ kind: 'discount' })}
+                    onChange={(e) => setDiscountValue(e.target.value)}
+                    placeholder={discountType === 'percentage' ? '0' : '0.00'}
+                    min="0"
+                    max={discountType === 'percentage' ? 100 : toDisplayUnit(Number(bill.subtotal))}
+                    step={getDiscountInputStep(unitAdapter.maxDecimals, discountType)}
+                    inputMode={discountType === 'percentage' ? 'numeric' : 'decimal'}
+                    className="w-full min-h-11 ps-8 pe-3 py-2 text-sm border border-purple-200 dark:border-purple-800/40 rounded-lg outline-none focus:ring-2 focus:ring-purple-400 bg-card"
+                  />
+                </div>
+                <input
+                  type="text"
+                  value={discountReason}
+                  onChange={(e) => setDiscountReason(e.target.value)}
+                  placeholder={t('discountReasonPlaceholder')}
+                  className="w-full min-h-11 px-3 py-2 text-sm border border-purple-200 dark:border-purple-800/40 rounded-lg outline-none focus:ring-2 focus:ring-purple-400 bg-card"
+                />
+                {discountRequiresApproval && parseFloat(discountValue) > 0 && (
+                  <input
+                    type="password"
+                    value={discountPin}
+                    onChange={(e) => setDiscountPin(e.target.value)}
+                    placeholder={t('managerPin')}
+                    maxLength={6}
+                    className="w-full min-h-11 px-3 py-2 text-sm border border-purple-200 dark:border-purple-800/40 rounded-lg outline-none focus:ring-2 focus:ring-purple-400 bg-card"
+                  />
+                )}
+                <Button
+                  onClick={() => handleApplyDiscount()}
+                  disabled={applyingDiscount || discountValue === '' || isNaN(parseFloat(discountValue))}
+                  className="w-full bg-purple-600 hover:bg-purple-700 text-white"
+                >
+                  {applyingDiscount
+                    ? t('applyingDiscount')
+                    : Number(bill.discount_amount) > 0 ? t('updateDiscount') : t('applyDiscount')}
+                </Button>
+                {Number(bill.discount_amount) > 0 && (
+                  <Button variant="outline" className="w-full" onClick={async () => {
+                    if (await confirm(t('removeDiscountConfirm'), { destructive: true, confirmLabel: t('remove') })) void handleApplyDiscount(0);
+                  }}>
+                    {t('remove')}
+                  </Button>
+                )}
+              </div>
+            )}
+          </div>}
+
+          </div>
+
+          <div className="space-y-4">
+          <div className="space-y-2">
+            {payments.map((payment, idx) => {
+              const builtIn = PAYMENT_METHODS.find((method) => method.key === payment.method && payment.payment_method_id === undefined);
+              const custom = customMethods.find((method) => method.id === payment.payment_method_id);
+              const label = builtIn ? t(BUILT_IN_PAYMENT_KEYS[builtIn.key]) : custom?.name || tCommon('unknown');
+              const Icon = builtIn?.icon;
+              const active = (parseFloat(payment.amount) || 0) > 0;
+              return <div key={payment.payment_method_id === undefined ? payment.method : `custom:${payment.payment_method_id}`} className="flex min-h-12">
+                <button type="button" title={label} onClick={() => { setAmountTarget({ kind: 'payment', index: idx }); allocateRemainingTo(idx); }} className={`touch-target w-36 shrink-0 justify-start rounded-s-xl border px-3 gap-2 text-sm font-semibold transition-colors ${active ? 'bg-brand text-white border-brand' : 'bg-muted text-foreground border-border hover:border-brand hover:text-brand'}`}>
+                  {Icon && <Icon size={15} />}
+                  <span className="truncate">{label}</span>
+                </button>
+                <div className="flex flex-1 items-center border border-s-0 border-border rounded-e-xl bg-card focus-within:ring-2 focus-within:ring-brand focus-within:border-transparent">
+                  <span className="ps-3 text-muted-foreground text-xs">{inputCurrencyLabel}</span>
+                  <input
+                    type="number"
+                    value={payment.amount}
+                    onFocus={() => setAmountTarget({ kind: 'payment', index: idx })}
+                    onChange={(e) => updatePaymentAmount(idx, e.target.value)}
+                    placeholder="0.00"
+                    inputMode="decimal"
+                    className="min-w-0 flex-1 px-2 py-2 text-end text-base font-semibold outline-none rounded-e-xl"
+                    step={inputCurrencyStep}
+                    min="0"
+                  />
+                </div>
+              </div>;
+            })}
+          </div>
+
+          {/* Change Returned */}
+          {hasCash && (
+            <div className={`rounded-xl px-4 py-3 flex items-center justify-between border-2 transition-all duration-200 ${
+              change > 0
+                ? 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-800/40'
+                : 'bg-muted border-border'
+            }`}>
+              <div className="flex items-center gap-2.5">
+                <div className={`w-7 h-7 rounded-full flex items-center justify-center ${
+                  change > 0 ? 'bg-emerald-100 dark:bg-emerald-950/60' : 'bg-gray-200 dark:bg-muted'
+                }`}>
+                  {change > 0
+                    ? <CheckCircle2 size={15} className="text-emerald-600 dark:text-emerald-400" />
+                    : <ArrowLeftRight size={13} className="text-muted-foreground" />
+                  }
+                </div>
+                <span className={`text-sm font-semibold ${
+                  change > 0 ? 'text-emerald-800 dark:text-emerald-300' : 'text-muted-foreground'
+                }`}>
+                  {t('changeReturned')}
+                </span>
+              </div>
+              <span className={`text-xl font-bold tabular-nums ${
+                change > 0 ? 'text-emerald-600' : 'text-gray-300'
+              }`}>
+                {currencyFmt(change)}
+              </span>
+            </div>
+          )}
+
+          {/* Loyalty Wallet Section */}
+          {loyaltySettings?.loyalty_enabled && effectiveCustomerId && walletBalance !== null && (
+            <div className="space-y-1">
+              <div className="flex min-h-12">
+                <button type="button" disabled={walletBalance <= 0} onClick={() => {
+                  const allocatedElsewhere = payments.reduce((sum, payment) => sum + toStoredUnit(parseFloat(payment.amount) || 0), 0);
+                  const maxWalletStored = Math.floor(walletBalance / LOYALTY_REDEMPTION_RATE);
+                  const dueStored = Math.min(maxWalletStored, Math.max(0, remaining - allocatedElsewhere));
+                  const dueDisplay = toDisplayUnit(dueStored);
+                  setWalletAmount(dueDisplay > 0 ? String(dueDisplay) : '');
+                  setAmountTarget({ kind: 'wallet' });
+                }} className={`touch-target w-36 shrink-0 justify-start rounded-s-xl border px-3 gap-2 text-sm font-semibold ${walletAmt > 0 ? 'bg-purple-600 text-white border-purple-600' : 'bg-purple-50 text-purple-800 border-purple-200 dark:bg-purple-950/40 dark:text-purple-300 dark:border-purple-800/40 disabled:bg-muted disabled:text-muted-foreground disabled:border-border'}`}>
+                  <Wallet size={15} /><span className="truncate">{t('loyaltyWallet')}</span>
+                </button>
+                <div className="flex flex-1 items-center border border-s-0 border-purple-200 dark:border-purple-800/40 rounded-e-xl bg-card focus-within:ring-2 focus-within:ring-purple-400">
+                  <span className="ps-3 text-muted-foreground text-xs">{inputCurrencyLabel}</span>
+                  <input
+                    type="number"
+                    value={walletAmount}
+                    onFocus={() => setAmountTarget({ kind: 'wallet' })}
+                    onChange={(e) => {
+                      const v = e.target.value;
+                      const maxWalletCurrencyStored = Math.floor(walletBalance / (LOYALTY_REDEMPTION_RATE));
+                      const maxDisplay = toDisplayUnit(Math.min(maxWalletCurrencyStored, remaining));
+                      const clamped = parseFloat(v) > maxDisplay ? String(maxDisplay) : v;
+                      setWalletAmount(clamped);
+                    }}
+                    placeholder="0.00"
+                    disabled={walletBalance <= 0}
+                    inputMode="decimal"
+                    className="min-w-0 flex-1 px-2 py-2 text-end text-base font-semibold outline-none rounded-e-xl disabled:bg-muted"
+                    step={inputCurrencyStep}
+                    min="0"
+                    max={toDisplayUnit(Math.min(Math.floor(walletBalance / (LOYALTY_REDEMPTION_RATE)), remaining))}
+                  />
+                </div>
+              </div>
+              <p className="px-1 text-[11px] text-muted-foreground text-end">{walletBalance > 0 ? t('pointsApproxValue', { count: fmtNum(walletBalance), value: currencyFmt(Math.floor(walletBalance / LOYALTY_REDEMPTION_RATE)) }) : t('noBalance')}</p>
+            </div>
+          )}
+          {amountTarget && (
+            <CurrencyTouchNumberPad
+              value={activeAmountValue}
+              onChange={updateActiveAmount}
+              ariaLabel={t('numericKeypad')}
+              clearLabel={t('clearAmount')}
+              backspaceLabel={t('backspaceAmount')}
+              // Percentage discounts are dimensionless rates, so they retain decimal input for zero-decimal currencies.
+              currencyMaxDecimals={unitAdapter.maxDecimals}
+              amountTarget={amountTarget.kind}
+              discountType={discountType}
+              max={activeAmountMax}
+              quickValues={activeAmountQuickValues}
+            />
+          )}
+          </div>
+        </div>
+
+        <div className="px-5 pb-5 border-t border-border pt-3 space-y-2">
+          {justPaid ? (
+            <>
+              {cartCustomer?.phone && (
+                isWhatsAppReady ? (
+                  <Button
+                    onClick={handleSendWhatsApp}
+                    disabled={sendingWa}
+                    className="w-full bg-emerald-600 hover:bg-emerald-700"
+                    size="lg"
+                  >
+                    <Send size={16} className="me-2" />
+                    {sendingWa ? t('processingPayment') : t('sendViaWhatsApp')}
+                  </Button>
+                ) : (
+                  <Button
+                    onClick={handleShareWhatsApp}
+                    variant="outline"
+                    className="w-full"
+                    size="lg"
+                  >
+                    <Send size={16} className="me-2" />
+                    {tCommon('shareViaWhatsApp')}
+                  </Button>
+                )
+              )}
+              <Button onClick={onPaid} variant="outline" className="w-full" size="lg">
+                {tCommon('done')}
+              </Button>
+            </>
+          ) : (
+            <div className="flex gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={handlePrintPreliminary}
+                disabled={printingPreliminary || processing}
+                className="flex-1"
+                size="lg"
+              >
+                <Printer size={16} className="me-2" />
+                {printingPreliminary ? tOrders('printing') : t('printBill')}
+              </Button>
+              <Button
+                type="button"
+                onClick={handlePay}
+                disabled={processing || totalPaymentMinor < remainingMinor}
+                className="flex-1"
+                size="lg"
+              >
+                {processing ? t('processingPayment') : `${t('pay')} ${currencyFmt(totalPayment)}`}
+              </Button>
+            </div>
+          )}
+        </div>
+      </div>
+      {ConfirmDialog}
+    </div>
+  );
+}

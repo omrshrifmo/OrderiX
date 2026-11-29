@@ -1,0 +1,499 @@
+import { Router, Request, Response } from 'express';
+import expressRateLimit from 'express-rate-limit';
+import { randomUUID } from 'crypto';
+import { getDatabase, now, getSettingValue } from '../db';
+import { requirePermission } from '../services/authorization';
+import { parsePhoneE164, stripPhoneDigits } from '../lib/phone';
+
+export function parseCustomer(c: any): any {
+  if (!c) return c;
+  return {
+    ...c,
+    tag_counts: c.tag_counts ? (() => { try { return JSON.parse(c.tag_counts); } catch { return null; } })() : null,
+  };
+}
+
+const router = Router();
+const customerReadRateLimit = expressRateLimit({ windowMs: 60 * 1000, limit: 120, standardHeaders: true, legacyHeaders: false });
+const customerWriteRateLimit = expressRateLimit({ windowMs: 60 * 1000, limit: 60, standardHeaders: true, legacyHeaders: false });
+
+function invalidPhonePredicate(alias = ''): string {
+  const prefix = alias ? `${alias}.` : '';
+  return `${prefix}is_active = 1 AND ${prefix}phone IS NOT NULL AND ${prefix}phone != '' AND ${prefix}phone != '+' || ${prefix}phone_digits`;
+}
+
+function findCustomerByCanonicalOrLegacyPhone(db: ReturnType<typeof getDatabase>, finalPhone: string, originalPhone: string): any {
+  const canonicalDigits = stripPhoneDigits(finalPhone);
+  const legacyDigits = stripPhoneDigits(originalPhone);
+  const candidates = Array.from(new Set([canonicalDigits, legacyDigits].filter(Boolean)));
+
+  if (candidates.length === 0) return null;
+  return db.prepare(`
+    SELECT *
+    FROM customers
+    WHERE phone_digits IN (${candidates.map(() => '?').join(',')})
+    ORDER BY is_active DESC, created_at ASC, id ASC
+    LIMIT 1
+  `).get(...candidates);
+}
+
+export function getWalletBalance(customerId: string | number | null): number {
+  if (!customerId) return 0;
+  const db = getDatabase();
+  const credits = db.prepare(`
+    SELECT COALESCE(SUM(amount), 0) as total FROM loyalty_ledger
+    WHERE customer_id = ? AND type = 'credit'
+  `).get(customerId) as { total: number };
+
+  const debits = db.prepare(`
+    SELECT COALESCE(SUM(amount), 0) as total FROM loyalty_ledger
+    WHERE customer_id = ? AND type = 'debit'
+  `).get(customerId) as { total: number };
+
+  return Math.max(0, credits.total - debits.total);
+}
+
+// Cleanup endpoint: delete all customers with null IDs - must be before /:id
+router.delete('/admin/cleanup', customerWriteRateLimit, requirePermission('customers.cleanup'), (req: Request, res: Response) => {
+  try {
+    const db = getDatabase();
+    const result = db.prepare("DELETE FROM customers WHERE id IS NULL").run();
+    res.json({ message: `Deleted ${result.changes} customers with null IDs` });
+  } catch (error: any) {
+    console.error("[API] Internal error:", error);
+    res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+router.post('/admin/repair-phones', customerWriteRateLimit, requirePermission('customers.maintenance'), (req: Request, res: Response) => {
+  try {
+    const db = getDatabase();
+    const tenantCountry = getSettingValue('country') || '';
+    const customers = db.prepare(`
+      SELECT id, phone, country_code
+      FROM customers
+      WHERE ${invalidPhonePredicate()}
+    `).all() as Array<{ id: string; phone: string; country_code: string | null }>;
+
+    let normalizedCount = 0;
+    let unparseableCount = 0;
+    let conflictedCount = 0;
+
+    for (const c of customers) {
+      const parsed = parsePhoneE164(c.phone, tenantCountry);
+      if (parsed) {
+        const phoneDigits = stripPhoneDigits(parsed.e164);
+        const conflict = db.prepare('SELECT id FROM customers WHERE phone_digits = ? AND id != ?').get(phoneDigits, c.id) as { id: string | number } | undefined;
+        if (conflict) {
+          conflictedCount++;
+        } else {
+          db.prepare('UPDATE customers SET phone = ?, country_code = ?, updated_at = ? WHERE id = ?')
+            .run(parsed.e164, parsed.countryCode, now(), c.id);
+          normalizedCount++;
+        }
+      } else {
+        unparseableCount++;
+      }
+    }
+
+    res.json({
+      totalScanned: customers.length,
+      normalizedCount,
+      unparseableCount,
+      conflictedCount,
+    });
+  } catch (error: any) {
+    console.error("[API] Internal error:", error);
+    res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+router.get('/alerts', customerReadRateLimit, requirePermission('customers.view'), (req: Request, res: Response) => {
+  try {
+    const db = getDatabase();
+    const result = db.prepare(`
+      SELECT COUNT(*) as count 
+      FROM customers 
+      WHERE ${invalidPhonePredicate()}
+    `).get() as { count: number };
+    
+    res.json({ invalidPhonesCount: result.count });
+  } catch (error: any) {
+    console.error("[API] Internal error:", error);
+    res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+router.get('/', customerReadRateLimit, requirePermission('customers.view'), (req: Request, res: Response) => {
+  try {
+    const db = getDatabase();
+    // Aggregate customer order and wallet stats using CTEs and indexes.
+    let query = `
+      WITH order_stats AS (
+        SELECT customer_id,
+          COUNT(*) AS visits_count,
+          COALESCE(SUM(total), 0) AS total_spent,
+          MAX(created_at) AS last_visit_at
+        FROM orders
+        WHERE customer_id IS NOT NULL
+        GROUP BY customer_id
+      ),
+      ledger_credits AS (
+        SELECT customer_id, COALESCE(SUM(amount), 0) AS credits
+        FROM loyalty_ledger
+        WHERE type = 'credit'
+        GROUP BY customer_id
+      ),
+      ledger_debits AS (
+        SELECT customer_id, COALESCE(SUM(amount), 0) AS debits
+        FROM loyalty_ledger
+        WHERE type = 'debit'
+        GROUP BY customer_id
+      )
+      SELECT c.*,
+        COALESCE(os.visits_count, 0) as visits_count,
+        COALESCE(os.total_spent, 0) as total_spent,
+        MAX(0, COALESCE(lc.credits, 0) - COALESCE(ld.debits, 0)) as wallet_balance,
+        os.last_visit_at
+      FROM customers c
+      LEFT JOIN order_stats os ON os.customer_id = c.id
+      LEFT JOIN ledger_credits lc ON lc.customer_id = c.id
+      LEFT JOIN ledger_debits ld ON ld.customer_id = c.id
+      WHERE c.is_active = 1
+    `;
+    const params: any[] = [];
+
+    if (req.query.search) {
+      const rawSearch = String(req.query.search || '').trim();
+      const digitsSearch = stripPhoneDigits(rawSearch);
+      const isPhoneLikeSearch = digitsSearch.length > 0 && !/\p{L}/u.test(rawSearch);
+      const search = `%${rawSearch}%`;
+      const phoneDigitsSearch = `REPLACE(c.phone_digits, '/', '')`;
+
+      if (isPhoneLikeSearch) {
+        query += ` AND (c.name LIKE ? OR ${phoneDigitsSearch} LIKE ? OR c.email LIKE ?)`;
+        params.push(search, `%${digitsSearch}%`, search);
+      } else {
+        query += ' AND (c.name LIKE ? OR c.email LIKE ?)';
+        params.push(search, search);
+      }
+    }
+
+    if (req.query.filter === 'invalid_phones') {
+      query += ` AND (${invalidPhonePredicate('c')})`;
+    }
+
+    const sortField = (req.query.sort as string) || 'name';
+    const sortOrder = (req.query.order as string) === 'desc' ? 'DESC' : 'ASC';
+    
+    const allowedSortFields: Record<string, string> = {
+      name: 'c.name COLLATE NOCASE',
+      phone: 'c.phone_digits',
+      visits: 'visits_count',
+      spent: 'total_spent',
+      loyalty: 'wallet_balance',
+      last_visit: 'last_visit_at'
+    };
+
+    const orderBy = allowedSortFields[sortField] || 'c.name COLLATE NOCASE';
+    query += ` ORDER BY ${orderBy} ${sortOrder}`;
+
+    if (req.query.per_page !== undefined) {
+      const rawPerPage = String(req.query.per_page).trim();
+      if (!/^\d+$/.test(rawPerPage)) {
+        return res.status(400).json({ error: 'Invalid per_page parameter. Must be a positive integer.' });
+      }
+      const parsed = parseInt(rawPerPage, 10);
+      if (!Number.isFinite(parsed) || parsed <= 0) {
+        return res.status(400).json({ error: 'Invalid per_page parameter. Must be a positive integer.' });
+      }
+      const limit = Math.min(parsed, 500);
+      query += ` LIMIT ${limit}`;
+    } else {
+      // Default to 200 customers when per_page is omitted.
+      query += ` LIMIT 200`;
+    }
+
+    const customers = db.prepare(query).all(...params);
+    const enriched = req.query.search
+      ? customers.map((c: any) => ({
+          ...c,
+          top_favorites: getCustomerTopFavorites(db, c.id),
+        }))
+      : customers;
+    res.json({ data: enriched });
+  } catch (error: any) {
+    console.error("[API] Internal error:", error);
+    res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+export function getCustomerTopFavorites(db: ReturnType<typeof getDatabase>, customerId: string | number): Array<{ product_id: string; name: string; price: number; total_ordered: number }> {
+  if (!customerId) return [];
+  try {
+    const favorites = db.prepare(`
+      SELECT
+        oi.product_id,
+        p.name,
+        p.price,
+        SUM(oi.quantity) as total_ordered
+      FROM order_items oi
+      JOIN orders o ON o.id = oi.order_id
+      JOIN products p ON p.id = oi.product_id
+      WHERE o.customer_id = ?
+        AND o.status NOT IN ('cancelled', 'voided')
+      GROUP BY oi.product_id
+      ORDER BY total_ordered DESC
+      LIMIT 3
+    `).all(customerId) as Array<{ product_id: string; name: string; price: number; total_ordered: number }>;
+    return favorites.map((f) => ({
+      product_id: String(f.product_id),
+      name: f.name,
+      price: Number(f.price) || 0,
+      total_ordered: Number(f.total_ordered) || 0,
+    }));
+  } catch (err) {
+    console.warn('[Customers] Failed to fetch top favorites:', err);
+    return [];
+  }
+}
+
+router.get('/:id/favorites', customerReadRateLimit, requirePermission('customers.view'), (req: Request, res: Response) => {
+  try {
+    const db = getDatabase();
+    const favorites = getCustomerTopFavorites(db, String(req.params.id));
+    res.json({ success: true, favorites });
+  } catch (error: any) {
+    console.error('[Customers] Error fetching favorites:', error);
+    res.status(500).json({ error: error.message || 'Failed to fetch customer favorites' });
+  }
+});
+
+router.get('/:id', customerReadRateLimit, requirePermission('customers.view'), (req: Request, res: Response) => {
+  try {
+    const db = getDatabase();
+    const customerRaw = db.prepare('SELECT * FROM customers WHERE id = ?').get(req.params.id);
+    if (!customerRaw) {
+      return res.status(404).json({ error: 'Customer not found' });
+    }
+    const customer = parseCustomer(customerRaw);
+
+    const walletBalance = getWalletBalance(req.params.id as string);
+    const loyaltyHistory = db.prepare(`
+      SELECT * FROM loyalty_ledger WHERE customer_id = ? ORDER BY created_at DESC LIMIT 50
+    `).all(req.params.id);
+
+    const recentOrders = db.prepare(`
+      SELECT * FROM orders WHERE customer_id = ? ORDER BY created_at DESC LIMIT 10
+    `).all(req.params.id);
+
+    res.json({ customer: { ...customer, walletBalance, loyaltyHistory, recentOrders } });
+  } catch (error: any) {
+    console.error("[API] Internal error:", error);
+    res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+router.get('/:id/wallet', customerReadRateLimit, requirePermission('customers.view'), (req: Request, res: Response) => {
+  try {
+    const db = getDatabase();
+    const customerId = req.params.id as string;
+    const customer = db.prepare('SELECT * FROM customers WHERE id = ?').get(customerId);
+    if (!customer) {
+      return res.status(404).json({ error: 'Customer not found' });
+    }
+
+    const balance = getWalletBalance(customerId);
+    const transactions = db.prepare(`
+      SELECT * FROM loyalty_ledger WHERE customer_id = ? ORDER BY created_at DESC LIMIT 100
+    `).all(customerId);
+
+    const bills = db.prepare(`
+      SELECT
+        b.id, b.bill_number, b.total, b.payment_status, b.paid_at, b.created_at,
+        COALESCE((SELECT SUM(amount) FROM loyalty_ledger WHERE bill_id = b.id AND type = 'credit'), 0) as points_earned,
+        COALESCE((SELECT SUM(amount) FROM loyalty_ledger WHERE bill_id = b.id AND type = 'debit'), 0) as points_redeemed
+      FROM bills b
+      WHERE b.customer_id = ? AND b.payment_status = 'paid'
+      ORDER BY COALESCE(b.paid_at, b.created_at) DESC
+      LIMIT 100
+    `).all(customerId);
+
+    const totals = db.prepare(`
+      SELECT
+        COALESCE((SELECT SUM(total) FROM bills WHERE customer_id = ? AND payment_status = 'paid'), 0) as total_spent,
+        COALESCE((SELECT SUM(amount) FROM loyalty_ledger WHERE customer_id = ? AND type = 'credit'), 0) as total_points_earned,
+        COALESCE((SELECT SUM(amount) FROM loyalty_ledger WHERE customer_id = ? AND type = 'debit'), 0) as total_points_redeemed
+    `).get(customerId, customerId, customerId) as { total_spent: number; total_points_earned: number; total_points_redeemed: number };
+
+    res.json({
+      balance,
+      transactions,
+      bills,
+      summary: {
+        totalSpent: totals.total_spent,
+        totalPointsEarned: totals.total_points_earned,
+        totalPointsRedeemed: totals.total_points_redeemed,
+      },
+    });
+  } catch (error: any) {
+    console.error("[API] Internal error:", error);
+    res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+router.post('/', customerWriteRateLimit, requirePermission('customers.create'), (req: Request, res: Response) => {
+  try {
+    const { phone, name, email, address, notes, country_code } = req.body;
+
+    if (!name || !name.trim()) {
+      return res.status(400).json({ message: 'Name is required' });
+    }
+
+    const db = getDatabase();
+
+    const originalPhone = phone ? String(phone).trim() : '';
+    let finalPhone = originalPhone || null;
+    let finalCountryCode = country_code ? String(country_code).trim() : null;
+
+    if (finalPhone) {
+      const tenantCountry = getSettingValue('country') || '';
+      const parsed = parsePhoneE164(finalPhone, tenantCountry);
+      if (!parsed) {
+        return res.status(400).json({ message: 'Phone number is not valid. Use international format (e.g. +919876543210).' });
+      }
+      finalPhone = parsed.e164;
+      finalCountryCode = parsed.countryCode;
+
+      const existing = findCustomerByCanonicalOrLegacyPhone(db, finalPhone, originalPhone);
+      if (existing) {
+        if (existing.is_active === 0) {
+          db.prepare(`
+            UPDATE customers SET
+              phone = ?,
+              name = ?,
+              email = ?,
+              country_code = ?,
+              address = ?,
+              notes = ?,
+              is_active = 1,
+              updated_at = ?
+            WHERE id = ?
+          `).run(
+            finalPhone,
+            String(name).trim(),
+            email ? String(email).trim() : null,
+            finalCountryCode,
+            address ? String(address).trim() : null,
+            notes ? String(notes).trim() : null,
+            now(),
+            existing.id
+          );
+          const customer = db.prepare('SELECT * FROM customers WHERE id = ?').get(existing.id);
+          return res.status(201).json({ customer });
+        } else {
+          return res.status(409).json({ message: 'Customer with this phone already exists' });
+        }
+      }
+    }
+
+    const id = `cust-${randomUUID()}`;
+    const timestamp = now();
+    db.prepare(`
+      INSERT INTO customers (id, phone, name, email, country_code, address, notes, created_at, updated_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `).run(
+      id,
+      finalPhone,
+      String(name).trim(),
+      email ? String(email).trim() : null,
+      finalCountryCode,
+      address ? String(address).trim() : null,
+      notes ? String(notes).trim() : null,
+      timestamp,
+      timestamp
+    );
+
+    const customer = db.prepare('SELECT * FROM customers WHERE id = ?').get(id);
+    res.status(201).json({ customer });
+  } catch (error: any) {
+    console.error('[Customer POST error]', error);
+    res.status(500).json({ message: 'Failed to create customer' });
+  }
+});
+
+router.put('/:id', customerWriteRateLimit, requirePermission('customers.edit'), (req: Request, res: Response) => {
+  try {
+    const {
+      phone, name, email, address, notes, country_code
+    } = req.body;
+    const db = getDatabase();
+
+    const customer = db.prepare('SELECT * FROM customers WHERE id = ?').get(req.params.id) as { id: string | number; phone: string | null; country_code: string | null; name: string; [key: string]: unknown } | undefined;
+    if (!customer) {
+      return res.status(404).json({ error: 'Customer not found' });
+    }
+
+    let finalPhone: string | null = customer.phone;
+    let finalCountryCode: string | null = customer.country_code;
+
+    if (phone !== undefined) {
+      if (phone === null || String(phone).trim() === '') {
+        finalPhone = null;
+        finalCountryCode = null;
+      } else {
+        const tenantCountry = getSettingValue('country') || '';
+        const parsed = parsePhoneE164(String(phone).trim(), tenantCountry);
+        if (!parsed) {
+          return res.status(400).json({ error: 'Phone number is not valid. Use international format (e.g. +919876543210).' });
+        }
+        finalPhone = parsed.e164;
+        finalCountryCode = parsed.countryCode;
+
+        const phoneDigits = stripPhoneDigits(finalPhone);
+        const existing = db.prepare('SELECT id FROM customers WHERE phone_digits = ? AND id != ?').get(phoneDigits, req.params.id) as { id: string | number } | undefined;
+        if (existing) {
+          return res.status(409).json({ error: 'Customer with this phone already exists' });
+        }
+      }
+    } else if (country_code !== undefined) {
+      finalCountryCode = country_code ? String(country_code).trim() : null;
+    }
+
+    let finalName = customer.name;
+    if (name !== undefined) {
+      const trimmedName = String(name).trim();
+      if (!trimmedName) {
+        return res.status(400).json({ error: 'Name is required' });
+      }
+      finalName = trimmedName;
+    }
+
+    const finalEmail = email !== undefined ? (email ? String(email).trim() : null) : customer.email;
+    const finalAddress = address !== undefined ? (address ? String(address).trim() : null) : customer.address;
+    const finalNotes = notes !== undefined ? (notes ? String(notes).trim() : null) : customer.notes;
+
+    db.prepare(`
+      UPDATE customers SET
+        phone = ?,
+        name = ?,
+        email = ?,
+        country_code = ?,
+        address = ?,
+        notes = ?,
+        updated_at = ?
+      WHERE id = ?
+    `).run(
+      finalPhone, finalName, finalEmail, finalCountryCode, finalAddress, finalNotes, now(), req.params.id
+    );
+
+    const updated = db.prepare('SELECT * FROM customers WHERE id = ?').get(req.params.id);
+    res.json({ customer: updated });
+  } catch (error: any) {
+    console.error("[API] Internal error:", error);
+    res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+// Customers are never deleted to preserve historical order, bill, and loyalty references.
+export const customerRoutes = router;

@@ -1,0 +1,50 @@
+{
+  "name": "FloCafe Sovereign POS & Owner Fleet",
+  "short_name": "FloCafe",
+  "description": "Offline-First Restaurant & Cafe POS, Sentinel Daemon & Owner Remote Fleet Companion",
+  "start_url": "/dashboard",
+  "display": "standalone",
+  "background_color": "#09090b",
+  "theme_color": "#3248FF",
+  "orientation": "any",
+  "icons": [
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "OwnerPulse Companion",
+      "short_name": "OwnerPulse",
+      "description": "Live mobile business companion for Android",
+      "url": "/florev"
+    },
+    {
+      "name": "Owner Control Fleet",
+      "short_name": "Owner Control",
+      "description": "Zero-Cost Remote Fleet & Sentinel Command",
+      "url": "/owner-control"
+    },
+    {
+      "name": "LocalOrderHub Hub",
+      "short_name": "LocalOrderHub",
+      "description": "Self-Hosted QR & Kiosk Ordering",
+      "url": "/orderflo"
+    },
+    {
+      "name": "POS Terminal",
+      "short_name": "POS",
+      "description": "Open Cashier & Order Terminal",
+      "url": "/pos"
+    }
+  ]
+}

@@ -1,0 +1,305 @@
+import type { Language } from '@/lib/i18n';
+import type { CurrencyDisplay, DigitMode, CalendarMode } from '@/lib/countries';
+import type { PermissionId } from '../../../shared/permissions';
+
+export interface User {
+  id: number;
+  name: string;
+  email: string;
+  phone: string | null;
+  country_code: string;
+  is_active: boolean;
+}
+
+export interface Tenant {
+  id: number;
+  business_name: string;
+  slug: string;
+  database_name: string;
+  business_type: 'restaurant';
+  service_model?: 'qsr' | 'finedine';
+  country: string;
+  currency: string;
+  timezone: string;
+  business_day_start_time?: string;
+  plan: string;
+  status: string;
+  role?: string;
+  permission_ids?: PermissionId[];
+  authorization_revision?: string;
+  language?: Language;
+  /** Raw backend-authoritative print policies included in auth bootstrap. */
+  bill_language_policy?: string | null;
+  kot_language_policy?: string | null;
+  // Iran locale display preferences (Batch G, Refs #241). Display-only —
+  // stored amounts stay in the tenant currency (IRR/Rial for Iran).
+  currency_display?: CurrencyDisplay;
+  number_digits?: DigitMode;
+  calendar?: CalendarMode;
+  // Regional snapshot fields (docs/architecture/regional-settings.md) — derived from
+  // country + currency by resolveRegionalSnapshot(), not independent state.
+  currency_symbol?: string;
+  currency_position?: 'prefix' | 'suffix';
+  currency_fraction_digits?: number;
+  decimal_separator?: string;
+  group_separator?: string;
+}
+
+export interface Category {
+  id: string;
+  name: string;
+  slug: string;
+  description: string | null;
+  parent_id: string | null;
+  sort_order: number;
+  is_active: boolean;
+  color: string | null;
+  icon: string | null;
+  children?: Category[];
+  products?: Product[];
+}
+
+export interface LoyaltyLedger {
+  id: number;
+  customer_id: number;
+  bill_id: number | null;
+  type: 'credit' | 'debit';
+  amount: number;
+  description: string | null;
+  expires_at: string | null;
+  created_at: string;
+}
+
+export interface Product {
+  id: string;
+  category_id: string | null;
+  name: string;
+  sku: string | null;
+  barcode: string | null;
+  sale_unit: 'each' | 'kg' | 'g' | 'lb' | 'ml' | 'cl' | 'l' | 'fl oz' | 'oz';
+  allow_fractional_quantity: boolean;
+  weight_precision: number;
+  inventory_product_id?: string | null;
+  inventory_deduction_quantity?: number | null;
+  description: string | null;
+  price: number;
+  cost_price: number | null;
+  cb_percent?: number | null;
+  tax_type: 'none' | 'inclusive' | 'exclusive';
+  tax_rate: number;
+  tax_category_id?: string | null;
+  tax_behavior?: 'country_default' | 'inclusive' | 'exclusive' | 'exempt';
+  track_inventory: boolean;
+  stock_quantity: number;
+  low_stock_threshold: number | null;
+  is_active: boolean;
+  available_online: boolean;
+  has_image: boolean;
+  updated_at: string;
+  tags: string[] | null;
+  variants: Record<string, unknown>[] | null;
+  modifiers: Record<string, unknown>[] | null;
+  sort_order: number;
+  category?: Category;
+  addon_groups?: AddonGroup[];
+}
+
+export interface AddonGroup {
+  id: string;
+  name: string;
+  description: string | null;
+  is_required: boolean;
+  min_selection: number;
+  max_selection: number;
+  allow_multiple_quantities?: boolean;
+  sort_order: number;
+  is_active: boolean;
+  addons?: Addon[];
+}
+
+export interface Addon {
+  id: string;
+  addon_group_id: string;
+  name: string;
+  price: number;
+  quantity?: number;
+  is_active: boolean;
+  sort_order: number;
+}
+
+export interface Table {
+  id: string;
+  name: string;
+  capacity: number;
+  status: 'available' | 'occupied' | 'reserved' | 'cleaning' | 'held';
+  kitchen_station_id: number | null;
+  floor: string | null;
+  section: string | null;
+  position_x: number | null;
+  position_y: number | null;
+  is_active: boolean;
+  activeOrder?: Order | null;
+  current_order?: Order | null;
+  seated_at?: string | null;
+  reservation_customer_id?: string | null;
+  reservation_customer_name?: string | null;
+  reservation_customer_phone?: string | null;
+  internal_label?: string | null;
+}
+
+export interface Customer {
+  id: string | number;
+  phone: string;
+  phone_digits?: string | null;
+  country_code: string;
+  name: string;
+  email: string | null;
+  visits_count?: number;
+  total_spent?: number;
+  last_visit_at?: string | null;
+  wallet_balance?: number;
+  loyalty_points?: number | null;
+  global_customer_id?: number | null;
+  dietary_preferences?: string[] | null;
+  favourite_dishes?: string[] | null;
+  tag_counts?: Record<string, number> | null;
+  address?: string | null;
+}
+
+export interface Order {
+  id: number;
+  order_number: string;
+  table_id: string | null;
+  customer_id: number | string | null;
+  type: 'dine_in' | 'takeaway' | 'delivery' | 'online';
+  status: 'pending' | 'preparing' | 'ready' | 'served' | 'completed' | 'cancelled';
+  subtotal: number;
+  tax_amount: number;
+  discount_amount: number;
+  delivery_charge: number;
+  packaging_charge?: number;
+  /** Server-validated explicit per-order amount; Settings only configures tax treatment. */
+  service_charge: number;
+  round_off?: number;
+  tax_breakdown?: { title: string; rate: number; amount: number }[] | null;
+  tax_snapshot?: TaxSnapshot[] | TaxSnapshot | null;
+  total: number;
+  guest_count: number | null;
+  special_instructions: string | null;
+  internal_label?: string | null;
+  online_platform?: string | null;
+  external_order_id?: string | null;
+  created_by: number;
+  created_at: string;
+  cancelled_at?: string | null;
+  cancellation_reason?: string | null;
+  items?: OrderItem[];
+  table?: Table;
+  customer?: Customer;
+  bill?: Bill;
+  bills?: Bill[];
+  whatsapp_receipt_status?: 'sent' | 'partial' | 'pending' | 'failed' | null;
+}
+
+export interface OrderItem {
+  id: number;
+  order_id: number;
+  product_id: string;
+  product_name: string;
+  product_sku: string | null;
+  unit_price: number;
+  quantity: number;
+  subtotal: number;
+  tax_amount: number;
+  total: number;
+  tax_breakdown?: { title: string; rate: number; amount: number }[] | null;
+  tax_snapshot?: TaxSnapshot | null;
+  addons: { id?: number | string | null; name: string; price?: number; quantity?: number }[] | null;
+  special_instructions: string | null;
+  status: 'pending' | 'preparing' | 'ready' | 'served' | 'cancelled' | 'voided' | 'void_adjustment';
+}
+
+export interface Bill {
+  id: number;
+  bill_number: string;
+  order_id: number;
+  customer_id?: number | string | null;
+  subtotal: number;
+  tax_amount: number;
+  discount_amount: number;
+  discount_type?: string | null;
+  discount_value?: number | null;
+  discount_reason?: string | null;
+  service_charge: number;
+  delivery_charge: number;
+  packaging_charge?: number;
+  round_off?: number;
+  total: number;
+  paid_amount: number;
+  balance: number;
+  payment_status: 'unpaid' | 'partial' | 'paid' | 'deferred' | 'refunded' | 'partially_refunded';
+  deferred_at?: string | null;
+  deferred_by_user_id?: string | null;
+  deferred_reason?: string | null;
+  deferred_authorized_by?: string | null;
+  payment_details: { method: string; payment_method_id?: number; amount: number; timestamp: string; tendered_amount?: number; change_amount?: number; counts_as_cash_drawer_tender?: boolean }[] | null;
+  payment_method?: string | null;
+  tendered_amount?: number | null;
+  change_amount?: number | null;
+  split_group_id?: string | null;
+  split_label?: string | null;
+  tax_breakdown?: { title: string; rate: number; amount: number }[] | null;
+  tax_snapshot?: TaxSnapshot[] | TaxSnapshot | null;
+  order?: Order;
+  /** Loyalty points credited for this bill when supplied by a bill/order API. */
+  points_earned?: number;
+  /** Loyalty points debited for this bill when supplied by a bill/order API. */
+  points_redeemed?: number;
+  /** Running loyalty balance when supplied by a print/order API. */
+  points_balance?: number | null;
+}
+
+export interface TaxSnapshot {
+  lines: Array<{
+    lineId?: string;
+    components: Array<{
+      ruleId?: string;
+      label?: string;
+      title?: string;
+      type?: string;
+      rate?: string | number;
+      amount: string | number;
+    }>;
+  }>;
+  [key: string]: unknown;
+}
+
+export interface Staff {
+  id: string;
+  name: string;
+  email: string | null;
+  role: string;
+  has_pin?: boolean | number;
+  is_active: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface KitchenStation {
+  id: number;
+  name: string;
+  description: string | null;
+  category_ids: number[] | null;
+  is_active: boolean;
+  printer_ip: string | null;
+  sort_order: number;
+}
+
+// Cart types for POS
+export interface CartItem {
+  id: string;
+  product: Product;
+  quantity: number;
+  addons: Addon[];
+  special_instructions: string;
+}

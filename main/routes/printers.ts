@@ -1,0 +1,1143 @@
+import { Router, Request, Response } from 'express';
+import { getDatabase, now, attachEffectiveAddons, isKotPrintingEnabled, isServerBillPrintingEnabled, parseItemJson } from '../db';
+import { getOrderWithItems } from './bills';
+import { randomUUID } from 'node:crypto';
+import { printViaNetwork, printViaUSB, buildTestPage, printReceiptDetailed, printKOTDetailed, printBrandedDiagnosticDetailed, detectConnectedPrinters, prepareReceipt, escPosToText } from '../printers/thermal';
+import { BILL_LANGUAGE_POLICY_KEY, KOT_LANGUAGE_POLICY_KEY, parseStoredLanguagePolicy } from '../lib/print-language-settings';
+import {
+  resolveKotLanguage,
+  resolveReceiptLanguages,
+  type KotLanguagePolicy,
+  type ReceiptLanguagePolicy,
+  isKotItemPending,
+} from '../../shared/print';
+import { getSupportedPrinterProfiles, resolvePrinterProfile, capabilitiesForPrinter, dotsForPaperWidth } from '../printers/profiles';
+import { requirePermission } from '../services/authorization';
+import { getCountryByCode, getCurrencySymbol, resolveTenantCurrency } from '../countries';
+import { asyncHandler } from '../middleware/async-handler';
+import { getHttpRequestSignal } from '../shutdown';
+import {
+  buildBrandedReceiptRequest,
+  renderBrandedReceipt,
+  DEFAULT_RASTER_WIDTH_80MM,
+  DEFAULT_RASTER_WIDTH_58MM,
+  type BrandedFontFamily,
+} from '../printers/branded-receipt-renderer';
+import { getActiveReceiptLogoAsset } from '../services/receipt-assets';
+import { calculateActiveCartQuote } from '../services/quote';
+import type { CustomerDocumentSource, CustomerDocumentVariant, PersistedOrderSource } from '../../shared/print/document';
+
+import { type BrandedRasterTransport } from '../../shared/print/raster';
+
+const router = Router();
+
+// Allows standard OS printer queue characters while rejecting control characters.
+const PRINTER_NAME_REGEX = /^[^\x00-\x1f\x7f]{1,128}$/;
+const CONNECTION_TYPES = ['network', 'usb', 'webusb'] as const;
+const PRINTER_COLUMN_WIDTHS = ['cols-32', 'cols-36', 'cols-40', 'cols-42', 'cols-44', 'cols-48'] as const;
+const BRANDED_RASTER_TRANSPORTS = ['gs_v_0', 'esc_star_24', 'auto'] as const;
+
+function isValidPort(port: unknown): port is number {
+  return typeof port === 'number' && Number.isInteger(port) && port >= 1 && port <= 65535;
+}
+
+function validatePrinterFields(body: any, existing?: any): string | null {
+  if (body.name !== undefined && (typeof body.name !== 'string' || body.name.length === 0 || !PRINTER_NAME_REGEX.test(body.name))) {
+    return 'name must be 1-128 characters and cannot contain control characters.';
+  }
+  if (body.connection_type !== undefined && !CONNECTION_TYPES.includes(body.connection_type)) {
+    return 'connection_type must be network | usb | webusb';
+  }
+  if (body.port !== undefined && !isValidPort(body.port)) {
+    return 'port must be an integer between 1 and 65535';
+  }
+  if (body.is_default !== undefined && typeof body.is_default !== 'boolean') {
+    return 'is_default must be a boolean';
+  }
+  if (body.cash_drawer_pulse_enabled !== undefined && typeof body.cash_drawer_pulse_enabled !== 'boolean') {
+    return 'cash_drawer_pulse_enabled must be a boolean';
+  }
+  if (body.paper_width !== undefined && !PRINTER_COLUMN_WIDTHS.includes(body.paper_width)) {
+    return 'paper_width must be cols-32, cols-36, cols-40, cols-42, cols-44, or cols-48';
+  }
+  if (body.branded_raster_transport !== undefined && !BRANDED_RASTER_TRANSPORTS.includes(body.branded_raster_transport)) {
+    return 'branded_raster_transport must be gs_v_0 | esc_star_24 | auto';
+  }
+
+  const connectionType = body.connection_type !== undefined ? body.connection_type : existing?.connection_type;
+  const ipAddress = body.ip_address !== undefined ? body.ip_address : existing?.ip_address;
+  if (connectionType === 'network' && (typeof ipAddress !== 'string' || ipAddress.trim().length === 0)) {
+    return 'ip_address is required for network printers';
+  }
+  return null;
+}
+
+function ensureDefaultPrinter(db: any): void {
+  const defaultPrinter = db.prepare('SELECT id FROM printers WHERE is_default = 1 LIMIT 1').get();
+  if (!defaultPrinter) {
+    const replacement = db.prepare('SELECT id FROM printers ORDER BY created_at, name LIMIT 1').get() as { id: string } | undefined;
+    if (replacement) db.prepare('UPDATE printers SET is_default = 1, updated_at = ? WHERE id = ?').run(now(), replacement.id);
+  }
+}
+
+function printerShape(printer: any) {
+  if (!printer) return printer;
+  const profile = resolvePrinterProfile(printer);
+  const capabilities = capabilitiesForPrinter(profile, printer.paper_width || profile.defaultPaperWidth);
+  return {
+    id: printer.id,
+    name: printer.name,
+    connection_type: printer.connection_type,
+    ip_address: printer.ip_address,
+    port: printer.port,
+    is_default: printer.is_default,
+    cash_drawer_pulse_enabled: printer.cash_drawer_pulse_enabled,
+    paper_width: printer.paper_width,
+    branded_raster_transport: printer.branded_raster_transport || 'gs_v_0',
+    kot_text_size: printer.kot_text_size || 'normal',
+    bill_text_size: printer.bill_text_size || 'normal',
+    created_at: printer.created_at,
+    updated_at: printer.updated_at,
+    profile_id: profile.id,
+    profile_name: `${profile.make} ${profile.model}`,
+    capabilities,
+  };
+}
+
+// Hydrates order items with add-ons from normalized order_item_addons.
+export function getEffectiveOrderItems(db: any, orderId: string): any[] {
+  return attachEffectiveAddons(
+    db,
+    (db.prepare('SELECT * FROM order_items WHERE order_id = ?').all(orderId) as Array<Parameters<typeof parseItemJson>[0]>).map(parseItemJson),
+  );
+}
+
+// GET /api/printers — list all
+router.get('/', requirePermission('printers.manage'), (_req: Request, res: Response) => {
+  try {
+    const db = getDatabase();
+    const printers = db.prepare('SELECT * FROM printers ORDER BY is_default DESC, name').all().map(printerShape);
+    res.json({ printers });
+  } catch (error: any) {
+    console.error("[API] Internal error:", error);
+    res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+// GET /api/printers/detect — detect connected USB/network printers
+router.get('/detect', requirePermission('printers.manage'), asyncHandler(async (req: Request, res: Response) => {
+  try {
+    const printers = await detectConnectedPrinters(getHttpRequestSignal(req));
+    console.log('[Printer] Detected printers:', printers);
+    res.json({ printers });
+  } catch (error: any) {
+    if (getHttpRequestSignal(req)?.aborted) {
+      if (!res.headersSent) res.status(503).end();
+      else if (!res.writableEnded) res.destroy();
+      return;
+    }
+    console.error('[Printer] Detection error:', error);
+    console.error("[API] Internal error:", error);
+    res.status(500).json({ error: "Internal server error" });
+  }
+}));
+
+// GET /api/printers/supported — list known printer profiles
+router.get('/supported', requirePermission('printers.manage'), (_req: Request, res: Response) => {
+  res.json({ printers: getSupportedPrinterProfiles() });
+});
+
+// GET /api/printers/:id
+router.get('/:id', requirePermission('printers.manage'), (req: Request, res: Response) => {
+  try {
+    const db = getDatabase();
+    const printer = db.prepare('SELECT * FROM printers WHERE id = ?').get(req.params.id) as {
+      id: string;
+      name: string;
+      paper_width?: string;
+      connection_type?: string;
+      ip_address?: string;
+      port?: number;
+      [key: string]: unknown;
+    } | undefined;
+    if (!printer) return res.status(404).json({ error: 'Printer not found' });
+    res.json({ printer: printerShape(printer) });
+  } catch (error: any) {
+    console.error("[API] Internal error:", error);
+    res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+// POST /api/printers — create
+router.post('/', requirePermission('printers.manage'), (req: Request, res: Response) => {
+  try {
+    const { connection_type, ip_address, port, paper_width, is_default, cash_drawer_pulse_enabled, branded_raster_transport, kot_text_size, bill_text_size } = req.body;
+    // Trim accidental whitespace so the name matches the OS print queue exactly.
+    const name = typeof req.body.name === 'string' ? req.body.name.trim() : req.body.name;
+
+    if (!name) return res.status(400).json({ error: 'name is required' });
+    if (typeof name !== 'string' || !PRINTER_NAME_REGEX.test(name)) {
+      return res.status(400).json({ error: 'name must be 1-128 characters and cannot contain control characters.' });
+    }
+    if (!connection_type) return res.status(400).json({ error: 'connection_type is required' });
+    if (!CONNECTION_TYPES.includes(connection_type)) {
+      return res.status(400).json({ error: 'connection_type must be network | usb | webusb' });
+    }
+    const fieldError = validatePrinterFields(req.body);
+    if (fieldError) return res.status(400).json({ error: fieldError });
+    if (port !== undefined && !isValidPort(port)) {
+      return res.status(400).json({ error: 'port must be an integer between 1 and 65535' });
+    }
+    if (is_default !== undefined && typeof is_default !== 'boolean') {
+      return res.status(400).json({ error: 'is_default must be a boolean' });
+    }
+
+    const db = getDatabase();
+    const id = randomUUID();
+
+    db.transaction(() => {
+      const existingPrinters = db.prepare('SELECT COUNT(*) as count FROM printers').get() as { count?: number } | undefined;
+      const isFirstPrinter = existingPrinters?.count === 0;
+      const shouldBeDefault = Boolean(is_default) || isFirstPrinter;
+      if (shouldBeDefault) db.prepare('UPDATE printers SET is_default = 0').run();
+      db.prepare(`
+        INSERT INTO printers (id, name, connection_type, ip_address, port, paper_width, is_default, cash_drawer_pulse_enabled, branded_raster_transport, kot_text_size, bill_text_size, created_at, updated_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `).run(
+        id, name, connection_type,
+        ip_address ?? null,
+        port ?? 9100,
+        paper_width ?? 'cols-42',
+        shouldBeDefault ? 1 : 0,
+        cash_drawer_pulse_enabled === true ? 1 : 0,
+        branded_raster_transport || 'gs_v_0',
+        kot_text_size === 'large' ? 'large' : 'normal',
+        bill_text_size === 'large' ? 'large' : 'normal',
+        now(), now()
+      );
+      ensureDefaultPrinter(db);
+    })();
+
+    const printer = db.prepare('SELECT * FROM printers WHERE id = ?').get(id);
+    res.status(201).json({ printer: printerShape(printer) });
+  } catch (error: any) {
+    console.error("[API] Internal error:", error);
+    res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+// PUT /api/printers/:id — update
+router.put('/:id', requirePermission('printers.manage'), (req: Request, res: Response) => {
+  try {
+    const db = getDatabase();
+    const existing = db.prepare('SELECT * FROM printers WHERE id = ?').get(req.params.id) as {
+      id: string;
+      name: string;
+      connection_type: string;
+      ip_address: string | null;
+      port: number;
+      paper_width: string;
+      is_default: number;
+      cash_drawer_pulse_enabled: number;
+      branded_raster_transport?: string | null;
+      kot_text_size?: string | null;
+      bill_text_size?: string | null;
+    } | undefined;
+    if (!existing) return res.status(404).json({ error: 'Printer not found' });
+
+    const { connection_type, ip_address, port, paper_width, is_default, cash_drawer_pulse_enabled, branded_raster_transport, kot_text_size, bill_text_size } = req.body;
+    const name = typeof req.body.name === 'string' ? req.body.name.trim() : req.body.name;
+
+    const fieldError = validatePrinterFields({ ...req.body, name }, existing);
+    if (fieldError) return res.status(400).json({ error: fieldError });
+
+    db.transaction(() => {
+      const updatedConnectionType = connection_type !== undefined ? connection_type : existing.connection_type;
+      const updatedIpAddress = ip_address !== undefined ? ip_address : existing.ip_address;
+      const becameDefault = is_default === true;
+      db.prepare(`
+        UPDATE printers SET
+          name = ?, connection_type = ?, ip_address = ?, port = ?,
+          paper_width = ?, is_default = ?, cash_drawer_pulse_enabled = ?,
+          branded_raster_transport = ?, kot_text_size = ?, bill_text_size = ?, updated_at = ?
+        WHERE id = ?
+      `).run(
+        name !== undefined ? name : existing.name,
+        updatedConnectionType,
+        updatedIpAddress === undefined ? null : updatedIpAddress,
+        port !== undefined ? port : existing.port,
+        paper_width !== undefined ? paper_width : existing.paper_width,
+        becameDefault ? 1 : (is_default === false ? 0 : existing.is_default),
+        cash_drawer_pulse_enabled !== undefined ? (cash_drawer_pulse_enabled ? 1 : 0) : existing.cash_drawer_pulse_enabled,
+        branded_raster_transport !== undefined ? branded_raster_transport : (existing.branded_raster_transport || 'gs_v_0'),
+        kot_text_size !== undefined ? (kot_text_size === 'large' ? 'large' : 'normal') : (existing.kot_text_size || 'normal'),
+        bill_text_size !== undefined ? (bill_text_size === 'large' ? 'large' : 'normal') : (existing.bill_text_size || 'normal'),
+        now(), req.params.id
+      );
+      if (becameDefault) db.prepare('UPDATE printers SET is_default = 0 WHERE id != ?').run(req.params.id);
+      if (is_default === false && existing.is_default) {
+        const replacement = db.prepare('SELECT id FROM printers WHERE id != ? ORDER BY created_at, name LIMIT 1').get(req.params.id) as { id: string } | undefined;
+        if (!replacement) throw Object.assign(new Error('At least one printer must remain default'), { statusCode: 409 });
+        db.prepare('UPDATE printers SET is_default = 1, updated_at = ? WHERE id = ?').run(now(), replacement.id);
+      }
+      ensureDefaultPrinter(db);
+    })();
+
+    const printer = db.prepare('SELECT * FROM printers WHERE id = ?').get(req.params.id);
+    res.json({ printer: printerShape(printer) });
+  } catch (error: any) {
+    console.error("[API] Internal error:", error);
+    if (error?.statusCode) return res.status(error.statusCode).json({ error: error.message });
+    res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+// PATCH /api/printers/:id/transport — update branded raster transport preference directly
+router.patch('/:id/transport', requirePermission('printers.manage'), (req: Request, res: Response) => {
+  try {
+    const { branded_raster_transport } = req.body;
+    if (!branded_raster_transport || !BRANDED_RASTER_TRANSPORTS.includes(branded_raster_transport)) {
+      return res.status(400).json({ error: 'branded_raster_transport must be gs_v_0 | esc_star_24 | auto' });
+    }
+
+    const db = getDatabase();
+    const existing = db.prepare('SELECT * FROM printers WHERE id = ?').get(req.params.id) as {
+      id: string;
+      name: string;
+      connection_type: string;
+      ip_address: string | null;
+      port: number;
+      paper_width: string;
+      is_default: number;
+      cash_drawer_pulse_enabled: number;
+      branded_raster_transport?: string | null;
+      kot_text_size?: string | null;
+      bill_text_size?: string | null;
+    } | undefined;
+    if (!existing) return res.status(404).json({ error: 'Printer not found' });
+
+    db.prepare('UPDATE printers SET branded_raster_transport = ?, updated_at = ? WHERE id = ?')
+      .run(branded_raster_transport, now(), req.params.id);
+
+    const printer = db.prepare('SELECT * FROM printers WHERE id = ?').get(req.params.id);
+    res.json({ printer: printerShape(printer) });
+  } catch (error: any) {
+    console.error("[API] Internal error:", error);
+    res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+// DELETE /api/printers/:id
+router.delete('/:id', requirePermission('printers.manage'), (req: Request, res: Response) => {
+  try {
+    const db = getDatabase();
+    const printer = db.prepare('SELECT * FROM printers WHERE id = ?').get(req.params.id) as {
+      id: string;
+      name: string;
+      paper_width?: string;
+      connection_type?: string;
+      ip_address?: string;
+      port?: number;
+      [key: string]: unknown;
+    } | undefined;
+    if (!printer) return res.status(404).json({ error: 'Printer not found' });
+
+    db.transaction(() => {
+      const count = (db.prepare('SELECT COUNT(*) as count FROM printers').get() as { count: number }).count;
+      if (printer.is_default && count === 1) {
+        throw Object.assign(new Error('Cannot delete the only default printer'), { statusCode: 409 });
+      }
+      db.prepare('DELETE FROM printers WHERE id = ?').run(req.params.id);
+      if (printer.is_default) {
+        const replacement = db.prepare('SELECT id FROM printers ORDER BY created_at, name LIMIT 1').get() as { id: string } | undefined;
+        if (replacement) db.prepare('UPDATE printers SET is_default = 1, updated_at = ? WHERE id = ?').run(now(), replacement.id);
+      }
+    })();
+    res.json({ message: 'Printer deleted' });
+  } catch (error: any) {
+    console.error("[API] Internal error:", error);
+    if (error?.statusCode) return res.status(error.statusCode).json({ error: error.message });
+    res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+// POST /api/printers/:id/set-default
+router.post('/:id/set-default', requirePermission('printers.manage'), (req: Request, res: Response) => {
+  try {
+    const db = getDatabase();
+    const printer = db.prepare('SELECT * FROM printers WHERE id = ?').get(req.params.id);
+    if (!printer) return res.status(404).json({ error: 'Printer not found' });
+
+    db.transaction(() => {
+      db.prepare('UPDATE printers SET is_default = 0').run();
+      db.prepare('UPDATE printers SET is_default = 1, updated_at = ? WHERE id = ?').run(now(), req.params.id);
+    })();
+
+    res.json({ message: 'Default printer set' });
+  } catch (error: any) {
+    console.error("[API] Internal error:", error);
+    res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+// POST /api/printers/:id/test — send a test print job
+router.post('/:id/test', requirePermission('printers.manage'), asyncHandler(async (req: Request, res: Response) => {
+  try {
+    const db = getDatabase();
+    const printer = db.prepare('SELECT * FROM printers WHERE id = ?').get(req.params.id) as {
+      id: string;
+      name: string;
+      paper_width?: string;
+      connection_type?: string;
+      ip_address?: string;
+      port?: number;
+      [key: string]: unknown;
+    } | undefined;
+    if (!printer) return res.status(404).json({ error: 'Printer not found' });
+
+    // buildTestPage silently omits the timeZone option (server-local time)
+    // rather than throwing when timezone is missing — reject explicitly so
+    // the printed test page never shows the wrong instant.
+    const timezone = tenantSettingValue(db, 'timezone');
+    if (!timezone) return res.status(409).json({ error: 'regional_not_configured' });
+
+    const profile = resolvePrinterProfile(printer);
+    const capabilities = capabilitiesForPrinter(profile, printer.paper_width || profile.defaultPaperWidth);
+    const testData = buildTestPage(
+      printer.paper_width || profile.defaultPaperWidth,
+      profile.cutMode,
+      tenantLanguage(db),
+      timezone,
+      req.body?.rasterProbe === true ? capabilities : undefined,
+    );
+    let result: { ok: boolean; detail?: string } = { ok: false };
+
+    switch (printer.connection_type) {
+      case 'network':
+        if (!printer.ip_address) return res.status(400).json({ error: 'No IP address configured' });
+        result = await printViaNetwork(printer.ip_address, printer.port || 9100, testData, getHttpRequestSignal(req));
+        break;
+      case 'usb':
+        result = await printViaUSB(testData, printer.name, getHttpRequestSignal(req));
+        break;
+      case 'webusb':
+        // WebUSB is handled entirely in the browser; return the bytes for the frontend to send
+        return res.json({ success: true, webusb: true, bytes: Array.from(testData) });
+    }
+
+    if (result.ok) {
+      res.json({ success: true });
+    } else {
+      // Surface the specific printer failure reason rather than a generic message.
+      res.status(502).json({ error: result.detail || 'Printer did not respond or print failed', detail: result.detail });
+    }
+  } catch (error: any) {
+    console.error("[API] Internal error:", error);
+    res.status(500).json({ error: "Internal server error" });
+  }
+}));
+
+// POST /api/printers/diagnostic-branded — manually triggered non-financial branded diagnostic print
+router.post('/diagnostic-branded', requirePermission('printing.execute'), asyncHandler(async (req: Request, res: Response) => {
+  try {
+    const printerId = req.body?.printer_id;
+    const fontFamily = req.body?.font_family;
+    const transport = req.body?.transport;
+    const result = await printBrandedDiagnosticDetailed(printerId, fontFamily, getHttpRequestSignal(req), transport);
+
+    if (result.ok) {
+      return res.json({
+        success: true,
+        status: result.status || 'print_submitted',
+        correlation_id: result.correlationId,
+      });
+    }
+
+    return res.status(502).json({
+      error: result.userMessageEn || result.detail || 'Diagnostic print failed. Check printer connection.',
+      status: result.status || 'failed',
+      canRetryManually: result.canRetryManually || false,
+      userMessageEn: result.userMessageEn || result.detail || 'Diagnostic print failed. Check printer connection.',
+      userMessageAr: result.userMessageAr || result.detail || 'فشل طباعة الإيصال التجريبي. تحقق من توصيل الطابعة.',
+      detail: result.detail,
+      correlation_id: result.correlationId,
+    });
+  } catch (error: any) {
+    console.error('[API] Diagnostic print error:', error);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+}));
+
+// POST /api/printers/:id/diagnostic-branded — route with explicit printer ID parameter
+router.post('/:id/diagnostic-branded', requirePermission('printing.execute'), asyncHandler(async (req: Request, res: Response) => {
+  try {
+    const printerId = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
+    const fontFamily = req.body?.font_family;
+    const transport = req.body?.transport;
+    const result = await printBrandedDiagnosticDetailed(printerId, fontFamily, getHttpRequestSignal(req), transport);
+
+    if (result.ok) {
+      return res.json({
+        success: true,
+        status: result.status || 'print_submitted',
+        correlation_id: result.correlationId,
+      });
+    }
+
+    return res.status(502).json({
+      error: result.userMessageEn || result.detail || 'Diagnostic print failed. Check printer connection.',
+      status: result.status || 'failed',
+      canRetryManually: result.canRetryManually || false,
+      userMessageEn: result.userMessageEn || result.detail || 'Diagnostic print failed. Check printer connection.',
+      userMessageAr: result.userMessageAr || result.detail || 'فشل طباعة الإيصال التجريبي. تحقق من توصيل الطابعة.',
+      detail: result.detail,
+      correlation_id: result.correlationId,
+    });
+  } catch (error: any) {
+    console.error('[API] Diagnostic print error:', error);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+}));
+
+// POST /api/printers/:id/test-branding-gsv0 — Convenience endpoint for GS v 0 branding test
+router.post('/:id/test-branding-gsv0', requirePermission('printing.execute'), asyncHandler(async (req: Request, res: Response) => {
+  const printerId = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
+  const fontFamily = req.body?.font_family;
+  const result = await printBrandedDiagnosticDetailed(printerId, fontFamily, getHttpRequestSignal(req), 'gs_v_0');
+  if (result.ok) {
+    return res.json({ success: true, status: result.status || 'print_submitted', transport: 'gs_v_0' });
+  }
+  return res.status(502).json({ error: result.userMessageEn || result.detail, detail: result.detail });
+}));
+
+// POST /api/printers/:id/test-branding-escstar — Convenience endpoint for ESC * 24-dot compatibility test
+router.post('/:id/test-branding-escstar', requirePermission('printing.execute'), asyncHandler(async (req: Request, res: Response) => {
+  const printerId = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
+  const fontFamily = req.body?.font_family;
+  const result = await printBrandedDiagnosticDetailed(printerId, fontFamily, getHttpRequestSignal(req), 'esc_star_24');
+  if (result.ok) {
+    return res.json({ success: true, status: result.status || 'print_submitted', transport: 'esc_star_24' });
+  }
+  return res.status(502).json({ error: result.userMessageEn || result.detail, detail: result.detail });
+}));
+
+// POST /api/printers/print-bill — print bill via backend (desktop app).
+// `sales` gets the server role past this gate; the setting check below decides if it's actually allowed.
+router.post('/print-bill', requirePermission('printing.execute'), asyncHandler(async (req: Request, res: Response) => {
+  const authUser = req.user;
+  if (authUser?.role === 'server' && !isServerBillPrintingEnabled()) {
+    return res.status(403).json({ error: 'Bill printing is disabled for the server role. An owner or manager can enable it in Settings.' });
+  }
+  try {
+    const {
+      billId,
+      orderId,
+      useUnicode = false,
+      isReprint = false,
+      preview = false,
+      documentVariant = 'final',
+      sourceKind,
+      cart,
+    } = req.body;
+    const isPreliminary = documentVariant === 'preliminary';
+    // Renderer's global "Arabic/Persian shaping" setting (#437). Only an
+    // explicit boolean overrides the printer profile's declared capability.
+    const arabicShapingOverride = typeof req.body?.arabicShaping === 'boolean' ? req.body.arabicShaping : undefined;
+    console.log('[Print Bill] Request received', { useUnicode, isReprint, preview, documentVariant, sourceKind });
+
+    const db = getDatabase();
+    let printer = db.prepare(
+      `SELECT * FROM printers
+       WHERE connection_type != 'webusb'
+       ORDER BY is_default DESC, name
+       LIMIT 1`,
+    ).get() as { id?: unknown; name?: unknown; paper_width?: unknown } | undefined;
+    console.log('[Print Bill] Resolved printer:', printer ? { id: printer.id, name: printer.name } : undefined);
+    
+    if (!printer && preview === true) {
+      printer = { id: 0, name: 'Default 80mm Preview', paper_width: '80mm' };
+    }
+
+    if (!printer) {
+      console.log('[Print Bill] Error: No default printer');
+      return res.status(400).json({ error: 'No default printer configured. Add a printer in Settings.' });
+    }
+
+    let order: any;
+    let bill: any;
+
+    if (documentVariant === 'preliminary') {
+      const isCart = sourceKind === 'active_cart' || (!billId && !orderId && !!cart);
+      if (isCart) {
+        if (!cart || !Array.isArray(cart.items) || cart.items.length === 0) {
+          return res.status(400).json({ error: 'At least one item is required in cart' });
+        }
+        let quote: ReturnType<typeof calculateActiveCartQuote>;
+        try {
+          quote = calculateActiveCartQuote(db, cart);
+        } catch (quoteErr: any) {
+          const statusCode = typeof quoteErr.statusCode === 'number' ? quoteErr.statusCode : 400;
+          return res.status(statusCode).json({ error: quoteErr.message });
+        }
+        order = quote.order;
+        bill = quote.bill;
+      } else {
+        if (!billId && !orderId) {
+          return res.status(400).json({ error: 'billId or orderId is required' });
+        }
+        if (billId && orderId) {
+          return res.status(400).json({ error: 'Provide either billId or orderId, not both' });
+        }
+        if (billId) {
+          bill = db.prepare('SELECT * FROM bills WHERE id = ?').get(billId);
+          if (!bill) {
+            return res.status(404).json({ error: 'Bill not found' });
+          }
+          order = db.prepare('SELECT * FROM orders WHERE id = ?').get(bill.order_id);
+          if (!order) {
+            return res.status(404).json({ error: 'Order not found' });
+          }
+          order.items = getOrderWithItems(db, Number(bill.order_id), Number(bill.id))?.items || [];
+        } else {
+          order = getOrderWithItems(db, Number(orderId));
+          if (!order) {
+            return res.status(404).json({ error: 'Order not found' });
+          }
+          bill = db.prepare('SELECT b.* FROM bills b WHERE b.order_id = ?').get(orderId);
+          if (!bill) {
+            bill = {
+              id: 0,
+              bill_number: order.order_number,
+              order_id: order.id,
+              customer_id: order.customer_id,
+              subtotal: order.subtotal,
+              tax_amount: order.tax_amount,
+              tax_breakdown: order.tax_breakdown,
+              tax_snapshot: order.tax_snapshot,
+              discount_amount: order.discount_amount || 0,
+              discount_type: order.discount_type || null,
+              discount_value: order.discount_value || null,
+              discount_reason: order.discount_reason || null,
+              service_charge: order.service_charge || 0,
+              delivery_charge: order.delivery_charge || 0,
+              packaging_charge: order.packaging_charge || 0,
+              round_off: order.round_off || 0,
+              total: order.total,
+              paid_amount: 0,
+              balance: order.total,
+              payment_status: 'unpaid',
+              payment_details: null,
+            };
+          }
+        }
+
+        // Server-side status guards for preliminary receipts
+        if (order.status === 'cancelled') {
+          return res.status(400).json({ error: 'Cannot print preliminary receipt for a cancelled order' });
+        }
+        if (order.status === 'completed' || bill.payment_status === 'paid' || Number(bill.balance) <= 0) {
+          return res.status(409).json({ error: 'Cannot print preliminary receipt for a finalized or fully paid order. Use reprint instead.' });
+        }
+
+        const persistedSource: PersistedOrderSource = {
+          kind: 'persisted_order',
+          orderId: order.id,
+          orderNumber: order.order_number,
+          billId: bill.id ? bill.id : null,
+          billNumber: bill.bill_number ? bill.bill_number : null,
+          isPaid: false,
+        };
+        bill.documentVariant = 'preliminary';
+        bill.source = persistedSource;
+      }
+    } else {
+      if (!billId && !orderId) {
+        console.log('[Print Bill] Rejected: missing bill or order reference');
+        return res.status(400).json({ error: 'billId or orderId is required' });
+      }
+      if (billId && orderId) {
+        console.log('[Print Bill] Rejected: conflicting bill and order references');
+        return res.status(400).json({ error: 'Provide either billId or orderId, not both' });
+      }
+
+      if (billId) {
+        bill = db.prepare('SELECT * FROM bills WHERE id = ?').get(billId);
+        if (!bill) {
+          console.log('[Print Bill] Error: Bill not found');
+          return res.status(404).json({ error: 'Bill not found' });
+        }
+      } else {
+        bill = db.prepare('SELECT b.* FROM bills b WHERE b.order_id = ?').get(orderId);
+      }
+
+      if (bill) {
+        order = db.prepare('SELECT * FROM orders WHERE id = ?').get(bill.order_id);
+        if (!order) {
+          console.log('[Print Bill] Rejected: order not found');
+          return res.status(404).json({ error: 'Order not found' });
+        }
+        order.items = getOrderWithItems(db, Number(bill.order_id), Number(bill.id))?.items || [];
+      } else {
+        order = getOrderWithItems(db, Number(orderId));
+        if (!order) {
+          console.log('[Print Bill] Rejected: order not found');
+          return res.status(404).json({ error: 'Order not found' });
+        }
+        bill = {
+          id: 0,
+          bill_number: order.order_number,
+          order_id: order.id,
+          customer_id: order.customer_id,
+          subtotal: order.subtotal,
+          tax_amount: order.tax_amount,
+          tax_breakdown: order.tax_breakdown,
+          tax_snapshot: order.tax_snapshot,
+          discount_amount: order.discount_amount || 0,
+          discount_type: order.discount_type || null,
+          discount_value: order.discount_value || null,
+          discount_reason: order.discount_reason || null,
+          service_charge: order.service_charge || 0,
+          delivery_charge: order.delivery_charge || 0,
+          packaging_charge: order.packaging_charge || 0,
+          round_off: order.round_off || 0,
+          total: order.total,
+          paid_amount: 0,
+          balance: order.total,
+          payment_status: 'unpaid',
+          payment_details: null,
+        };
+      }
+    }
+
+    // Fetch table info
+    if (order.table_id && !order.table) {
+      const table: any = db.prepare('SELECT * FROM tables WHERE id = ?').get(order.table_id);
+      if (table) {
+        order.table = { name: table.number };
+      }
+    }
+
+    // Fetch business settings for bill template
+    const settingsRows = db.prepare('SELECT key, value FROM settings').all() as { key: string; value: string }[];
+    const settings: Record<string, string> = Object.fromEntries(settingsRows.map(r => [r.key, r.value]));
+
+    // Customer + loyalty context, only relevant when the bill is tied to a customer
+    let customer: any = null;
+    let pointsEarned = 0;
+    let pointsRedeemed = 0;
+    let pointsBalance: number | null = null;
+    if (bill.customer_id) {
+      customer = db.prepare('SELECT name, phone, country_code FROM customers WHERE id = ?').get(bill.customer_id);
+
+      const earned = db.prepare(
+        `SELECT COALESCE(SUM(amount), 0) as total FROM loyalty_ledger WHERE bill_id = ? AND type = 'credit'`
+      ).get(bill.id) as { total: number };
+      pointsEarned = earned.total;
+
+      const redeemed = db.prepare(
+        `SELECT COALESCE(SUM(amount), 0) as total FROM loyalty_ledger WHERE bill_id = ? AND type = 'debit'`
+      ).get(bill.id) as { total: number };
+      pointsRedeemed = redeemed.total;
+
+      if (['true', '1'].includes(settings.loyalty_enabled || '')) {
+        const credits = db.prepare(
+          `SELECT COALESCE(SUM(amount), 0) as total FROM loyalty_ledger WHERE customer_id = ? AND type = 'credit'`
+        ).get(bill.customer_id) as { total: number };
+        const debits = db.prepare(
+          `SELECT COALESCE(SUM(amount), 0) as total FROM loyalty_ledger WHERE customer_id = ? AND type = 'debit'`
+        ).get(bill.customer_id) as { total: number };
+        pointsBalance = Math.max(0, credits.total - debits.total);
+      }
+    }
+
+    const country = settings.country || '';
+    const currency = resolveTenantCurrency(settings.currency, country);
+    const business = {
+      name: settings.business_name || '',
+      address: settings.business_address || '',
+      phone: settings.business_phone || '',
+      taxRegistrationNumber: settings.tax_registration_number || '',
+      currency,
+      // CLDR-derived only — a stored currency_symbol setting is not an input
+      // (docs/reference/product-invariants.md: no per-store override of a snapshot value).
+      currency_symbol: getCurrencySymbol(currency, getCountryByCode(country)?.locale) || currency,
+      country,
+      instagram_handle: settings.instagram_handle || '',
+      customer_name: customer?.name || '',
+      customer_phone: customer?.phone
+        ? (customer.country_code && !customer.phone.startsWith(customer.country_code)
+           ? `${customer.country_code} ${customer.phone}`
+           : customer.phone)
+        : '',
+      points_earned: pointsEarned,
+      points_redeemed: pointsRedeemed,
+      points_balance: pointsBalance,
+      trim_decimals: settings.printer_trim_decimals === 'true',
+      timezone: settings.timezone || '',
+      show_name: settings.bill_show_name !== 'false',
+      show_address: settings.bill_show_address !== 'false',
+      show_phone: settings.bill_show_phone !== 'false',
+      show_tax_id: settings.bill_show_tax_id === 'true',
+      show_tax_breakdown: settings.bill_show_tax_breakdown !== 'false',
+      show_customer_name: settings.bill_show_customer_name !== 'false',
+      show_customer_phone: settings.bill_show_customer_phone !== 'false',
+      show_table_number: settings.bill_show_table_number !== 'false',
+      footer_note: settings.bill_footer_message || '',
+    };
+    const billTemplate = settings.bill_template;
+    // Resolves primary and optional secondary receipt languages from tenant policy.
+    const receiptLanguages = resolveTenantReceiptLanguages(db);
+    console.log('[Print Bill] Preparing receipt', { template: billTemplate || 'classic' });
+
+    if (preview === true) {
+      const renderMode = settings.receipt_render_mode || 'legacy_text';
+      if (renderMode === 'branded_raster') {
+        const logoAsset = getActiveReceiptLogoAsset();
+        const fontFamily = (settings.receipt_branded_font_family || 'almarai') as BrandedFontFamily;
+        const paperWidth = typeof printer?.paper_width === 'string' ? printer.paper_width : '80mm';
+        const widthDots = dotsForPaperWidth(paperWidth) || (paperWidth.includes('58') ? DEFAULT_RASTER_WIDTH_58MM : DEFAULT_RASTER_WIDTH_80MM);
+
+        const brandedRequest = buildBrandedReceiptRequest({
+          order,
+          bill,
+          business,
+          widthDots,
+          fontFamily,
+          logoAsset,
+          documentVariant: isPreliminary ? 'preliminary' : 'final',
+          source: bill?.source,
+          transport: ((printer as { branded_raster_transport?: string | null })?.branded_raster_transport || 'gs_v_0') as 'gs_v_0' | 'esc_star_24' | 'auto',
+        });
+
+        const brandedOutput = await renderBrandedReceipt(brandedRequest);
+        if (brandedOutput.ok) {
+          return res.json({
+            success: true,
+            preview: true,
+            render_mode: 'branded_raster',
+            columns: widthDots,
+            width_dots: widthDots,
+            height_dots: brandedOutput.dimensions.heightDots,
+            printer: { id: printer.id, name: printer.name },
+            preview_image_url: brandedOutput.previewDataUrl,
+            escpos_base64: brandedOutput.rasterBytes.toString('base64'),
+            document_variant: isPreliminary ? 'preliminary' : 'final',
+            source_kind: bill?.source?.kind || 'persisted_order',
+            quote_id: bill?.source?.kind === 'active_cart' ? bill.source.quoteId : undefined,
+            warnings: [],
+          });
+        }
+      }
+
+      // Previews and prints share the same document formatting pipeline.
+      const prepared = prepareReceipt(
+        order,
+        bill,
+        business,
+        billTemplate || 'classic',
+        useUnicode,
+        isReprint,
+        arabicShapingOverride,
+        receiptLanguages.primary,
+        receiptLanguages.additional,
+        isPreliminary ? 'preliminary' : 'final',
+        bill?.source,
+      );
+      return res.json({
+        success: true,
+        preview: true,
+        render_mode: 'legacy_text',
+        columns: prepared.columns,
+        printer: { id: prepared.printer.id, name: prepared.printer.name },
+        text: escPosToText(prepared.data),
+        escpos_base64: prepared.data.toString('base64'),
+        document_variant: isPreliminary ? 'preliminary' : 'final',
+        source_kind: bill?.source?.kind || 'persisted_order',
+        quote_id: bill?.source?.kind === 'active_cart' ? bill.source.quoteId : undefined,
+        warnings: prepared.warnings,
+      });
+    }
+
+    // Use existing printReceipt function with template support
+    console.log('[Print Bill] Calling printReceipt...');
+    const result = await printReceiptDetailed(
+      order,
+      bill,
+      business,
+      billTemplate || 'classic',
+      useUnicode,
+      isReprint,
+      getHttpRequestSignal(req),
+      arabicShapingOverride,
+      receiptLanguages.primary,
+      receiptLanguages.additional,
+      isPreliminary ? 'preliminary' : 'final',
+      bill?.source,
+    );
+    console.log('[Print Bill] Print completed', {
+      ok: result.ok,
+      code: result.code,
+      correlation_id: result.correlationId,
+      stage: result.stage,
+      failure_class: result.failureClass,
+      warning_count: result.warnings?.length || 0,
+    });
+
+    if (result.ok) {
+      res.json({
+        success: true,
+        status: result.status || 'print_submitted',
+        document_variant: isPreliminary ? 'preliminary' : 'final',
+        source_kind: bill?.source?.kind || 'persisted_order',
+        quote_id: bill?.source?.kind === 'active_cart' ? bill.source.quoteId : undefined,
+        warnings: result.warnings || [],
+      });
+    } else {
+      const isArLang = req.headers['accept-language']?.includes('ar');
+      const defaultUserMessageAr = isPreliminary
+        ? 'تعذر طباعة الفاتورة المبدئية. لم يتم تحصيل أي دفعة.'
+        : 'قد تكون الطباعة غير مكتملة. تحقق من الطابعة قبل إعادة الطباعة.';
+      const defaultUserMessageEn = isPreliminary
+        ? 'The preliminary receipt could not be printed. No payment was collected.'
+        : 'Receipt may be incomplete. Check the printer before reprinting.';
+
+      res.status(502).json({
+        error: result.detail || 'Print failed. Check printer connection and settings.',
+        status: result.status || 'failed',
+        canRetryManually: result.canRetryManually || true,
+        userMessage: isArLang ? defaultUserMessageAr : defaultUserMessageEn,
+        userMessageEn: isPreliminary ? defaultUserMessageEn : (result.userMessageEn || defaultUserMessageEn),
+        userMessageAr: isPreliminary ? defaultUserMessageAr : (result.userMessageAr || defaultUserMessageAr),
+        detail: result.detail,
+        failure_class: result.failureClass,
+        code: result.code,
+        correlation_id: result.correlationId,
+        stage: result.stage,
+        warnings: result.warnings || [],
+      });
+    }
+  } catch (error: any) {
+    console.error('[Print Bill] Error:', error);
+    console.error("[API] Internal error:", error);
+    res.status(500).json({ error: "Internal server error" });
+  }
+}));
+
+// Routes items to kitchen stations by category, falling back to default kitchen.
+export function routeItemsToStations(db: any, orderItems: any[]): { stationName: string; printer: any; items: any[] }[] {
+  const rawStations = db.prepare(
+    `SELECT * FROM kitchen_stations WHERE is_active = 1 AND printer_id IS NOT NULL AND category_ids IS NOT NULL AND category_ids != ''`
+  ).all() as Array<{ id: string; name: string; printer_id: string; category_ids: string }>;
+
+  const stations = rawStations
+    .map((s) => {
+      let categoryIds: string[] = [];
+      try {
+        categoryIds = JSON.parse(s.category_ids) || [];
+      } catch {
+        categoryIds = [];
+      }
+      const printer = db.prepare(
+        `SELECT * FROM printers
+         WHERE id = ? AND connection_type != 'webusb'`,
+      ).get(s.printer_id);
+      return { ...s, categoryIds, printer };
+    })
+    .filter((s) => s.categoryIds.length > 0 && s.printer);
+
+  if (stations.length === 0) {
+    return [{ stationName: 'Kitchen', printer: null, items: orderItems }];
+  }
+
+  const groups = new Map<string, { stationName: string; printer: any; items: any[] }>();
+  const unrouted: any[] = [];
+
+  for (const item of orderItems) {
+    const product: any = item.product_id ? db.prepare('SELECT category_id FROM products WHERE id = ?').get(item.product_id) : null;
+    const categoryId = item.category_id ?? product?.category_id;
+    const matched = (categoryId !== undefined && categoryId !== null)
+      ? stations.find((s) => s.categoryIds.map(String).includes(String(categoryId)))
+      : undefined;
+    if (matched) {
+      if (!groups.has(matched.id)) {
+        groups.set(matched.id, { stationName: matched.name, printer: matched.printer, items: [] });
+      }
+      groups.get(matched.id)!.items.push(item);
+    } else {
+      unrouted.push(item);
+    }
+  }
+
+  const result = Array.from(groups.values());
+  if (unrouted.length > 0) {
+    result.push({ stationName: 'Kitchen', printer: null, items: unrouted });
+  }
+  return result;
+}
+
+// POST /api/printers/print-kot — print KOT via backend (desktop app).
+// Uses `sales` so the waiter terminal's "server" role can print its own orders.
+router.post('/print-kot', requirePermission('printing.execute'), asyncHandler(async (req: Request, res: Response) => {
+  // Enforce master KOT printing toggle for all automatic and manual print requests.
+  if (!isKotPrintingEnabled()) {
+    return res.status(403).json({ error: 'KOT printing is disabled for this business' });
+  }
+  try {
+    const { orderId, stationName, items, useUnicode = false } = req.body;
+    // Global text shaping setting; explicit boolean overrides printer profile capability.
+    const arabicShapingOverride = typeof req.body?.arabicShaping === 'boolean' ? req.body.arabicShaping : undefined;
+
+    if (!orderId) {
+      return res.status(400).json({ error: 'orderId is required' });
+    }
+
+    const db = getDatabase();
+    const printer: any = db.prepare(
+      `SELECT * FROM printers
+       WHERE connection_type != 'webusb'
+       ORDER BY is_default DESC, name
+       LIMIT 1`,
+    ).get();
+
+    if (!printer) {
+      return res.status(400).json({ error: 'No default printer configured. Add a printer in Settings.' });
+    }
+
+    const order: any = db.prepare('SELECT * FROM orders WHERE id = ?').get(orderId);
+    if (!order) {
+      return res.status(404).json({ error: 'Order not found' });
+    }
+
+    const kotLanguage = resolveTenantKotLanguage(db);
+
+    // Fetch order items from database
+    const orderItems: any[] = getEffectiveOrderItems(db, orderId);
+
+    // Fetch table/customer info if available so backend KOT metadata matches
+    // the browser and WebUSB paths.
+    if (order.table_id) {
+      const table: any = db.prepare('SELECT * FROM tables WHERE id = ?').get(order.table_id);
+      if (table) {
+        order.table = { name: table.number };
+      }
+    }
+    if (order.customer_id) {
+      const customer = db.prepare('SELECT name FROM customers WHERE id = ?').get(order.customer_id) as { name: string } | null;
+      if (customer) order.customer = { name: customer.name };
+    }
+
+    // Specific station prints one ticket; unassigned item overrides route by station.
+    let success = true;
+    const warnings: NonNullable<Awaited<ReturnType<typeof printKOTDetailed>>['warnings']> = [];
+    let failure: Awaited<ReturnType<typeof printKOTDetailed>> | null = null;
+    const kotSourceItems = (Array.isArray(items) ? items : orderItems)
+      .filter((item: any) => isKotItemPending(item?.status));
+
+    const stationResults: Array<{
+      stationName: string;
+      printerName: string;
+      itemCount: number;
+      ok: boolean;
+      correlationId?: string;
+      detail?: string;
+    }> = [];
+
+    if (stationName) {
+      const station = stationName || 'Kitchen';
+      if (kotSourceItems.length > 0) {
+        const result = await printKOTDetailed(order, kotSourceItems, station, useUnicode, undefined, getHttpRequestSignal(req), arabicShapingOverride, kotLanguage);
+        success = result.ok;
+        failure = result.ok ? null : result;
+        warnings.push(...(result.warnings || []));
+        const printerName = printer?.name || 'Default Printer';
+        stationResults.push({
+          stationName: station,
+          printerName,
+          itemCount: kotSourceItems.length,
+          ok: result.ok,
+          correlationId: result.correlationId,
+          detail: result.detail,
+        });
+        console.log(`[KOT Job] Order: ${order.id} (#${order.order_number}), Station: ${station}, Printer: ${printerName}, Items: ${kotSourceItems.length}, Result: ${result.ok ? 'SUCCESS' : 'FAILED'}, CorrelationId: ${result.correlationId || 'N/A'}${result.detail ? ` (${result.detail})` : ''}`);
+      }
+    } else {
+      const groups = routeItemsToStations(db, kotSourceItems).filter((g) => g.items.length > 0);
+      for (const group of groups) {
+        const printerName = group.printer?.name || printer?.name || 'Default Printer';
+        const result = await printKOTDetailed(order, group.items, group.stationName, useUnicode, group.printer || undefined, getHttpRequestSignal(req), arabicShapingOverride, kotLanguage);
+        success = success && result.ok;
+        warnings.push(...(result.warnings || []));
+        if (!result.ok && !failure) failure = result;
+        stationResults.push({
+          stationName: group.stationName,
+          printerName,
+          itemCount: group.items.length,
+          ok: result.ok,
+          correlationId: result.correlationId,
+          detail: result.detail,
+        });
+        console.log(`[KOT Job] Order: ${order.id} (#${order.order_number}), Station: ${group.stationName}, Printer: ${printerName}, Items: ${group.items.length}, Result: ${result.ok ? 'SUCCESS' : 'FAILED'}, CorrelationId: ${result.correlationId || 'N/A'}${result.detail ? ` (${result.detail})` : ''}`);
+      }
+    }
+
+    if (success) {
+      res.json({ success: true, warnings, station_results: stationResults });
+    } else {
+      res.status(502).json({
+        error: failure?.detail || 'KOT print failed. Check printer connection.',
+        detail: failure?.detail,
+        failure_class: failure?.failureClass,
+        code: failure?.code,
+        correlation_id: failure?.correlationId,
+        stage: failure?.stage,
+        station_results: stationResults,
+      });
+    }
+  } catch (error: any) {
+    console.error('[Print KOT] Error:', error);
+    console.error("[API] Internal error:", error);
+    res.status(500).json({ error: "Internal server error" });
+  }
+}));
+
+export const printerRoutes = router;
+
+/** Tenant-configured language for print labels, defaulting to 'en'. */
+export function tenantLanguage(db: ReturnType<typeof getDatabase>): string {
+  try {
+    const row = db.prepare("SELECT value FROM settings WHERE key = 'language'").get() as { value?: string } | undefined;
+    return row?.value || 'en';
+  } catch {
+    return 'en';
+  }
+}
+
+function tenantSettingValue(db: ReturnType<typeof getDatabase>, key: string): string | undefined {
+  try {
+    const row = db.prepare('SELECT value FROM settings WHERE key = ?').get(key) as { value?: string } | undefined;
+    return row?.value;
+  } catch {
+    return undefined;
+  }
+}
+
+/** Resolves primary and optional secondary receipt languages from tenant policy. */
+function resolveTenantReceiptLanguages(db: ReturnType<typeof getDatabase>): { primary: string; additional?: string } {
+  const policy = parseStoredLanguagePolicy(
+    BILL_LANGUAGE_POLICY_KEY,
+    tenantSettingValue(db, BILL_LANGUAGE_POLICY_KEY),
+  ) as ReceiptLanguagePolicy;
+  const languages = resolveReceiptLanguages(policy, tenantLanguage(db));
+  return languages.length > 1
+    ? { primary: languages[0], additional: languages[1] }
+    : { primary: languages[0] };
+}
+
+/** Resolves kitchen ticket label language from tenant policy. */
+function resolveTenantKotLanguage(db: ReturnType<typeof getDatabase>): string {
+  const policy = parseStoredLanguagePolicy(
+    KOT_LANGUAGE_POLICY_KEY,
+    tenantSettingValue(db, KOT_LANGUAGE_POLICY_KEY),
+  ) as KotLanguagePolicy;
+  return resolveKotLanguage(policy, tenantLanguage(db));
+}

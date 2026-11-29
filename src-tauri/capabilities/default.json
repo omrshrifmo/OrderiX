@@ -1,0 +1,9 @@
+{
+  "$schema": "https://schema.tauri.app/schema.json",
+  "identifier": "default",
+  "description": "Default capability for OrderiX desktop windows",
+  "windows": ["main"],
+  "permissions": [
+    "core:default"
+  ]
+}

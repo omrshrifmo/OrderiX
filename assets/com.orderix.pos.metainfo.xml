@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>com.orderix.pos</id>
+  <name>OrderiX</name>
+  <summary>Offline-first cafe and restaurant POS, KDS, BOM ERP, and owner operations suite</summary>
+  <metadata_license>MIT</metadata_license>
+  <project_license>Proprietary</project_license>
+  <description>
+    <p>OrderiX is a local-first POS, Kitchen Display System (KDS), automated BOM inventory, and multi-terminal cafe operations suite powered by Tauri 2 and Rust.</p>
+  </description>
+  <launchable type="desktop-id">com.orderix.pos.desktop</launchable>
+  <provides>
+    <binary>orderix</binary>
+  </provides>
+  <releases>
+    <release version="5.0.0" date="2026-11-28"/>
+  </releases>
+</component>

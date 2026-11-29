@@ -1,0 +1,151 @@
+{
+  "version": 1,
+  "command": [
+    "node",
+    "scripts/bench-hot-loop.mjs"
+  ],
+  "lang": "node",
+  "runtime": "/usr/bin/node",
+  "base": ".",
+  "wall": 0.540348,
+  "hotspots": [
+    {
+      "id": "scripts.catalog-score.scoreCatalogBatch",
+      "file": "scripts/catalog-score.mjs",
+      "line": 1,
+      "end_line": 38,
+      "name": "scoreCatalogBatch",
+      "qualname": "scoreCatalogBatch",
+      "module": "scripts.catalog-score",
+      "kind": "function",
+      "ncalls": 0,
+      "tottime": 0.373209,
+      "cumtime": 0.373209,
+      "share": 0.6906826711674698,
+      "portability": 0.9,
+      "score": 0.6216144040507229,
+      "blockers": [],
+      "warnings": [
+        "no TypeScript types, types are inferred from recorded calls"
+      ],
+      "params": [
+        {
+          "name": "queries",
+          "annotation": null,
+          "default": null,
+          "kwonly": false
+        },
+        {
+          "name": "names",
+          "annotation": null,
+          "default": null,
+          "kwonly": false
+        },
+        {
+          "name": "skus",
+          "annotation": null,
+          "default": null,
+          "kwonly": false
+        }
+      ],
+      "returns": null,
+      "source": "export function scoreCatalogBatch(queries, names, skus) {\n  let total = 0;\n  const qLen = queries.length;\n  const nLen = names.length;\n  for (let qiIdx = 0; qiIdx < qLen; qiIdx++) {\n    const q = queries[qiIdx].trim().toLowerCase();\n    if (!q) continue;\n    for (let i = 0; i < nLen; i++) {\n      const name = names[i].toLowerCase();\n      const sku = skus[i].toLowerCase();\n      if (sku === q || name === q) {\n        total += 1000;\n        continue;\n      }\n      if (name.startsWith(q)) {\n        total += 800 - Math.min(200, name.length);\n        continue;\n      }\n      if (sku.startsWith(q)) {\n        total += 750;\n        continue;\n      }\n      const idx = name.indexOf(q);\n      if (idx >= 0) {\n        total += 500 - Math.min(200, idx * 4);\n        continue;\n      }\n      let qi = 0;\n      for (let j = 0; j < name.length && qi < q.length; j++) {\n        if (name.charCodeAt(j) === q.charCodeAt(qi)) qi++;\n      }\n      if (qi === q.length) {\n        total += 200 - Math.min(150, name.length);\n      }\n    }\n  }\n  return total;\n}",
+      "calls": [],
+      "covered_by": null,
+      "owner": null,
+      "records": {}
+    },
+    {
+      "id": "scripts/bench-hot-loop.mjs:runCatalogBenchmark",
+      "file": "scripts/bench-hot-loop.mjs",
+      "line": 3,
+      "end_line": 16,
+      "name": "runCatalogBenchmark",
+      "qualname": "runCatalogBenchmark",
+      "module": "__main__",
+      "kind": "function",
+      "ncalls": 0,
+      "tottime": 0.107364,
+      "cumtime": 0.480573,
+      "share": 0.8893768460325566,
+      "portability": 0.0,
+      "score": 0.0,
+      "blockers": [
+        "lives in the entry script, which runs on import: put its main code under if (import.meta.main) (or require.main === module)"
+      ],
+      "warnings": [
+        "no TypeScript types, types are inferred from recorded calls"
+      ],
+      "params": [],
+      "returns": null,
+      "source": "function runCatalogBenchmark() {\n  const queries = ['latte', 'esp', 'oat', 'cap', 'sku-10', 'mocha', 'tea', 'croiss', 'water', 'iced'];\n  const names = [];\n  const skus = [];\n  for (let i = 0; i < 400; i++) {\n    names.push(['Oat Milk Latte', 'Espresso Double', 'Cappuccino', 'Iced Mocha', 'Green Tea', 'Butter Croissant', 'Sparkling Water'][i % 7] + ` #${i}`);\n    skus.push(`SKU-${100 + i}`);\n  }\n  let total = 0;\n  for (let round = 0; round < 550; round++) {\n    total += scoreCatalogBatch(queries, names, skus);\n  }\n  return total;\n}",
+      "calls": [],
+      "covered_by": null,
+      "owner": null,
+      "records": {}
+    }
+  ],
+  "ports": {
+    "scripts.catalog-score.scoreCatalogBatch": {
+      "id": "scripts.catalog-score.scoreCatalogBatch",
+      "file": "scripts/catalog-score.mjs",
+      "module": "scripts.catalog-score",
+      "func": "scoreCatalogBatch",
+      "ext": "fa_scripts_catalog_score_scorecatalogbatch",
+      "crate_dir": ".fast/ports/scripts.catalog-score.scoreCatalogBatch",
+      "recorded": 500,
+      "calls_seen": 550,
+      "verify": {
+        "built": true,
+        "build_log": null,
+        "total": 724,
+        "derived": 224,
+        "edges": 24,
+        "passed": 724,
+        "failed": 0,
+        "failures": [],
+        "micro": {
+          "original_ns": 821386.3059999999,
+          "rust_ns": 632464.0980000003,
+          "speedup": 1.2987081932356568
+        },
+        "lang": "node",
+        "source_hash": "16dffa83fed5576b"
+      },
+      "enabled": true,
+      "lang": "node",
+      "owner": null,
+      "line": 1,
+      "sources": [
+        "export function scoreCatalogBatch(queries, names, skus) {\n  let total = 0;\n  const qLen = queries.length;\n  const nLen = names.length;\n  for (let qiIdx = 0; qiIdx < qLen; qiIdx++) {\n    const q = queries[qiIdx].trim().toLowerCase();\n    if (!q) continue;\n    for (let i = 0; i < nLen; i++) {\n      const name = names[i].toLowerCase();\n      const sku = skus[i].toLowerCase();\n      if (sku === q || name === q) {\n        total += 1000;\n        continue;\n      }\n      if (name.startsWith(q)) {\n        total += 800 - Math.min(200, name.length);\n        continue;\n      }\n      if (sku.startsWith(q)) {\n        total += 750;\n        continue;\n      }\n      const idx = name.indexOf(q);\n      if (idx >= 0) {\n        total += 500 - Math.min(200, idx * 4);\n        continue;\n      }\n      let qi = 0;\n      for (let j = 0; j < name.length && qi < q.length; j++) {\n        if (name.charCodeAt(j) === q.charCodeAt(qi)) qi++;\n      }\n      if (qi === q.length) {\n        total += 200 - Math.min(150, name.length);\n      }\n    }\n  }\n  return total;\n}"
+      ]
+    }
+  },
+  "bench": {
+    "lang": "node",
+    "command": [
+      "node",
+      "scripts/bench-hot-loop.mjs"
+    ],
+    "runs": 5,
+    "ports": [
+      "scripts.catalog-score.scoreCatalogBatch"
+    ],
+    "before": {
+      "median": 0.543361221,
+      "mean": 0.5698312914000001,
+      "min": 0.507745046,
+      "max": 0.72823156,
+      "stddev": 0.08044266036448568
+    },
+    "after": {
+      "median": 0.464774698,
+      "mean": 0.5323470458,
+      "min": 0.399921091,
+      "max": 0.85718767,
+      "stddev": 0.16931829364232268
+    },
+    "speedup": 1.1690852005028896,
+    "output_diff": "line 1: \"Catalog benchmark score=187977350 elapsed=485.051ms\" became \"Catalog benchmark score=187977350 elapsed=352.656ms\""
+  }
+}

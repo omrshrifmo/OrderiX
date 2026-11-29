@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="custBg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#B45309"/>
+      <stop offset="100%" stop-color="#0F766E"/>
+    </linearGradient>
+  </defs>
+  <rect x="16" y="16" width="480" height="480" rx="108" fill="url(#custBg)"/>
+  <rect x="28" y="28" width="456" height="456" rx="96" fill="none" stroke="#F8FAFC" stroke-width="8" stroke-opacity="0.5"/>
+  <!-- Cup & Loyalty Star Mark -->
+  <path d="M144 210 H336 V306 C336 359 293 398 240 398 C187 398 144 359 144 306 Z" fill="#F8FAFC"/>
+  <path d="M336 228 H366 C390 228 408 246 408 270 C408 294 390 312 366 312 H336" fill="none" stroke="#F8FAFC" stroke-width="24" stroke-linecap="round"/>
+  <path d="M240 112 L255 152 L298 152 L263 176 L276 216 L240 192 L204 216 L217 176 L182 152 L225 152 Z" fill="#F59E0B"/>
+</svg>

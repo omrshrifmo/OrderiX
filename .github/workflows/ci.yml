@@ -1,0 +1,94 @@
+# ---------------------------------------------------------------
+# OrderiX — CI Validation
+# ---------------------------------------------------------------
+
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  hygiene-and-security:
+    name: Hygiene, Anti-Stub & Release Config Gate
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: '22'
+          cache: 'npm'
+      - run: npm ci
+      - run: node scripts/ci/hygiene-check.cjs --all
+      - run: node scripts/ci/anti-stub-check.cjs
+      - run: npm run test:release-config
+      - run: npm run test:tax-engine
+
+  rust-core:
+    name: Rust Core & Tauri Workspace (Test + Clippy)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install Linux Tauri & WebKitGTK deps
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y libwebkit2gtk-4.1-dev build-essential curl wget file libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+      - uses: Swatinem/rust-cache@v2
+      - name: Check frontend dist placeholder for Tauri compile
+        run: mkdir -p frontend/out && touch frontend/out/index.html && mkdir -p owner-system/dist-ui && touch owner-system/dist-ui/index.html
+      - run: cargo test --workspace
+      - run: cargo clippy --workspace --all-targets -- -D warnings
+
+  node-backend-and-frontend:
+    name: Lint, Build, i18n & Integration Suite (Linux)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: |
+            package-lock.json
+            frontend/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run lint:budget
+      - run: npm run i18n:check
+      - run: npm run build
+      - run: npm run build:frontend
+      - run: npm run test:smoke
+      - run: npm run test:security
+      - run: npm run test:api-contracts
+      - run: npm run test:loyalty-and-pwa
+      - run: npm run test:enterprise-suite
+      - run: npm run test:e2e:browser
+
+  docs-check:
+    name: Documentation Check
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: '22'
+          cache: 'npm'
+      - run: npm ci
+      - run: npm run docs:check

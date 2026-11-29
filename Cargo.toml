@@ -1,0 +1,44 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/orderix-core",
+    "crates/orderix-iroh",
+    "src-tauri",
+    "owner-system/src-tauri",
+]
+exclude = [
+    "main/lib/rust/financial-math-rs",
+    ".fast",
+]
+
+[workspace.package]
+version = "5.0.0"
+edition = "2024"
+authors = ["OrderiX Engineering"]
+license = "Proprietary"
+
+[workspace.dependencies]
+anyhow = "1"
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["preserve_order"] }
+tokio = { version = "1", features = ["full"] }
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+chrono = { version = "0.4", features = ["serde"] }
+uuid = { version = "1", features = ["v4", "serde"] }
+sha2 = "0.10"
+hex = "0.4"
+base64 = "0.22"
+aes-gcm = "0.10"
+rand = "0.8"
+ed25519-dalek = { version = "3", features = ["rand_core", "pkcs8"] }
+rusqlite = { version = "0.43", features = ["bundled", "backup", "functions"] }
+axum = { version = "0.8", features = ["ws", "multipart"] }
+tower-http = { version = "0.6", features = ["cors", "fs", "trace"] }
+rcgen = "0.14"
+mdns-sd = "0.22"
+cosmic-text = "0.19"
+qrcode = "0.15"
+reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
+iroh = "1.5"
+jni = "0.22"

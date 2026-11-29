@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0F766E"/>
+      <stop offset="100%" stop-color="#0B3B37"/>
+    </linearGradient>
+    <linearGradient id="copperGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#F59E0B"/>
+      <stop offset="100%" stop-color="#B45309"/>
+    </linearGradient>
+  </defs>
+  <rect x="16" y="16" width="480" height="480" rx="108" fill="url(#bgGrad)"/>
+  <rect x="28" y="28" width="456" height="456" rx="96" fill="none" stroke="url(#copperGrad)" stroke-width="8" stroke-opacity="0.75"/>
+  <!-- Stylized 'O' + 'X' geometric POS mark -->
+  <circle cx="232" cy="256" r="112" fill="none" stroke="#F8FAFC" stroke-width="34"/>
+  <path d="M292 156 L402 356" stroke="url(#copperGrad)" stroke-width="36" stroke-linecap="round"/>
+  <path d="M402 156 L292 356" stroke="url(#copperGrad)" stroke-width="36" stroke-linecap="round"/>
+  <circle cx="232" cy="256" r="34" fill="url(#copperGrad)"/>
+</svg>

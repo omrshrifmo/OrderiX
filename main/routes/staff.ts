@@ -1,0 +1,373 @@
+/** Staff management API (alias for /api/users). */
+import { Router, Request, Response } from 'express';
+import bcrypt from 'bcryptjs';
+import { randomUUID } from 'node:crypto';
+import { getDatabase, now } from '../db';
+import { validatePassword, authRateLimit, invalidateUserAuthCache } from '../middleware/security';
+import { hasPermission, requirePermission } from '../services/authorization';
+import { isValidEmail } from './auth';
+import { ROLE_ACCESS, ROLE_KEYS, OPERATIONAL_ROLES, hasRole } from '../../shared/role-permissions';
+
+const router = Router();
+
+const VALID_ROLES: readonly string[] = ROLE_KEYS;
+const STAFF_SELECT_FIELDS = 'id, name, email, role, (pin_hash IS NOT NULL) AS has_pin, is_active, created_at, updated_at';
+
+function canModifyTargetStaff(requesterId: string, targetRole: string): boolean {
+  if (hasRole(targetRole, ROLE_ACCESS.ownerManager)) {
+    return hasPermission(requesterId, 'staff.privileged.manage');
+  }
+  return hasPermission(requesterId, 'staff.operational.manage');
+}
+
+function isOperationalRole(role: string): boolean {
+  return hasRole(role, OPERATIONAL_ROLES);
+}
+
+function hasNonEmptyPin(pin: unknown): boolean {
+  return pin !== undefined && pin !== null && String(pin).length > 0;
+}
+
+function isValidPin(pin: unknown): boolean {
+  return /^\d{4,6}$/.test(String(pin));
+}
+
+function normalizeStaffEmail(email: unknown): string {
+  return String(email || '').trim().toLowerCase();
+}
+
+function normalizeStationIds(value: unknown): string[] | null {
+  if (value === undefined) return [];
+  if (!Array.isArray(value) || value.length > 100 || value.some((id) => typeof id !== 'string' || id.trim().length === 0 || id.length > 128)) {
+    return null;
+  }
+  return [...new Set(value.map((id) => id.trim()))];
+}
+
+// ── List ──────────────────────────────────────────────────────────────────────
+
+router.get('/', requirePermission('staff.view'), (req: Request, res: Response) => {
+  try {
+    const db = getDatabase();
+    let query = `SELECT ${STAFF_SELECT_FIELDS} FROM users WHERE 1=1`;
+    const params: any[] = [];
+
+    if (req.query.role) {
+      if (typeof req.query.role !== 'string' || !VALID_ROLES.includes(req.query.role)) {
+        return res.status(400).json({ error: `role must be one of: ${VALID_ROLES.join(', ')}` });
+      }
+      query += ' AND role = ?';
+      params.push(req.query.role);
+    }
+    if (req.query.active === 'true') {
+      query += ' AND is_active = 1';
+    }
+    if (req.query.active === 'false') {
+      query += ' AND is_active = 0';
+    }
+
+    query += ' ORDER BY role, name';
+
+    const staff = db.prepare(query).all(...params);
+    res.json({ staff });
+  } catch (error: any) {
+    console.error("[API] Internal error:", error);
+    res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+// ── Get one ───────────────────────────────────────────────────────────────────
+
+router.get('/:id', requirePermission('staff.view'), (req: Request, res: Response) => {
+  try {
+    const db = getDatabase();
+    const member = db.prepare(
+      `SELECT ${STAFF_SELECT_FIELDS} FROM users WHERE id = ?`
+    ).get(req.params.id) as { id: string; [key: string]: unknown } | undefined;
+
+    if (!member) {
+      return res.status(404).json({ error: 'Staff member not found' });
+    }
+
+    const performance = db.prepare(`
+      SELECT COUNT(*) as orders_served, COALESCE(SUM(total), 0) as total_sales
+      FROM orders
+      WHERE user_id = ? AND date(created_at) = date('now')
+    `).get(req.params.id);
+
+    res.json({ staff: { ...member, performance } });
+  } catch (error: any) {
+    console.error("[API] Internal error:", error);
+    res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+// ── Create ────────────────────────────────────────────────────────────────────
+
+router.post('/', requirePermission('staff.operational.manage'), authRateLimit(), (req: Request, res: Response) => {
+  try {
+    const { name, email, password, role, pin, station_ids } = req.body;
+    const normalizedEmail = normalizeStaffEmail(email);
+    const normalizedStationIds = normalizeStationIds(station_ids);
+
+    if (!name || !normalizedEmail || !password || !role) {
+      return res.status(400).json({ error: 'name, email, password, and role are required' });
+    }
+    if (!isValidEmail(normalizedEmail)) {
+      return res.status(400).json({ error: 'Enter a valid email address' });
+    }
+    if (!validatePassword(password)) {
+      return res.status(400).json({ error: 'Password must be at least 8 characters long and contain at least one uppercase letter, one lowercase letter, and one number.' });
+    }
+
+    if (!VALID_ROLES.includes(role)) {
+      return res.status(400).json({ error: `role must be one of: ${VALID_ROLES.join(', ')}` });
+    }
+    if (normalizedStationIds === null) {
+      return res.status(400).json({ error: 'station_ids must contain at most 100 valid station IDs' });
+    }
+    if (role !== 'chef' && normalizedStationIds.length > 0) {
+      return res.status(400).json({ error: 'Kitchen stations can only be assigned to chef accounts' });
+    }
+
+    const requesterId = String(req.user?.userId || '');
+    if (!isOperationalRole(role) && !hasPermission(requesterId, 'staff.privileged.manage')) {
+      return res.status(403).json({ error: `This account can only create operational staff accounts (${OPERATIONAL_ROLES.join(', ')})` });
+    }
+
+    if (isOperationalRole(role) && hasNonEmptyPin(pin)) {
+      return res.status(400).json({ error: 'PINs are only permitted for owner and manager roles' });
+    }
+    if (hasNonEmptyPin(pin) && !isValidPin(pin)) {
+      return res.status(400).json({ error: 'PIN must be between 4 and 6 numeric digits' });
+    }
+
+    const db = getDatabase();
+
+    const existing = db.prepare('SELECT id FROM users WHERE email = ?').get(normalizedEmail);
+    if (existing) {
+      return res.status(400).json({ error: 'Email already in use' });
+    }
+
+    if (normalizedStationIds.length > 0) {
+      const placeholders = normalizedStationIds.map(() => '?').join(',');
+      const activeStations = db.prepare(`SELECT id FROM kitchen_stations WHERE is_active = 1 AND id IN (${placeholders})`).all(...normalizedStationIds);
+      if (activeStations.length !== normalizedStationIds.length) {
+        return res.status(400).json({ error: 'One or more station_ids do not match an active kitchen station' });
+      }
+    }
+
+    const id = randomUUID();
+    const hashedPassword = bcrypt.hashSync(password, 10);
+
+    const hashedPin = hasNonEmptyPin(pin) ? bcrypt.hashSync(String(pin), 10) : null;
+
+    const createStaff = db.transaction(() => {
+      db.prepare(`
+        INSERT INTO users (id, name, email, password, role, pin_hash, station_assignments_configured, is_active, created_at, updated_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?, ?)
+      `).run(id, name, normalizedEmail, hashedPassword, role, hashedPin, normalizedStationIds.length > 0 ? 1 : 0, now(), now());
+
+      if (normalizedStationIds.length > 0) {
+        const insertAssignment = db.prepare('INSERT INTO station_users (user_id, station_id, created_at) VALUES (?, ?, ?)');
+        for (const stationId of normalizedStationIds) insertAssignment.run(id, stationId, now());
+      }
+    });
+    createStaff();
+
+    const member = db.prepare(
+      `SELECT ${STAFF_SELECT_FIELDS} FROM users WHERE id = ?`
+    ).get(id);
+
+    res.status(201).json({
+      staff: {
+        ...(member as object),
+        ...(role === 'chef' ? { station_ids: normalizedStationIds } : {}),
+      },
+    });
+  } catch (error: any) {
+    console.error("[API] Internal error:", error);
+    res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+// ── Update ────────────────────────────────────────────────────────────────────
+
+router.put('/:id', requirePermission('staff.operational.manage'), authRateLimit(), (req: Request, res: Response) => {
+  try {
+    const { name, email, password, role, pin, is_active } = req.body;
+    const emailProvided = email !== undefined;
+    const normalizedEmail = emailProvided ? normalizeStaffEmail(email) : undefined;
+    const db = getDatabase();
+
+    if (is_active !== undefined) {
+      return res.status(400).json({ error: 'Use /deactivate or /reactivate endpoints to change account status' });
+    }
+
+    const member = db.prepare('SELECT * FROM users WHERE id = ?').get(req.params.id) as {
+      id: string;
+      email: string;
+      role: string;
+      password: string;
+      pin_hash: string | null;
+      tokens_valid_after: string | null;
+      is_active: number;
+    } | undefined;
+    if (!member) {
+      return res.status(404).json({ error: 'Staff member not found' });
+    }
+
+    const requesterId = String(req.user?.userId || '');
+    if (!canModifyTargetStaff(requesterId, member.role)) {
+      return res.status(403).json({ error: 'This account cannot modify privileged staff accounts' });
+    }
+
+    if (role !== undefined) {
+      if (!VALID_ROLES.includes(role)) {
+        return res.status(400).json({ error: `role must be one of: ${VALID_ROLES.join(', ')}` });
+      }
+      if (role !== member.role && !hasPermission(requesterId, 'staff.privileged.manage')) {
+        return res.status(403).json({ error: 'Only owners can change roles' });
+      }
+    }
+
+    const targetRole = role ?? member.role;
+    if (isOperationalRole(targetRole) && hasNonEmptyPin(pin)) {
+      return res.status(400).json({ error: 'PINs are only permitted for owner and manager roles' });
+    }
+    if (hasNonEmptyPin(pin) && !isValidPin(pin)) {
+      return res.status(400).json({ error: 'PIN must be between 4 and 6 numeric digits' });
+    }
+
+    if (emailProvided && !normalizedEmail) {
+      return res.status(400).json({ error: 'email is required' });
+    }
+    if (normalizedEmail && !isValidEmail(normalizedEmail)) {
+      return res.status(400).json({ error: 'Enter a valid email address' });
+    }
+    if (normalizedEmail && normalizedEmail !== member.email) {
+      const existing = db.prepare('SELECT id FROM users WHERE email = ? AND id != ?').get(normalizedEmail, req.params.id);
+      if (existing) {
+        return res.status(400).json({ error: 'Email already in use' });
+      }
+    }
+
+    if (password && !validatePassword(password)) {
+      return res.status(400).json({ error: 'Password must be at least 8 characters long and contain at least one uppercase letter, one lowercase letter, and one number.' });
+    }
+
+    const passwordChanged = Boolean(password && (!member.password || !bcrypt.compareSync(password, member.password)));
+    const hashedPassword = passwordChanged
+      ? bcrypt.hashSync(password, 10)
+      : member.password;
+
+    const pinChanged = isOperationalRole(targetRole)
+      ? Boolean(member.pin_hash)
+      : pin !== undefined && (
+          hasNonEmptyPin(pin)
+            ? (!member.pin_hash || !bcrypt.compareSync(String(pin), member.pin_hash))
+            : Boolean(member.pin_hash)
+        );
+
+    const hashedPin = isOperationalRole(targetRole)
+      ? null
+      : pin !== undefined
+        ? (hasNonEmptyPin(pin) ? (pinChanged ? bcrypt.hashSync(String(pin), 10) : member.pin_hash) : null)
+        : member.pin_hash;
+
+    // Revoke outstanding sessions only when credentials actually change.
+    const credentialsChanged = passwordChanged || pinChanged;
+    const tokensValidAfter = credentialsChanged ? now() : member.tokens_valid_after;
+
+    const demotesActiveOwner = member.role === 'owner' && member.is_active === 1 && targetRole !== 'owner';
+    const result = db.prepare(`
+      UPDATE users SET
+        name       = COALESCE(?, name),
+        email      = COALESCE(?, email),
+        password   = ?,
+        role       = COALESCE(?, role),
+        pin_hash   = ?,
+        tokens_valid_after = ?,
+        updated_at = ?
+      WHERE id = ?
+        AND (
+          ? = 0
+          OR (SELECT COUNT(*) FROM users WHERE role = 'owner' AND is_active = 1) > 1
+        )
+    `).run(
+      name || null, normalizedEmail || null, hashedPassword,
+      role || null, hashedPin, tokensValidAfter,
+      now(), req.params.id, demotesActiveOwner ? 1 : 0,
+    );
+    if (result.changes === 0) {
+      return res.status(400).json({ error: 'Cannot change the role of the last active owner. Create or promote another active owner first.' });
+    }
+    invalidateUserAuthCache(req.params.id as string);
+
+    const updated = db.prepare(
+      `SELECT ${STAFF_SELECT_FIELDS} FROM users WHERE id = ?`
+    ).get(req.params.id);
+
+    res.json({ staff: updated });
+  } catch (error: any) {
+    console.error("[API] Internal error:", error);
+    res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+// Staff are deactivated rather than hard-deleted to preserve order and print log references.
+router.post('/:id/deactivate', requirePermission('staff.operational.manage'), (req: Request, res: Response) => {
+  try {
+    const db = getDatabase();
+    const member = db.prepare('SELECT * FROM users WHERE id = ?').get(req.params.id) as { role: string; is_active: number } | undefined;
+    if (!member) return res.status(404).json({ error: 'Staff member not found' });
+    if (member.is_active === 0) return res.status(400).json({ error: 'Already deactivated' });
+
+    if (!canModifyTargetStaff(String(req.user?.userId || ''), member.role)) {
+      return res.status(403).json({ error: 'This account cannot deactivate or reactivate privileged staff accounts' });
+    }
+
+    const changedAt = now();
+    const result = db.prepare(`
+      UPDATE users SET is_active = 0, tokens_valid_after = ?, updated_at = ?
+      WHERE id = ? AND is_active = 1
+        AND (role != 'owner' OR (SELECT COUNT(*) FROM users WHERE role = 'owner' AND is_active = 1) > 1)
+    `).run(changedAt, changedAt, req.params.id);
+    if (result.changes === 0) {
+      return res.status(400).json({ error: 'Cannot deactivate the last owner account' });
+    }
+    invalidateUserAuthCache(req.params.id as string);
+    const updated = db.prepare(
+      `SELECT ${STAFF_SELECT_FIELDS} FROM users WHERE id = ?`
+    ).get(req.params.id);
+    res.json({ staff: updated });
+  } catch (error: any) {
+    console.error("[API] Internal error:", error);
+    res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+router.post('/:id/reactivate', requirePermission('staff.operational.manage'), (req: Request, res: Response) => {
+  try {
+    const db = getDatabase();
+    const member = db.prepare('SELECT * FROM users WHERE id = ?').get(req.params.id) as { role: string; is_active: number } | undefined;
+    if (!member) return res.status(404).json({ error: 'Staff member not found' });
+    if (member.is_active === 1) return res.status(400).json({ error: 'Already active' });
+
+    if (!canModifyTargetStaff(String(req.user?.userId || ''), member.role)) {
+      return res.status(403).json({ error: 'This account cannot deactivate or reactivate privileged staff accounts' });
+    }
+
+    db.prepare('UPDATE users SET is_active = 1, updated_at = ? WHERE id = ?').run(now(), req.params.id);
+    invalidateUserAuthCache(req.params.id as string);
+    const updated = db.prepare(
+      `SELECT ${STAFF_SELECT_FIELDS} FROM users WHERE id = ?`
+    ).get(req.params.id);
+    res.json({ staff: updated });
+  } catch (error: any) {
+    console.error("[API] Internal error:", error);
+    res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+export const staffRoutes = router;

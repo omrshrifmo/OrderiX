@@ -1,0 +1,1106 @@
+use std::net::SocketAddr;
+use std::path::PathBuf;
+use std::sync::Arc;
+use std::time::Duration;
+
+use anyhow::Result;
+use axum::extract::ws::{Message, WebSocket, WebSocketUpgrade};
+use axum::extract::{ConnectInfo, Path as AxumPath, Query, State};
+use axum::http::{HeaderValue, Method, StatusCode};
+use axum::response::{Html, IntoResponse, Json};
+use axum::routing::{get, post};
+use axum::Router;
+use qrcode::QrCode;
+use qrcode::render::svg;
+use serde::{Deserialize, Serialize};
+use tokio::sync::RwLock;
+use tower_http::cors::{Any, CorsLayer};
+use uuid::Uuid;
+
+use crate::backup::{verify_and_restore_encrypted_backup, write_encrypted_usb_mirror};
+use crate::bom::{
+    RefundBomAction, apply_bom_stock_delta, generate_draft_pos_for_low_stock, handle_refund_bom,
+    list_low_stock_alerts, receive_purchase_order, resolve_item_bom_lines,
+};
+use crate::db::OrderixDb;
+use crate::discovery::{LanTlsArtifacts, discover_mdns_services, generate_or_load_lan_tls};
+use crate::escpos::{
+    PaperWidth, build_center_column_z_lines, render_fast_english_text_escpos, render_raster_escpos,
+};
+use crate::eta::{EgyptianEtaV1Serializer, EtaReceiptInput, EtaReceiptSerializer, EtaTaxLine};
+use crate::finance_math::round2;
+use crate::license::{
+    LicenseFileEnvelope, activate_license_record, get_hardware_fingerprint, verify_stored_license,
+};
+use crate::replication::{NodeTopologyRole, TopologyCoordinator};
+use crate::schema_health::run_safe_schema_health;
+use crate::search::CatalogSearchIndex;
+use crate::security::{IpRateLimiter, validate_image_magic, validate_outbound_url};
+use crate::z_report::build_shift_z_report;
+
+#[derive(Clone)]
+pub struct AppState {
+    pub db: OrderixDb,
+    pub search: CatalogSearchIndex,
+    pub topology: TopologyCoordinator,
+    pub auth_limiter: IpRateLimiter,
+    pub sentinel_limiter: IpRateLimiter,
+    pub data_dir: PathBuf,
+    pub lan_tls: Arc<LanTlsArtifacts>,
+    pub tunnel_url: Arc<RwLock<Option<String>>>,
+    pub wa_enabled: Arc<RwLock<bool>>,
+    pub offline_mode: Arc<RwLock<bool>>,
+}
+
+impl AppState {
+    pub fn new(db: OrderixDb, data_dir: PathBuf, role: NodeTopologyRole) -> Result<Self> {
+        let search = CatalogSearchIndex::new();
+        db.read(|conn| search.reload_from_db(conn))?;
+        let lan_tls = generate_or_load_lan_tls(&data_dir.join("certs"), &[])?;
+        Ok(Self {
+            db,
+            search,
+            topology: TopologyCoordinator::new(role, None),
+            auth_limiter: IpRateLimiter::new(Duration::from_secs(60), 60),
+            sentinel_limiter: IpRateLimiter::new(Duration::from_secs(60), 120),
+            data_dir,
+            lan_tls: Arc::new(lan_tls),
+            tunnel_url: Arc::new(RwLock::new(None)),
+            wa_enabled: Arc::new(RwLock::new(false)),
+            offline_mode: Arc::new(RwLock::new(false)),
+        })
+    }
+}
+
+pub fn build_api_router(state: AppState) -> Router {
+    let cors = CorsLayer::new()
+        .allow_origin(Any)
+        .allow_methods([Method::GET, Method::POST, Method::PUT, Method::PATCH, Method::DELETE])
+        .allow_headers(Any);
+
+    Router::new()
+        .route("/api/health", get(health_handler))
+        .route("/api/ws", get(ws_handler))
+        .route("/api/license/status", get(license_status_handler))
+        .route("/api/license/activate", post(license_activate_handler))
+        .route("/api/catalog/search", get(catalog_search_handler))
+        .route("/api/catalog/reload", post(catalog_reload_handler))
+        .route("/api/orders", get(list_orders_handler).post(create_order_handler))
+        .route("/api/orders/{id}/transfer", post(transfer_order_table_handler))
+        .route("/api/orders/{id}/split", post(split_order_handler))
+        .route("/api/orders/{id}/settle", post(settle_order_handler))
+        .route("/api/refunds", post(create_refund_handler))
+        .route("/api/purchasing/po/{id}/receive", post(receive_po_handler))
+        .route("/api/purchasing/auto-restock-low", post(auto_restock_low_handler))
+        .route("/api/inventory/low-stock-alerts", get(low_stock_alerts_handler))
+        .route("/api/cash-closures/z-report", post(z_report_handler))
+        .route("/api/printers/render-z", post(render_z_escpos_handler))
+        .route("/api/printers/discover", get(discover_printers_handler))
+        .route("/api/owner/pulse", get(owner_pulse_handler))
+        .route("/api/local-order-hub/qr", get(local_order_hub_qr_handler))
+        .route("/api/local-order-hub/webhook/{provider}", post(aggregator_webhook_handler))
+        .route("/api/core-admin/schema-health", post(schema_health_handler))
+        .route("/api/failover/status", get(failover_status_handler))
+        .route("/api/failover/promote", post(failover_promote_handler))
+        .route("/api/backup/usb-mirror", post(usb_mirror_handler))
+        .route("/api/backup/restore", post(usb_restore_handler))
+        .route("/api/lan/ca.crt", get(lan_ca_handler))
+        .route("/api/lan/trust-guide", get(lan_trust_guide_handler))
+        .route("/api/settings/offline-mode", post(set_offline_mode_handler))
+        .route("/api/settings/whatsapp-toggle", post(set_whatsapp_toggle_handler))
+        .route("/api/uploads/receipt-logo", post(upload_receipt_logo_handler))
+        .route("/api/eta/preview", post(eta_preview_handler))
+        .route("/api/network/validate-webhook", post(validate_webhook_url_handler))
+        .route("/api/iroh/verify-ticket", post(iroh_verify_ticket_handler))
+        .layer(cors)
+        .with_state(state)
+}
+
+pub fn build_kds_router(state: AppState) -> Router {
+    Router::new()
+        .route("/health", get(health_handler))
+        .route("/ws", get(ws_handler))
+        .route("/api/kds/tickets", get(kds_tickets_handler))
+        .route("/api/kds/tickets/{id}/stage", post(kds_bump_stage_handler))
+        .route("/", get(|| async { Html("<!doctype html><html><body><h1>OrderiX KDS :3002</h1></body></html>") }))
+        .with_state(state)
+}
+
+pub fn build_pwa_router(state: AppState) -> Router {
+    Router::new()
+        .route("/health", get(health_handler))
+        .route("/waiter", get(|| async { Html("<!doctype html><html><body><h1>OrderiX Waiter PWA</h1></body></html>") }))
+        .route("/menu", get(|| async { Html("<!doctype html><html><body><h1>OrderiX QR Dine-In Menu</h1></body></html>") }))
+        .route("/customer", get(|| async { Html("<!doctype html><html><body><h1>OrderiX Customer Loyalty PWA</h1></body></html>") }))
+        .route("/shift-manager", get(|| async { Html("<!doctype html><html><body><h1>OrderiX Shift Manager PWA</h1></body></html>") }))
+        .with_state(state)
+}
+
+pub fn build_sentinel_router(state: AppState) -> Router {
+    Router::new()
+        .route("/sentinel/health", get(sentinel_health_handler))
+        .route("/sentinel/checkpoint", post(sentinel_checkpoint_handler))
+        .route("/sentinel/discover-peers", get(sentinel_discover_peers_handler))
+        .with_state(state)
+}
+
+async fn health_handler(State(st): State<AppState>) -> impl IntoResponse {
+    let topology = st.topology.status();
+    Json(serde_json::json!({
+        "status": "ok",
+        "service": "orderix-core",
+        "version": "5.0.0",
+        "hwid": get_hardware_fingerprint(),
+        "topology": topology,
+    }))
+}
+
+async fn ws_handler(ws: WebSocketUpgrade, State(st): State<AppState>) -> impl IntoResponse {
+    ws.on_upgrade(move |socket| handle_ws_client(socket, st))
+}
+
+async fn handle_ws_client(mut socket: WebSocket, st: AppState) {
+    let mut rx = st.db.subscribe_deltas();
+    while let Ok(evt) = rx.recv().await {
+        if let Ok(txt) = serde_json::to_string(&evt)
+            && socket.send(Message::Text(txt.into())).await.is_err()
+        {
+            break;
+        }
+    }
+}
+
+async fn license_status_handler(State(st): State<AppState>) -> impl IntoResponse {
+    match st.db.read(|conn| verify_stored_license(conn, None)) {
+        Ok(status) => (StatusCode::OK, Json(serde_json::to_value(status).unwrap_or_default())).into_response(),
+        Err(e) => (StatusCode::INTERNAL_SERVER_ERROR, Json(serde_json::json!({ "error": e.to_string() }))).into_response(),
+    }
+}
+
+async fn license_activate_handler(
+    State(st): State<AppState>,
+    Json(env): Json<LicenseFileEnvelope>,
+) -> impl IntoResponse {
+    match st
+        .db
+        .write(move |conn| Ok(serde_json::to_value(activate_license_record(conn, &env, None)?)?))
+        .await
+    {
+        Ok(v) => (StatusCode::OK, Json(v)).into_response(),
+        Err(e) => (StatusCode::BAD_REQUEST, Json(serde_json::json!({ "error": e.to_string() }))).into_response(),
+    }
+}
+
+#[derive(Deserialize)]
+struct SearchQuery {
+    q: Option<String>,
+    limit: Option<usize>,
+}
+
+async fn catalog_search_handler(
+    State(st): State<AppState>,
+    Query(params): Query<SearchQuery>,
+) -> impl IntoResponse {
+    let q = params.q.unwrap_or_default();
+    let limit = params.limit.unwrap_or(50);
+    let t0 = std::time::Instant::now();
+    let hits = st.search.search(&q, limit);
+    let elapsed_us = t0.elapsed().as_micros();
+    Json(serde_json::json!({
+        "items": hits,
+        "elapsed_us": elapsed_us,
+    }))
+}
+
+async fn catalog_reload_handler(State(st): State<AppState>) -> impl IntoResponse {
+    match st.db.read(|conn| st.search.reload_from_db(conn)) {
+        Ok(count) => (StatusCode::OK, Json(serde_json::json!({ "indexed": count }))).into_response(),
+        Err(e) => (StatusCode::INTERNAL_SERVER_ERROR, Json(serde_json::json!({ "error": e.to_string() }))).into_response(),
+    }
+}
+
+#[derive(Deserialize)]
+struct OrdersListQuery {
+    start_date: Option<String>,
+    end_date: Option<String>,
+    search: Option<String>,
+    cursor: Option<String>,
+    limit: Option<i64>,
+}
+
+async fn list_orders_handler(
+    State(st): State<AppState>,
+    Query(q): Query<OrdersListQuery>,
+) -> impl IntoResponse {
+    let limit = q.limit.unwrap_or(100).clamp(1, 5000);
+    let res = st.db.read(|conn| {
+        let mut sql = String::from(
+            "SELECT id, order_number, daily_token, type, status, table_id, customer_id, shift_id, business_date, subtotal, tax_amount, total, payment_method, created_at
+             FROM orders WHERE 1=1",
+        );
+        let mut params: Vec<rusqlite::types::Value> = Vec::new();
+        if let Some(ref sd) = q.start_date
+            && !sd.trim().is_empty()
+        {
+            sql.push_str(" AND COALESCE(business_date, substr(created_at, 1, 10)) >= ?");
+            params.push(sd.clone().into());
+        }
+        if let Some(ref ed) = q.end_date
+            && !ed.trim().is_empty()
+        {
+            sql.push_str(" AND COALESCE(business_date, substr(created_at, 1, 10)) <= ?");
+            params.push(ed.clone().into());
+        }
+        if let Some(ref s) = q.search
+            && !s.trim().is_empty()
+        {
+            sql.push_str(" AND (order_number LIKE ? OR id LIKE ? OR COALESCE(payment_method,'') LIKE ?)");
+            let pat = format!("%{}%", s.trim());
+            params.push(pat.clone().into());
+            params.push(pat.clone().into());
+            params.push(pat.into());
+        }
+        if let Some(ref c) = q.cursor
+            && !c.trim().is_empty()
+        {
+            sql.push_str(" AND created_at < ?");
+            params.push(c.clone().into());
+        }
+        sql.push_str(" ORDER BY created_at DESC LIMIT ?");
+        params.push(limit.into());
+
+        let mut stmt = conn.prepare(&sql)?;
+        let rows = stmt.query_map(rusqlite::params_from_iter(params.iter()), |r| {
+            Ok(serde_json::json!({
+                "id": r.get::<_, String>(0)?,
+                "order_number": r.get::<_, String>(1)?,
+                "daily_token": r.get::<_, Option<i64>>(2)?,
+                "type": r.get::<_, String>(3)?,
+                "status": r.get::<_, String>(4)?,
+                "table_id": r.get::<_, Option<String>>(5)?,
+                "customer_id": r.get::<_, Option<String>>(6)?,
+                "shift_id": r.get::<_, Option<String>>(7)?,
+                "business_date": r.get::<_, Option<String>>(8)?,
+                "subtotal": r.get::<_, f64>(9)?,
+                "tax_amount": r.get::<_, f64>(10)?,
+                "total": r.get::<_, f64>(11)?,
+                "payment_method": r.get::<_, Option<String>>(12)?,
+                "created_at": r.get::<_, String>(13)?,
+            }))
+        })?;
+        let mut out = Vec::new();
+        for row in rows {
+            out.push(row?);
+        }
+        let next_cursor = out.last().and_then(|v| v["created_at"].as_str().map(str::to_string));
+        Ok(serde_json::json!({ "orders": out, "next_cursor": next_cursor }))
+    });
+    match res {
+        Ok(v) => (StatusCode::OK, Json(v)).into_response(),
+        Err(e) => (StatusCode::INTERNAL_SERVER_ERROR, Json(serde_json::json!({ "error": e.to_string() }))).into_response(),
+    }
+}
+
+#[derive(Deserialize)]
+struct CreateOrderItemReq {
+    product_id: String,
+    product_name: String,
+    variant_id: Option<String>,
+    addon_ids: Option<Vec<String>>,
+    quantity: f64,
+    unit_price: f64,
+}
+
+#[derive(Deserialize)]
+struct CreateOrderReq {
+    order_type: Option<String>,
+    table_id: Option<String>,
+    shift_id: Option<String>,
+    business_date: Option<String>,
+    items: Vec<CreateOrderItemReq>,
+    actor_user_id: Option<String>,
+}
+
+async fn create_order_handler(
+    State(st): State<AppState>,
+    Json(req): Json<CreateOrderReq>,
+) -> impl IntoResponse {
+    let db_clone = st.db.clone();
+    let res = st
+        .db
+        .write(move |conn| {
+            let order_id = Uuid::new_v4().to_string();
+            let bdate = req
+                .business_date
+                .unwrap_or_else(|| chrono::Utc::now().format("%Y-%m-%d").to_string());
+            let token: i64 = conn
+                .query_row(
+                    "SELECT COALESCE(MAX(daily_token), 0) + 1 FROM orders WHERE business_date = ?1",
+                    [&bdate],
+                    |r| r.get(0),
+                )
+                .unwrap_or(1);
+            let order_number = format!("ORD-{token:04}");
+            let actor = req.actor_user_id.unwrap_or_else(|| "cashier".to_string());
+            let o_type = req.order_type.unwrap_or_else(|| "dine_in".to_string());
+
+            let mut subtotal = 0.0;
+            for item in &req.items {
+                subtotal += item.quantity * item.unit_price;
+            }
+            let total = round2(subtotal);
+
+            conn.execute(
+                "INSERT INTO orders (id, order_number, daily_token, type, status, table_id, user_id, shift_id, business_date, subtotal, tax_amount, total)
+                 VALUES (?1, ?2, ?3, ?4, 'preparing', ?5, ?6, ?7, ?8, ?9, 0, ?9)",
+                rusqlite::params![&order_id, &order_number, token, &o_type, &req.table_id, &actor, &req.shift_id, &bdate, total],
+            )?;
+
+            for item in &req.items {
+                let line_total = round2(item.quantity * item.unit_price);
+                conn.execute(
+                    "INSERT INTO order_items (order_id, product_id, product_name, variant_id, quantity, unit_price, subtotal, total, status)
+                     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?7, 'preparing')",
+                    rusqlite::params![&order_id, &item.product_id, &item.product_name, &item.variant_id, item.quantity, item.unit_price, line_total],
+                )?;
+                let bom_lines = resolve_item_bom_lines(
+                    conn,
+                    &item.product_id,
+                    item.quantity,
+                    item.variant_id.as_deref(),
+                    item.addon_ids.as_deref().unwrap_or(&[]),
+                )?;
+                if !bom_lines.is_empty() {
+                    apply_bom_stock_delta(conn, &bom_lines, -1.0, "pos_sale", &order_id, &actor)?;
+                }
+            }
+            if let Some(ref tid) = req.table_id {
+                conn.execute("UPDATE tables SET status = 'occupied' WHERE id = ?1", [tid])?;
+            }
+            Ok(serde_json::json!({
+                "id": order_id,
+                "order_number": order_number,
+                "daily_token": token,
+                "total": total,
+            }))
+        })
+        .await;
+    match res {
+        Ok(v) => {
+            db_clone.emit_delta("order_created", v.clone());
+            (StatusCode::CREATED, Json(v)).into_response()
+        }
+        Err(e) => (StatusCode::BAD_REQUEST, Json(serde_json::json!({ "error": e.to_string() }))).into_response(),
+    }
+}
+
+#[derive(Deserialize)]
+struct TransferTableReq {
+    target_table_id: String,
+}
+
+async fn transfer_order_table_handler(
+    State(st): State<AppState>,
+    AxumPath(order_id): AxumPath<String>,
+    Json(req): Json<TransferTableReq>,
+) -> impl IntoResponse {
+    let res = st
+        .db
+        .write(move |conn| {
+            let old_table: Option<String> = conn
+                .query_row("SELECT table_id FROM orders WHERE id = ?1", [&order_id], |r| r.get(0))
+                .ok()
+                .flatten();
+            conn.execute(
+                "UPDATE orders SET table_id = ?1, updated_at = datetime('now') WHERE id = ?2",
+                rusqlite::params![&req.target_table_id, &order_id],
+            )?;
+            if let Some(old) = old_table {
+                conn.execute("UPDATE tables SET status = 'available' WHERE id = ?1", [old])?;
+            }
+            conn.execute("UPDATE tables SET status = 'occupied' WHERE id = ?1", [&req.target_table_id])?;
+            Ok(serde_json::json!({ "ok": true, "order_id": order_id, "table_id": req.target_table_id }))
+        })
+        .await;
+    match res {
+        Ok(v) => (StatusCode::OK, Json(v)).into_response(),
+        Err(e) => (StatusCode::BAD_REQUEST, Json(serde_json::json!({ "error": e.to_string() }))).into_response(),
+    }
+}
+
+#[derive(Deserialize)]
+struct SplitOrderReq {
+    ways: usize,
+}
+
+async fn split_order_handler(
+    State(st): State<AppState>,
+    AxumPath(order_id): AxumPath<String>,
+    Json(req): Json<SplitOrderReq>,
+) -> impl IntoResponse {
+    let ways = req.ways.clamp(2, 20);
+    let res = st
+        .db
+        .write(move |conn| {
+            let total: f64 = conn.query_row("SELECT total FROM orders WHERE id = ?1", [&order_id], |r| r.get(0))?;
+            let per_share = round2(total / ways as f64);
+            let mut bill_ids = Vec::new();
+            for i in 0..ways {
+                let bid = Uuid::new_v4().to_string();
+                let share = if i == ways - 1 {
+                    round2(total - per_share * (ways - 1) as f64)
+                } else {
+                    per_share
+                };
+                conn.execute(
+                    "INSERT INTO bills (id, bill_number, order_id, total, balance, payment_status)
+                     VALUES (?1, ?2, ?3, ?4, ?4, 'unpaid')",
+                    rusqlite::params![&bid, format!("SPL-{}-{}", &order_id[..6], i + 1), &order_id, share],
+                )?;
+                bill_ids.push(serde_json::json!({ "bill_id": bid, "amount": share }));
+            }
+            Ok(serde_json::json!({ "ok": true, "splits": bill_ids }))
+        })
+        .await;
+    match res {
+        Ok(v) => (StatusCode::OK, Json(v)).into_response(),
+        Err(e) => (StatusCode::BAD_REQUEST, Json(serde_json::json!({ "error": e.to_string() }))).into_response(),
+    }
+}
+
+#[derive(Deserialize)]
+struct SettleOrderReq {
+    payment_method: Option<String>,
+    paid_amount: Option<f64>,
+    shift_id: Option<String>,
+}
+
+async fn settle_order_handler(
+    State(st): State<AppState>,
+    AxumPath(order_id): AxumPath<String>,
+    Json(req): Json<SettleOrderReq>,
+) -> impl IntoResponse {
+    let res = st
+        .db
+        .write(move |conn| {
+            let (total, table_id): (f64, Option<String>) = conn.query_row(
+                "SELECT total, table_id FROM orders WHERE id = ?1",
+                [&order_id],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )?;
+            let paid = req.paid_amount.unwrap_or(total);
+            let method = req.payment_method.unwrap_or_else(|| "cash".to_string());
+            let bid = Uuid::new_v4().to_string();
+            conn.execute(
+                "INSERT INTO bills (id, bill_number, order_id, shift_id, total, paid_amount, tendered_amount, balance, payment_status, payment_method, paid_at)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?6, 0, 'paid', ?7, datetime('now'))",
+                rusqlite::params![&bid, format!("BILL-{}", &bid[..8].to_uppercase()), &order_id, &req.shift_id, total, paid, &method],
+            )?;
+            conn.execute(
+                "UPDATE orders SET status = 'completed', payment_method = ?1, updated_at = datetime('now') WHERE id = ?2",
+                rusqlite::params![&method, &order_id],
+            )?;
+            if let Some(tid) = table_id {
+                conn.execute("UPDATE tables SET status = 'available' WHERE id = ?1", [tid])?;
+            }
+            Ok(serde_json::json!({ "ok": true, "bill_id": bid, "status": "completed", "paid": paid }))
+        })
+        .await;
+    match res {
+        Ok(v) => (StatusCode::OK, Json(v)).into_response(),
+        Err(e) => (StatusCode::BAD_REQUEST, Json(serde_json::json!({ "error": e.to_string() }))).into_response(),
+    }
+}
+
+#[derive(Deserialize)]
+struct CreateRefundReq {
+    bill_id: String,
+    order_id: Option<String>,
+    order_item_id: Option<i64>,
+    product_id: Option<String>,
+    quantity: Option<f64>,
+    amount: f64,
+    method: Option<String>,
+    reason: Option<String>,
+    bom_action: Option<RefundBomAction>,
+    shift_id: Option<String>,
+    actor_user_id: Option<String>,
+}
+
+async fn create_refund_handler(
+    State(st): State<AppState>,
+    Json(req): Json<CreateRefundReq>,
+) -> impl IntoResponse {
+    let res = st
+        .db
+        .write(move |conn| {
+            let refund_id = Uuid::new_v4().to_string();
+            let action = req.bom_action.unwrap_or(RefundBomAction::ReturnToStock);
+            let actor = req.actor_user_id.unwrap_or_else(|| "manager".to_string());
+            let action_str = match action {
+                RefundBomAction::ReturnToStock => "return_to_stock",
+                RefundBomAction::SpoiledWaste => "spoiled_waste",
+            };
+            conn.execute(
+                "INSERT INTO refunds (id, bill_id, order_id, order_item_id, amount, method, reason, bom_action, shift_id, created_by)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
+                rusqlite::params![
+                    &refund_id,
+                    &req.bill_id,
+                    &req.order_id,
+                    req.order_item_id,
+                    req.amount,
+                    req.method.unwrap_or_else(|| "cash".to_string()),
+                    req.reason,
+                    action_str,
+                    req.shift_id,
+                    &actor
+                ],
+            )?;
+            if let Some(pid) = req.product_id {
+                let qty = req.quantity.unwrap_or(1.0);
+                let bom_lines = resolve_item_bom_lines(conn, &pid, qty, None, &[])?;
+                if !bom_lines.is_empty() {
+                    handle_refund_bom(conn, &bom_lines, action, &refund_id, &actor)?;
+                }
+            }
+            Ok(serde_json::json!({ "ok": true, "refund_id": refund_id, "bom_action": action_str }))
+        })
+        .await;
+    match res {
+        Ok(v) => (StatusCode::CREATED, Json(v)).into_response(),
+        Err(e) => (StatusCode::BAD_REQUEST, Json(serde_json::json!({ "error": e.to_string() }))).into_response(),
+    }
+}
+
+async fn receive_po_handler(
+    State(st): State<AppState>,
+    AxumPath(po_id): AxumPath<String>,
+) -> impl IntoResponse {
+    match st.db.write(move |conn| receive_purchase_order(conn, &po_id, "manager")).await {
+        Ok(v) => (StatusCode::OK, Json(v)).into_response(),
+        Err(e) => (StatusCode::BAD_REQUEST, Json(serde_json::json!({ "error": e.to_string() }))).into_response(),
+    }
+}
+
+async fn auto_restock_low_handler(State(st): State<AppState>) -> impl IntoResponse {
+    match st
+        .db
+        .write(|conn| {
+            let po_ids = generate_draft_pos_for_low_stock(conn, "system")?;
+            Ok(serde_json::json!({ "created_po_ids": po_ids, "count": po_ids.len() }))
+        })
+        .await
+    {
+        Ok(v) => (StatusCode::OK, Json(v)).into_response(),
+        Err(e) => (StatusCode::INTERNAL_SERVER_ERROR, Json(serde_json::json!({ "error": e.to_string() }))).into_response(),
+    }
+}
+
+async fn low_stock_alerts_handler(State(st): State<AppState>) -> impl IntoResponse {
+    match st.db.read(list_low_stock_alerts) {
+        Ok(alerts) => (StatusCode::OK, Json(serde_json::json!({ "alerts": alerts }))).into_response(),
+        Err(e) => (StatusCode::INTERNAL_SERVER_ERROR, Json(serde_json::json!({ "error": e.to_string() }))).into_response(),
+    }
+}
+
+#[derive(Deserialize)]
+struct ZReportReq {
+    shift_id: Option<String>,
+    business_date: String,
+    period_start: String,
+    period_end: String,
+    opening_cash: Option<f64>,
+    actual_cash: Option<f64>,
+}
+
+async fn z_report_handler(State(st): State<AppState>, Json(req): Json<ZReportReq>) -> impl IntoResponse {
+    match st.db.read(|conn| {
+        build_shift_z_report(
+            conn,
+            req.shift_id.as_deref(),
+            &req.business_date,
+            &req.period_start,
+            &req.period_end,
+            req.opening_cash.unwrap_or(0.0),
+            req.actual_cash.unwrap_or(0.0),
+        )
+    }) {
+        Ok(report) => (StatusCode::OK, Json(serde_json::to_value(report).unwrap_or_default())).into_response(),
+        Err(e) => (StatusCode::BAD_REQUEST, Json(serde_json::json!({ "error": e.to_string() }))).into_response(),
+    }
+}
+
+#[derive(Deserialize)]
+struct RenderZReq {
+    shift_id: Option<String>,
+    business_date: String,
+    period_start: String,
+    period_end: String,
+    opening_cash: Option<f64>,
+    actual_cash: Option<f64>,
+    lang: Option<String>,
+    paper_width_mm: Option<u16>,
+    raster: Option<bool>,
+    open_drawer: Option<bool>,
+}
+
+async fn render_z_escpos_handler(State(st): State<AppState>, Json(req): Json<RenderZReq>) -> impl IntoResponse {
+    let summary = match st.db.read(|conn| {
+        build_shift_z_report(
+            conn,
+            req.shift_id.as_deref(),
+            &req.business_date,
+            &req.period_start,
+            &req.period_end,
+            req.opening_cash.unwrap_or(0.0),
+            req.actual_cash.unwrap_or(0.0),
+        )
+    }) {
+        Ok(s) => s,
+        Err(e) => return (StatusCode::BAD_REQUEST, Json(serde_json::json!({ "error": e.to_string() }))).into_response(),
+    };
+    let width_mm = req.paper_width_mm.unwrap_or(80);
+    let lang = req.lang.as_deref().unwrap_or("ar");
+    let lines = build_center_column_z_lines(&(&summary).into(), lang, width_mm);
+    let bytes = if req.raster.unwrap_or(true) {
+        render_raster_escpos(&lines, PaperWidth::from_mm(width_mm), req.open_drawer.unwrap_or(false))
+    } else {
+        render_fast_english_text_escpos(&lines, req.open_drawer.unwrap_or(false))
+    };
+    use base64::Engine as _;
+    Json(serde_json::json!({
+        "columns": PaperWidth::from_mm(width_mm).columns(),
+        "dot_width": PaperWidth::from_mm(width_mm).dot_width(),
+        "escpos_base64": base64::engine::general_purpose::STANDARD.encode(&bytes),
+        "byte_len": bytes.len(),
+    }))
+    .into_response()
+}
+
+async fn discover_printers_handler() -> impl IntoResponse {
+    let peers = tokio::task::spawn_blocking(|| {
+        discover_mdns_services("_pdl-datastream._tcp.local.", Duration::from_millis(600))
+            .unwrap_or_default()
+    })
+    .await
+    .unwrap_or_default();
+    Json(serde_json::json!({ "printers": peers }))
+}
+
+async fn owner_pulse_handler(State(st): State<AppState>) -> impl IntoResponse {
+    let res = st.db.read(|conn| {
+        let net_sales: f64 = conn.query_row(
+            "SELECT COALESCE(SUM(total), 0) FROM orders WHERE status != 'cancelled'",
+            [],
+            |r| r.get(0),
+        )?;
+        let low_stock = list_low_stock_alerts(conn)?;
+        let license = verify_stored_license(conn, None)?;
+        let anomalies: i64 = conn.query_row(
+            "SELECT COUNT(*) FROM pos_anomaly_logs",
+            [],
+            |r| r.get(0),
+        )?;
+        let mut stmt = conn.prepare(
+            "SELECT p.id, p.name, p.price, COALESCE(SUM(oi.quantity), 0) AS sold
+             FROM products p
+             LEFT JOIN order_items oi ON oi.product_id = p.id AND oi.status != 'refunded'
+             WHERE p.deleted_at IS NULL AND p.is_active = 1
+             GROUP BY p.id
+             LIMIT 100",
+        )?;
+        let matrix: Vec<serde_json::Value> = stmt
+            .query_map([], |r| {
+                let price: f64 = r.get(2)?;
+                let sold: f64 = r.get(3)?;
+                let classification = if sold >= 5.0 && price >= 40.0 {
+                    "Star"
+                } else if sold >= 5.0 {
+                    "Plowhorse"
+                } else if price >= 40.0 {
+                    "Puzzle"
+                } else {
+                    "Dog"
+                };
+                Ok(serde_json::json!({
+                    "id": r.get::<_, String>(0)?,
+                    "name": r.get::<_, String>(1)?,
+                    "price": price,
+                    "units_sold": sold,
+                    "classification": classification,
+                }))
+            })?
+            .collect::<std::result::Result<Vec<_>, _>>()?;
+        Ok(serde_json::json!({
+            "net_sales": round2(net_sales),
+            "low_stock_count": low_stock.len(),
+            "anomalies_count": anomalies,
+            "license": license,
+            "matrix": matrix,
+        }))
+    });
+    match res {
+        Ok(v) => (StatusCode::OK, Json(v)).into_response(),
+        Err(e) => (StatusCode::INTERNAL_SERVER_ERROR, Json(serde_json::json!({ "error": e.to_string() }))).into_response(),
+    }
+}
+
+#[derive(Deserialize)]
+struct QrQuery {
+    url: String,
+}
+
+async fn local_order_hub_qr_handler(Query(q): Query<QrQuery>) -> impl IntoResponse {
+    match QrCode::new(q.url.as_bytes()) {
+        Ok(code) => {
+            let svg_str = code.render::<svg::Color>().min_dimensions(240, 240).build();
+            Json(serde_json::json!({
+                "url": q.url,
+                "svg": svg_str,
+            }))
+            .into_response()
+        }
+        Err(e) => (StatusCode::BAD_REQUEST, Json(serde_json::json!({ "error": e.to_string() }))).into_response(),
+    }
+}
+
+async fn aggregator_webhook_handler(
+    State(st): State<AppState>,
+    AxumPath(provider): AxumPath<String>,
+    Json(payload): Json<serde_json::Value>,
+) -> impl IntoResponse {
+    let allowed = matches!(provider.as_str(), "talabat" | "elmenus" | "instashop" | "generic");
+    if !allowed {
+        return (StatusCode::BAD_REQUEST, Json(serde_json::json!({ "error": "unknown aggregator provider" }))).into_response();
+    }
+    let ext_id = payload
+        .get("order_id")
+        .or_else(|| payload.get("id"))
+        .and_then(|v| v.as_str())
+        .unwrap_or("ext-unknown")
+        .to_string();
+    let payload_str = payload.to_string();
+    match st
+        .db
+        .write(move |conn| {
+            let id = Uuid::new_v4().to_string();
+            conn.execute(
+                "INSERT INTO webhook_deliveries (id, provider, external_order_id, payload_json, status)
+                 VALUES (?1, ?2, ?3, ?4, 'accepted')",
+                rusqlite::params![&id, &provider, &ext_id, &payload_str],
+            )?;
+            Ok(serde_json::json!({ "ok": true, "delivery_id": id, "provider": provider }))
+        })
+        .await
+    {
+        Ok(v) => (StatusCode::ACCEPTED, Json(v)).into_response(),
+        Err(e) => (StatusCode::INTERNAL_SERVER_ERROR, Json(serde_json::json!({ "error": e.to_string() }))).into_response(),
+    }
+}
+
+async fn schema_health_handler(State(st): State<AppState>) -> impl IntoResponse {
+    match st
+        .db
+        .write(|conn| Ok(serde_json::to_value(run_safe_schema_health(conn)?)?))
+        .await
+    {
+        Ok(v) => (StatusCode::OK, Json(v)).into_response(),
+        Err(e) => (StatusCode::INTERNAL_SERVER_ERROR, Json(serde_json::json!({ "error": e.to_string() }))).into_response(),
+    }
+}
+
+async fn failover_status_handler(State(st): State<AppState>) -> impl IntoResponse {
+    Json(st.topology.status())
+}
+
+async fn failover_promote_handler(State(st): State<AppState>) -> impl IntoResponse {
+    Json(st.topology.promote_to_primary())
+}
+
+#[derive(Deserialize)]
+struct UsbMirrorReq {
+    mirror_dir: String,
+    passphrase: String,
+}
+
+async fn usb_mirror_handler(State(st): State<AppState>, Json(req): Json<UsbMirrorReq>) -> impl IntoResponse {
+    let db_path = st.db.db_path().to_path_buf();
+    let mirror = PathBuf::from(&req.mirror_dir);
+    match tokio::task::spawn_blocking(move || write_encrypted_usb_mirror(&db_path, &mirror, &req.passphrase)).await {
+        Ok(Ok((path, manifest))) => Json(serde_json::json!({
+            "ok": true,
+            "encrypted_path": path,
+            "manifest": manifest,
+        }))
+        .into_response(),
+        Ok(Err(e)) => (StatusCode::BAD_REQUEST, Json(serde_json::json!({ "error": e.to_string() }))).into_response(),
+        Err(e) => (StatusCode::INTERNAL_SERVER_ERROR, Json(serde_json::json!({ "error": e.to_string() }))).into_response(),
+    }
+}
+
+#[derive(Deserialize)]
+struct UsbRestoreReq {
+    enc_path: String,
+    manifest_path: String,
+    passphrase: String,
+    out_db_path: String,
+}
+
+async fn usb_restore_handler(Json(req): Json<UsbRestoreReq>) -> impl IntoResponse {
+    match tokio::task::spawn_blocking(move || {
+        verify_and_restore_encrypted_backup(
+            &PathBuf::from(&req.enc_path),
+            &PathBuf::from(&req.manifest_path),
+            &req.passphrase,
+            &PathBuf::from(&req.out_db_path),
+        )
+    })
+    .await
+    {
+        Ok(Ok(sha)) => Json(serde_json::json!({ "ok": true, "plaintext_sha256": sha })).into_response(),
+        Ok(Err(e)) => (StatusCode::BAD_REQUEST, Json(serde_json::json!({ "error": e.to_string() }))).into_response(),
+        Err(e) => (StatusCode::INTERNAL_SERVER_ERROR, Json(serde_json::json!({ "error": e.to_string() }))).into_response(),
+    }
+}
+
+async fn lan_ca_handler(State(st): State<AppState>) -> impl IntoResponse {
+    (
+        [(axum::http::header::CONTENT_TYPE, HeaderValue::from_static("application/x-x509-ca-cert"))],
+        st.lan_tls.ca_cert_pem.clone(),
+    )
+}
+
+async fn lan_trust_guide_handler(State(st): State<AppState>) -> impl IntoResponse {
+    Json(serde_json::json!({
+        "ca_sha256": st.lan_tls.ca_sha256,
+        "windows_guide": st.lan_tls.windows_trust_guide,
+    }))
+}
+
+#[derive(Deserialize)]
+struct ToggleReq {
+    enabled: bool,
+}
+
+async fn set_offline_mode_handler(State(st): State<AppState>, Json(req): Json<ToggleReq>) -> impl IntoResponse {
+    *st.offline_mode.write().await = req.enabled;
+    Json(serde_json::json!({ "offline_mode": req.enabled }))
+}
+
+async fn set_whatsapp_toggle_handler(State(st): State<AppState>, Json(req): Json<ToggleReq>) -> impl IntoResponse {
+    *st.wa_enabled.write().await = req.enabled;
+    Json(serde_json::json!({ "whatsapp_enabled": req.enabled }))
+}
+
+async fn upload_receipt_logo_handler(body: axum::body::Bytes) -> impl IntoResponse {
+    match validate_image_magic(&body) {
+        Ok(mime) => (StatusCode::OK, Json(serde_json::json!({ "ok": true, "mime": mime, "bytes": body.len() }))).into_response(),
+        Err(e) => (StatusCode::UNSUPPORTED_MEDIA_TYPE, Json(serde_json::json!({ "error": e.to_string() }))).into_response(),
+    }
+}
+
+#[derive(Deserialize)]
+struct EtaPreviewReq {
+    receipt_number: String,
+    previous_uuid: Option<String>,
+    issuer_rin: String,
+    issuer_branch_code: String,
+    total_sales: f64,
+    net_amount: f64,
+    tax_total: f64,
+    payment_method: Option<String>,
+}
+
+async fn eta_preview_handler(Json(req): Json<EtaPreviewReq>) -> impl IntoResponse {
+    let serializer = EgyptianEtaV1Serializer;
+    let input = EtaReceiptInput {
+        receipt_number: req.receipt_number,
+        previous_uuid: req.previous_uuid,
+        issuer_rin: req.issuer_rin,
+        issuer_branch_code: req.issuer_branch_code,
+        issued_at_utc: chrono::Utc::now().to_rfc3339(),
+        currency: "EGP".to_string(),
+        total_sales: req.total_sales,
+        net_amount: req.net_amount,
+        tax_total: req.tax_total,
+        taxes: vec![EtaTaxLine {
+            tax_type: "T1".to_string(),
+            sub_type: "V009".to_string(),
+            rate: 14.0,
+            amount: req.tax_total,
+        }],
+        payment_method: req.payment_method.unwrap_or_else(|| "C".to_string()),
+    };
+    match serializer.serialize_receipt(&input) {
+        Ok(c) => (StatusCode::OK, Json(serde_json::to_value(c).unwrap_or_default())).into_response(),
+        Err(e) => (StatusCode::BAD_REQUEST, Json(serde_json::json!({ "error": e.to_string() }))).into_response(),
+    }
+}
+
+#[derive(Deserialize)]
+struct IrohTicketReq {
+    ticket: String,
+}
+
+async fn iroh_verify_ticket_handler(Json(req): Json<IrohTicketReq>) -> impl IntoResponse {
+    match orderix_iroh::OrderixIrohNode::decode_ticket(&req.ticket) {
+        Ok(decoded) => (StatusCode::OK, Json(serde_json::json!({ "valid": true, "ticket": decoded }))).into_response(),
+        Err(e) => (StatusCode::BAD_REQUEST, Json(serde_json::json!({ "valid": false, "error": e.to_string() }))).into_response(),
+    }
+}
+
+#[derive(Deserialize)]
+struct ValidateUrlReq {
+    url: String,
+}
+
+async fn validate_webhook_url_handler(
+    State(st): State<AppState>,
+    Json(req): Json<ValidateUrlReq>,
+) -> impl IntoResponse {
+    let offline = *st.offline_mode.read().await;
+    match validate_outbound_url(&req.url, offline) {
+        Ok(u) => (StatusCode::OK, Json(serde_json::json!({ "allowed": true, "url": u.to_string() }))).into_response(),
+        Err(e) => (StatusCode::FORBIDDEN, Json(serde_json::json!({ "allowed": false, "error": e.to_string() }))).into_response(),
+    }
+}
+
+async fn kds_tickets_handler(State(st): State<AppState>) -> impl IntoResponse {
+    match st.db.read(|conn| {
+        let mut stmt = conn.prepare(
+            "SELECT o.id, o.order_number, o.daily_token, o.status, o.table_id, o.created_at
+             FROM orders o
+             WHERE o.status IN ('open', 'pending', 'preparing', 'ready')
+             ORDER BY o.created_at ASC",
+        )?;
+        let rows: Vec<serde_json::Value> = stmt
+            .query_map([], |r| {
+                Ok(serde_json::json!({
+                    "id": r.get::<_, String>(0)?,
+                    "order_number": r.get::<_, String>(1)?,
+                    "daily_token": r.get::<_, Option<i64>>(2)?,
+                    "status": r.get::<_, String>(3)?,
+                    "table_id": r.get::<_, Option<String>>(4)?,
+                    "created_at": r.get::<_, String>(5)?,
+                }))
+            })?
+            .collect::<std::result::Result<Vec<_>, _>>()?;
+        Ok(serde_json::json!({ "tickets": rows }))
+    }) {
+        Ok(v) => (StatusCode::OK, Json(v)).into_response(),
+        Err(e) => (StatusCode::INTERNAL_SERVER_ERROR, Json(serde_json::json!({ "error": e.to_string() }))).into_response(),
+    }
+}
+
+#[derive(Deserialize)]
+struct KdsBumpReq {
+    stage: String,
+}
+
+async fn kds_bump_stage_handler(
+    State(st): State<AppState>,
+    AxumPath(order_id): AxumPath<String>,
+    Json(req): Json<KdsBumpReq>,
+) -> impl IntoResponse {
+    if !matches!(req.stage.as_str(), "preparing" | "ready" | "served") {
+        return (StatusCode::BAD_REQUEST, Json(serde_json::json!({ "error": "invalid KDS stage" }))).into_response();
+    }
+    let stage = req.stage;
+    let db_clone = st.db.clone();
+    match st
+        .db
+        .write(move |conn| {
+            conn.execute(
+                "UPDATE orders SET status = ?1, updated_at = datetime('now') WHERE id = ?2",
+                rusqlite::params![&stage, &order_id],
+            )?;
+            conn.execute(
+                "UPDATE order_items SET status = ?1, updated_at = datetime('now') WHERE order_id = ?2",
+                rusqlite::params![&stage, &order_id],
+            )?;
+            Ok(serde_json::json!({ "ok": true, "order_id": order_id, "stage": stage }))
+        })
+        .await
+    {
+        Ok(v) => {
+            db_clone.emit_delta("kds_stage_updated", v.clone());
+            (StatusCode::OK, Json(v)).into_response()
+        }
+        Err(e) => (StatusCode::BAD_REQUEST, Json(serde_json::json!({ "error": e.to_string() }))).into_response(),
+    }
+}
+
+async fn sentinel_health_handler(
+    State(st): State<AppState>,
+    ConnectInfo(addr): ConnectInfo<SocketAddr>,
+) -> impl IntoResponse {
+    if !st.sentinel_limiter.allow(&addr.ip().to_string()) {
+        return (StatusCode::TOO_MANY_REQUESTS, Json(serde_json::json!({ "error": "rate limit exceeded" }))).into_response();
+    }
+    Json(serde_json::json!({
+        "service": "orderix-sentinel",
+        "port": 3009,
+        "status": "healthy",
+        "hwid": get_hardware_fingerprint(),
+    }))
+    .into_response()
+}
+
+async fn sentinel_checkpoint_handler(State(st): State<AppState>) -> impl IntoResponse {
+    match st.db.checkpoint_and_verify().await {
+        Ok(integrity) => (StatusCode::OK, Json(serde_json::json!({ "integrity": integrity }))).into_response(),
+        Err(e) => (StatusCode::INTERNAL_SERVER_ERROR, Json(serde_json::json!({ "error": e.to_string() }))).into_response(),
+    }
+}
+
+async fn sentinel_discover_peers_handler() -> impl IntoResponse {
+    let peers = tokio::task::spawn_blocking(|| {
+        discover_mdns_services("_orderix._tcp.local.", Duration::from_millis(500)).unwrap_or_default()
+    })
+    .await
+    .unwrap_or_default();
+    Json(serde_json::json!({ "peers": peers }))
+}
+
+pub async fn start_unified_servers(state: AppState, bind_host: [u8; 4]) -> Result<()> {
+    let api_addr = SocketAddr::from((bind_host, 3001));
+    let kds_addr = SocketAddr::from((bind_host, 3002));
+    let pwa_addr = SocketAddr::from((bind_host, 3003));
+    let sentinel_addr = SocketAddr::from((bind_host, 3009));
+
+    let api_router = build_api_router(state.clone());
+    let kds_router = build_kds_router(state.clone());
+    let pwa_router = build_pwa_router(state.clone());
+    let sentinel_router = build_sentinel_router(state);
+
+    let api_listener = tokio::net::TcpListener::bind(api_addr).await?;
+    let kds_listener = tokio::net::TcpListener::bind(kds_addr).await?;
+    let pwa_listener = tokio::net::TcpListener::bind(pwa_addr).await?;
+    let sentinel_listener = tokio::net::TcpListener::bind(sentinel_addr).await?;
+
+    tokio::spawn(async move {
+        let _ = axum::serve(api_listener, api_router.into_make_service_with_connect_info::<SocketAddr>()).await;
+    });
+    tokio::spawn(async move {
+        let _ = axum::serve(kds_listener, kds_router).await;
+    });
+    tokio::spawn(async move {
+        let _ = axum::serve(pwa_listener, pwa_router).await;
+    });
+    tokio::spawn(async move {
+        let _ = axum::serve(
+            sentinel_listener,
+            sentinel_router.into_make_service_with_connect_info::<SocketAddr>(),
+        )
+        .await;
+    });
+    Ok(())
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct CoreBootstrapConfig {
+    pub db_path: PathBuf,
+    pub data_dir: PathBuf,
+    pub role: NodeTopologyRole,
+}

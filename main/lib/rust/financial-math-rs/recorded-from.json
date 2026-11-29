@@ -1,0 +1,17 @@
+{
+  "unit": "financial-math.mjs",
+  "files": 1,
+  "fingerprint": "bdd4f6acad4f367f",
+  "coverage": {
+    "lines": 98,
+    "reached": 98,
+    "files": [
+      {
+        "file": "financial-math.mjs",
+        "lines": 98,
+        "reached": 98,
+        "missed": ""
+      }
+    ]
+  }
+}

@@ -1,0 +1,1280 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<meta name="theme-color" content="#0f1117" />
+<meta name="mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<title>OrderiX Owner Control v5.0.0</title>
+<link rel="manifest" href="/owner-app/manifest.json" />
+<meta name="description" content="Standalone native remote fleet management for OrderiX POS — Windows, Linux, Android." />
+<style>
+:root {
+  --bg:#0f1117;--surface:#161b27;--card:#1e2436;--border:#2a3148;
+  --accent:#0F766E;--accent2:#B45309;--text:#e8eaf0;--muted:#7b8196;
+  --success:#22c55e;--warning:#f59e0b;--danger:#ef4444;--radius:12px;
+  --font:'Segoe UI',system-ui,-apple-system,sans-serif;
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html{font-size:16px;scroll-behavior:smooth}
+body{background:var(--bg);color:var(--text);font-family:var(--font);min-height:100vh;overflow-x:hidden}
+a{color:var(--accent);text-decoration:none}
+button{cursor:pointer;font-family:var(--font)}
+input,textarea,select{font-family:var(--font)}
+::-webkit-scrollbar{width:6px;height:6px}
+::-webkit-scrollbar-track{background:var(--surface)}
+::-webkit-scrollbar-thumb{background:var(--border);border-radius:3px}
+#app{display:grid;grid-template-rows:auto 1fr;min-height:100vh}
+#header{background:linear-gradient(135deg,#1a1f35,#141826);border-bottom:1px solid var(--border);
+  padding:14px 20px;display:flex;align-items:center;gap:16px;flex-wrap:wrap;
+  position:sticky;top:0;z-index:100;backdrop-filter:blur(12px)}
+#logo{display:flex;align-items:center;gap:10px;flex-shrink:0}
+#logo svg{width:32px;height:32px}
+#logo-text h1{font-size:1rem;font-weight:700;letter-spacing:.5px}
+#logo-text p{font-size:.7rem;color:var(--muted)}
+#key-vault{display:flex;align-items:center;gap:8px;flex:1;flex-wrap:wrap;
+  background:rgba(15,118,110,.08);border:1px solid rgba(15,118,110,.25);
+  border-radius:8px;padding:8px 12px;min-width:0}
+#key-vault label{font-size:.72rem;color:var(--muted);white-space:nowrap}
+#key-file-btn{background:var(--accent);color:#fff;border:none;border-radius:6px;
+  padding:5px 10px;font-size:.75rem;font-weight:600;white-space:nowrap;cursor:pointer}
+#key-file-btn:hover{background:#5a52e0}
+#key-status{font-size:.72rem;padding:3px 8px;border-radius:10px;font-weight:600;white-space:nowrap}
+.ks-ok{background:rgba(34,197,94,.15);color:#22c55e;border:1px solid rgba(34,197,94,.3)}
+.ks-no{background:rgba(239,68,68,.12);color:#ef4444;border:1px solid rgba(239,68,68,.25)}
+#pw-input{background:var(--bg);border:1px solid var(--border);color:var(--text);
+  border-radius:6px;padding:5px 8px;font-size:.8rem;width:140px}
+#vault-lock-btn{background:var(--accent2);color:#111;border:none;border-radius:6px;
+  padding:5px 10px;font-size:.75rem;font-weight:700;cursor:pointer}
+#body{display:grid;grid-template-columns:280px 1fr;height:calc(100vh - 65px);overflow:hidden}
+@media(max-width:780px){#body{grid-template-columns:1fr;grid-template-rows:auto 1fr;height:auto;overflow:visible}}
+#fleet-panel{background:var(--surface);border-right:1px solid var(--border);
+  display:flex;flex-direction:column;overflow:hidden}
+#fleet-header{padding:14px 16px 10px;border-bottom:1px solid var(--border);
+  display:flex;align-items:center;justify-content:space-between}
+#fleet-header h2{font-size:.85rem;font-weight:700}
+#add-node-btn{background:var(--accent);color:#fff;border:none;border-radius:6px;
+  padding:4px 10px;font-size:.75rem;font-weight:600;cursor:pointer}
+#add-node-form{padding:10px 14px;border-bottom:1px solid var(--border);
+  background:rgba(15,118,110,.06);display:none;flex-direction:column;gap:6px}
+#add-node-form.open{display:flex}
+#add-node-form input{background:var(--bg);border:1px solid var(--border);color:var(--text);
+  border-radius:6px;padding:6px 10px;font-size:.8rem}
+#add-node-form .row{display:flex;gap:6px}
+#add-node-form .row button{flex:1;padding:6px;font-size:.75rem;border:none;border-radius:6px;font-weight:600;cursor:pointer}
+.btn-save{background:var(--accent);color:#fff}
+.btn-cancel{background:var(--card);color:var(--muted)}
+#scan-btn{margin:8px 14px 0;width:calc(100% - 28px);
+  background:rgba(180,83,9,.12);border:1px solid rgba(180,83,9,.3);
+  color:var(--accent2);border-radius:6px;padding:6px;font-size:.75rem;font-weight:600;cursor:pointer}
+#fleet-list{overflow-y:auto;flex:1;padding:6px 8px}
+.node-item{display:flex;align-items:center;gap:10px;padding:9px 10px;
+  border-radius:8px;cursor:pointer;transition:background .15s;margin-bottom:3px;
+  border:1px solid transparent}
+.node-item:hover{background:var(--card);border-color:var(--border)}
+.node-item.active{background:rgba(15,118,110,.15);border-color:rgba(15,118,110,.4)}
+.node-dot{width:9px;height:9px;border-radius:50%;flex-shrink:0}
+.dot-ok{background:var(--success);box-shadow:0 0 6px rgba(34,197,94,.5)}
+.dot-err{background:var(--danger)}
+.dot-ping{background:var(--warning);animation:blink 1s infinite}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.3}}
+.node-meta{min-width:0;flex:1}
+.node-meta strong{font-size:.8rem;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.node-meta span{font-size:.68rem;color:var(--muted);display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.node-badges{display:flex;gap:4px;flex-wrap:wrap;margin-top:2px}
+.badge{font-size:.6rem;padding:1px 5px;border-radius:4px;font-weight:600}
+.b-gui{background:rgba(34,197,94,.15);color:#22c55e;border:1px solid rgba(34,197,94,.25)}
+.b-nogui{background:rgba(239,68,68,.12);color:#ef4444;border:1px solid rgba(239,68,68,.2)}
+.b-tier{background:rgba(15,118,110,.15);color:#a78bfa;border:1px solid rgba(15,118,110,.25)}
+.b-tunnel{background:rgba(180,83,9,.1);color:var(--accent2);border:1px solid rgba(180,83,9,.25)}
+.node-del{background:none;border:none;color:var(--muted);font-size:.9rem;padding:2px;opacity:.5;cursor:pointer}
+.node-del:hover{color:var(--danger);opacity:1}
+#fleet-empty{color:var(--muted);font-size:.8rem;text-align:center;padding:20px 10px}
+#main-panel{display:flex;flex-direction:column;overflow:hidden}
+#tabs{display:flex;align-items:center;gap:2px;padding:8px 14px;
+  border-bottom:1px solid var(--border);background:var(--surface);overflow-x:auto;flex-shrink:0}
+.tab-btn{background:none;border:none;color:var(--muted);padding:6px 12px;
+  border-radius:6px;font-size:.78rem;font-weight:600;white-space:nowrap;transition:all .15s;cursor:pointer}
+.tab-btn:hover{background:var(--card);color:var(--text)}
+.tab-btn.active{background:rgba(15,118,110,.18);color:var(--accent)}
+#tab-content{overflow-y:auto;flex:1;padding:16px}
+#no-node{display:flex;flex-direction:column;align-items:center;justify-content:center;
+  height:100%;gap:12px;color:var(--muted)}
+#no-node svg{width:60px;height:60px;opacity:.3}
+#no-node p{font-size:.9rem}
+.section{display:none}
+.section.active{display:block}
+.card{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);
+  padding:16px;margin-bottom:14px}
+.card-title{font-size:.82rem;font-weight:700;color:var(--muted);text-transform:uppercase;
+  letter-spacing:.8px;margin-bottom:12px;display:flex;align-items:center;gap:6px}
+.card-title .dot{width:6px;height:6px;border-radius:50%;background:var(--accent)}
+.stat-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px}
+.stat-card{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:12px 14px}
+.stat-card .val{font-size:1.4rem;font-weight:700}
+.stat-card .lbl{font-size:.7rem;color:var(--muted);margin-top:2px}
+.stat-card.accent .val{color:var(--accent2)}
+.stat-card.warn .val{color:var(--warning)}
+.stat-card.danger .val{color:var(--danger)}
+.info-row{display:flex;justify-content:space-between;align-items:center;
+  padding:6px 0;border-bottom:1px solid var(--border);font-size:.8rem}
+.info-row:last-child{border:none}
+.info-row .lbl{color:var(--muted)}
+.info-row .val{color:var(--text);font-weight:500;text-align:right;max-width:65%}
+.ip-pill{background:rgba(15,118,110,.12);border:1px solid rgba(15,118,110,.25);
+  color:#a78bfa;padding:2px 7px;border-radius:10px;font-size:.72rem;margin-left:4px;display:inline-block}
+.tag-ok{color:var(--success);font-weight:700}
+.tag-no{color:var(--danger);font-weight:700}
+.tag-warn{color:var(--warning);font-weight:700}
+.btn{border:none;border-radius:8px;padding:8px 16px;font-size:.8rem;font-weight:700;
+  cursor:pointer;transition:all .15s;display:inline-flex;align-items:center;gap:6px}
+.btn:disabled{opacity:.4;cursor:not-allowed}
+.btn-primary{background:var(--accent);color:#fff}
+.btn-primary:hover:not(:disabled){background:#5a52e0}
+.btn-success{background:rgba(34,197,94,.15);color:#22c55e;border:1px solid rgba(34,197,94,.3)}
+.btn-success:hover:not(:disabled){background:rgba(34,197,94,.25)}
+.btn-danger{background:rgba(239,68,68,.12);color:#ef4444;border:1px solid rgba(239,68,68,.25)}
+.btn-danger:hover:not(:disabled){background:rgba(239,68,68,.2)}
+.btn-warn{background:rgba(245,158,11,.12);color:var(--warning);border:1px solid rgba(245,158,11,.25)}
+.btn-warn:hover:not(:disabled){background:rgba(245,158,11,.2)}
+.btn-ghost{background:var(--surface);color:var(--text);border:1px solid var(--border)}
+.btn-ghost:hover:not(:disabled){background:var(--card)}
+.btn-sm{padding:5px 10px;font-size:.74rem;border-radius:6px}
+.btn-row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+#terminal-output{background:#0a0d14;border:1px solid #1e2436;border-radius:8px;
+  padding:12px 14px;font-family:'Consolas','Courier New',monospace;
+  font-size:.78rem;line-height:1.6;color:#7eff83;min-height:200px;max-height:400px;
+  overflow-y:auto;white-space:pre-wrap;word-break:break-all}
+.term-input-row{display:flex;gap:8px;margin-top:10px;align-items:center}
+#term-input{flex:1;background:#0a0d14;border:1px solid var(--border);color:#7eff83;
+  border-radius:6px;padding:8px 12px;font-family:'Consolas','Courier New',monospace;font-size:.8rem}
+.term-run-btn{background:var(--accent2);color:#111;border:none;border-radius:6px;
+  padding:8px 16px;font-size:.8rem;font-weight:700;cursor:pointer}
+.term-clear-btn{background:var(--card);color:var(--muted);border:1px solid var(--border);
+  border-radius:6px;padding:8px 12px;font-size:.8rem;cursor:pointer}
+#sql-input{width:100%;background:#0a0d14;border:1px solid var(--border);color:#c9d1d9;
+  border-radius:8px;padding:10px 12px;font-family:'Consolas','Courier New',monospace;
+  font-size:.8rem;resize:vertical;min-height:80px}
+#sql-results{margin-top:12px;overflow-x:auto}
+#sql-results table{width:100%;border-collapse:collapse;font-size:.75rem}
+#sql-results th{background:var(--surface);color:var(--muted);padding:6px 10px;
+  text-align:left;border-bottom:1px solid var(--border);font-weight:600}
+#sql-results td{padding:6px 10px;border-bottom:1px solid rgba(42,49,72,.5);
+  max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#sql-results tr:hover td{background:rgba(15,118,110,.05)}
+#sql-results .empty{color:var(--muted);text-align:center;padding:20px;font-size:.8rem}
+.tier-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(90px,1fr));gap:8px;margin-bottom:12px}
+.tier-btn{background:var(--surface);border:1px solid var(--border);border-radius:8px;
+  padding:10px 6px;text-align:center;cursor:pointer;transition:all .15s;font-size:.78rem;font-weight:700}
+.tier-btn:hover{border-color:var(--accent);background:rgba(15,118,110,.1);color:var(--accent)}
+.tier-btn.loading{opacity:.5;pointer-events:none}
+.autorenew-row{display:flex;align-items:center;gap:10px;padding:10px 0}
+.toggle{position:relative;width:40px;height:22px;display:inline-block}
+.toggle input{opacity:0;width:0;height:0}
+.slider{position:absolute;inset:0;border-radius:22px;background:#2a3148;cursor:pointer;transition:.2s}
+.slider::before{content:'';position:absolute;width:16px;height:16px;left:3px;top:3px;
+  background:#7b8196;border-radius:50%;transition:.2s}
+.toggle input:checked+.slider{background:rgba(34,197,94,.3);border:1px solid #22c55e}
+.toggle input:checked+.slider::before{transform:translateX(18px);background:#22c55e}
+.mode-select{background:var(--bg);border:1px solid var(--border);color:var(--text);
+  border-radius:6px;padding:7px 10px;font-size:.8rem;width:100%;margin-bottom:8px}
+.update-url-input{width:100%;background:var(--bg);border:1px solid var(--border);color:var(--text);
+  border-radius:6px;padding:7px 10px;font-size:.8rem;margin-bottom:8px;display:none}
+.update-url-input.show{display:block}
+#tunnel-url-display{font-family:'Consolas','Courier New',monospace;font-size:.82rem;
+  background:#0a0d14;border:1px solid var(--border);border-radius:8px;
+  padding:10px 12px;color:var(--accent2);word-break:break-all;min-height:40px;margin-bottom:10px}
+.copy-btn{background:var(--surface);border:1px solid var(--border);
+  border-radius:6px;padding:5px 10px;font-size:.75rem;cursor:pointer}
+.copy-btn:hover{border-color:var(--accent);color:var(--accent)}
+.mcp-config{background:#0a0d14;border:1px solid var(--border);border-radius:8px;
+  padding:14px;font-family:'Consolas','Courier New',monospace;font-size:.75rem;
+  color:#c9d1d9;white-space:pre;overflow-x:auto;margin-bottom:10px;line-height:1.6;max-height:300px;overflow-y:auto}
+.platform-tabs{display:flex;gap:6px;margin-bottom:12px}
+.pt-btn{background:var(--surface);border:1px solid var(--border);color:var(--muted);
+  border-radius:6px;padding:5px 12px;font-size:.75rem;cursor:pointer}
+.pt-btn.active{background:rgba(15,118,110,.15);border-color:var(--accent);color:var(--accent)}
+.alert{border-radius:8px;padding:10px 14px;font-size:.8rem;margin-bottom:10px;display:none}
+.alert.show{display:block}
+.alert-ok{background:rgba(34,197,94,.1);border:1px solid rgba(34,197,94,.3);color:#22c55e}
+.alert-err{background:rgba(239,68,68,.1);border:1px solid rgba(239,68,68,.3);color:#ef4444}
+.alert-info{background:rgba(15,118,110,.1);border:1px solid rgba(15,118,110,.3);color:#a78bfa}
+.spinner{display:inline-block;width:14px;height:14px;border:2px solid rgba(255,255,255,.25);
+  border-top-color:#fff;border-radius:50%;animation:spin .7s linear infinite;vertical-align:middle}
+@keyframes spin{to{transform:rotate(360deg)}}
+.prog-bar{background:var(--surface);border-radius:4px;overflow:hidden;height:6px;margin:4px 0}
+.prog-fill{height:100%;border-radius:4px;background:linear-gradient(90deg,var(--accent),var(--accent2));transition:width .3s}
+.modal-backdrop{position:fixed;inset:0;background:rgba(0,0,0,.75);z-index:9999;display:flex;align-items:center;justify-content:center;padding:16px}
+.modal-box{background:var(--card);border:1px solid var(--border);border-radius:12px;width:100%;max-width:540px;padding:18px;box-shadow:0 10px 30px rgba(0,0,0,.6)}
+.modal-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
+.modal-header h3{font-size:.95rem;margin:0;color:var(--text)}
+.tier-btn.has-key{border-color:rgba(180,83,9,.5);background:rgba(180,83,9,.08);color:var(--accent2)}
+.tier-btn.has-key::after{content:' ✓';color:var(--accent2);font-size:.7rem}
+@media(max-width:780px){#header{padding:10px 14px}#pw-input{width:120px}#fleet-panel{max-height:35vh}}
+</style>
+</head>
+<body>
+<div id="app">
+<header id="header">
+  <div id="logo">
+    <svg viewBox="0 0 40 40" fill="none"><circle cx="20" cy="20" r="20" fill="#1e2436"/>
+      <path d="M12 28C12 22 18 16 20 13C22 16 28 22 28 28" stroke="#0F766E" stroke-width="2.5" stroke-linecap="round"/>
+      <circle cx="20" cy="21" r="5" fill="#0F766E" opacity=".3"/><circle cx="20" cy="21" r="2.5" fill="#0F766E"/>
+      <path d="M16 28L24 28" stroke="#B45309" stroke-width="2" stroke-linecap="round"/></svg>
+    <div id="logo-text"><h1>OrderiX Owner Control</h1><p>v5.0.0 &middot; Standalone Native Fleet Manager</p></div>
+  </div>
+  <div id="key-vault">
+    <label>&#128273; Owner Key:</label>
+    <button id="key-file-btn" onclick="loadKeyFile()">Load .orxkey</button>
+    <span id="key-status" class="ks-no">No key loaded</span>
+    <button id="vault-import-btn" class="btn btn-ghost btn-sm" onclick="openVaultModal()" style="margin-left:6px">&#128229; Import Vault</button>
+    <button id="vault-export-btn" class="btn btn-ghost btn-sm" onclick="exportVaultBundle()" style="margin-left:4px">&#128228; Export Vault</button>
+    <span id="vault-status" class="badge b-nogui" style="margin-left:4px">Vault: 0</span>
+    <label style="margin-left:8px">Password:</label>
+    <input type="password" id="pw-input" value="" placeholder="Owner password" autocomplete="current-password" />
+    <button id="vault-lock-btn" onclick="pingAll()">&#128260; Ping All</button>
+  </div>
+</header>
+<div id="body">
+  <aside id="fleet-panel">
+    <div id="fleet-header">
+      <h2>&#9889; Fleet Nodes</h2>
+      <button id="add-node-btn" onclick="toggleAddForm()">+ Add</button>
+    </div>
+    <div id="add-node-form">
+      <input id="node-name-in" placeholder="Friendly name (e.g. Main Cafe)" />
+      <input id="node-url-in" placeholder="URL (e.g. http://192.168.1.50:3009)" />
+      <div class="row">
+        <button class="btn-save" onclick="addNode()">Add Node</button>
+        <button class="btn-cancel" onclick="toggleAddForm()">Cancel</button>
+      </div>
+    </div>
+    <button id="scan-btn" onclick="scanLan()">&#128269; Scan LAN (192.168.x.x:3009)</button>
+    <button id="discover-fleet-btn" onclick="discoverWorldwideNodes()" style="margin-top:6px;width:100%;padding:7px;background:var(--accent);border:none;border-radius:6px;color:#fff;font-weight:600;font-size:.78rem;cursor:pointer">&#127760; Auto-Discover Worldwide Internet &amp; LAN Nodes</button>
+    <div id="fleet-list"><div id="fleet-empty">Add nodes above or scan LAN to discover OrderiX installations.</div></div>
+  </aside>
+  <main id="main-panel">
+    <div id="tabs">
+      <button class="tab-btn active" data-tab="overview" onclick="showTab('overview')">Overview</button>
+      <button class="tab-btn" data-tab="analytics" onclick="showTab('analytics')">Analytics</button>
+      <button class="tab-btn" data-tab="sql" onclick="showTab('sql')">SQL Explorer</button>
+      <button class="tab-btn" data-tab="terminal" onclick="showTab('terminal')">Terminal</button>
+      <button class="tab-btn" data-tab="appctrl" onclick="showTab('appctrl')">App Control</button>
+      <button class="tab-btn" data-tab="tunnel" onclick="showTab('tunnel')">Tunnel</button>
+      <button class="tab-btn" data-tab="license" onclick="showTab('license')">License</button>
+      <button class="tab-btn" data-tab="update" onclick="showTab('update')">Update</button>
+      <button class="tab-btn" data-tab="multibranch" onclick="showTab('multibranch')">&#127970; Multi-Branch EOD</button>
+      <button class="tab-btn" data-tab="mcp" onclick="showTab('mcp')">MCP Bridge</button>
+    </div>
+    <div id="tab-content">
+      <div id="no-node">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+          <rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></svg>
+        <p>Select a node from the fleet list to begin.</p>
+      </div>
+      <div class="section" id="sec-overview">
+        <div id="overview-alert" class="alert"></div>
+        <div class="card"><div class="card-title"><span class="dot"></span> Node Status</div><div class="stat-grid" id="overview-stats"></div></div>
+        <div class="card"><div class="card-title"><span class="dot" style="background:var(--accent2)"></span> Network</div><div id="overview-net"></div></div>
+        <div class="card"><div class="card-title"><span class="dot" style="background:var(--warning)"></span> System Resources</div><div id="overview-sys"></div></div>
+        <div class="card" id="card-pos-screen">
+          <div class="card-title" style="display:flex;align-items:center;justify-content:space-between">
+            <div><span class="dot" style="background:var(--accent)"></span> Live POS Screen Snapshot</div>
+            <button class="btn btn-ghost btn-sm" onclick="fetchPosScreenSnapshot(true)">Refresh Live View</button>
+          </div>
+          <div id="pos-screen-container" style="min-height:160px;display:flex;flex-direction:column;align-items:center;justify-content:center;background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:12px;margin-top:8px">
+            <span style="color:var(--muted);font-size:.8rem">No snapshot loaded. Click Refresh Live View.</span>
+          </div>
+        </div>
+        <div class="card" id="card-renewal-banner">
+          <div class="card-title"><span class="dot" style="background:var(--warning)"></span> Remote Subscription Renewal Reminder Banner</div>
+          <p style="font-size:.75rem;color:var(--muted);margin-bottom:12px">Remotely display or dismiss a high-visibility renewal reminder across this node's POS and Dashboard.</p>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px">
+            <div>
+              <label style="font-size:.75rem;color:var(--muted);display:block;margin-bottom:4px">Urgency Level</label>
+              <select id="rb-type" style="width:100%;background:var(--bg);border:1px solid var(--border);color:var(--text);border-radius:6px;padding:6px;font-size:.8rem">
+                <option value="warning">Warning (Amber)</option>
+                <option value="critical">Critical (Red)</option>
+                <option value="info">Info (Blue)</option>
+              </select>
+            </div>
+            <div>
+              <label style="font-size:.75rem;color:var(--muted);display:block;margin-bottom:4px">Staff Dismissible</label>
+              <select id="rb-dismissible" style="width:100%;background:var(--bg);border:1px solid var(--border);color:var(--text);border-radius:6px;padding:6px;font-size:.8rem">
+                <option value="true">Yes (Dismissible)</option>
+                <option value="false">No (Sticky Banner)</option>
+              </select>
+            </div>
+          </div>
+          <div style="margin-bottom:10px">
+            <label style="font-size:.75rem;color:var(--muted);display:block;margin-bottom:4px">Custom Renewal Message</label>
+            <input type="text" id="rb-message" placeholder="e.g. Subscription expires soon. Contact store owner to renew." style="width:100%;background:var(--bg);border:1px solid var(--border);color:var(--text);border-radius:6px;padding:6px 10px;font-size:.8rem" />
+          </div>
+          <div class="btn-row" style="margin-top:4px">
+            <button class="btn btn-primary" onclick="setRemoteRenewalBanner(true)">Publish Renewal Banner</button>
+            <button class="btn btn-ghost" onclick="setRemoteRenewalBanner(false)">Clear / Dismiss Banner</button>
+          </div>
+        </div>
+      </div>
+      <div class="section" id="sec-analytics">
+        <div id="analytics-alert" class="alert"></div>
+        <div class="card"><div class="card-title"><span class="dot" style="background:var(--accent2)"></span> Today</div><div class="stat-grid" id="analytics-today"></div></div>
+        <div class="card"><div class="card-title"><span class="dot" style="background:var(--accent)"></span> Last 30 Days</div><div class="stat-grid" id="analytics-month"></div></div>
+        <div class="card"><div class="card-title"><span class="dot" style="background:var(--warning)"></span> Operations</div><div id="analytics-ops"></div></div>
+        <div class="card"><div class="card-title"><span class="dot" style="background:var(--danger)"></span> Low Stock</div><div id="analytics-stock"></div></div>
+      </div>
+      <div class="section" id="sec-sql">
+        <div class="card">
+          <div class="card-title"><span class="dot" style="background:var(--accent)"></span> Remote SQLite Query</div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px">
+            <button class="btn btn-ghost btn-sm" onclick="setSql('SELECT date(created_at) as day,COUNT(*) as orders,SUM(total) as revenue FROM orders WHERE status!=\'cancelled\' GROUP BY day ORDER BY day DESC LIMIT 14')">Daily Revenue</button>
+            <button class="btn btn-ghost btn-sm" onclick="setSql('SELECT name,stock_quantity,min_stock_alert FROM products WHERE track_inventory=1 AND stock_quantity&lt;=min_stock_alert')">Low Stock</button>
+            <button class="btn btn-ghost btn-sm" onclick="setSql('SELECT * FROM cash_sessions WHERE status=\'open\' ORDER BY id DESC LIMIT 5')">Cash Sessions</button>
+            <button class="btn btn-ghost btn-sm" onclick="setSql('SELECT name,tier,expires_at,valid FROM _flo_hardware_license ORDER BY id DESC LIMIT 1')">License State</button>
+          </div>
+          <textarea id="sql-input" placeholder="SELECT * FROM orders LIMIT 10;"></textarea>
+          <div class="btn-row">
+            <button class="btn btn-primary" onclick="runSql()">Run Query</button>
+            <button class="btn btn-ghost" onclick="clearSql()">Clear</button>
+          </div>
+          <div id="sql-results"></div>
+        </div>
+      </div>
+      <div class="section" id="sec-terminal">
+        <div class="card">
+          <div class="card-title"><span class="dot" style="background:var(--success)"></span> Remote Shell / PowerShell</div>
+          <p style="font-size:.75rem;color:var(--muted);margin-bottom:10px">Owner-authenticated &mdash; PowerShell on Windows, /bin/bash on Linux.</p>
+          <div class="btn-row" style="margin-top:0;margin-bottom:10px">
+            <button class="btn btn-ghost btn-sm" onclick="runCmd('systeminfo || uname -a')">System Info</button>
+            <button class="btn btn-ghost btn-sm" onclick="runCmd('tasklist | findstr Flo || ps aux | grep orderix')">OrderiX PID</button>
+            <button class="btn btn-ghost btn-sm" onclick="runCmd('df -h || wmic logicaldisk get size,freespace,caption')">Disk Space</button>
+            <button class="btn btn-ghost btn-sm" onclick="runCmd('netstat -an | findstr 3009 || ss -tlnp | grep 3009')">Port 3009</button>
+            <button class="btn btn-ghost btn-sm" onclick="runCmd('echo %USERNAME% || whoami')">Who Am I</button>
+          </div>
+          <div id="terminal-output"># OrderiX Remote Terminal -- Owner Auth Required
+</div>
+          <div class="term-input-row">
+            <input type="text" id="term-input" placeholder="Enter command..." onkeydown="if(event.key==='Enter')runCmdInput()" />
+            <button class="term-run-btn" onclick="runCmdInput()">Run</button>
+            <button class="term-clear-btn" onclick="clearTerm()">Clear</button>
+          </div>
+        </div>
+      </div>
+      <div class="section" id="sec-appctrl">
+        <div id="appctrl-alert" class="alert"></div>
+        <div class="card">
+          <div class="card-title"><span class="dot" style="background:var(--success)"></span> OrderiX GUI Lifecycle</div>
+          <p style="font-size:.75rem;color:var(--muted);margin-bottom:14px">Start/Stop/Restart the OrderiX POS GUI &mdash; even when it is completely closed.</p>
+          <div class="btn-row">
+            <button class="btn btn-success" onclick="appControl('start')">Start OrderiX</button>
+            <button class="btn btn-danger" onclick="appControl('stop')">Stop OrderiX</button>
+            <button class="btn btn-warn" onclick="appControl('restart')">Restart OrderiX</button>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-title"><span class="dot" style="background:var(--accent)"></span> Database Maintenance</div>
+          <div class="btn-row">
+            <button class="btn btn-ghost" onclick="appControl('backup_db')">Backup DB (VACUUM INTO)</button>
+            <button class="btn btn-ghost" onclick="appControl('run_safe_fixes')">Run Safe Fixes</button>
+          </div>
+        </div>
+      </div>
+      <div class="section" id="sec-tunnel">
+        <div id="tunnel-alert" class="alert"></div>
+        <div class="card">
+          <div class="card-title"><span class="dot" style="background:var(--accent2)"></span> Zero-Cost Internet Tunnel</div>
+          <p style="font-size:.75rem;color:var(--muted);margin-bottom:12px">Free HTTPS tunnel via cloudflared or localhost.run (built-in SSH, no account needed).</p>
+          <div id="tunnel-url-display">No active tunnel. Press "Start Tunnel" to expose this node over the internet.</div>
+          <div class="btn-row">
+            <button class="btn btn-primary" onclick="tunnelStart('auto')">Start Tunnel (Auto)</button>
+            <button class="btn btn-ghost" onclick="tunnelStart('cloudflared')">cloudflared</button>
+            <button class="btn btn-ghost" onclick="tunnelStart('localhost.run')">localhost.run</button>
+            <button class="btn btn-danger" onclick="tunnelStop()">Stop</button>
+            <button class="copy-btn" id="tunnel-copy-btn" onclick="copyTunnelUrl()" style="display:none">Copy URL</button>
+          </div>
+        </div>
+      </div>
+      <div class="section" id="sec-license">
+        <div id="license-alert" class="alert"></div>
+        <div class="card"><div class="card-title"><span class="dot" style="background:var(--accent)"></span> Current License State</div><div id="license-info"></div></div>
+        <div class="card">
+          <div class="card-title"><span class="dot" style="background:var(--success)"></span> Activate / Switch Tier</div>
+          <p style="font-size:.75rem;color:var(--muted);margin-bottom:10px">Select a tier to remotely activate or extend the license on this node.</p>
+          <div class="tier-grid">
+            <div class="tier-btn" onclick="activateTier('forever')">Forever</div>
+            <div class="tier-btn" onclick="activateTier('1y')">1 Year</div>
+            <div class="tier-btn" onclick="activateTier('6m')">6 Months</div>
+            <div class="tier-btn" onclick="activateTier('3m')">3 Months</div>
+            <div class="tier-btn" onclick="activateTier('1m')">1 Month</div>
+            <div class="tier-btn" onclick="activateTier('1w')">1 Week</div>
+            <div class="tier-btn" onclick="activateTier('3d')">3 Days</div>
+            <div class="tier-btn" onclick="activateTier('24h')">24 Hours</div>
+          </div>
+          <div style="margin-top:12px;text-align:center">
+            <button class="btn btn-ghost btn-sm" onclick="loadTierFile()">Load Specific Tier .orxkey File</button>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-title"><span class="dot" style="background:var(--warning)"></span> Auto-Renewal Policy</div>
+          <div class="autorenew-row">
+            <label class="toggle"><input type="checkbox" id="autorenew-toggle" onchange="setAutoRenew(this.checked)"/><span class="slider"></span></label>
+            <span style="font-size:.82rem">Auto-Renew enabled</span>
+            <span style="font-size:.75rem;color:var(--muted);margin-left:4px">(Daemon auto-extends before expiry)</span>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-title"><span class="dot" style="background:var(--danger)"></span> Danger Zone</div>
+          <div class="btn-row">
+            <button class="btn btn-danger" onclick="if(confirm('REVOKE license on this node?'))revokeLicense()">Revoke &amp; Lock Node</button>
+          </div>
+        </div>
+      </div>
+      <div class="section" id="sec-update">
+        <div id="update-alert" class="alert"></div>
+        <div class="card">
+          <div class="card-title"><span class="dot" style="background:var(--accent)"></span> Remote Software Update</div>
+          <p style="font-size:.75rem;color:var(--muted);margin-bottom:12px">Triggers a silent remote update/reinstall. A pre-update SQLite backup is created automatically.</p>
+          <label style="font-size:.78rem;color:var(--muted);display:block;margin-bottom:4px">Update Mode</label>
+          <select class="mode-select" id="update-mode" onchange="onUpdateModeChange()">
+            <option value="github_latest">GitHub Latest Release (Recommended)</option>
+            <option value="custom_url">Custom Installer URL</option>
+            <option value="git_pull_build">Git Pull + Build (Linux dev)</option>
+          </select>
+          <input type="text" id="update-url-input" class="update-url-input" placeholder="https://example.com/orderix-4.3.0-win-x64.exe" />
+          <div class="btn-row">
+            <button class="btn btn-warn" onclick="triggerUpdate()">Trigger Silent Update</button>
+          </div>
+          <div class="prog-bar" id="update-prog" style="display:none"><div class="prog-fill" style="width:0%"></div></div>
+        </div>
+      </div>
+      <div class="section" id="sec-mcp">
+        <div class="card">
+          <div class="card-title"><span class="dot" style="background:var(--accent)"></span> AI Agent MCP Configuration</div>
+          <p style="font-size:.78rem;color:var(--muted);margin-bottom:12px">Paste this into your AI agent config to connect it to <code>owner-system/orderix-owner-mcp.cjs</code>.</p>
+          <div class="platform-tabs">
+            <button class="pt-btn active" onclick="showMcpPlatform('antigravity',this)">Antigravity IDE</button>
+            <button class="pt-btn" onclick="showMcpPlatform('claude',this)">Claude Desktop</button>
+            <button class="pt-btn" onclick="showMcpPlatform('cursor',this)">Cursor</button>
+            <button class="pt-btn" onclick="showMcpPlatform('gemini',this)">Gemini CLI</button>
+          </div>
+          <div id="mcp-config-display" class="mcp-config"></div>
+          <button class="copy-btn" onclick="copyMcpConfig()">Copy Config</button>
+        </div>
+        <div class="card">
+          <div class="card-title"><span class="dot" style="background:var(--accent2)"></span> Available MCP Tools (v5.0.0)</div>
+          <div id="mcp-tools-list"></div>
+        </div>
+      </div>
+      <div class="section" id="sec-multibranch">
+        <div id="multibranch-alert" class="alert"></div>
+        <div class="card">
+          <div class="card-title" style="display:flex;justify-content:space-between;align-items:center">
+            <span><span class="dot" style="background:var(--accent2)"></span> Multi-Branch EOD Z-Reports &amp; Cloud Sync</span>
+            <button class="btn btn-primary btn-sm" onclick="loadMultiBranchEod()">&#128260; Refresh Bundles</button>
+          </div>
+          <p style="font-size:.75rem;color:var(--muted);margin-top:4px">Aggregated shift closures, Z-reports, and encrypted Google Drive sync bundles across nodes.</p>
+          <div class="stat-grid" id="mb-summary" style="margin-top:10px"></div>
+        </div>
+        <div class="card" style="margin-top:12px">
+          <div class="card-title"><span class="dot" style="background:var(--success)"></span> Shift Closure Z-Reports &amp; GDrive Archive</div>
+          <div id="mb-table" style="margin-top:10px;overflow-x:auto"></div>
+        </div>
+      </div>
+    </div>
+  </main>
+</div>
+</div>
+<div id="vault-modal" class="modal-backdrop" style="display:none" onclick="if(event.target===this)closeVaultModal()">
+  <div class="modal-box">
+    <div class="modal-header">
+      <h3>&#128273; Mobile Vault Bundle &amp; Keys Manager</h3>
+      <button class="node-del" onclick="closeVaultModal()">x</button>
+    </div>
+    <div class="modal-body">
+      <p style="font-size:.78rem;color:var(--muted);margin-bottom:8px">
+        Import single/multiple <code>.orxkey</code> files or a combined <code>flo-owner-vault-bundle.orxkey</code>, or paste raw JSON.
+      </p>
+      <div style="display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap">
+        <button class="btn btn-primary btn-sm" onclick="document.getElementById('vault-file-input').click()">&#128194; Choose File(s) / Bundle</button>
+        <button class="btn btn-ghost btn-sm" onclick="exportVaultBundle()">&#128228; Export Vault File</button>
+        <button class="btn btn-ghost btn-sm" onclick="copyVaultToClipboard()">&#128203; Copy Vault to Clipboard</button>
+      </div>
+      <label style="font-size:.75rem;color:var(--muted);display:block;margin-bottom:4px">Paste Vault JSON or .orxkey text:</label>
+      <textarea id="vault-paste-area" style="width:100%;min-height:120px;background:#0a0d14;border:1px solid var(--border);border-radius:6px;color:#c9d1d9;font-family:monospace;font-size:.75rem;padding:8px" placeholder="Paste .orxkey JSON or bundle JSON here..."></textarea>
+      <div id="vault-modal-alert" class="alert" style="margin-top:8px"></div>
+    </div>
+    <div class="modal-footer" style="display:flex;justify-content:flex-end;gap:8px;margin-top:12px">
+      <button class="btn btn-ghost btn-sm" onclick="closeVaultModal()">Close</button>
+      <button class="btn btn-primary btn-sm" onclick="importFromPasteArea()">&#128229; Import Pasted Keys</button>
+    </div>
+  </div>
+</div>
+<input type="file" id="key-file-input" accept=".orxkey,.json" style="display:none" onchange="onKeyFileSelected(event)" />
+<input type="file" id="tier-file-input" accept=".orxkey,.json" style="display:none" onchange="onTierFileSelected(event)" />
+<input type="file" id="vault-file-input" accept=".orxkey,.json" multiple style="display:none" onchange="onVaultFileSelected(event)" />
+<script>
+const state={nodes:[],activeNodeIdx:-1,ownerKey:null,localKeys:[],vault:{},activeTab:'overview',tunnelUrl:null,termHistory:[],termHistIdx:-1};
+const pw=()=>document.getElementById('pw-input').value.trim();
+function toBase64Utf8(str) {
+  try { return btoa(unescape(encodeURIComponent(str))); } catch { return ''; }
+}
+function save(){
+  try{
+    localStorage.setItem('flo_nodes',JSON.stringify(state.nodes.map(n=>({name:n.name,url:n.url}))));
+    if(state.ownerKey)localStorage.setItem('flo_owner_key',state.ownerKey);
+    if(state.vault)localStorage.setItem('flo_owner_vault',JSON.stringify(state.vault));
+  }catch{}
+}
+function updateVaultUI(){
+  const keys = Object.keys(state.vault||{});
+  const vEl = document.getElementById('vault-status');
+  if(vEl){
+    if(keys.length>0){
+      vEl.textContent='Vault: '+keys.length+' keys';
+      vEl.className='badge b-gui';
+      vEl.title=keys.join(', ');
+    } else {
+      vEl.textContent='Vault: 0';
+      vEl.className='badge b-nogui';
+    }
+  }
+  // Update tier buttons highlight
+  document.querySelectorAll('.tier-grid .tier-btn').forEach(btn=>{
+    const match = btn.getAttribute('onclick')?.match(/activateTier\('([^']+)'\)/);
+    if(match&&match[1]){
+      const t = match[1];
+      if(state.vault&&state.vault[t]){
+        btn.classList.add('has-key');
+        btn.title='Preloaded in vault ('+t+'). 1-tap ready.';
+      } else {
+        btn.classList.remove('has-key');
+      }
+    }
+  });
+}
+function openVaultModal(){
+  document.getElementById('vault-modal').style.display='flex';
+  document.getElementById('vault-paste-area').focus();
+}
+function closeVaultModal(){
+  document.getElementById('vault-modal').style.display='none';
+  const a=document.getElementById('vault-modal-alert');if(a)a.style.display='none';
+}
+function importKeysFromText(text,sourceName){
+  if(!text||!text.trim())return 0;
+  let parsed;
+  try{parsed=JSON.parse(text);}catch(err){throw new Error('Invalid JSON: '+err.message);}
+  let count=0;
+  function processKey(item){
+    if(!item)return;
+    const rawContent=typeof item.content==='string'?item.content:JSON.stringify(item.content||item.data||item,null,2);
+    const data=item.data||item;
+    const keyType=data.key_type||(data.tier==='owner_reactivate_master'?'owner_master':'tier');
+    const tier=data.tier||(item.name&&item.name.includes('master')?'owner_reactivate_master':(item.name?item.name.replace(/\.orxkey$/,''):'custom'));
+    if(keyType==='owner_master'||tier==='owner_reactivate_master'){
+      state.ownerKey=rawContent;
+      state.vault['owner_reactivate_master']=rawContent;
+      count++;
+    } else if(tier){
+      state.vault[tier]=rawContent;
+      count++;
+    }
+  }
+  if(parsed.bundle_type==='flo_owner_vault_bundle'&&Array.isArray(parsed.keys)){
+    parsed.keys.forEach(processKey);
+  } else if(Array.isArray(parsed)){
+    parsed.forEach(processKey);
+  } else if(parsed.key_type||parsed.tier||parsed.private_key_pem){
+    processKey(parsed);
+  } else if(typeof parsed==='object'){
+    Object.keys(parsed).forEach(k=>{if(typeof parsed[k]==='object'&&parsed[k]!==null)processKey(parsed[k]);});
+  }
+  if(count>0){save();updateKeyStatus();updateVaultUI();}
+  return count;
+}
+function importFromPasteArea(){
+  const txt=document.getElementById('vault-paste-area').value;
+  try{
+    const count=importKeysFromText(txt,'Pasted Text');
+    if(count>0){
+      alert('Successfully imported '+count+' key(s) into Mobile Vault!');
+      closeVaultModal();
+    } else {
+      alert('No valid keys recognized in pasted JSON.');
+    }
+  }catch(e){
+    alert('Import failed: '+e.message);
+  }
+}
+function onVaultFileSelected(e){
+  const files=Array.from(e.target.files||[]);
+  if(!files.length)return;
+  let totalImported=0;
+  let processed=0;
+  files.forEach(f=>{
+    const r=new FileReader();
+    r.onload=ev=>{
+      try{
+        const count=importKeysFromText(ev.target.result,f.name);
+        totalImported+=count;
+      }catch(err){
+        console.warn('Could not parse file '+f.name,err);
+      }
+      processed++;
+      if(processed===files.length){
+        showAlert('overview-alert','ok','Imported '+totalImported+' key(s) from '+files.length+' file(s) into Mobile Vault!');
+        closeVaultModal();
+      }
+    };
+    r.readAsText(f);
+  });
+  e.target.value='';
+}
+function exportVaultBundle(){
+  const keys=Object.keys(state.vault||{});
+  if(!keys.length&&!state.ownerKey){
+    alert('No keys in vault to export. Load or import keys first.');
+    return;
+  }
+  const bundle={
+    bundle_type:'flo_owner_vault_bundle',
+    version:1,
+    exported_at:new Date().toISOString(),
+    keys_count:keys.length+(state.ownerKey&&!state.vault['owner_reactivate_master']?1:0),
+    keys:[]
+  };
+  if(state.ownerKey&&!state.vault['owner_reactivate_master']){
+    let d=null;try{d=JSON.parse(state.ownerKey);}catch{}
+    bundle.keys.push({
+      name:'owner-reactivate-master.orxkey',
+      tier:'owner_reactivate_master',
+      key_type:'owner_master',
+      content:state.ownerKey,
+      data:d
+    });
+  }
+  keys.forEach(t=>{
+    let content=state.vault[t];
+    let d=null;try{d=JSON.parse(content);}catch{}
+    bundle.keys.push({
+      name:t+'.orxkey',
+      tier:t,
+      key_type:t==='owner_reactivate_master'?'owner_master':'tier',
+      content:content,
+      data:d
+    });
+  });
+  const jsonStr=JSON.stringify(bundle,null,2);
+  const blob=new Blob([jsonStr],{type:'application/json'});
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(blob);
+  a.download='flo-owner-vault-bundle.orxkey';
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(a.href);
+  try{if(navigator.clipboard)navigator.clipboard.writeText(jsonStr);}catch{}
+  showAlert('overview-alert','ok','Exported vault bundle ('+bundle.keys.length+' keys) and copied to clipboard!');
+}
+function copyVaultToClipboard(){
+  const keys=Object.keys(state.vault||{});
+  if(!keys.length&&!state.ownerKey){alert('Vault is empty.');return;}
+  const bundle={bundle_type:'flo_owner_vault_bundle',version:1,exported_at:new Date().toISOString(),keys_count:keys.length+(state.ownerKey&&!state.vault['owner_reactivate_master']?1:0),keys:[]};
+  if(state.ownerKey&&!state.vault['owner_reactivate_master']){
+    let d=null;try{d=JSON.parse(state.ownerKey);}catch{}
+    bundle.keys.push({name:'owner-reactivate-master.orxkey',tier:'owner_reactivate_master',key_type:'owner_master',content:state.ownerKey,data:d});
+  }
+  keys.forEach(t=>{
+    let content=state.vault[t];let d=null;try{d=JSON.parse(content);}catch{}
+    bundle.keys.push({name:t+'.orxkey',tier:t,key_type:t==='owner_reactivate_master'?'owner_master':'tier',content:content,data:d});
+  });
+  const jsonStr=JSON.stringify(bundle,null,2);
+  try{if(navigator.clipboard)navigator.clipboard.writeText(jsonStr);}catch{}
+  alert('Copied full vault bundle ('+bundle.keys.length+' keys) to clipboard!');
+}
+async function autoLoadLocalKeys() {
+  return;
+  try {
+    const keys = [];
+    if (Array.isArray(keys) && keys.length > 0) {
+      state.localKeys = keys;
+      keys.forEach(k => {
+        const tier = k.data?.tier || (k.name.includes('master') ? 'owner_reactivate_master' : k.name.replace(/\.orxkey$/, ''));
+        state.vault[tier] = typeof k.content === 'string' ? k.content : JSON.stringify(k.content, null, 2);
+        if (k.name.includes('master') || k.data?.key_type === 'owner_master') {
+          state.ownerKey = typeof k.content === 'string' ? k.content : JSON.stringify(k.content, null, 2);
+        }
+      });
+      save();
+      updateKeyStatus();
+      updateVaultUI();
+    }
+  } catch (e) {
+    console.warn('[OrderiX Owner] Auto-load local keys error:', e);
+  }
+}
+function load(){
+  try{
+    const ns=JSON.parse(localStorage.getItem('flo_nodes')||'[]');
+    ns.forEach(n=>addNodeRaw(n.name,n.url,false));
+  }catch{}
+  try{
+    const k=localStorage.getItem('flo_owner_key');
+    if(k){state.ownerKey=k;updateKeyStatus();}
+  }catch{}
+  try{
+    const v=localStorage.getItem('flo_owner_vault');
+    if(v){state.vault=JSON.parse(v);updateVaultUI();}
+  }catch{}
+  if(!state.nodes.length){
+    addNodeRaw('Local Sentinel (:3009)','http://127.0.0.1:3009',false);
+    addNodeRaw('Local Main API (:3001)','http://127.0.0.1:3001',false);
+    save();
+  }
+  autoLoadLocalKeys();
+}
+function loadKeyFile(){document.getElementById('key-file-input').click();}
+function loadTierFile(){document.getElementById('tier-file-input').click();}
+function onTierFileSelected(e){
+  const f=e.target.files[0];if(!f)return;
+  const r=new FileReader();
+  r.onload=async ev=>{
+    showAlert('license-alert','info','Activating with key file: '+f.name);
+    try{
+      const{res,data}=await ownerPost('/api/sentinel/remote-license',{action:'activate',tierKeyContent:ev.target.result});
+      if(res.ok&&data.success){
+        showAlert('license-alert','ok','License activated from '+f.name);
+        loadLicense();
+        pingNode(state.activeNodeIdx);
+      }else showAlert('license-alert','err',data.error||'Failed');
+    }catch(err){showAlert('license-alert','err',err.message);}
+  };
+  r.readAsText(f);
+  e.target.value='';
+}
+function onKeyFileSelected(e){const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=ev=>{state.ownerKey=ev.target.result;updateKeyStatus();save();showAlert('overview-alert','ok','Key file loaded: '+f.name);};r.readAsText(f);e.target.value='';}
+function updateKeyStatus(){const el=document.getElementById('key-status');if(state.ownerKey){el.textContent='Key loaded';el.className='ks-ok';}else{el.textContent='No key loaded';el.className='ks-no';}}
+function authHeaders(){
+  const h={'Content-Type':'application/json','x-owner-password':pw()};
+  if(state.ownerKey)h['x-owner-master-key']=toBase64Utf8(state.ownerKey);
+  return h;
+}
+function toggleAddForm(){const f=document.getElementById('add-node-form');f.classList.toggle('open');if(f.classList.contains('open'))document.getElementById('node-name-in').focus();}
+function addNode(){const name=document.getElementById('node-name-in').value.trim();const url=document.getElementById('node-url-in').value.trim();if(!url)return alert('Please enter a node URL.');addNodeRaw(name||url,url,true);document.getElementById('node-name-in').value='';document.getElementById('node-url-in').value='';toggleAddForm();}
+function addNodeRaw(name,url,doSave){if(state.nodes.some(n=>n.url===url))return;state.nodes.push({name,url,status:'unknown',ping:null});renderFleet();if(doSave)save();pingNode(state.nodes.length-1);}
+function removeNode(idx){state.nodes.splice(idx,1);if(state.activeNodeIdx===idx){state.activeNodeIdx=-1;showNoNode();}else if(state.activeNodeIdx>idx)state.activeNodeIdx--;renderFleet();save();}
+function selectNode(idx){state.activeNodeIdx=idx;renderFleet();document.getElementById('no-node').style.display='none';document.querySelectorAll('.section').forEach(s=>s.classList.remove('active'));showTab(state.activeTab,false);loadTabData(state.activeTab);}
+function showNoNode(){document.getElementById('no-node').style.display='';document.querySelectorAll('.section').forEach(s=>s.classList.remove('active'));}
+function activeNode(){return state.nodes[state.activeNodeIdx]||null;}
+function esc(s){return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
+function renderFleet(){
+  const list=document.getElementById('fleet-list');
+  const empty=document.getElementById('fleet-empty');
+  if(!state.nodes.length){empty.style.display='';list.innerHTML='';list.appendChild(empty);return;}
+  empty.style.display='none';list.innerHTML='';
+  state.nodes.forEach((n,i)=>{
+    const div=document.createElement('div');
+    div.className='node-item'+(i===state.activeNodeIdx?' active':'');
+    div.onclick=()=>selectNode(i);
+    const dc=n.status==='ok'?'dot-ok':n.status==='err'?'dot-err':'dot-ping';
+    const badges=[];
+    if(n.ping){badges.push(n.ping.orderix_running?'<span class="badge b-gui">GUI ON</span>':'<span class="badge b-nogui">GUI OFF</span>');if(n.ping.license_tier)badges.push('<span class="badge b-tier">'+esc(n.ping.license_tier)+'</span>');if(n.ping.tunnel_url)badges.push('<span class="badge b-tunnel">Tunnel</span>');}
+    div.innerHTML='<span class="node-dot '+dc+'"></span><div class="node-meta"><strong>'+esc(n.name)+'</strong><span>'+esc(n.url)+'</span><div class="node-badges">'+badges.join('')+'</div></div><button class="node-del" onclick="event.stopPropagation();removeNode('+i+')" title="Remove">x</button>';
+    list.appendChild(div);
+  });
+}
+async function pingNode(idx){
+  const n=state.nodes[idx];if(!n)return;
+  n.status='ping';renderFleet();
+  try{const res=await fetch(n.url+'/api/sentinel/ping',{signal:AbortSignal.timeout(3000)});if(res.ok){n.status='ok';n.ping=await res.json();}else{n.status='err';n.ping=null;}}catch{n.status='err';n.ping=null;}
+  renderFleet();if(idx===state.activeNodeIdx&&state.activeTab==='overview')loadOverview();
+}
+function pingAll(){state.nodes.forEach((_,i)=>pingNode(i));}
+async function scanLan(){
+  const btn=document.getElementById('scan-btn');btn.textContent='Scanning...';btn.disabled=true;
+  let prefix='192.168.1';
+  if(state.nodes.length&&state.nodes[0].ping&&state.nodes[0].ping.lan_ips&&state.nodes[0].ping.lan_ips.length){const p=state.nodes[0].ping.lan_ips[0].split('.');if(p.length===4)prefix=p.slice(0,3).join('.');}
+  const checks=[];
+  for(let i=1;i<=254;i++){const url='http://'+prefix+'.'+i+':3009';if(state.nodes.some(n=>n.url===url))continue;checks.push(fetch(url+'/api/sentinel/ping',{signal:AbortSignal.timeout(1200)}).then(r=>r.ok?r.json().then(d=>({url,name:d.node_name||url,ping:d})):null).catch(()=>null));}
+  const results=await Promise.all(checks);
+  results.filter(Boolean).forEach(r=>addNodeRaw(r.name,r.url,true));
+  btn.textContent='Scan LAN ('+prefix+'.x:3009)';btn.disabled=false;
+}
+function showTab(tab,upd=true){if(upd)state.activeTab=tab;document.querySelectorAll('.tab-btn').forEach(b=>b.classList.toggle('active',b.dataset.tab===tab));document.querySelectorAll('.section').forEach(s=>s.classList.remove('active'));const sec=document.getElementById('sec-'+tab);if(sec)sec.classList.add('active');if(state.activeNodeIdx>=0)loadTabData(tab);}
+function loadTabData(tab){switch(tab){case 'overview':loadOverview();break;case 'analytics':loadAnalytics();break;case 'multibranch':loadMultiBranchEod();break;case 'license':loadLicense();updateVaultUI();break;case 'tunnel':loadTunnelStatus();break;case 'mcp':renderMcp();break;}}
+async function apiFetch(baseUrl,ep,method,body,headers){const opts={method:method||'GET',headers:{'Content-Type':'application/json',...(headers||{})}};if(body)opts.body=JSON.stringify(body);return fetch(baseUrl.replace(/\/$/,'')+ep,opts);}
+async function ownerPost(ep,body){
+  const n=activeNode();if(!n)throw new Error('No node');
+  const payload={...(body||{})};
+  if(state.ownerKey&&!payload.ownerMasterKeyContent)payload.ownerMasterKeyContent=state.ownerKey;
+  if(pw()&&!payload.reactivationPassword)payload.reactivationPassword=pw();
+  const res=await apiFetch(n.url,ep,'POST',payload,authHeaders());
+  return{res,data:await res.json()};
+}
+async function ownerGet(ep){const n=activeNode();if(!n)throw new Error('No node');const res=await apiFetch(n.url,ep,'GET',null,authHeaders());return{res,data:await res.json()};}
+function showAlert(id,type,msg,autohide=true){const el=document.getElementById(id);if(!el)return;el.textContent=msg;el.className='alert show alert-'+type;if(autohide)setTimeout(()=>{el.className='alert';},6000);}
+async function loadOverview(){
+  const n=activeNode();if(!n)return;
+  try{
+    const res=await fetch(n.url+'/api/sentinel/ping');
+    const d=res.ok?await res.json():null;
+    if(!d){showAlert('overview-alert','err','Node unreachable');return;}
+    n.ping=d;n.status='ok';renderFleet();
+    document.getElementById('overview-stats').innerHTML='<div class="stat-card '+(d.orderix_running?'':'warn')+'"><div class="val">'+(d.orderix_running?'Running':'Closed')+'</div><div class="lbl">OrderiX GUI</div></div>'+'<div class="stat-card '+(d.license_valid?'accent':'danger')+'"><div class="val">'+(d.license_tier||'--')+'</div><div class="lbl">License Tier</div></div>'+'<div class="stat-card"><div class="val">'+(d.os_platform||'--')+'</div><div class="lbl">Platform</div></div>'+'<div class="stat-card"><div class="val">'+fmtUptime(d.uptime_seconds)+'</div><div class="lbl">Uptime</div></div>'+'<div class="stat-card"><div class="val">'+(d.arch||'--')+'</div><div class="lbl">Arch</div></div>'+'<div class="stat-card '+(d.tunnel_url?'accent':'')+'"><div class="val">'+(d.tunnel_url?'Tunnel Active':'No Tunnel')+'</div><div class="lbl">Internet Tunnel</div></div>';
+    const ips=[...(d.lan_ips||[]),...(d.p2p_details||[]).map(p=>p.ip)].map(ip=>'<span class="ip-pill">'+ip+'</span>').join('');
+    document.getElementById('overview-net').innerHTML='<div class="info-row"><span class="lbl">Hostname</span><span class="val">'+esc(d.node_name||'--')+'</span></div>'+'<div class="info-row"><span class="lbl">IPs</span><span class="val">'+(ips||'<span class="tag-warn">None</span>')+'</span></div>'+'<div class="info-row"><span class="lbl">Tunnel</span><span class="val">'+(d.tunnel_url?'<a href="'+esc(d.tunnel_url)+'" target="_blank" style="color:var(--accent2)">'+esc(d.tunnel_url)+'</a>':'--')+'</span></div>';
+    try{const dr=await apiFetch(n.url,'/api/sentinel/diagnostics','GET',null,authHeaders());if(dr.ok){const dd=await dr.json();const mem=dd.system&&dd.system.memory;document.getElementById('overview-sys').innerHTML='<div class="info-row"><span class="lbl">OS</span><span class="val">'+esc((dd.system&&dd.system.platform)||'')+'</span></div>'+'<div class="info-row"><span class="lbl">CPU Cores</span><span class="val">'+((dd.system&&dd.system.cpu_cores)||'--')+'</span></div>'+'<div class="info-row"><span class="lbl">Memory</span><span class="val">'+(mem?pct(mem.used_percent)+'% used ('+fmtBytes(mem.total_bytes-mem.free_bytes)+' / '+fmtBytes(mem.total_bytes)+')':'--')+'</span></div>'+'<div class="info-row"><span class="lbl">DB Size</span><span class="val">'+fmtBytes(dd.sqlite&&dd.sqlite.db_size_bytes)+'</span></div>'+'<div class="info-row"><span class="lbl">DB OK</span><span class="val '+(dd.sqlite&&dd.sqlite.integrity==='ok'?'tag-ok':'tag-warn')+'">'+(dd.sqlite&&dd.sqlite.integrity||'--')+'</span></div>';}}catch{}
+    void fetchPosScreenSnapshot(false);
+  }catch(e){showAlert('overview-alert','err','Error: '+e.message);}
+}
+
+async function fetchPosScreenSnapshot(forceFresh){
+  const n=activeNode();if(!n)return;
+  const c=document.getElementById('pos-screen-container');
+  if(c)c.innerHTML='<span style="color:var(--muted);font-size:.8rem">Capturing snapshot...</span>';
+  try{
+    const{res,data}=forceFresh?await ownerPost('/api/sentinel/screen-snapshot',{}):await ownerGet('/api/sentinel/screen-snapshot');
+    if(data?.snapshot&&c){
+      const snap=data.snapshot;
+      let html='<div style="width:100%;font-size:.75rem;color:var(--muted);display:flex;justify-content:space-between;margin-bottom:8px">'+
+        '<span>Captured: '+new Date(snap.timestamp).toLocaleTimeString()+'</span>'+
+        '<span>Memory: '+snap.memory_mb+' MB | Uptime: '+Math.round(snap.uptime_sec/60)+' min</span>'+
+      '</div>';
+      if(snap.image_base64){
+        html+='<img src="data:image/jpeg;base64,'+snap.image_base64+'" alt="Live POS Screen" style="max-width:100%;border-radius:6px;border:1px solid var(--border)" />';
+      }else{
+        html+='<div style="padding:16px;text-align:center;color:var(--muted);font-size:.8rem">Headless state &mdash; POS UI window not currently rendered. Memory and uptime healthy.</div>';
+      }
+      c.innerHTML=html;
+    }
+  }catch(err){
+    if(c)c.innerHTML='<span style="color:var(--danger);font-size:.8rem">Failed to load snapshot: '+esc(err.message)+'</span>';
+  }
+}
+
+async function setRemoteRenewalBanner(active){
+  const n=activeNode();if(!n)return;
+  try{
+    const msg=(document.getElementById('rb-message')?.value||'').trim();
+    const bType=document.getElementById('rb-type')?.value||'warning';
+    const dismissible=document.getElementById('rb-dismissible')?.value==='true';
+    const body={
+      active,
+      message:msg,
+      banner_type:bType,
+      dismissible,
+    };
+    const{res,data}=await ownerPost('/api/sentinel/renewal-banner',body);
+    if(data?.success){
+      showAlert('overview-alert','ok',active?'Renewal banner published to node POS & Dashboard.':'Renewal banner cleared from node.');
+    }else{
+      showAlert('overview-alert','err','Failed: '+(data?.error||'Unknown error'));
+    }
+  }catch(err){
+    showAlert('overview-alert','err','Error setting renewal banner: '+err.message);
+  }
+}
+async function loadAnalytics(){
+  const n=activeNode();if(!n)return;
+  try{const{res,data}=await ownerGet('/api/sentinel/insights');if(!res.ok){showAlert('analytics-alert','err',data.error||'Failed');return;}
+  document.getElementById('analytics-today').innerHTML='<div class="stat-card accent"><div class="val">'+fmtCur(data.today&&data.today.revenue)+'</div><div class="lbl">Revenue Today</div></div>'+'<div class="stat-card"><div class="val">'+((data.today&&data.today.orders_count)||0)+'</div><div class="lbl">Orders Today</div></div>'+'<div class="stat-card"><div class="val">'+fmtCur(data.today&&data.today.avg_ticket)+'</div><div class="lbl">Avg Ticket</div></div>';
+  document.getElementById('analytics-month').innerHTML='<div class="stat-card accent"><div class="val">'+fmtCur(data.last_30_days&&data.last_30_days.revenue)+'</div><div class="lbl">Revenue (30d)</div></div>'+'<div class="stat-card"><div class="val">'+((data.last_30_days&&data.last_30_days.orders_count)||0)+'</div><div class="lbl">Orders (30d)</div></div>';
+  const ops=data.operations||{};
+  document.getElementById('analytics-ops').innerHTML='<div class="info-row"><span class="lbl">Open Tables</span><span class="val">'+(ops.open_tables_count||0)+'</span></div>'+'<div class="info-row"><span class="lbl">Active Staff</span><span class="val">'+(ops.active_staff_count||0)+'</span></div>'+'<div class="info-row"><span class="lbl">Low Stock</span><span class="val '+(ops.low_stock_count>0?'tag-warn':'tag-ok')+'">'+(ops.low_stock_count||0)+'</span></div>';
+  const stock=ops.low_stock_items||[];
+  document.getElementById('analytics-stock').innerHTML=stock.length?stock.map(s=>'<div class="info-row"><span class="lbl">'+esc(s.name)+'</span><span class="val tag-warn">Qty:'+s.stock_quantity+' Min:'+s.min_stock_alert+'</span></div>').join(''):'<p style="color:var(--success);font-size:.8rem">All stock OK</p>';
+  }catch(e){showAlert('analytics-alert','err',e.message);}
+}
+async function loadMultiBranchEod(){
+  const n=activeNode();if(!n)return;
+  try{
+    const{res,data}=await ownerGet('/api/sentinel/eod-bundles');
+    if(!res.ok){showAlert('multibranch-alert','err',data.error||'Failed to load EOD bundles');return;}
+    const logs=data.bundles||[];
+    const totalRev=logs.reduce((s,l)=>s+(Number(l.net_sales)||0),0);
+    const totalWaste=logs.reduce((s,l)=>s+(Number(l.total_waste)||0),0);
+    const totalVariance=logs.reduce((s,l)=>s+(Number(l.cash_variance)||0),0);
+    document.getElementById('mb-summary').innerHTML=
+      '<div class="stat-card accent"><div class="val">'+logs.length+'</div><div class="lbl">EOD Bundles</div></div>'+
+      '<div class="stat-card accent2"><div class="val">'+fmtCur(totalRev)+'</div><div class="lbl">Consolidated Net Sales</div></div>'+
+      '<div class="stat-card"><div class="val">'+fmtCur(totalWaste)+'</div><div class="lbl">Waste &amp; Calibration</div></div>'+
+      '<div class="stat-card '+(totalVariance===0?'':'danger')+'"><div class="val">'+fmtCur(totalVariance)+'</div><div class="lbl">Cash Variance</div></div>';
+    if(!logs.length){
+      document.getElementById('mb-table').innerHTML='<div class="empty">No EOD sync bundles recorded on this node.</div>';
+      return;
+    }
+    let html='<table><thead><tr><th>Branch</th><th>Date</th><th>Z-Report #</th><th>Gross</th><th>Net Sales</th><th>Cash</th><th>Variance</th><th>GDrive Status</th><th>Synced At</th></tr></thead><tbody>';
+    for(const l of logs){
+      html+='<tr>'+
+        '<td style="font-weight:600">'+esc(l.branch_name||'Main Branch')+'</td>'+
+        '<td style="font-family:monospace">'+esc(l.business_date||'--')+'</td>'+
+        '<td style="font-family:monospace;font-weight:600">'+esc(l.z_report_number||'#'+l.closure_id.slice(0,8))+'</td>'+
+        '<td style="font-family:monospace">'+fmtCur(l.gross_sales)+'</td>'+
+        '<td style="font-family:monospace;font-weight:600;color:var(--success)">'+fmtCur(l.net_sales)+'</td>'+
+        '<td style="font-family:monospace">'+fmtCur(l.cash_collected)+'</td>'+
+        '<td style="font-family:monospace;font-weight:600;color:'+(Number(l.cash_variance||0)===0?'var(--success)':'var(--danger)')+'">'+fmtCur(l.cash_variance)+'</td>'+
+        '<td><span class="'+(l.gdrive_status==='synced'?'tag-ok':'tag-warn')+'">'+esc(l.gdrive_status||'pending')+'</span></td>'+
+        '<td style="font-family:monospace;font-size:.7rem;color:var(--muted)">'+esc(l.synced_at?new Date(l.synced_at).toLocaleString():'--')+'</td>'+
+      '</tr>';
+    }
+    html+='</tbody></table>';
+    document.getElementById('mb-table').innerHTML=html;
+  }catch(e){showAlert('multibranch-alert','err',e.message);}
+}
+function clearSql(){document.getElementById('sql-input').value='';document.getElementById('sql-results').innerHTML='';}
+function setSql(q){document.getElementById('sql-input').value=q;}
+async function runSql(){
+  const q=document.getElementById('sql-input').value.trim();if(!q)return;
+  const n=activeNode();if(!n)return;
+  const out=document.getElementById('sql-results');
+  out.innerHTML='<div class="empty"><span class="spinner"></span> Running...</div>';
+  try{const{res,data}=await ownerPost('/api/sentinel/sql-query',{query:q});
+  if(!res.ok){out.innerHTML='<div class="empty" style="color:var(--danger)">'+esc(data.error||'Failed')+': '+esc(data.details||'')+'</div>';return;}
+  if(data.rows){if(!data.rows.length){out.innerHTML='<div class="empty">No rows.</div>';return;}const cols=Object.keys(data.rows[0]);out.innerHTML='<table><thead><tr>'+cols.map(c=>'<th>'+esc(c)+'</th>').join('')+'</tr></thead><tbody>'+data.rows.map(r=>'<tr>'+cols.map(c=>'<td title="'+esc(String(r[c]??''))+'">'+esc(String(r[c]??''))+'</td>').join('')+'</tr>').join('')+'</tbody></table><p style="font-size:.7rem;color:var(--muted);margin-top:6px">'+data.count+' row(s)</p>';}
+  else out.innerHTML='<div class="empty" style="color:var(--success)">OK - '+( data.changes||0)+' changed</div>';
+  }catch(e){out.innerHTML='<div class="empty" style="color:var(--danger)">'+esc(e.message)+'</div>';}
+}
+function clearTerm(){document.getElementById('terminal-output').textContent='# OrderiX Remote Terminal\n';}
+async function runCmd(cmd){
+  const n=activeNode();if(!n)return;
+  const out=document.getElementById('terminal-output');
+  out.textContent+='$ '+cmd+'\n';out.scrollTop=out.scrollHeight;
+  try{const{res,data}=await ownerPost('/api/sentinel/exec-support',{command:cmd,timeoutMs:60000});
+  if(!res.ok)out.textContent+='[ERROR] '+(data.error||'Failed')+'\n';
+  else{if(data.stdout)out.textContent+=data.stdout;if(data.stderr)out.textContent+='[stderr] '+data.stderr;out.textContent+='\n[Exit: '+data.exitCode+' | '+data.durationMs+'ms]\n';}
+  }catch(e){out.textContent+='[NETWORK ERROR] '+e.message+'\n';}
+  out.scrollTop=out.scrollHeight;
+}
+function runCmdInput(){const inp=document.getElementById('term-input');const cmd=inp.value.trim();if(!cmd)return;state.termHistory.unshift(cmd);state.termHistIdx=-1;inp.value='';runCmd(cmd);}
+document.addEventListener('keydown',e=>{const inp=document.getElementById('term-input');if(document.activeElement!==inp)return;if(e.key==='ArrowUp'){state.termHistIdx=Math.min(state.termHistIdx+1,state.termHistory.length-1);inp.value=state.termHistory[state.termHistIdx]||'';e.preventDefault();}else if(e.key==='ArrowDown'){state.termHistIdx=Math.max(state.termHistIdx-1,-1);inp.value=state.termHistIdx>=0?state.termHistory[state.termHistIdx]:'';e.preventDefault();}});
+async function appControl(action){
+  const n=activeNode();if(!n)return;
+  showAlert('appctrl-alert','info','Sending '+action+'...');
+  try{const{res,data}=await ownerPost('/api/sentinel/app-control',{action});if(res.ok&&data.success){showAlert('appctrl-alert','ok',data.message||action+' OK');pingNode(state.activeNodeIdx);}else showAlert('appctrl-alert','err',data.error||'Failed');}catch(e){showAlert('appctrl-alert','err',e.message);}
+}
+async function loadTunnelStatus(){const n=activeNode();if(!n)return;try{const res=await fetch(n.url+'/api/sentinel/tunnel');const d=await res.json();updateTunnelDisplay(d.tunnel_url,d.provider);}catch{}}
+function updateTunnelDisplay(url,provider){const el=document.getElementById('tunnel-url-display');const cb=document.getElementById('tunnel-copy-btn');state.tunnelUrl=url;if(url){el.innerHTML='<a href="'+esc(url)+'" target="_blank" style="color:var(--accent2)">'+esc(url)+'</a><br><small style="color:var(--muted)">Provider: '+(provider||'auto')+'</small>';cb.style.display='';}else{el.textContent='No active tunnel.';cb.style.display='none';}}
+async function tunnelStart(provider){showAlert('tunnel-alert','info','Starting '+provider+' tunnel...',false);try{const{res,data}=await ownerPost('/api/sentinel/tunnel',{action:'start',provider});if(res.ok&&data.success){updateTunnelDisplay(data.tunnel_url,data.provider);showAlert('tunnel-alert','ok','Tunnel active: '+(data.tunnel_url||'pending'));pingNode(state.activeNodeIdx);}else showAlert('tunnel-alert','err',data.error||'Failed');}catch(e){showAlert('tunnel-alert','err',e.message);}}
+async function tunnelStop(){try{await ownerPost('/api/sentinel/tunnel',{action:'stop'});updateTunnelDisplay(null,null);showAlert('tunnel-alert','ok','Tunnel stopped');pingNode(state.activeNodeIdx);}catch(e){showAlert('tunnel-alert','err',e.message);}}
+function copyTunnelUrl(){if(state.tunnelUrl){navigator.clipboard.writeText(state.tunnelUrl);showAlert('tunnel-alert','ok','URL copied');}}
+async function loadLicense(){
+  const n=activeNode();if(!n)return;
+  try{const{res,data}=await ownerGet('/api/sentinel/diagnostics');if(!res.ok){document.getElementById('license-info').innerHTML='<p style="color:var(--danger)">Failed</p>';return;}
+  const lic=data.license||{};const arp=data.auto_renew_policy||{};
+  document.getElementById('license-info').innerHTML='<div class="info-row"><span class="lbl">Tier</span><span class="val">'+(lic.tier||'--')+'</span></div>'+'<div class="info-row"><span class="lbl">Status</span><span class="val '+(lic.valid?'tag-ok':'tag-no')+'">'+(lic.valid?'Valid':'Invalid')+'</span></div>'+'<div class="info-row"><span class="lbl">Expires</span><span class="val">'+(lic.expires_at?new Date(lic.expires_at).toLocaleString():'Never (Forever)')+'</span></div>'+'<div class="info-row"><span class="lbl">HWID</span><span class="val" style="font-family:monospace;font-size:.72rem">'+esc(lic.hwid||'--')+'</span></div>'+'<div class="info-row"><span class="lbl">Auto-Renew</span><span class="val">'+(arp.enabled?'Enabled':'Disabled')+'</span></div>';
+  document.getElementById('autorenew-toggle').checked=Boolean(arp.enabled);
+  }catch(e){showAlert('license-alert','err',e.message);}
+}
+async function activateTier(tier){
+  const n=activeNode();if(!n)return;
+  const btns=document.querySelectorAll('.tier-btn');btns.forEach(b=>b.classList.add('loading'));
+  showAlert('license-alert','info','Activating '+tier+'...');
+  try{
+    const tierKeyContent = (state.vault && state.vault[tier]) ? state.vault[tier] : ('__tier_' + tier);
+    const{res,data}=await ownerPost('/api/sentinel/remote-license',{action:'activate',tierKeyContent,ownerMasterKeyContent:state.ownerKey,reactivationPassword:pw()});
+    if(res.ok&&data.success){showAlert('license-alert','ok','License activated: '+tier);loadLicense();pingNode(state.activeNodeIdx);}else showAlert('license-alert','err',data.error||'Failed');
+  }catch(e){showAlert('license-alert','err',e.message);}
+  btns.forEach(b=>b.classList.remove('loading'));
+}
+async function setAutoRenew(enabled){try{const{res,data}=await ownerPost('/api/sentinel/remote-license',{action:'set_auto_renew',autoRenewPolicy:{enabled,renew_tier:'forever',max_renewals:99},ownerMasterKeyContent:state.ownerKey,reactivationPassword:pw()});showAlert('license-alert',res.ok?'ok':'err',res.ok?'Auto-renew '+(enabled?'enabled':'disabled'):(data.error||'Failed'));}catch(e){showAlert('license-alert','err',e.message);}}
+async function revokeLicense(){try{const{res,data}=await ownerPost('/api/sentinel/remote-license',{action:'revoke',ownerMasterKeyContent:state.ownerKey,reactivationPassword:pw()});showAlert('license-alert',res.ok?'ok':'err',res.ok?'License revoked':(data.error||'Failed'));if(res.ok){loadLicense();pingNode(state.activeNodeIdx);}}catch(e){showAlert('license-alert','err',e.message);}}
+function onUpdateModeChange(){document.getElementById('update-url-input').classList.toggle('show',document.getElementById('update-mode').value==='custom_url');}
+async function triggerUpdate(){
+  const mode=document.getElementById('update-mode').value;const url=document.getElementById('update-url-input').value.trim();
+  if(mode==='custom_url'&&!url){showAlert('update-alert','err','Enter a custom URL');return;}
+  showAlert('update-alert','info','Triggering update...',false);
+  const prog=document.getElementById('update-prog');prog.style.display='block';prog.children[0].style.width='30%';
+  try{const{res,data}=await ownerPost('/api/sentinel/self-update',{update_mode:mode,target_url:url||undefined});prog.children[0].style.width='100%';if(res.ok&&data.success)showAlert('update-alert','ok',data.message);else showAlert('update-alert','err',data.error||'Failed');}catch(e){showAlert('update-alert','err',e.message);}
+  setTimeout(()=>{prog.style.display='none';prog.children[0].style.width='0%';},3000);
+}
+const MCP_TOOLS=[{n:'orderix_discover_nodes',d:'Ping all configured OrderiX nodes.'},{n:'orderix_node_diagnostics',d:'OS, hardware, SQLite diagnostics.'},{n:'orderix_node_insights',d:'Live revenue, orders, cash, low stock.'},{n:'orderix_node_license_update',d:'Activate/switch tier or revoke license.'},{n:'orderix_node_control',d:'Start/stop/restart GUI, backup DB.'},{n:'orderix_node_sql',d:'Run analytical SQL against remote SQLite.'},{n:'orderix_node_exec',d:'Execute remote shell/PowerShell (owner-auth).'},{n:'orderix_node_self_update',d:'Trigger remote silent update/reinstall.'},{n:'orderix_node_tunnel',d:'Start/stop zero-cost internet tunnel.'}];
+const MCP_CONFIGS={antigravity:'# .gemini/config/mcp_config.json\n{\n  "mcpServers": {\n    "orderix-owner": {\n      "command": "node",\n      "args": ["<path>/owner-system/orderix-owner-mcp.cjs"],\n      "env": { "ORDERIX_OWNER_PASSWORD": "<YOUR_OWNER_PASSWORD>" }\n    }\n  }\n}',claude:'# claude_desktop_config.json\n{\n  "mcpServers": {\n    "orderix-owner": {\n      "command": "node",\n      "args": ["<path>/owner-system/orderix-owner-mcp.cjs"],\n      "env": { "ORDERIX_OWNER_PASSWORD": "<YOUR_OWNER_PASSWORD>" }\n    }\n  }\n}',cursor:'# .cursor/mcp.json\n{\n  "mcpServers": {\n    "orderix-owner": {\n      "command": "node",\n      "args": ["<path>/owner-system/orderix-owner-mcp.cjs"],\n      "env": { "ORDERIX_OWNER_PASSWORD": "<YOUR_OWNER_PASSWORD>" }\n    }\n  }\n}',gemini:'# ~/.gemini/mcp_config.json\n{\n  "mcpServers": {\n    "orderix-owner": {\n      "command": "node",\n      "args": ["<path>/owner-system/orderix-owner-mcp.cjs"],\n      "env": { "ORDERIX_OWNER_PASSWORD": "<YOUR_OWNER_PASSWORD>" }\n    }\n  }\n}'};
+let currentMcpPlat='antigravity';
+function showMcpPlatform(p,btn){currentMcpPlat=p;document.querySelectorAll('.pt-btn').forEach(b=>b.classList.toggle('active',b===btn));document.getElementById('mcp-config-display').textContent=MCP_CONFIGS[p]||'';}
+function renderMcp(){document.getElementById('mcp-config-display').textContent=MCP_CONFIGS[currentMcpPlat]||'';document.getElementById('mcp-tools-list').innerHTML=MCP_TOOLS.map(t=>'<div class="info-row"><span class="lbl" style="font-family:monospace;font-size:.75rem;color:var(--accent)">'+t.n+'</span><span class="val" style="font-size:.75rem">'+t.d+'</span></div>').join('');}
+function copyMcpConfig(){navigator.clipboard.writeText(document.getElementById('mcp-config-display').textContent);}
+function fmtCur(v){return v!=null?Number(v).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2}):'--';}
+function fmtBytes(b){if(!b)return'--';if(b<1024)return b+'B';if(b<1048576)return(b/1024).toFixed(1)+'KB';if(b<1073741824)return(b/1048576).toFixed(1)+'MB';return(b/1073741824).toFixed(2)+'GB';}
+function fmtUptime(s){if(!s)return'--';const d=Math.floor(s/86400),h=Math.floor((s%86400)/3600),m=Math.floor((s%3600)/60);return d?d+'d '+h+'h':h?h+'h '+m+'m':m+'m';}
+function pct(v){return v!=null?Number(v).toFixed(1):'--';}
+const OWNER_MASTER_PUBKEY = `-----BEGIN PUBLIC KEY-----
+MCowBQYDK2VwAyEAd+X3rKeF50DeQinSd1BgCng+cAnJ2C/vqLZu7c2avHc=
+-----END PUBLIC KEY-----`;
+const REACTIVATION_PASSWORD_SALT = '2e213237f422524e1ddbe09c8682cc04';
+const REACTIVATION_PASSWORD_HASH = 'ce531f792c2a3a6eda85dd7660e776d73282c4d24a8fca442aef36903f1184761878ed9d6041a86556d4f2f224463ed203953c4a2fa0be787bb6c239a334bdbd';
+
+async function scryptWebCrypto(password, saltHex, dkLen = 64, N = 16384, r = 8, p = 1) {
+  const enc = new TextEncoder();
+  const salt = new Uint8Array(saltHex.match(/.{1,2}/g).map(byte => parseInt(byte, 16)));
+  const passKey = await window.crypto.subtle.importKey('raw', enc.encode(password), 'PBKDF2', false, ['deriveBits']);
+  
+  const bBits = await window.crypto.subtle.deriveBits({
+    name: 'PBKDF2',
+    hash: 'SHA-256',
+    salt: salt,
+    iterations: 1
+  }, passKey, p * 128 * r * 8);
+  
+  const B = new Uint8Array(bBits);
+  const B32 = new Uint32Array(B.buffer, B.byteOffset, B.byteLength / 4);
+
+  function salsa20_8(B_in) {
+    const x = new Uint32Array(16);
+    for (let i = 0; i < 16; i++) x[i] = B_in[i];
+    for (let i = 0; i < 8; i += 2) {
+      x[4] ^= ((x[0] + x[12]) << 7) | ((x[0] + x[12]) >>> 25);
+      x[8] ^= ((x[4] + x[0]) << 9) | ((x[4] + x[0]) >>> 23);
+      x[12] ^= ((x[8] + x[4]) << 13) | ((x[8] + x[4]) >>> 19);
+      x[0] ^= ((x[12] + x[8]) << 18) | ((x[12] + x[8]) >>> 14);
+
+      x[9] ^= ((x[5] + x[1]) << 7) | ((x[5] + x[1]) >>> 25);
+      x[13] ^= ((x[9] + x[5]) << 9) | ((x[9] + x[5]) >>> 23);
+      x[1] ^= ((x[13] + x[9]) << 13) | ((x[13] + x[9]) >>> 19);
+      x[5] ^= ((x[1] + x[13]) << 18) | ((x[1] + x[13]) >>> 14);
+
+      x[14] ^= ((x[10] + x[6]) << 7) | ((x[10] + x[6]) >>> 25);
+      x[2] ^= ((x[14] + x[10]) << 9) | ((x[14] + x[10]) >>> 23);
+      x[6] ^= ((x[2] + x[14]) << 13) | ((x[2] + x[14]) >>> 19);
+      x[10] ^= ((x[6] + x[2]) << 18) | ((x[6] + x[2]) >>> 14);
+
+      x[3] ^= ((x[15] + x[11]) << 7) | ((x[15] + x[11]) >>> 25);
+      x[7] ^= ((x[3] + x[15]) << 9) | ((x[3] + x[15]) >>> 23);
+      x[11] ^= ((x[7] + x[3]) << 13) | ((x[7] + x[3]) >>> 19);
+      x[15] ^= ((x[11] + x[7]) << 18) | ((x[11] + x[7]) >>> 14);
+
+      x[1] ^= ((x[0] + x[3]) << 7) | ((x[0] + x[3]) >>> 25);
+      x[2] ^= ((x[1] + x[0]) << 9) | ((x[1] + x[0]) >>> 23);
+      x[3] ^= ((x[2] + x[1]) << 13) | ((x[2] + x[1]) >>> 19);
+      x[0] ^= ((x[3] + x[2]) << 18) | ((x[3] + x[2]) >>> 14);
+
+      x[6] ^= ((x[5] + x[4]) << 7) | ((x[5] + x[4]) >>> 25);
+      x[7] ^= ((x[6] + x[5]) << 9) | ((x[6] + x[5]) >>> 23);
+      x[4] ^= ((x[7] + x[6]) << 13) | ((x[7] + x[6]) >>> 19);
+      x[5] ^= ((x[4] + x[7]) << 18) | ((x[4] + x[7]) >>> 14);
+
+      x[11] ^= ((x[10] + x[9]) << 7) | ((x[10] + x[9]) >>> 25);
+      x[8] ^= ((x[11] + x[10]) << 9) | ((x[11] + x[10]) >>> 23);
+      x[9] ^= ((x[8] + x[11]) << 13) | ((x[8] + x[11]) >>> 19);
+      x[10] ^= ((x[9] + x[8]) << 18) | ((x[9] + x[8]) >>> 14);
+
+      x[12] ^= ((x[15] + x[14]) << 7) | ((x[15] + x[14]) >>> 25);
+      x[13] ^= ((x[12] + x[15]) << 9) | ((x[12] + x[15]) >>> 23);
+      x[14] ^= ((x[13] + x[12]) << 13) | ((x[13] + x[12]) >>> 19);
+      x[15] ^= ((x[14] + x[13]) << 18) | ((x[14] + x[13]) >>> 14);
+    }
+    for (let i = 0; i < 16; i++) B_in[i] += x[i];
+  }
+
+  function blockmix_salsa8(Bin32, Bout32) {
+    const X = new Uint32Array(16);
+    for (let i = 0; i < 16; i++) X[i] = Bin32[16 * (2 * r - 1) + i];
+    for (let i = 0; i < 2 * r; i++) {
+      for (let j = 0; j < 16; j++) X[j] ^= Bin32[16 * i + j];
+      salsa20_8(X);
+      const destOffset = (i % 2 === 0 ? (i / 2) : (r + Math.floor(i / 2))) * 16;
+      for (let j = 0; j < 16; j++) Bout32[destOffset + j] = X[j];
+    }
+  }
+
+  const wordsPerBlock = 32 * r;
+  const V = new Uint32Array(N * wordsPerBlock);
+  let X32 = new Uint32Array(wordsPerBlock);
+  let Y32 = new Uint32Array(wordsPerBlock);
+
+  for (let i = 0; i < wordsPerBlock; i++) X32[i] = B32[i];
+
+  for (let i = 0; i < N; i++) {
+    V.set(X32, i * wordsPerBlock);
+    blockmix_salsa8(X32, Y32);
+    const tmp = X32; X32 = Y32; Y32 = tmp;
+  }
+
+  for (let i = 0; i < N; i++) {
+    const j = (X32[wordsPerBlock - 16] & (N - 1));
+    const offset = j * wordsPerBlock;
+    for (let k = 0; k < wordsPerBlock; k++) X32[k] ^= V[offset + k];
+    blockmix_salsa8(X32, Y32);
+    const tmp = X32; X32 = Y32; Y32 = tmp;
+  }
+
+  for (let i = 0; i < wordsPerBlock; i++) B32[i] = X32[i];
+
+  const finalBits = await window.crypto.subtle.deriveBits({
+    name: 'PBKDF2',
+    hash: 'SHA-256',
+    salt: B,
+    iterations: 1
+  }, passKey, dkLen * 8);
+
+  const hashBytes = new Uint8Array(finalBits);
+  return Array.from(hashBytes).map(b => b.toString(16).padStart(2, '0')).join('');
+}
+
+async function verifyOwnerPassword(password) {
+  if (!password) return false;
+  
+  try {
+    const computedHash = await scryptWebCrypto(password, REACTIVATION_PASSWORD_SALT, 64);
+    return computedHash === REACTIVATION_PASSWORD_HASH;
+  } catch (e) {
+    console.warn('[OrderiX Owner] Password verification fallback:', e);
+    return false;
+  }
+}
+
+function hexToBytes(hex) {
+  const bytes = new Uint8Array(hex.length / 2);
+  for (let i = 0; i < hex.length; i += 2) {
+    bytes[i / 2] = parseInt(hex.substr(i, 2), 16);
+  }
+  return bytes;
+}
+
+async function decryptBeaconWebCrypto(encryptedBeacon, cryptoKey) {
+  try {
+    const parsed = typeof encryptedBeacon === 'string' ? JSON.parse(encryptedBeacon) : encryptedBeacon;
+    if (!parsed || !parsed.iv || !parsed.tag || !parsed.data) return null;
+    const iv = hexToBytes(parsed.iv);
+    const tag = hexToBytes(parsed.tag);
+    const data = hexToBytes(parsed.data);
+    const combined = new Uint8Array(data.length + tag.length);
+    combined.set(data, 0);
+    combined.set(tag, data.length);
+    const decryptedBuf = await window.crypto.subtle.decrypt(
+      { name: 'AES-GCM', iv },
+      cryptoKey,
+      combined
+    );
+    const decryptedStr = new TextDecoder().decode(decryptedBuf);
+    return JSON.parse(decryptedStr);
+  } catch {
+    return null;
+  }
+}
+
+async function discoverWorldwideNodes() {
+  const btn = document.getElementById('discover-fleet-btn');
+  const origText = btn ? btn.innerHTML : '';
+  const password = pw();
+  if (!password && !state.ownerKey) {
+    alert('Please enter the Owner Password (<YOUR_OWNER_PASSWORD>) or load owner-reactivate-master.orxkey first to discover worldwide fleet nodes.');
+    return;
+  }
+  if (btn) btn.innerHTML = '&#9203; Verifying Owner Credentials...';
+
+  let isVerified = false;
+  if (password) {
+    isVerified = await verifyOwnerPassword(password);
+    if (!isVerified && !state.ownerKey) {
+      alert('Invalid Owner Password. Worldwide beacon decryption requires verified owner authorization.');
+      if (btn) btn.innerHTML = origText;
+      return;
+    }
+  }
+
+  if (btn) btn.innerHTML = '&#9203; Discovering Worldwide Fleet...';
+  let addedCount = 0;
+  const nodesByHwid = {};
+
+  // 1. In-browser direct fetch & WebCrypto AES-256-GCM decrypt from ntfy.sh
+  try {
+    const enc = new TextEncoder();
+    const pubKey = OWNER_MASTER_PUBKEY.trim();
+    const topicHashBuf = await window.crypto.subtle.digest('SHA-256', enc.encode(pubKey));
+    const topicHashHex = Array.from(new Uint8Array(topicHashBuf)).map(b => b.toString(16).padStart(2, '0')).join('');
+    const topic = 'orderix_sov_' + topicHashHex.slice(0, 20);
+
+    const keyMatBuf = await window.crypto.subtle.digest(
+      'SHA-256',
+      enc.encode('orderix-sovereign-v4:' + pubKey + ':' + REACTIVATION_PASSWORD_HASH.trim())
+    );
+    const cryptoKey = await window.crypto.subtle.importKey('raw', keyMatBuf, { name: 'AES-GCM' }, false, ['decrypt']);
+
+    const ntfyRes = await fetch(`https://ntfy.sh/${topic}/json?poll=1&since=24h`, { cache: 'no-store' });
+    if (ntfyRes.ok) {
+      const text = await ntfyRes.text();
+      const lines = text.split('\n').filter(Boolean);
+      for (const line of lines) {
+        try {
+          const msg = JSON.parse(line);
+          if (msg.event === 'message' && msg.message) {
+            const node = await decryptBeaconWebCrypto(msg.message, cryptoKey);
+            if (node && node.hwid) {
+              if (!nodesByHwid[node.hwid] || (node.timestamp && node.timestamp > (nodesByHwid[node.hwid].timestamp || 0))) {
+                nodesByHwid[node.hwid] = node;
+              }
+            }
+          }
+        } catch {}
+      }
+    }
+  } catch (err) {
+    console.warn('[OrderiX Owner] In-browser worldwide discovery warning:', err);
+  }
+
+  // 2. Also query /api/sentinel/discover-fleet on any reachable node
+  for (const n of state.nodes) {
+    try {
+      const res = await fetch(n.url + '/api/sentinel/discover-fleet', { headers: authHeaders() });
+      if (res.ok) {
+        const d = await res.json();
+        if (d.nodes && Array.isArray(d.nodes)) {
+          for (const node of d.nodes) {
+            if (node && node.hwid) {
+              if (!nodesByHwid[node.hwid] || (node.timestamp && node.timestamp > (nodesByHwid[node.hwid].timestamp || 0))) {
+                nodesByHwid[node.hwid] = node;
+              }
+            }
+          }
+        }
+      }
+    } catch {}
+  }
+
+  // 3. For every discovered remote OrderiX installation, add or update in state.nodes
+  for (const node of Object.values(nodesByHwid)) {
+    const remoteUrl = node.tunnel_url || (node.p2p_ips && node.p2p_ips[0] ? 'http://' + node.p2p_ips[0] + ':3009' : (node.lan_ips && node.lan_ips[0] ? 'http://' + node.lan_ips[0] + ':3009' : null));
+    if (!remoteUrl) continue;
+
+    const friendlyName = (node.node_name || 'OrderiX Node') + ' (' + (node.hwid ? node.hwid.slice(0, 8) : 'Remote') + ')';
+    const existingIdx = state.nodes.findIndex(existing => (node.hwid && existing.hwid === node.hwid) || existing.url === remoteUrl);
+    if (existingIdx >= 0) {
+      state.nodes[existingIdx].url = remoteUrl;
+      state.nodes[existingIdx].name = friendlyName;
+      if (node.hwid) state.nodes[existingIdx].hwid = node.hwid;
+    } else {
+      state.nodes.push({
+        name: friendlyName,
+        url: remoteUrl,
+        hwid: node.hwid,
+        status: 'unknown',
+        ping: null,
+      });
+      addedCount++;
+    }
+  }
+
+  save();
+  renderFleet();
+  pingAll();
+  if (btn) {
+    btn.innerHTML = addedCount > 0 ? '&#10004; Added ' + addedCount + ' Node(s)' : '&#10004; Fleet Up to Date';
+    setTimeout(() => { btn.innerHTML = origText; }, 3000);
+  }
+}
+const autoDiscoverFleet = discoverWorldwideNodes;
+
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('/owner-app/sw.js').catch(() => {});
+  });
+}
+
+load();updateKeyStatus();renderMcp();
+setInterval(()=>{if(document.visibilityState==='visible')pingAll();},60000);
+setTimeout(pingAll,500);
+</script>
+</body>
+</html>

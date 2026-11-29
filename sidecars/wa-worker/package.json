@@ -1,0 +1,11 @@
+{
+  "name": "orderix-wa-worker",
+  "version": "5.0.0",
+  "private": true,
+  "type": "module",
+  "main": "index.mjs",
+  "dependencies": {
+    "@whiskeysockets/baileys": "6.7.16",
+    "pino": "9.6.0"
+  }
+}

@@ -1,0 +1,2768 @@
+import { createHash, randomUUID } from 'crypto';
+import { Router, Request, Response } from 'express';
+import {
+  attachEffectiveAddons,
+  utcDayBounds,
+  generateBillNumber,
+  getDatabase,
+  getSettingValue,
+  now,
+  parseItemJson,
+  parseRowJson,
+  utcTodayDate,
+  verifyPin,
+  withTxn,
+} from '../db';
+import { asyncHandler } from '../middleware/async-handler';
+import { notifyKdsUpdate, notifyOrderUpdated } from '../services/kds';
+import { printReceipt } from '../services/receipt';
+import { cloudSync } from '../services/cloud-sync';
+import { hasPermission, requirePermission } from '../services/authorization';
+import { ROLE_ACCESS, hasRole } from '../../shared/role-permissions';
+import { getOpenSession, isCashTender, NO_CASH_SESSION_ID, requireOpenSessionForCashTender } from '../services/shift-session-gate';
+import {
+  getActiveCountryPack,
+  scaleTaxSnapshots,
+} from '../services/tax';
+import { applyPayableRounding } from '../services/tax-engine';
+import { calculateOrderTotals, recomputeOrderTotals } from '../services/orders';
+import { sendEvent } from '../services/telemetry';
+import {
+  generateOrRecoverBillForOrder,
+  allocateBillNumberWithRecovery,
+  generateSupportId,
+  isSqliteBusyError,
+} from '../services/bill-generator';
+import {
+  getCurrencyFractionDigits,
+  getCurrencyMinorUnitFactor,
+  resolveTenantCurrency,
+} from '../countries';
+
+const router = Router();
+
+export function getTenantCurrency(): string {
+  // '' rather than a default country code: resolveTenantCurrency throws
+  // RegionalNotConfiguredError on an unresolvable country instead of
+  // silently defaulting, which is what we want if this is ever actually null.
+  return resolveTenantCurrency(getSettingValue('currency'), getSettingValue('country') || '');
+}
+
+type BillLoyaltyRow = {
+  [key: string]: unknown;
+  id: number;
+  order_id: number;
+  customer_id?: number | string | null;
+};
+
+type BillRow = Record<string, unknown> & {
+  id: number;
+  order_id: number;
+  bill_number?: string;
+  customer_id?: number | string | null;
+  split_group_id?: string | null;
+  subtotal?: number;
+  tax_amount?: number;
+  tax_breakdown?: string | null;
+  tax_snapshot?: string | null;
+  discount_amount?: number;
+  delivery_charge?: number;
+  packaging_charge?: number;
+  service_charge?: number;
+  round_off?: number;
+  total?: number;
+  paid_amount?: number;
+  balance?: number;
+  payment_status?: string;
+  payment_details?: string | null;
+  paid_at?: string | null;
+};
+
+type OrderItemRow = Record<string, unknown> & {
+  id: number;
+  order_id?: number;
+  product_id?: string;
+  product_name?: string;
+  status: string;
+  quantity: number;
+  total?: number;
+  subtotal?: number;
+  tax_snapshot?: string | null;
+};
+
+type OrderRow = Record<string, unknown> & {
+  id: number;
+  type?: string;
+  status: string;
+  table_id?: number | null;
+  customer_id?: string | number | null;
+  subtotal?: number;
+  tax_amount?: number;
+  discount_amount?: number;
+  delivery_charge?: number;
+  packaging_charge?: number;
+  service_charge?: number;
+  total?: number;
+};
+
+export function addBillLoyaltyFields(db: ReturnType<typeof getDatabase>, bill: BillLoyaltyRow | null | undefined) {
+  if (!bill) return bill;
+  const enriched = enrichBillPayments(db, bill);
+  if (!enriched?.customer_id) return enriched;
+
+  const earned = db.prepare(
+    `SELECT COALESCE(SUM(amount), 0) as total FROM loyalty_ledger WHERE bill_id = ? AND type = 'credit'`,
+  ).get(enriched.id) as { total: number };
+  const redeemed = db.prepare(
+    `SELECT COALESCE(SUM(amount), 0) as total FROM loyalty_ledger WHERE bill_id = ? AND type = 'debit'`,
+  ).get(enriched.id) as { total: number };
+  const loyaltyEnabled = ['true', '1'].includes(getSettingValue('loyalty_enabled') || '');
+  let pointsBalance: number | null = null;
+  if (loyaltyEnabled) {
+    const credits = db.prepare(
+      `SELECT COALESCE(SUM(amount), 0) as total FROM loyalty_ledger WHERE customer_id = ? AND type = 'credit'`,
+    ).get(enriched.customer_id) as { total: number };
+    const debits = db.prepare(
+      `SELECT COALESCE(SUM(amount), 0) as total FROM loyalty_ledger WHERE customer_id = ? AND type = 'debit'`,
+    ).get(enriched.customer_id) as { total: number };
+    pointsBalance = Math.max(0, Number(credits.total) - Number(debits.total));
+  }
+
+  return {
+    ...enriched,
+    points_earned: Number(earned.total) || 0,
+    points_redeemed: Number(redeemed.total) || 0,
+    points_balance: pointsBalance,
+  };
+}
+
+function scaleTaxBreakdown(
+  raw: unknown,
+  ratio: number,
+  ownerWeights?: number[],
+  childIndex = 0,
+  sourceTaxMinor?: number,
+  minorFactor = 100,
+): unknown {
+  if (ownerWeights && ownerWeights.length > 0) {
+    return allocateTaxBreakdownForChild(raw, ownerWeights, childIndex, sourceTaxMinor, minorFactor);
+  }
+  if (raw === null || raw === undefined || ratio === 1) return raw;
+  const wasString = typeof raw === 'string';
+  let parsed = raw;
+  if (wasString) {
+    try {
+      parsed = JSON.parse(raw as string);
+    } catch {
+      return raw;
+    }
+  }
+
+  const scale = (value: any): any => {
+    if (Array.isArray(value)) return value.map(scale);
+    if (!value || typeof value !== 'object') return value;
+    const result = { ...value };
+    if (Object.prototype.hasOwnProperty.call(result, 'amount')) {
+      const amount = Number(result.amount);
+      if (Number.isFinite(amount)) {
+        const scaled = Number((amount * ratio).toFixed(Math.log10(minorFactor)));
+        result.amount = typeof value.amount === 'string'
+          ? scaled.toFixed(Math.log10(minorFactor))
+          : scaled;
+      }
+    }
+    return result;
+  };
+
+  const scaled = scale(parsed);
+  return wasString ? JSON.stringify(scaled) : scaled;
+}
+
+type ChildItemAllocation = { weights: number[]; index: number };
+
+function getTaxDiscountRatio(subtotal: unknown, discountAmount: unknown): number {
+  const base = Number(subtotal || 0);
+  if (!Number.isFinite(base) || base <= 0) return 1;
+  const discount = Math.max(0, Number(discountAmount || 0));
+  return Math.max(0, Math.min(1, (base - discount) / base));
+}
+
+export function projectOrderItems(
+  order: any,
+  rawItemRows: any[],
+  allocations: any[] = [],
+  childItemAllocations = new Map<number, ChildItemAllocation>(),
+  minorFactor = 100,
+): any[] {
+  const allocated = new Map(allocations.map((row) => [Number(row.order_item_id), Number(row.quantity)]));
+  const taxDiscountRatio = getTaxDiscountRatio(order.subtotal, order.discount_amount);
+  const decimals = Math.log10(minorFactor);
+  return rawItemRows
+    .filter((item) => allocations.length === 0 || allocated.has(Number(item.id)))
+    .map((item) => {
+      const quantity = allocated.get(Number(item.id));
+      const originalQuantity = Number(item.quantity);
+      const quantityRatio = quantity === undefined || originalQuantity <= 0
+        ? 1
+        : quantity / originalQuantity;
+      const ownerAllocation = childItemAllocations.get(Number(item.id));
+      const sourceTaxMinor = Math.round(Number(item.tax_amount || 0) * taxDiscountRatio * minorFactor);
+      const taxMinor = ownerAllocation
+        ? allocateSignedMinorUnits(sourceTaxMinor, ownerAllocation.weights)[ownerAllocation.index]
+        : Math.round(sourceTaxMinor * quantityRatio);
+      const hasSnapshot = hasSnapshotLines(item.tax_snapshot);
+      const scaledBreakdown = hasSnapshot
+        ? item.tax_breakdown
+        : scaleTaxBreakdown(item.tax_breakdown, taxDiscountRatio, undefined, 0, undefined, minorFactor);
+      const taxBreakdown = ownerAllocation
+        ? scaleTaxBreakdown(
+          scaledBreakdown,
+          1,
+          ownerAllocation.weights,
+          ownerAllocation.index,
+          sourceTaxMinor,
+          minorFactor,
+        )
+        : scaleTaxBreakdown(scaledBreakdown, quantityRatio, undefined, 0, undefined, minorFactor);
+      const taxSnapshot = ownerAllocation || !hasSnapshot || (taxDiscountRatio === 1 && quantityRatio === 1)
+        ? item.tax_snapshot
+        : scaleTaxSnapshots([item.tax_snapshot], taxDiscountRatio * quantityRatio, minorFactor)[0] || null;
+      if (quantity === undefined && taxDiscountRatio === 1 && !ownerAllocation) return item;
+      return {
+        ...item,
+        ...(quantity === undefined ? {} : { quantity }),
+        subtotal: Number((Number(item.subtotal) * quantityRatio).toFixed(decimals)),
+        tax_amount: taxMinor / minorFactor,
+        tax_breakdown: taxBreakdown,
+        tax_snapshot: taxSnapshot,
+        total: Number((Number(item.total) * quantityRatio).toFixed(decimals)),
+      };
+    });
+}
+
+function childAllocationsForBills(
+  bills: any[],
+  billItems: any[],
+  billId: number,
+): Map<number, ChildItemAllocation> {
+  const childIds = bills.map((bill) => Number(bill.id));
+  const childIdSet = new Set(childIds);
+  const index = childIds.indexOf(billId);
+  if (index === -1) return new Map();
+  const quantities = new Map<number, number[]>();
+  for (const row of billItems.filter((row) => childIdSet.has(Number(row.bill_id)))) {
+    const itemId = Number(row.order_item_id);
+    const weights = quantities.get(itemId) || new Array(childIds.length).fill(0);
+    weights[childIds.indexOf(Number(row.bill_id))] = Number(row.quantity);
+    quantities.set(itemId, weights);
+  }
+  return new Map(Array.from(quantities.entries()).map(([itemId, weights]) => [itemId, { weights, index }]));
+}
+
+function getPersistedChildTaxBreakdowns(
+  sourceRaw: unknown,
+  sourceItems: any[],
+): Map<number, any> {
+  const parsed = parseTaxSnapshot(sourceRaw);
+  if (!Array.isArray(parsed) || !Array.isArray(parsed[0])) return new Map();
+  const result = new Map<number, any>();
+  let itemIndex = 0;
+  for (const breakdown of parsed) {
+    while (itemIndex < sourceItems.length) {
+      const item = sourceItems[itemIndex++];
+      if (['cancelled', 'voided', 'void_adjustment', 'refunded'].includes(item.status)) continue;
+      const itemBreakdown = parseTaxSnapshot(item.tax_breakdown);
+      if (!Array.isArray(itemBreakdown) || itemBreakdown.length === 0) continue;
+      result.set(Number(item.id), breakdown);
+      break;
+    }
+  }
+  return result;
+}
+
+function taxBreakdownMinorTotal(raw: unknown, minorFactor = 100): number {
+  const parsed = parseTaxSnapshot(raw);
+  const entries = Array.isArray(parsed) ? parsed : [parsed];
+  return entries.reduce((sum, entry) => {
+    if (Array.isArray(entry)) return sum + taxBreakdownMinorTotal(entry, minorFactor);
+    const amount = entry && typeof entry === 'object' ? Number((entry as { amount?: unknown }).amount) : NaN;
+    return Number.isFinite(amount) ? sum + Math.round(amount * minorFactor) : sum;
+  }, 0);
+}
+
+function applyPersistedChildTaxBreakdowns(
+  projectedItems: any[],
+  sourceItems: any[],
+  sourceRaw: unknown,
+  minorFactor = 100,
+): any[] {
+  const childBreakdowns = getPersistedChildTaxBreakdowns(sourceRaw, sourceItems);
+  if (childBreakdowns.size === 0) return projectedItems;
+  return projectedItems.map((item) => {
+    if (hasSnapshotLines(item.tax_snapshot)) return item;
+    const breakdown = childBreakdowns.get(Number(item.id));
+    if (breakdown === undefined) return item;
+    return { ...item, tax_breakdown: [breakdown], tax_amount: taxBreakdownMinorTotal(breakdown, minorFactor) / minorFactor };
+  });
+}
+
+function selectRowsByIds<T>(
+  db: ReturnType<typeof getDatabase>,
+  ids: any[],
+  queryForCount: (count: number) => string,
+): T[] {
+  const rows: T[] = [];
+  for (let offset = 0; offset < ids.length; offset += 400) {
+    const chunk = ids.slice(offset, offset + 400);
+    rows.push(...db.prepare(queryForCount(chunk.length)).all(...chunk) as T[]);
+  }
+  return rows;
+}
+
+export function getOrderWithItems(db: ReturnType<typeof getDatabase>, orderId: number, billId?: number): any {
+  const order = parseRowJson(db.prepare('SELECT * FROM orders WHERE id = ?').get(orderId));
+  if (!order) return order;
+  const allocations = billId === undefined
+    ? []
+    : db.prepare('SELECT order_item_id, quantity FROM bill_items WHERE bill_id = ?').all(billId) as Array<{ order_item_id: number; quantity: number }>;
+  let childItemAllocations = new Map<number, ChildItemAllocation>();
+  let persistedTaxBreakdown: unknown = null;
+  if (billId !== undefined) {
+    const bill = db.prepare('SELECT split_group_id, tax_breakdown FROM bills WHERE id = ?').get(billId) as { split_group_id?: string | null; tax_breakdown?: string | null } | undefined;
+    persistedTaxBreakdown = bill?.tax_breakdown;
+    if (bill?.split_group_id) {
+      const childBills = db.prepare('SELECT id FROM bills WHERE split_group_id = ? ORDER BY id').all(bill.split_group_id) as Array<{ id: number }>;
+      const childIds = childBills.map((child) => Number(child.id));
+      const childRows = childIds.length === 0
+        ? []
+        : db.prepare(`SELECT bill_id, order_item_id, quantity FROM bill_items WHERE bill_id IN (${childIds.map(() => '?').join(',')})`).all(...childIds) as Array<{ bill_id: number; order_item_id: number; quantity: number }>;
+      childItemAllocations = childAllocationsForBills(childBills, childRows, Number(billId));
+    }
+  }
+  const itemRows = db.prepare('SELECT * FROM order_items WHERE order_id = ?').all(orderId) as OrderItemRow[];
+  const minorFactor = getCurrencyMinorUnitFactor(getTenantCurrency());
+  const projectedItems = projectOrderItems(order, itemRows, allocations, childItemAllocations, minorFactor);
+  const childScopedItems = billId === undefined
+    ? projectedItems
+    : applyPersistedChildTaxBreakdowns(projectedItems, itemRows, persistedTaxBreakdown, minorFactor);
+  const table = order.table_id
+    ? db.prepare('SELECT * FROM tables WHERE id = ?').get(order.table_id) as { number?: string | number } | null
+    : null;
+  return {
+    ...order,
+    items: attachEffectiveAddons(db, childScopedItems.map(parseItemJson)),
+    ...(table ? { table: { name: table.number } } : {}),
+  };
+}
+
+export function getOrdersWithItemsForBills(
+  db: ReturnType<typeof getDatabase>,
+  bills: any[],
+): Map<number, any> {
+  const result = new Map<number, any>();
+  if (bills.length === 0) return result;
+  const orderIds = Array.from(new Set(bills.map((bill) => Number(bill.order_id))));
+  const orderRows = selectRowsByIds<any>(db, orderIds, (count) => `SELECT * FROM orders WHERE id IN (${new Array(count).fill('?').join(',')})`);
+  const orders = new Map(orderRows.map((row) => [Number(row.id), parseRowJson(row)]));
+  const itemRows = selectRowsByIds<any>(db, orderIds, (count) => `SELECT * FROM order_items WHERE order_id IN (${new Array(count).fill('?').join(',')}) ORDER BY id`);
+  const itemsByOrder = new Map<number, any[]>();
+  for (const item of itemRows) {
+    const items = itemsByOrder.get(Number(item.order_id)) || [];
+    items.push(item);
+    itemsByOrder.set(Number(item.order_id), items);
+  }
+
+  const billIds = bills.map((bill) => Number(bill.id));
+  const reportBillItems = selectRowsByIds<any>(db, billIds, (count) => `SELECT bill_id, order_item_id, quantity FROM bill_items WHERE bill_id IN (${new Array(count).fill('?').join(',')})`);
+  const splitGroupIds = Array.from(new Set(bills.map((bill) => bill.split_group_id).filter(Boolean)));
+  const siblingBills = splitGroupIds.length === 0
+    ? []
+    : selectRowsByIds<any>(db, splitGroupIds, (count) => `SELECT id, order_id, split_group_id FROM bills WHERE split_group_id IN (${new Array(count).fill('?').join(',')}) ORDER BY split_group_id, id`);
+  const allBillIds = Array.from(new Set([...billIds, ...siblingBills.map((bill) => Number(bill.id))]));
+  const allBillItems = selectRowsByIds<any>(db, allBillIds, (count) => `SELECT bill_id, order_item_id, quantity FROM bill_items WHERE bill_id IN (${new Array(count).fill('?').join(',')})`);
+  const billItemsByBill = new Map<number, any[]>();
+  for (const row of reportBillItems) {
+    const rows = billItemsByBill.get(Number(row.bill_id)) || [];
+    rows.push(row);
+    billItemsByBill.set(Number(row.bill_id), rows);
+  }
+  const siblingsByGroup = new Map<string, any[]>();
+  for (const bill of siblingBills) {
+    const groupBills = siblingsByGroup.get(String(bill.split_group_id)) || [];
+    groupBills.push(bill);
+    siblingsByGroup.set(String(bill.split_group_id), groupBills);
+  }
+
+  const projected = new Map<number, any>();
+  const addonItems = new Map<number, any>();
+  for (const bill of bills) {
+    const order = orders.get(Number(bill.order_id));
+    if (!order) continue;
+    const groupBills = bill.split_group_id ? siblingsByGroup.get(String(bill.split_group_id)) || [] : [];
+    const allocations = billItemsByBill.get(Number(bill.id)) || [];
+    const itemAllocations = groupBills.length > 0
+      ? childAllocationsForBills(groupBills, allBillItems, Number(bill.id))
+      : new Map<number, ChildItemAllocation>();
+    const rawItems = itemsByOrder.get(Number(bill.order_id)) || [];
+    const minorFactor = getCurrencyMinorUnitFactor(getTenantCurrency());
+    const projectedItems = projectOrderItems(order, rawItems, allocations, itemAllocations, minorFactor);
+    const items = applyPersistedChildTaxBreakdowns(projectedItems, rawItems, bill.tax_breakdown, minorFactor)
+      .map(parseItemJson);
+    items.forEach((item) => addonItems.set(Number(item.id), item));
+    projected.set(Number(bill.id), { ...order, items });
+  }
+  const hydratedAddons = attachEffectiveAddons(db, Array.from(addonItems.values()));
+  const addonsByItem = new Map(hydratedAddons.map((item) => [Number(item.id), item.addons]));
+  for (const [billId, order] of projected) {
+    order.items = order.items.map((item: any) => ({ ...item, addons: addonsByItem.get(Number(item.id)) || [] }));
+    result.set(billId, order);
+  }
+  return result;
+}
+
+// Loyalty points are 1:1 with currency units — earning and redemption both
+// use this rate so a customer's point balance always equals its currency value.
+const LOYALTY_REDEMPTION_RATE = 1;
+
+// Rate limiting for PIN validation (simple in-memory)
+const pinAttempts = new Map<string, { count: number; resetAt: number }>();
+const PIN_MAX_ATTEMPTS = 5;
+const PIN_WINDOW_MS = 15 * 60 * 1000; // 15 minutes
+
+export function checkPinRateLimit(key: string): boolean {
+  const nowMs = Date.now();
+  if (pinAttempts.size > 500) {
+    for (const [k, v] of pinAttempts.entries()) {
+      if (nowMs > v.resetAt) pinAttempts.delete(k);
+    }
+  }
+  const entry = pinAttempts.get(key);
+  if (!entry || nowMs > entry.resetAt) {
+    pinAttempts.set(key, { count: 1, resetAt: nowMs + PIN_WINDOW_MS });
+    return true;
+  }
+  if (entry.count >= PIN_MAX_ATTEMPTS) return false;
+  entry.count++;
+  return true;
+}
+
+export function resetPinRateLimitForTests(): void {
+  pinAttempts.clear();
+}
+
+function parsePaginationInteger(value: unknown, defaultValue: number): number | null {
+  if (value === undefined || value === null || value === '') return defaultValue;
+  if (Array.isArray(value)) return null;
+  const parsed = Number(value);
+  if (!Number.isInteger(parsed)) return null;
+  return parsed;
+}
+
+router.get('/', requirePermission('bills.read'), (req: Request, res: Response) => {
+  try {
+    const db = getDatabase();
+    let query = 'SELECT * FROM bills WHERE 1=1';
+    let countQuery = 'SELECT COUNT(*) as count FROM bills WHERE 1=1';
+    const params: any[] = [];
+
+    if (req.query.status) {
+      query += ' AND payment_status = ?';
+      countQuery += ' AND payment_status = ?';
+      params.push(req.query.status);
+    }
+    if (req.query.order_id) {
+      query += ' AND order_id = ?';
+      countQuery += ' AND order_id = ?';
+      params.push(req.query.order_id);
+    }
+    if (req.query.customer_id) {
+      query += ' AND customer_id = ?';
+      countQuery += ' AND customer_id = ?';
+      params.push(req.query.customer_id);
+    }
+    if (req.query.today === 'true') {
+      // #208: UTC-day range hits `idx_bills_created_at` instead of date() on every row.
+      const [s, e] = utcDayBounds(utcTodayDate());
+      query += ' AND created_at >= ? AND created_at < ?';
+      countQuery += ' AND created_at >= ? AND created_at < ?';
+      params.push(s, e);
+    }
+
+    // Limit page size with a default of 50 and maximum cap of 500.
+    const requestedLimit = parsePaginationInteger(req.query.per_page ?? req.query.limit, 50);
+    if (requestedLimit === null || requestedLimit < 1) {
+      return res.status(400).json({ error: 'per_page must be a positive integer' });
+    }
+    const limit = Math.min(requestedLimit, 500);
+    const offset = parsePaginationInteger(req.query.offset, 0);
+    if (offset === null || offset < 0) {
+      return res.status(400).json({ error: 'offset must be a non-negative integer' });
+    }
+
+    query += ' ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?';
+    const pageParams = [...params, limit, offset];
+
+    const bills = db.prepare(query).all(...pageParams).map(parseRowJson);
+    const total = Number((db.prepare(countQuery).get(...params) as { count?: number } | undefined)?.count || 0);
+    res.json({
+      bills,
+      pagination: {
+        limit,
+        per_page: limit,
+        offset,
+        total,
+        next_offset: offset + bills.length < total ? offset + bills.length : null,
+        has_more: offset + bills.length < total,
+      },
+    });
+  } catch (error: any) {
+    console.error("[API] Internal error:", error);
+    res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+router.get('/:id', requirePermission('bills.read'), (req: Request, res: Response) => {
+  try {
+    const db = getDatabase();
+    const bill = addBillLoyaltyFields(db, parseRowJson(db.prepare('SELECT * FROM bills WHERE id = ?').get(req.params.id)) as BillLoyaltyRow | null);
+    if (!bill) {
+      return res.status(404).json({ error: 'Bill not found' });
+    }
+
+    const order = getOrderWithItems(db, bill.order_id, Number(bill.id));
+    const customer = bill.customer_id ? db.prepare('SELECT * FROM customers WHERE id = ?').get(bill.customer_id) : null;
+
+    res.json({ bill: { ...bill, order, customer } });
+  } catch (error: any) {
+    console.error("[API] Internal error:", error);
+    res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+// Get bill by order ID
+router.get('/order/:orderId', requirePermission('bills.read'), (req: Request, res: Response) => {
+  try {
+    const db = getDatabase();
+    const bill = addBillLoyaltyFields(db, parseRowJson(db.prepare('SELECT * FROM bills WHERE order_id = ? ORDER BY created_at DESC LIMIT 1').get(req.params.orderId)) as BillLoyaltyRow | null);
+    if (!bill) {
+      return res.status(404).json({ error: 'Bill not found for this order' });
+    }
+
+    const order = getOrderWithItems(db, bill.order_id, Number(bill.id));
+    const customer = bill.customer_id ? db.prepare('SELECT * FROM customers WHERE id = ?').get(bill.customer_id) : null;
+
+    res.json({ bill: { ...bill, order, customer } });
+  } catch (error: any) {
+    console.error("[API] Internal error:", error);
+    res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+export function getOrCreateBillForOrder(db: ReturnType<typeof getDatabase>, orderId: number | string): any {
+  const existingBill = db.prepare('SELECT * FROM bills WHERE order_id = ? ORDER BY id DESC LIMIT 1').get(orderId) as BillRow | undefined;
+  if (existingBill) {
+    return parseRowJson(existingBill);
+  }
+  const order = db.prepare('SELECT * FROM orders WHERE id = ?').get(orderId) as OrderRow | undefined;
+  if (!order) return null;
+  const subtotal = order.subtotal || 0;
+  const taxAmount = order.tax_amount || 0;
+  const discountAmount = order.discount_amount || 0;
+  const deliveryCharge = order.delivery_charge || 0;
+  const packagingCharge = order.packaging_charge || 0;
+  const serviceCharge = order.service_charge || 0;
+  const currency = getTenantCurrency();
+  const pack = getActiveCountryPack(getSettingValue('country') || '');
+  const { total, adjustment: roundOff } = applyPayableRounding(order.total || 0, pack, currency);
+
+  for (let attempt = 1; attempt <= 3; attempt++) {
+    const billNumber = allocateBillNumberWithRecovery(db, { orderId: Number(orderId) });
+    try {
+      const runResult = db.prepare(`
+        INSERT INTO bills (bill_number, order_id, customer_id, subtotal, tax_amount, tax_breakdown, tax_snapshot,
+          discount_amount, discount_type, discount_value, discount_reason,
+          delivery_charge, packaging_charge, service_charge, round_off, total, paid_amount, balance, payment_status, created_at, updated_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'unpaid', ?, ?)
+      `).run(
+        billNumber, orderId, order.customer_id, subtotal, taxAmount, order.tax_breakdown, order.tax_snapshot,
+        discountAmount, order.discount_type, order.discount_value, order.discount_reason,
+        deliveryCharge, packagingCharge, serviceCharge, roundOff, total, 0, total, now(), now()
+      );
+      return parseRowJson(db.prepare('SELECT * FROM bills WHERE id = ?').get(runResult.lastInsertRowid));
+    } catch (err: any) {
+      if (attempt < 3 && String(err?.message || '').includes('UNIQUE constraint failed: bills.bill_number')) {
+        continue;
+      }
+      throw err;
+    }
+  }
+}
+
+router.post('/generate', requirePermission('bills.generate'), async (req: Request, res: Response) => {
+  const orderId = req.body?.order_id;
+  const db = getDatabase();
+
+  if (!orderId) {
+    return res.status(400).json({ error: 'Order ID is required' });
+  }
+
+  try {
+    const result = await generateOrRecoverBillForOrder({
+      orderId,
+      userId: String(req.user?.userId || 'system'),
+      idempotencyKey: req.get('Idempotency-Key') || null,
+      db,
+    });
+
+    notifyOrderUpdated();
+    const orderWithItems = getOrderWithItems(db, Number(orderId), Number(result.bill.id));
+    res.status(result.isNew ? 201 : 200).json({
+      bill: { ...result.bill, order: orderWithItems },
+      isNew: result.isNew,
+      recovered: result.recovered,
+      supportId: result.supportId,
+      correlationId: result.correlationId,
+    });
+  } catch (error: any) {
+    console.error('[API] /bills/generate error:', error);
+    const isBusy = isSqliteBusyError(error);
+    const statusCode = error.statusCode || (isBusy ? 503 : 500);
+    const supportId = error.supportId || generateSupportId();
+
+    let existingBill: any = null;
+    try {
+      const row = db.prepare('SELECT * FROM bills WHERE order_id = ? ORDER BY id DESC LIMIT 1').get(orderId);
+      if (row) existingBill = parseRowJson(row);
+    } catch {}
+
+    res.status(statusCode).json({
+      error: error.message || (isBusy ? 'Database temporarily busy' : 'Internal server error'),
+      code: error.code || (isBusy ? 'DATABASE_BUSY' : 'BILL_GENERATION_FAILED'),
+      supportId,
+      transient: isBusy,
+      recovered: !!existingBill,
+      billId: existingBill?.id || null,
+      existingBill,
+    });
+  }
+});
+
+export function allocateMinorUnits(sourceMinor: number, weights: number[]): number[] {
+  const n = weights.length;
+  if (n === 0) return [];
+  const totalWeight = weights.reduce((sum, w) => sum + w, 0);
+  const effectiveWeights = totalWeight === 0 ? Array(n).fill(1) : weights;
+  const effectiveTotalWeight = effectiveWeights.reduce((sum, w) => sum + w, 0);
+
+  const base: number[] = new Array(n);
+  const remainders: { index: number; remainder: number }[] = new Array(n);
+  let used = 0;
+
+  for (let i = 0; i < n; i++) {
+    const exact = (sourceMinor * effectiveWeights[i]) / effectiveTotalWeight;
+    const b = Math.floor(exact);
+    base[i] = b;
+    used += b;
+    remainders[i] = { index: i, remainder: exact - b };
+  }
+
+  let left = sourceMinor - used;
+  remainders.sort((a, b) => {
+    if (Math.abs(b.remainder - a.remainder) > 1e-9) {
+      return b.remainder - a.remainder;
+    }
+    return a.index - b.index;
+  });
+
+  for (let i = 0; i < left; i++) {
+    base[remainders[i].index] += 1;
+  }
+
+  return base;
+}
+
+// Allocate signed tax adjustments preserving sign with largest-remainder ordering.
+export function allocateSignedMinorUnits(sourceMinor: number, weights: number[]): number[] {
+  const sign = sourceMinor < 0 ? -1 : 1;
+  return allocateMinorUnits(Math.abs(sourceMinor), weights).map((minor) => minor * sign);
+}
+
+const SPLIT_TAX_SNAPSHOT_VERSION = 'minor-unit-v1';
+
+function parseTaxSnapshot(raw: unknown): unknown {
+  if (typeof raw !== 'string') return raw;
+  try { return JSON.parse(raw); } catch { return null; }
+}
+
+function snapshotMinorAmount(value: unknown, minorFactor = 100): number | null {
+  if (typeof value !== 'string' && typeof value !== 'number') return null;
+  const amount = Number(value);
+  if (!Number.isFinite(amount)) return null;
+  return Math.round(amount * minorFactor);
+}
+
+function formatSnapshotMinorAmount(original: unknown, minor: number, minorFactor = 100): string | number {
+  const amount = minor / minorFactor;
+  return typeof original === 'string' ? amount.toFixed(Math.log10(minorFactor)) : amount;
+}
+
+/** Allocates tax snapshot components in integer minor units across child checks. */
+interface SnapshotTaxAllocation {
+  original: unknown;
+  allocations: number[];
+  exclusive: boolean;
+}
+
+interface TaxSnapshotAllocationResult {
+  snapshots: (string | null)[];
+  taxMinors: number[] | null;
+  exclusiveTaxMinors: number[] | null;
+}
+
+function reconcileSnapshotAllocations(
+  entries: Array<{ allocations: number[] }>,
+  targets: number[],
+): void {
+  if (entries.length === 0 || targets.length === 0) return;
+  const sums = targets.map((_, index) => entries.reduce(
+    (sum, entry) => sum + entry.allocations[index],
+    0,
+  ));
+  const deltas = targets.map((target, index) => target - sums[index]);
+
+  while (true) {
+    const deficitIndex = deltas.findIndex((delta) => delta > 0);
+    const excessIndex = deltas.findIndex((delta) => delta < 0);
+    if (deficitIndex === -1 || excessIndex === -1) return;
+
+    const positiveEntry = entries.find((entry) => entry.allocations[excessIndex] > 0);
+    if (positiveEntry) {
+      positiveEntry.allocations[excessIndex] -= 1;
+      positiveEntry.allocations[deficitIndex] += 1;
+    } else {
+      const negativeEntry = entries.find((entry) => entry.allocations[deficitIndex] < 0);
+      if (!negativeEntry) return;
+      negativeEntry.allocations[deficitIndex] += 1;
+      negativeEntry.allocations[excessIndex] -= 1;
+    }
+
+    deltas[excessIndex] += 1;
+    deltas[deficitIndex] -= 1;
+  }
+}
+
+function allocateTaxBreakdownForChild(
+  raw: unknown,
+  weights: number[],
+  childIndex: number,
+  sourceTaxMinor?: number,
+  minorFactor = 100,
+): string | unknown {
+  const parsed = typeof raw === 'string'
+    ? (() => { try { return JSON.parse(raw); } catch { return null; } })()
+    : raw;
+  if (!Array.isArray(parsed) || parsed.length === 0) return raw;
+  const isNested = Array.isArray(parsed[0]);
+  const entries: Array<{ outerIndex?: number; innerIndex: number; original: unknown; allocations: number[] }> = [];
+  if (isNested) {
+    parsed.forEach((outer: any, outerIndex: number) => {
+      if (!Array.isArray(outer)) return;
+      outer.forEach((component: any, innerIndex: number) => {
+        const amount = snapshotMinorAmount(component?.amount, minorFactor);
+        if (amount !== null) entries.push({ outerIndex, innerIndex, original: component.amount, allocations: allocateSignedMinorUnits(amount, weights) });
+      });
+    });
+  } else {
+    parsed.forEach((component: any, innerIndex: number) => {
+      const amount = snapshotMinorAmount(component?.amount, minorFactor);
+      if (amount !== null) entries.push({ innerIndex, original: component.amount, allocations: allocateSignedMinorUnits(amount, weights) });
+    });
+  }
+  if (entries.length === 0) return raw;
+
+  const target = sourceTaxMinor === undefined
+    ? entries.reduce((sum, entry) => sum + snapshotMinorAmount(entry.original, minorFactor)!, 0)
+    : sourceTaxMinor;
+  reconcileSnapshotAllocations(entries, allocateSignedMinorUnits(target, weights));
+  const cloned = JSON.parse(JSON.stringify(parsed));
+  if (isNested) {
+    cloned.forEach((outer: any[], outerIndex: number) => {
+      if (!Array.isArray(outer)) return;
+      outer.forEach((component: any, innerIndex: number) => {
+        const entry = entries.find((candidate) => candidate.outerIndex === outerIndex && candidate.innerIndex === innerIndex);
+        if (entry) component.amount = formatSnapshotMinorAmount(entry.original, entry.allocations[childIndex], minorFactor);
+      });
+    });
+  } else {
+    cloned.forEach((component: any, innerIndex: number) => {
+      const entry = entries.find((candidate) => candidate.outerIndex === undefined && candidate.innerIndex === innerIndex);
+      if (entry) component.amount = formatSnapshotMinorAmount(entry.original, entry.allocations[childIndex], minorFactor);
+    });
+  }
+  return typeof raw === 'string' ? JSON.stringify(cloned) : cloned;
+}
+
+function allocateTaxSnapshotsWithTax(
+  sourceRaw: unknown,
+  weights: number[],
+  snapshotWeights?: Array<number[] | null>,
+  snapshotExclusions?: boolean[],
+  minorFactor = 100,
+): TaxSnapshotAllocationResult {
+  const parsed = parseTaxSnapshot(sourceRaw);
+  const sourceText = typeof sourceRaw === 'string'
+    ? sourceRaw
+    : parsed === null || parsed === undefined ? null : JSON.stringify(parsed);
+  const snapshots = Array.isArray(parsed) ? parsed : [parsed];
+  const hasTaxSnapshots = snapshots.some((snapshot) => (
+    snapshot && typeof snapshot === 'object' && Array.isArray((snapshot as { lines?: unknown }).lines)
+  ));
+  if (!hasTaxSnapshots) {
+    return { snapshots: new Array(weights.length).fill(sourceText), taxMinors: null, exclusiveTaxMinors: null };
+  }
+
+  const sourceSnapshots = Array.isArray(parsed) ? parsed : [parsed];
+  const entryByKey = new Map<string, SnapshotTaxAllocation>();
+  const snapshotTaxMinors = new Array(weights.length).fill(0);
+  const exclusiveTaxMinors = new Array(weights.length).fill(0);
+
+  sourceSnapshots.forEach((sourceSnapshot: any, snapshotIndex: number) => {
+    if (!sourceSnapshot || typeof sourceSnapshot !== 'object' || !Array.isArray(sourceSnapshot.lines)) return;
+    if (snapshotExclusions?.[snapshotIndex]) return;
+    const candidateWeights = snapshotWeights?.[snapshotIndex];
+    const localWeights = Array.isArray(candidateWeights)
+      && candidateWeights.length === weights.length
+      ? candidateWeights
+      : weights;
+    const snapshotEntries: SnapshotTaxAllocation[] = [];
+
+    sourceSnapshot.lines.forEach((sourceLine: any, lineIndex: number) => {
+      if (!sourceLine || typeof sourceLine !== 'object') return;
+      if (Array.isArray(sourceLine.components)) {
+        const exclusive = sourceLine.taxBehavior !== 'inclusive' && sourceLine.taxBehavior !== 'exempt';
+        sourceLine.components.forEach((sourceComponent: any, componentIndex: number) => {
+          if (!sourceComponent || typeof sourceComponent !== 'object') return;
+          const sourceMinor = snapshotMinorAmount(sourceComponent.amount, minorFactor);
+          if (sourceMinor === null) return;
+          const entry: SnapshotTaxAllocation = {
+            original: sourceComponent.amount,
+            allocations: allocateSignedMinorUnits(sourceMinor, localWeights),
+            exclusive,
+          };
+          snapshotEntries.push(entry);
+          entryByKey.set(`${snapshotIndex}:${lineIndex}:${componentIndex}`, entry);
+        });
+      } else {
+        const sourceMinor = snapshotMinorAmount(sourceLine.taxAmount, minorFactor);
+        if (sourceMinor !== null) {
+          const entry: SnapshotTaxAllocation = {
+            original: sourceLine.taxAmount,
+            allocations: allocateSignedMinorUnits(sourceMinor, localWeights),
+            exclusive: sourceLine.taxBehavior !== 'inclusive' && sourceLine.taxBehavior !== 'exempt',
+          };
+          snapshotEntries.push(entry);
+          entryByKey.set(`${snapshotIndex}:${lineIndex}:taxAmount`, entry);
+        }
+      }
+    });
+
+    if (snapshotEntries.length > 0) {
+      const snapshotTotal = snapshotEntries.reduce(
+        (sum, entry) => sum + snapshotMinorAmount(entry.original, minorFactor)!,
+        0,
+      );
+      reconcileSnapshotAllocations(
+        snapshotEntries,
+        allocateSignedMinorUnits(snapshotTotal, localWeights),
+      );
+      for (let childIndex = 0; childIndex < weights.length; childIndex += 1) {
+        snapshotTaxMinors[childIndex] += snapshotEntries.reduce(
+          (sum, entry) => sum + entry.allocations[childIndex],
+          0,
+        );
+        exclusiveTaxMinors[childIndex] += snapshotEntries.reduce(
+          (sum, entry) => sum + (entry.exclusive ? entry.allocations[childIndex] : 0),
+          0,
+        );
+      }
+    }
+  });
+
+  const childSnapshots = weights.map((_, childIndex) => {
+    const childResult = JSON.parse(JSON.stringify(parsed));
+    const childResultSnapshots = Array.isArray(childResult) ? childResult : [childResult];
+    sourceSnapshots.forEach((sourceSnapshot: any, snapshotIndex: number) => {
+      if (snapshotExclusions?.[snapshotIndex]) {
+        childResultSnapshots[snapshotIndex] = null;
+        return;
+      }
+      const childSnapshot = childResultSnapshots[snapshotIndex];
+      if (!sourceSnapshot || !childSnapshot || !Array.isArray(sourceSnapshot.lines)) return;
+      childSnapshot.splitAllocation = SPLIT_TAX_SNAPSHOT_VERSION;
+      const candidateWeights = snapshotWeights?.[snapshotIndex];
+      const localWeights = Array.isArray(candidateWeights)
+        && candidateWeights.length === weights.length
+        ? candidateWeights
+        : weights;
+      sourceSnapshot.lines.forEach((sourceLine: any, lineIndex: number) => {
+        const line = childSnapshot.lines?.[lineIndex];
+        if (!sourceLine || !line || typeof line !== 'object') return;
+        for (const field of ['grossAmount', 'taxableBase'] as const) {
+          const sourceMinor = snapshotMinorAmount(sourceLine[field], minorFactor);
+          if (sourceMinor !== null) {
+            line[field] = formatSnapshotMinorAmount(
+              sourceLine[field],
+              allocateSignedMinorUnits(sourceMinor, localWeights)[childIndex],
+              minorFactor,
+            );
+          }
+        }
+      });
+    });
+    sourceSnapshots.forEach((sourceSnapshot: any, snapshotIndex: number) => {
+      if (!sourceSnapshot || typeof sourceSnapshot !== 'object' || !Array.isArray(sourceSnapshot.lines)) return;
+      const resultSnapshot = childResultSnapshots[snapshotIndex];
+      sourceSnapshot.lines.forEach((sourceLine: any, lineIndex: number) => {
+        const resultLine = resultSnapshot?.lines?.[lineIndex];
+        if (!sourceLine || !resultLine || typeof resultLine !== 'object') return;
+        if (Array.isArray(sourceLine.components)) {
+          let componentTotal = 0;
+          let allComponentsAllocated = true;
+          sourceLine.components.forEach((sourceComponent: any, componentIndex: number) => {
+            const resultComponent = resultLine.components?.[componentIndex];
+            const entry = entryByKey.get(`${snapshotIndex}:${lineIndex}:${componentIndex}`);
+            if (!resultComponent || !entry) {
+              allComponentsAllocated = false;
+              return;
+            }
+            resultComponent.amount = formatSnapshotMinorAmount(entry.original, entry.allocations[childIndex], minorFactor);
+            componentTotal += entry.allocations[childIndex];
+          });
+          if (allComponentsAllocated) {
+            resultLine.taxAmount = formatSnapshotMinorAmount(sourceLine.taxAmount, componentTotal, minorFactor);
+          }
+        } else {
+          const entry = entryByKey.get(`${snapshotIndex}:${lineIndex}:taxAmount`);
+          if (entry) resultLine.taxAmount = formatSnapshotMinorAmount(entry.original, entry.allocations[childIndex], minorFactor);
+        }
+      });
+    });
+    return JSON.stringify(childResult);
+  });
+
+  return { snapshots: childSnapshots, taxMinors: snapshotTaxMinors, exclusiveTaxMinors };
+}
+
+export function allocateTaxSnapshots(
+  sourceRaw: unknown,
+  weights: number[],
+  snapshotWeights?: Array<number[] | null>,
+  minorFactor = 100,
+): (string | null)[] {
+  return allocateTaxSnapshotsWithTax(sourceRaw, weights, snapshotWeights, undefined, minorFactor).snapshots;
+}
+
+function composeSplitTotals(
+  allocations: Record<string, number[]>,
+  exclusiveTaxMinors: number[],
+  minorFactor: number = 100,
+  decimals: number = 2,
+): number[] {
+  const discountAmount = allocations.discount_amount ?? allocations.discountAmount;
+  const deliveryCharge = allocations.delivery_charge ?? allocations.deliveryCharge;
+  const packagingCharge = allocations.packaging_charge ?? allocations.packagingCharge;
+  const serviceCharge = allocations.service_charge ?? allocations.serviceCharge;
+  const roundOff = allocations.round_off ?? allocations.roundOff;
+  return allocations.subtotal.map((subtotal, index) => Number((
+    subtotal
+    - discountAmount[index]
+    + exclusiveTaxMinors[index] / minorFactor
+    + deliveryCharge[index]
+    + packagingCharge[index]
+    + serviceCharge[index]
+    + roundOff[index]
+  ).toFixed(decimals)));
+}
+
+function allocateTaxBreakdown(
+  sourceBreakdownRaw: any,
+  checkTaxMinors: number[],
+  weights: number[],
+  componentWeights?: Array<number[] | null>,
+  minorFactor: number = 100,
+): (string | null)[] {
+  const numChecks = weights.length;
+  const parsed = typeof sourceBreakdownRaw === 'string'
+    ? (() => { try { return JSON.parse(sourceBreakdownRaw); } catch { return null; } })()
+    : sourceBreakdownRaw;
+
+  if (!Array.isArray(parsed) || parsed.length === 0) {
+    return new Array(numChecks).fill(typeof sourceBreakdownRaw === 'string' ? sourceBreakdownRaw : JSON.stringify(sourceBreakdownRaw || null));
+  }
+
+  const isNested = Array.isArray(parsed[0]);
+
+  interface TaxCompRef {
+    outerIndex?: number;
+    innerIndex: number;
+    component: any;
+    minorAmount: number;
+  }
+
+  const components: TaxCompRef[] = [];
+
+  if (isNested) {
+    parsed.forEach((outer: any, outerIndex: number) => {
+      if (Array.isArray(outer)) {
+        outer.forEach((comp: any, innerIndex: number) => {
+          if (comp && typeof comp === 'object') {
+            components.push({
+              outerIndex,
+              innerIndex,
+              component: comp,
+              minorAmount: Math.round(Number(comp.amount || 0) * minorFactor),
+            });
+          }
+        });
+      }
+    });
+  } else {
+    parsed.forEach((comp: any, innerIndex: number) => {
+      if (comp && typeof comp === 'object') {
+        components.push({
+          innerIndex,
+          component: comp,
+          minorAmount: Math.round(Number(comp.amount || 0) * minorFactor),
+        });
+      }
+    });
+  }
+
+  if (components.length === 0) {
+    return new Array(numChecks).fill(typeof sourceBreakdownRaw === 'string' ? sourceBreakdownRaw : JSON.stringify(sourceBreakdownRaw || null));
+  }
+
+  const ownerWeightsForComponent = (comp: TaxCompRef): number[] | null => {
+    const weightIndex = comp.outerIndex === undefined ? comp.innerIndex : comp.outerIndex;
+    const candidate = componentWeights?.[weightIndex];
+    return candidate && candidate.length === weights.length && candidate.some((weight) => weight > 0)
+      ? candidate
+      : null;
+  };
+
+  const compAllocations: number[][] = components.map((comp) => {
+    const ownerWeights = ownerWeightsForComponent(comp);
+    const allocationWeights = ownerWeights && ownerWeights.length === weights.length && ownerWeights.some((weight) => weight > 0)
+      ? ownerWeights
+      : weights;
+    return allocateSignedMinorUnits(comp.minorAmount, allocationWeights);
+  });
+
+  const allocationGroups = new Map<string, { entries: Array<{ allocations: number[] }>; weights: number[]; sourceMinor: number }>();
+  const flatOwnerAllocations = new Array(numChecks).fill(0);
+  components.forEach((comp, index) => {
+    const ownerWeights = ownerWeightsForComponent(comp);
+    const allocationWeights = ownerWeights && ownerWeights.length === weights.length && ownerWeights.some((weight) => weight > 0)
+      ? ownerWeights
+      : weights;
+    if (comp.outerIndex === undefined && ownerWeights) {
+      for (let checkIndex = 0; checkIndex < numChecks; checkIndex += 1) {
+        flatOwnerAllocations[checkIndex] += compAllocations[index][checkIndex];
+      }
+      return;
+    }
+    const groupKey = comp.outerIndex === undefined ? 'flat' : `outer:${comp.outerIndex}`;
+    const group = allocationGroups.get(groupKey) || { entries: [], weights: allocationWeights, sourceMinor: 0 };
+    group.entries.push({ allocations: compAllocations[index] });
+    group.sourceMinor += comp.minorAmount;
+    allocationGroups.set(groupKey, group);
+  });
+  for (const [groupKey, group] of allocationGroups) {
+    const target = groupKey === 'flat'
+      ? checkTaxMinors.map((targetMinor, index) => targetMinor - flatOwnerAllocations[index])
+      : allocateSignedMinorUnits(group.sourceMinor, group.weights);
+    reconcileSnapshotAllocations(group.entries, target);
+  }
+
+  const result: (string | null)[] = [];
+
+  for (let k = 0; k < numChecks; k++) {
+    if (isNested) {
+      const clonedNested = parsed.map((outer: any[], outerIdx: number) => {
+        if (!Array.isArray(outer)) return outer;
+        return outer.map((comp: any, innerIdx: number) => {
+          const compIdx = components.findIndex((c) => c.outerIndex === outerIdx && c.innerIndex === innerIdx);
+          const minor = compIdx !== -1 ? compAllocations[compIdx][k] : Math.round(Number(comp?.amount || 0) * minorFactor);
+          return {
+            ...comp,
+            amount: minor / minorFactor,
+          };
+        });
+      });
+      result.push(JSON.stringify(clonedNested));
+    } else {
+      const clonedFlat = parsed.map((comp: any, innerIdx: number) => {
+        const compIdx = components.findIndex((c) => c.innerIndex === innerIdx);
+        const minor = compIdx !== -1 ? compAllocations[compIdx][k] : Math.round(Number(comp?.amount || 0) * minorFactor);
+        return {
+          ...comp,
+          amount: minor / minorFactor,
+        };
+      });
+      result.push(JSON.stringify(clonedFlat));
+    }
+  }
+
+  return result;
+}
+
+interface OrderBillSyncValues {
+  subtotal: number;
+  taxAmount: number;
+  taxBreakdown: string | null;
+  taxSnapshot: string | null;
+  discountAmount: number;
+  deliveryCharge: number;
+  packagingCharge: number;
+  serviceCharge: number;
+  total: number;
+}
+
+interface LegacyTaxContribution {
+  taxWeights: number[];
+  exclusiveWeights: number[];
+  ownerTaxMinors: number[] | null;
+  ownerExclusiveTaxMinors: number[] | null;
+  ownerTaxSourceMinor: number | null;
+  ownerExclusiveTaxSourceMinor: number | null;
+  exclusiveSourceMinor: number;
+  allExclusive: boolean;
+  hasLegacyTaxEvidence: boolean;
+}
+
+function collectLegacyTaxContribution(
+  items: any[],
+  weights: number[],
+  itemWeights: (item: any) => number[],
+  taxRatio: number,
+  sourceBreakdownRaw?: unknown,
+  minorFactor = 100,
+): LegacyTaxContribution {
+  const taxWeights = new Array(weights.length).fill(0);
+  const exclusiveWeights = new Array(weights.length).fill(0);
+  const ownerTaxMinors = new Array(weights.length).fill(0);
+  const ownerExclusiveTaxMinors = new Array(weights.length).fill(0);
+  let ownerTaxSourceMinor = 0;
+  let ownerExclusiveTaxSourceMinor = 0;
+  let hasCompleteOwnerMinorAllocations = true;
+  let exclusiveSourceMinor = 0;
+  let allExclusive = true;
+  let hasLegacyItems = false;
+  const persistedBreakdowns = sourceBreakdownRaw === undefined
+    ? new Map<number, any>()
+    : getPersistedChildTaxBreakdowns(sourceBreakdownRaw, items);
+  for (const item of items) {
+    if (['cancelled', 'voided', 'void_adjustment', 'refunded'].includes(item.status) || hasSnapshotLines(item.tax_snapshot)) continue;
+    const sourceCents = persistedBreakdowns.has(Number(item.id))
+      ? taxBreakdownMinorTotal(persistedBreakdowns.get(Number(item.id)), minorFactor)
+      : Number(item.tax_amount || 0) * taxRatio * minorFactor;
+    if (!Number.isFinite(sourceCents) || sourceCents === 0) continue;
+    const ownerWeights = itemWeights(item);
+    const effectiveWeights = ownerWeights.some((weight) => weight > 0) ? ownerWeights : weights;
+    const totalWeight = effectiveWeights.reduce((sum, weight) => sum + weight, 0);
+    if (totalWeight <= 0) continue;
+    const sourceMinor = Math.round(sourceCents);
+    if (Number.isInteger(sourceMinor) && Math.abs(sourceCents - sourceMinor) < 1e-6) {
+      const ownerAllocation = allocateSignedMinorUnits(sourceMinor, effectiveWeights);
+      for (let index = 0; index < weights.length; index += 1) {
+        ownerTaxMinors[index] += ownerAllocation[index];
+        if (item.tax_type !== 'inclusive') ownerExclusiveTaxMinors[index] += ownerAllocation[index];
+      }
+      ownerTaxSourceMinor += sourceMinor;
+      if (item.tax_type !== 'inclusive') ownerExclusiveTaxSourceMinor += sourceMinor;
+    } else {
+      hasCompleteOwnerMinorAllocations = false;
+    }
+    const magnitude = Math.abs(sourceCents);
+    for (let index = 0; index < weights.length; index += 1) {
+      const contribution = magnitude * effectiveWeights[index] / totalWeight;
+      taxWeights[index] += contribution;
+      if (item.tax_type !== 'inclusive') exclusiveWeights[index] += contribution;
+    }
+    if (item.tax_type !== 'inclusive') exclusiveSourceMinor += sourceCents;
+    else allExclusive = false;
+    hasLegacyItems = true;
+  }
+  const hasDocumentLegacyTax = sourceBreakdownRaw !== undefined && taxBreakdownMinorTotal(sourceBreakdownRaw, minorFactor) !== 0;
+  return {
+    taxWeights,
+    exclusiveWeights,
+    ownerTaxMinors: hasLegacyItems && hasCompleteOwnerMinorAllocations ? ownerTaxMinors : null,
+    ownerExclusiveTaxMinors: hasLegacyItems && hasCompleteOwnerMinorAllocations ? ownerExclusiveTaxMinors : null,
+    ownerTaxSourceMinor: hasLegacyItems && hasCompleteOwnerMinorAllocations ? ownerTaxSourceMinor : null,
+    ownerExclusiveTaxSourceMinor: hasLegacyItems && hasCompleteOwnerMinorAllocations
+      ? ownerExclusiveTaxSourceMinor
+      : null,
+    exclusiveSourceMinor: Math.round(exclusiveSourceMinor),
+    allExclusive,
+    hasLegacyTaxEvidence: hasLegacyItems || hasDocumentLegacyTax,
+  };
+}
+
+function allocateLegacyTaxContribution(
+  sourceTaxMinor: number,
+  snapshotAllocation: TaxSnapshotAllocationResult,
+  contribution: LegacyTaxContribution,
+  fallbackWeights: number[],
+): { legacySourceTaxMinor: number; legacyTaxMinors: number[]; legacyExclusiveTaxMinors: number[] } {
+  const snapshotSourceTaxMinor = snapshotAllocation.taxMinors === null
+    ? 0
+    : snapshotAllocation.taxMinors.reduce((sum, minor) => sum + minor, 0);
+  const legacySourceTaxMinor = snapshotAllocation.taxMinors === null
+    ? sourceTaxMinor
+    : sourceTaxMinor - snapshotSourceTaxMinor;
+  const taxWeights = contribution.taxWeights.some((weight) => weight > 0) ? contribution.taxWeights : fallbackWeights;
+  const ownerTaxSourceMinor = contribution.ownerTaxSourceMinor;
+  const ownerTaxFitsResidual = ownerTaxSourceMinor !== null
+    && (ownerTaxSourceMinor === 0
+      || legacySourceTaxMinor === 0
+      || Math.sign(ownerTaxSourceMinor) === Math.sign(legacySourceTaxMinor))
+    && (ownerTaxSourceMinor === 0 || Math.abs(ownerTaxSourceMinor) <= Math.abs(legacySourceTaxMinor));
+  const legacyTaxMinors = contribution.ownerTaxMinors !== null && ownerTaxFitsResidual
+    ? contribution.ownerTaxMinors.map((minor, index) => (
+      minor + allocateSignedMinorUnits(legacySourceTaxMinor - ownerTaxSourceMinor!, fallbackWeights)[index]
+    ))
+    : allocateSignedMinorUnits(legacySourceTaxMinor, taxWeights);
+  const exclusiveSourceMinor = contribution.allExclusive
+    ? legacySourceTaxMinor
+    : contribution.exclusiveSourceMinor;
+  const exclusiveWeights = contribution.exclusiveWeights.some((weight) => weight > 0)
+    ? contribution.exclusiveWeights
+    : fallbackWeights;
+  const ownerExclusiveSourceMinor = contribution.ownerExclusiveTaxSourceMinor;
+  const ownerExclusiveFitsResidual = ownerExclusiveSourceMinor !== null
+    && (ownerExclusiveSourceMinor === 0
+      || exclusiveSourceMinor === 0
+      || Math.sign(ownerExclusiveSourceMinor) === Math.sign(exclusiveSourceMinor))
+    && (ownerExclusiveSourceMinor === 0 || Math.abs(ownerExclusiveSourceMinor) <= Math.abs(exclusiveSourceMinor));
+  const legacyExclusiveTaxMinors = contribution.hasLegacyTaxEvidence || legacySourceTaxMinor !== 0
+    ? contribution.ownerExclusiveTaxMinors !== null && ownerExclusiveFitsResidual
+      ? contribution.ownerExclusiveTaxMinors.map((minor, index) => (
+        minor + allocateSignedMinorUnits(exclusiveSourceMinor - ownerExclusiveSourceMinor!, fallbackWeights)[index]
+      ))
+      : allocateSignedMinorUnits(exclusiveSourceMinor, exclusiveWeights)
+    : new Array(fallbackWeights.length).fill(0);
+  return { legacySourceTaxMinor, legacyTaxMinors, legacyExclusiveTaxMinors };
+}
+
+function hasSnapshotLines(raw: unknown): boolean {
+  const parsed = parseTaxSnapshot(raw);
+  return (Array.isArray(parsed) ? parsed : [parsed]).some((snapshot) => (
+    snapshot && typeof snapshot === 'object' && Array.isArray((snapshot as { lines?: unknown }).lines)
+  ));
+}
+
+function getSplitBillAllocationWeights(
+  db: ReturnType<typeof getDatabase>,
+  orderId: number | string,
+  bills: BillRow[],
+  legacyTaxRatio = 1,
+  legacyBreakdownRaw?: unknown,
+  minorFactor = 100,
+): {
+  weights: number[];
+  snapshotWeights: Array<number[] | null>;
+  snapshotExclusions: boolean[];
+  legacyContribution: LegacyTaxContribution;
+} {
+  const items = db.prepare('SELECT * FROM order_items WHERE order_id = ? ORDER BY id').all(orderId) as OrderItemRow[];
+  const billIds = bills.map((bill) => Number(bill.id));
+  const billItems = billIds.length === 0
+    ? []
+    : db.prepare(`SELECT bill_id, order_item_id, quantity FROM bill_items WHERE bill_id IN (${billIds.map(() => '?').join(',')})`).all(...billIds) as Array<{ bill_id: number; order_item_id: number; quantity: number }>;
+  const quantities = new Map<number, Map<number, number>>();
+  for (const row of billItems) {
+    const byItem = quantities.get(Number(row.bill_id)) || new Map<number, number>();
+    byItem.set(Number(row.order_item_id), Number(row.quantity));
+    quantities.set(Number(row.bill_id), byItem);
+  }
+
+  const weights = bills.map((bill) => {
+    const byItem = quantities.get(Number(bill.id)) || new Map<number, number>();
+    return items
+      .filter((item) => !['cancelled', 'voided', 'void_adjustment', 'refunded'].includes(item.status))
+      .reduce((sum, item) => {
+        const quantity = byItem.get(Number(item.id)) || 0;
+        if (quantity <= 0 || Number(item.quantity) <= 0) return sum;
+        return sum + Number(item.total || item.subtotal || 0) * quantity / Number(item.quantity);
+      }, 0);
+  });
+
+  const snapshotItems = items
+    .filter((item) => !['cancelled', 'voided', 'void_adjustment', 'refunded'].includes(item.status) && hasSnapshotLines(item.tax_snapshot))
+  const snapshotWeights = snapshotItems.map((item) => {
+    if (['voided', 'void_adjustment'].includes(item.status)) return null;
+    const itemWeights = bills.map((bill) => (
+      quantities.get(Number(bill.id))?.get(Number(item.id)) || 0
+    ));
+    return itemWeights.some((weight) => weight > 0) ? itemWeights : weights;
+  });
+  const snapshotExclusions = snapshotItems.map((item) => ['voided', 'void_adjustment'].includes(item.status));
+  const legacyContribution = collectLegacyTaxContribution(
+    items,
+    weights,
+    (item) => bills.map((bill) => quantities.get(Number(bill.id))?.get(Number(item.id)) || 0),
+    legacyTaxRatio,
+    legacyBreakdownRaw,
+    minorFactor,
+  );
+
+  return {
+    weights,
+    snapshotWeights,
+    snapshotExclusions,
+    legacyContribution,
+  };
+}
+
+function getBillItemWeights(
+  db: ReturnType<typeof getDatabase>,
+  bills: any[],
+  itemId: number,
+): number[] {
+  const billIds = bills.map((bill) => Number(bill.id));
+  if (billIds.length === 0) return [];
+  const rows = db.prepare(`SELECT bill_id, quantity FROM bill_items WHERE order_item_id = ? AND bill_id IN (${billIds.map(() => '?').join(',')})`).all(itemId, ...billIds) as Array<{ bill_id: number; quantity: number }>;
+  const quantities = new Map(rows.map((row) => [Number(row.bill_id), Number(row.quantity)]));
+  return bills.map((bill) => quantities.get(Number(bill.id)) || 0);
+}
+
+function resolveSplitTaxAllocations(
+  sourceTaxMinor: number,
+  fallbackTaxMinors: number[],
+  snapshotAllocation: TaxSnapshotAllocationResult,
+  legacySourceTaxMinor: number,
+  legacyTaxMinors: number[],
+  legacyExclusiveTaxMinors: number[],
+): { taxMinors: number[]; exclusiveTaxMinors: number[] | null } {
+  const snapshotTaxMinors = snapshotAllocation.taxMinors;
+  if (snapshotTaxMinors !== null) {
+    const snapshotSourceTaxMinor = snapshotTaxMinors.reduce((sum, minor) => sum + minor, 0);
+    const residualTaxMinor = sourceTaxMinor - snapshotSourceTaxMinor;
+    if (residualTaxMinor === 0) {
+      return {
+        taxMinors: snapshotTaxMinors,
+        exclusiveTaxMinors: snapshotAllocation.exclusiveTaxMinors,
+      };
+    }
+    if (residualTaxMinor === legacySourceTaxMinor) {
+      return {
+        taxMinors: snapshotTaxMinors.map((minor, index) => minor + legacyTaxMinors[index]),
+        exclusiveTaxMinors: snapshotAllocation.exclusiveTaxMinors
+          ? snapshotAllocation.exclusiveTaxMinors.map((minor, index) => minor + legacyExclusiveTaxMinors[index])
+          : null,
+      };
+    }
+    return { taxMinors: fallbackTaxMinors, exclusiveTaxMinors: null };
+  }
+  if (legacySourceTaxMinor === sourceTaxMinor) {
+    return { taxMinors: legacyTaxMinors, exclusiveTaxMinors: legacyExclusiveTaxMinors };
+  }
+  return { taxMinors: fallbackTaxMinors, exclusiveTaxMinors: null };
+}
+
+function getTaxBreakdownWeights(
+  sourceRaw: unknown,
+  items: any[],
+  itemWeights: (item: any) => number[],
+): Array<number[] | null> | undefined {
+  const parsed = parseTaxSnapshot(sourceRaw);
+  if (!Array.isArray(parsed)) return undefined;
+  const componentKey = (component: any): string => `${component?.title ?? component?.name ?? component?.label ?? ''}\u0000${component?.rate ?? ''}`;
+  if (!Array.isArray(parsed[0])) {
+    const ownerWeightsByKey = new Map<string, number[]>();
+    for (const item of items) {
+      if (['cancelled', 'voided', 'void_adjustment', 'refunded'].includes(item.status) || hasSnapshotLines(item.tax_snapshot)) continue;
+      const itemBreakdown = parseTaxSnapshot(item.tax_breakdown);
+      if (!Array.isArray(itemBreakdown)) continue;
+      const itemComponents = itemBreakdown.flatMap((entry: any) => Array.isArray(entry) ? entry : [entry]);
+      const weights = itemWeights(item);
+      if (!weights.some((weight) => weight > 0)) continue;
+      for (const component of itemComponents) {
+        if (!component || typeof component !== 'object') continue;
+        const key = componentKey(component);
+        const ownerWeights = ownerWeightsByKey.get(key) || new Array(weights.length).fill(0);
+        for (let index = 0; index < weights.length; index += 1) ownerWeights[index] += weights[index];
+        ownerWeightsByKey.set(key, ownerWeights);
+      }
+    }
+    return parsed.map((component: any) => (
+      component && typeof component === 'object' ? ownerWeightsByKey.get(componentKey(component)) || null : null
+    ));
+  }
+  let itemIndex = 0;
+  return parsed.map(() => {
+    while (itemIndex < items.length) {
+      const item = items[itemIndex++];
+      if (['cancelled', 'voided', 'void_adjustment', 'refunded'].includes(item.status)) continue;
+      const breakdown = parseTaxSnapshot(item.tax_breakdown);
+      if (Array.isArray(breakdown) && breakdown.length > 0) {
+        return itemWeights(item);
+      }
+    }
+    return null;
+  });
+}
+
+export function syncUnpaidBillsForOrder(
+  db: ReturnType<typeof getDatabase>,
+  orderId: number | string,
+  source: OrderBillSyncValues,
+  country: string,
+): void {
+  const bills = db.prepare('SELECT * FROM bills WHERE order_id = ? ORDER BY id').all(orderId) as BillRow[];
+  const splitBills = bills.some((bill) => bill.split_group_id);
+  const settledSplitBill = (bill: { paid_amount?: number | string | null; payment_status?: string; total?: number | string | null }) =>
+    Number(bill.paid_amount || 0) > 0
+    || (bill.payment_status === 'paid' && Number(bill.total || 0) > 0)
+    || (bill.payment_status !== 'unpaid' && bill.payment_status !== 'paid');
+
+  const paidBills = splitBills ? bills.filter(settledSplitBill) : [];
+  const unpaidBills = bills.filter((bill) => !paidBills.some((pb) => pb.id === bill.id));
+  if (unpaidBills.length === 0) return;
+
+  const tenantCurrency = getTenantCurrency();
+  const pack = getActiveCountryPack(country);
+  const { total: billTotal, adjustment: billRoundOff } = applyPayableRounding(source.total, pack, tenantCurrency);
+
+  if (!splitBills) {
+    const update = db.prepare(`
+      UPDATE bills SET subtotal = ?, total = ?, balance = ?, tax_amount = ?, tax_breakdown = ?, tax_snapshot = ?,
+        discount_amount = ?, delivery_charge = ?, packaging_charge = ?, service_charge = ?, round_off = ?, updated_at = ?
+      WHERE id = ?
+    `);
+    for (const bill of unpaidBills) {
+      update.run(
+        source.subtotal, billTotal, Math.max(0, billTotal - Number(bill.paid_amount || 0)), source.taxAmount,
+        source.taxBreakdown, source.taxSnapshot, source.discountAmount, source.deliveryCharge,
+        source.packagingCharge, source.serviceCharge, billRoundOff, now(), bill.id,
+      );
+    }
+    return;
+  }
+
+  if (paidBills.length > 0) {
+    const paidSubtotal = paidBills.reduce((s, b) => s + Number(b.subtotal || 0), 0);
+    const paidTaxAmount = paidBills.reduce((s, b) => s + Number(b.tax_amount || 0), 0);
+    const paidTotal = paidBills.reduce((s, b) => s + Number(b.total || 0), 0);
+    const paidDiscount = paidBills.reduce((s, b) => s + Number(b.discount_amount || 0), 0);
+    const paidDelivery = paidBills.reduce((s, b) => s + Number(b.delivery_charge || 0), 0);
+    const paidPackaging = paidBills.reduce((s, b) => s + Number(b.packaging_charge || 0), 0);
+    const paidService = paidBills.reduce((s, b) => s + Number(b.service_charge || 0), 0);
+    const paidRoundOff = paidBills.reduce((s, b) => s + Number(b.round_off || 0), 0);
+
+    const remSubtotal = Math.max(0, source.subtotal - paidSubtotal);
+    const remTaxAmount = Math.max(0, source.taxAmount - paidTaxAmount);
+    const remDiscountAmount = Math.max(0, source.discountAmount - paidDiscount);
+    const remDeliveryCharge = Math.max(0, source.deliveryCharge - paidDelivery);
+    const remPackagingCharge = Math.max(0, source.packagingCharge - paidPackaging);
+    const remServiceCharge = Math.max(0, source.serviceCharge - paidService);
+    const remRoundOff = billRoundOff - paidRoundOff;
+    const remTotal = Math.max(0, billTotal - paidTotal);
+
+    if (unpaidBills.length === 1) {
+      const targetBill = unpaidBills[0];
+      const update = db.prepare(`
+        UPDATE bills SET subtotal = ?, total = ?, balance = ?, tax_amount = ?, tax_breakdown = ?, tax_snapshot = ?,
+          discount_amount = ?, delivery_charge = ?, packaging_charge = ?, service_charge = ?, round_off = ?, updated_at = ?
+        WHERE id = ?
+      `);
+      update.run(
+        remSubtotal, remTotal, Math.max(0, remTotal - Number(targetBill.paid_amount || 0)), remTaxAmount,
+        source.taxBreakdown, source.taxSnapshot, remDiscountAmount, remDeliveryCharge,
+        remPackagingCharge, remServiceCharge, remRoundOff, now(), targetBill.id,
+      );
+      return;
+    }
+
+    const unpaidWeights = unpaidBills.map((b) => Math.max(1, Number(b.total || b.subtotal || 1)));
+    const minorFactor = getCurrencyMinorUnitFactor(tenantCurrency);
+    const remSubtotalMinors = allocateMinorUnits(Math.round(remSubtotal * minorFactor), unpaidWeights);
+    const remTaxMinors = allocateMinorUnits(Math.round(remTaxAmount * minorFactor), unpaidWeights);
+    const remDiscountMinors = allocateMinorUnits(Math.round(remDiscountAmount * minorFactor), unpaidWeights);
+    const remDeliveryMinors = allocateMinorUnits(Math.round(remDeliveryCharge * minorFactor), unpaidWeights);
+    const remPackagingMinors = allocateMinorUnits(Math.round(remPackagingCharge * minorFactor), unpaidWeights);
+    const remServiceMinors = allocateMinorUnits(Math.round(remServiceCharge * minorFactor), unpaidWeights);
+    const remRoundOffMinors = allocateSignedMinorUnits(Math.round(remRoundOff * minorFactor), unpaidWeights);
+    const remTotalMinors = allocateMinorUnits(Math.round(remTotal * minorFactor), unpaidWeights);
+
+    const update = db.prepare(`
+      UPDATE bills SET subtotal = ?, total = ?, balance = ?, tax_amount = ?, tax_breakdown = ?, tax_snapshot = ?,
+        discount_amount = ?, delivery_charge = ?, packaging_charge = ?, service_charge = ?, round_off = ?, updated_at = ?
+      WHERE id = ?
+    `);
+    unpaidBills.forEach((b, idx) => {
+      const tot = remTotalMinors[idx] / minorFactor;
+      const bal = Math.max(0, tot - Number(b.paid_amount || 0));
+      update.run(
+        remSubtotalMinors[idx] / minorFactor, tot, bal, remTaxMinors[idx] / minorFactor,
+        source.taxBreakdown, source.taxSnapshot, remDiscountMinors[idx] / minorFactor,
+        remDeliveryMinors[idx] / minorFactor, remPackagingMinors[idx] / minorFactor,
+        remServiceMinors[idx] / minorFactor, remRoundOffMinors[idx] / minorFactor, now(), b.id,
+      );
+    });
+    return;
+  }
+
+  const minorFactor = getCurrencyMinorUnitFactor(tenantCurrency);
+  const decimals = getCurrencyFractionDigits(tenantCurrency);
+  const {
+    weights,
+    snapshotWeights,
+    snapshotExclusions,
+    legacyContribution,
+  } = getSplitBillAllocationWeights(
+    db,
+    orderId,
+    bills,
+    getTaxDiscountRatio(source.subtotal, source.discountAmount),
+    source.taxBreakdown,
+    minorFactor,
+  );
+  const fields = {
+    subtotal: Math.round(source.subtotal * minorFactor),
+    taxAmount: Math.round(source.taxAmount * minorFactor),
+    discountAmount: Math.round(source.discountAmount * minorFactor),
+    deliveryCharge: Math.round(source.deliveryCharge * minorFactor),
+    packagingCharge: Math.round(source.packagingCharge * minorFactor),
+    serviceCharge: Math.round(source.serviceCharge * minorFactor),
+    roundOff: Math.round(billRoundOff * minorFactor),
+    total: Math.round(billTotal * minorFactor),
+  };
+  const allocations = Object.fromEntries(Object.entries(fields).map(([field, value]) => [
+    field,
+    (field === 'roundOff' ? allocateSignedMinorUnits(value, weights) : allocateMinorUnits(value, weights))
+      .map((minor) => minor / minorFactor),
+  ])) as Record<keyof typeof fields, number[]>;
+  const allocatedTaxMinors = allocations.taxAmount.map((amount) => Math.round(amount * minorFactor));
+  const snapshotAllocation = allocateTaxSnapshotsWithTax(source.taxSnapshot, weights, snapshotWeights, snapshotExclusions, minorFactor);
+  const sourceTaxMinor = Math.round(Number(source.taxAmount || 0) * minorFactor);
+  const legacyAllocation = allocateLegacyTaxContribution(
+    sourceTaxMinor,
+    snapshotAllocation,
+    legacyContribution,
+    weights,
+  );
+  const resolvedTax = resolveSplitTaxAllocations(
+    sourceTaxMinor,
+    allocatedTaxMinors,
+    snapshotAllocation,
+    legacyAllocation.legacySourceTaxMinor,
+    legacyAllocation.legacyTaxMinors,
+    legacyAllocation.legacyExclusiveTaxMinors,
+  );
+  const taxMinors = resolvedTax.taxMinors;
+  if (resolvedTax.exclusiveTaxMinors) {
+    allocations.taxAmount = taxMinors.map((minor) => minor / minorFactor);
+    allocations.total = composeSplitTotals(allocations, resolvedTax.exclusiveTaxMinors, minorFactor, decimals);
+  }
+  const sourceItems = db.prepare('SELECT * FROM order_items WHERE order_id = ? ORDER BY id').all(orderId) as OrderItemRow[];
+  const breakdowns = allocateTaxBreakdown(
+    source.taxBreakdown,
+    taxMinors,
+    weights,
+    getTaxBreakdownWeights(
+      source.taxBreakdown,
+      sourceItems,
+      (item) => getBillItemWeights(db, bills, Number(item.id)),
+    ),
+    minorFactor,
+  );
+  const snapshots = snapshotAllocation.snapshots;
+  const update = db.prepare(`
+    UPDATE bills SET subtotal = ?, tax_amount = ?, tax_breakdown = ?, tax_snapshot = ?, discount_amount = ?,
+      delivery_charge = ?, packaging_charge = ?, service_charge = ?, round_off = ?, total = ?, balance = ?, updated_at = ?
+    WHERE id = ?
+  `);
+
+  bills.forEach((bill, index) => {
+    const total = allocations.total[index];
+    const balance = Math.max(0, total - Number(bill.paid_amount || 0));
+    const zeroClosed = bill.payment_status === 'paid' && Number(bill.paid_amount || 0) === 0;
+    if (bill.payment_status === 'paid' && !zeroClosed) return;
+    update.run(
+      allocations.subtotal[index], allocations.taxAmount[index], breakdowns[index], snapshots[index],
+      allocations.discountAmount[index], allocations.deliveryCharge[index], allocations.packagingCharge[index], allocations.serviceCharge[index],
+      allocations.roundOff[index], total, balance, now(), bill.id,
+    );
+    if (total <= 0 && balance <= 0) {
+      if (bill.payment_status !== 'paid') {
+        db.prepare(`UPDATE bills SET payment_status = 'paid', paid_at = ?, updated_at = ? WHERE id = ?`).run(now(), now(), bill.id);
+      }
+    } else if (zeroClosed) {
+      db.prepare(`UPDATE bills SET payment_status = 'unpaid', paid_at = NULL, updated_at = ? WHERE id = ?`).run(now(), bill.id);
+    }
+  });
+}
+
+// Split unpaid dine-in bill into independently payable guest checks.
+router.post('/:id/split-check', requirePermission('bills.generate'), (req: Request, res: Response) => {
+  try {
+    const db = getDatabase();
+    if (getSettingValue('split_checks_enabled') !== 'true') return res.status(403).json({ error: 'Split checks are not enabled' });
+    const checks = req.body?.checks;
+    if (!Array.isArray(checks) || checks.length < 2 || checks.length > 20) return res.status(400).json({ error: 'Create between 2 and 20 guest checks' });
+
+    const result = withTxn(() => {
+      const txnSource = db.prepare('SELECT * FROM bills WHERE id = ?').get(req.params.id) as BillRow | undefined;
+      if (!txnSource) throw Object.assign(new Error('Bill not found'), { statusCode: 404 });
+      const txnOrder = db.prepare('SELECT * FROM orders WHERE id = ?').get(txnSource.order_id) as OrderRow | undefined;
+      if (txnOrder?.type !== 'dine_in') throw Object.assign(new Error('Only dine-in checks can be split'), { statusCode: 400 });
+      if (txnSource.payment_status !== 'unpaid' || Number(txnSource.paid_amount || 0) !== 0 || txnSource.payment_details) {
+        throw Object.assign(new Error('A check can only be split before any payment is recorded'), { statusCode: 409 });
+      }
+      const sourceBillItems = db.prepare('SELECT order_item_id, quantity FROM bill_items WHERE bill_id = ?').all(txnSource.id) as { order_item_id: number; quantity: number }[];
+      let txnActiveItems: OrderItemRow[];
+      if (sourceBillItems.length > 0) {
+        txnActiveItems = sourceBillItems.map((bi) => {
+          const item = db.prepare('SELECT * FROM order_items WHERE id = ?').get(bi.order_item_id) as OrderItemRow | undefined;
+          return item && !['cancelled', 'voided', 'void_adjustment', 'refunded'].includes(item.status)
+            ? { ...item, quantity: bi.quantity }
+            : null;
+        }).filter((v): v is OrderItemRow => v !== null);
+      } else {
+        const settledItemRows = db.prepare(`
+          SELECT bi.order_item_id, SUM(bi.quantity) AS qty
+          FROM bill_items bi
+          JOIN bills b ON b.id = bi.bill_id
+          WHERE b.order_id = ? AND b.id != ? AND (b.payment_status = 'paid' OR CAST(COALESCE(b.paid_amount, 0) AS REAL) > 0)
+          GROUP BY bi.order_item_id
+        `).all(txnSource.order_id, txnSource.id) as { order_item_id: number; qty: number }[];
+        const settledItemQtyMap = new Map<number, number>(settledItemRows.map((r) => [Number(r.order_item_id), Number(r.qty)]));
+
+        const allActiveItems = db.prepare("SELECT * FROM order_items WHERE order_id = ? AND status NOT IN ('cancelled', 'voided', 'void_adjustment', 'refunded') ORDER BY id").all(txnSource.order_id) as OrderItemRow[];
+        txnActiveItems = allActiveItems.map((item) => {
+          const settledQty = settledItemQtyMap.get(Number(item.id)) || 0;
+          const remQty = Math.max(0, Number(item.quantity) - settledQty);
+          return remQty > 0 ? { ...item, quantity: remQty } : null;
+        }).filter((v): v is OrderItemRow => v !== null);
+      }
+      const txnItemById = new Map(txnActiveItems.map((item) => [Number(item.id), item]));
+      const txnAssigned = new Map<number, number>();
+
+      const txnNormalized = checks.map((check: any, index: number) => {
+        const label = String(check?.label || `Guest ${index + 1}`).trim().slice(0, 40) || `Guest ${index + 1}`;
+        if (!Array.isArray(check?.items) || check.items.length === 0) throw Object.assign(new Error(`${label} must contain at least one item`), { statusCode: 400 });
+        const seenItems = new Set<number>();
+        const items = check.items.map((entry: any) => {
+          const itemId = Number(entry?.order_item_id);
+          const quantity = Number(entry?.quantity);
+          const item = txnItemById.get(itemId);
+          if (!item || !Number.isSafeInteger(quantity) || quantity < 1) throw Object.assign(new Error(`Invalid item allocation in ${label}`), { statusCode: 400 });
+          if (seenItems.has(itemId)) throw Object.assign(new Error(`${label} contains the same item more than once`), { statusCode: 400 });
+          seenItems.add(itemId);
+          txnAssigned.set(itemId, (txnAssigned.get(itemId) || 0) + quantity);
+          return { item, quantity };
+        });
+        return { label, items };
+      });
+
+      for (const item of txnActiveItems) {
+        if ((txnAssigned.get(Number(item.id)) || 0) !== Number(item.quantity)) {
+          throw Object.assign(new Error(`Allocate all ${item.quantity} × ${item.product_name}`), { statusCode: 400 });
+        }
+      }
+
+      db.prepare('DELETE FROM bill_items WHERE bill_id = ?').run(txnSource.id);
+      const groupId = txnSource.split_group_id || randomUUID();
+      const weights = txnNormalized.map((check: { items: { item: any; quantity: number }[] }) =>
+        check.items.reduce((sum: number, entry: { item: any; quantity: number }) => sum + Number(entry.item.total || entry.item.subtotal || 0) * entry.quantity / Number(entry.item.quantity), 0)
+      );
+
+      const tenantCurrency = getTenantCurrency();
+      const minorFactor = getCurrencyMinorUnitFactor(tenantCurrency);
+      const decimals = getCurrencyFractionDigits(tenantCurrency);
+
+      const fields = ['subtotal', 'tax_amount', 'discount_amount', 'delivery_charge', 'packaging_charge', 'service_charge', 'round_off', 'total'] as const;
+      const allocations: Record<string, number[]> = {};
+      for (const field of fields) {
+        const totalMinor = Math.round(Number(txnSource[field] || 0) * minorFactor);
+        const allocatedMinors = field === 'round_off'
+          ? allocateSignedMinorUnits(totalMinor, weights)
+          : allocateMinorUnits(totalMinor, weights);
+        allocations[field] = allocatedMinors.map((minor) => minor / minorFactor);
+      }
+
+      const checkTaxMinors = allocations.tax_amount.map((amt) => Math.round(amt * minorFactor));
+      const txnSnapshotItems = db.prepare("SELECT * FROM order_items WHERE order_id = ? AND status != 'cancelled' ORDER BY id").all(txnSource.order_id) as OrderItemRow[];
+      const snapshotItems = txnSnapshotItems.filter((item) => hasSnapshotLines(item.tax_snapshot));
+      const snapshotWeights = snapshotItems.map((item) => {
+        if (['voided', 'void_adjustment'].includes(item.status)) return null;
+        return txnNormalized.map((check: { items: { item: any; quantity: number }[] }) => (
+          check.items.find((entry) => Number(entry.item.id) === Number(item.id))?.quantity || 0
+        ));
+      });
+      const snapshotExclusions = snapshotItems.map((item) => ['voided', 'void_adjustment'].includes(item.status));
+      const snapshotAllocation = allocateTaxSnapshotsWithTax(txnSource.tax_snapshot, weights, snapshotWeights, snapshotExclusions, minorFactor);
+      const sourceTaxMinor = Math.round(Number(txnSource.tax_amount || 0) * minorFactor);
+      const legacyTaxRatio = getTaxDiscountRatio(txnSource.subtotal, txnSource.discount_amount);
+      const legacyContribution = collectLegacyTaxContribution(
+        txnSnapshotItems,
+        weights,
+        (item) => txnNormalized.map((check: { items: { item: any; quantity: number }[] }) => (
+          check.items.find((entry) => Number(entry.item.id) === Number(item.id))?.quantity || 0
+        )),
+        legacyTaxRatio,
+        txnSource.tax_breakdown,
+        minorFactor,
+      );
+      const legacyAllocation = allocateLegacyTaxContribution(
+        sourceTaxMinor,
+        snapshotAllocation,
+        legacyContribution,
+        weights,
+      );
+      const resolvedTax = resolveSplitTaxAllocations(
+        sourceTaxMinor,
+        checkTaxMinors,
+        snapshotAllocation,
+        legacyAllocation.legacySourceTaxMinor,
+        legacyAllocation.legacyTaxMinors,
+        legacyAllocation.legacyExclusiveTaxMinors,
+      );
+      const resolvedTaxMinors = resolvedTax.taxMinors;
+      if (resolvedTax.exclusiveTaxMinors) {
+        allocations.tax_amount = resolvedTaxMinors.map((minor) => minor / minorFactor);
+        allocations.total = composeSplitTotals(allocations, resolvedTax.exclusiveTaxMinors, minorFactor, decimals);
+      }
+      const resolvedTaxBreakdowns = allocateTaxBreakdown(
+        txnSource.tax_breakdown,
+        resolvedTaxMinors,
+        weights,
+        getTaxBreakdownWeights(
+          txnSource.tax_breakdown,
+          txnSnapshotItems,
+          (item) => txnNormalized.map((check: { items: { item: any; quantity: number }[] }) => (
+            check.items.find((entry) => Number(entry.item.id) === Number(item.id))?.quantity || 0
+          )),
+        ),
+        minorFactor,
+      );
+      const checkTaxSnapshots = snapshotAllocation.snapshots;
+
+      const billIds: number[] = [];
+      txnNormalized.forEach((check, index) => {
+        let billId: number;
+        const splitBk = resolvedTaxBreakdowns[index];
+        const splitSnapshot = checkTaxSnapshots[index];
+        if (index === 0) {
+          db.prepare(`UPDATE bills SET split_group_id = ?, split_label = ?, subtotal = ?, tax_amount = ?, tax_breakdown = ?, tax_snapshot = ?, discount_amount = ?, delivery_charge = ?, packaging_charge = ?, service_charge = ?, round_off = ?, total = ?, balance = ?, updated_at = ? WHERE id = ?`)
+            .run(groupId, check.label, allocations.subtotal[index], allocations.tax_amount[index], splitBk, splitSnapshot, allocations.discount_amount[index], allocations.delivery_charge[index], allocations.packaging_charge[index], allocations.service_charge[index], allocations.round_off[index], allocations.total[index], allocations.total[index], now(), txnSource.id);
+          billId = Number(txnSource.id);
+        } else {
+          const inserted = db.prepare(`
+            INSERT INTO bills (bill_number, order_id, customer_id, subtotal, tax_amount, tax_breakdown, tax_snapshot,
+              discount_amount, discount_type, discount_value, discount_reason, delivery_charge, packaging_charge,
+              service_charge, round_off, total, paid_amount, balance, payment_status, split_group_id, split_label,
+              created_at, updated_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, 'unpaid', ?, ?, ?, ?)
+          `)
+            .run(generateBillNumber(), txnSource.order_id, txnSource.customer_id, allocations.subtotal[index], allocations.tax_amount[index], splitBk, splitSnapshot, allocations.discount_amount[index], txnSource.discount_type, txnSource.discount_value, txnSource.discount_reason, allocations.delivery_charge[index], allocations.packaging_charge[index], allocations.service_charge[index], allocations.round_off[index], allocations.total[index], allocations.total[index], groupId, check.label, now(), now());
+          billId = Number(inserted.lastInsertRowid);
+        }
+        billIds.push(billId);
+        const insertItem = db.prepare('INSERT INTO bill_items (bill_id, order_item_id, quantity) VALUES (?, ?, ?)');
+        for (const entry of check.items) insertItem.run(billId, entry.item.id, entry.quantity);
+      });
+      return billIds.map((id) => parseRowJson(db.prepare('SELECT * FROM bills WHERE id = ?').get(id)));
+    });
+    void sendEvent('feature_used', { feature: 'split_checks', action: 'created', check_count: result.length });
+    notifyOrderUpdated();
+    res.status(201).json({ bills: result });
+  } catch (error: any) {
+    console.error('[split-check error]', error);
+    res.status(error.statusCode || 500).json({ error: error.message || 'Unable to split check' });
+  }
+});
+
+interface PaymentInput {
+  method: string;
+  payment_method?: string;
+  payment_method_id?: number;
+  method_id?: number;
+  method_name?: string;
+  methodName?: string;
+  amount?: number | string | null;
+  tendered?: number | string;
+  change?: number | string;
+  transaction_id?: string;
+  notes?: string;
+}
+
+// A payment request is prepared and fully validated before any ledger or bill
+// writes. Both endpoints use this one atomic path.
+const PAYMENT_METHODS = new Set(['cash', 'card', 'wallet']);
+const MAX_PAYMENT_LINES = 100;
+const MAX_PAYMENT_METADATA_BYTES = 8192;
+const MAX_IDEMPOTENCY_KEY_LENGTH = 128;
+
+function canonicalizePaymentRequest(value: unknown): string {
+  if (Array.isArray(value)) return `[${value.map(canonicalizePaymentRequest).join(',')}]`;
+  if (value && typeof value === 'object') {
+    return `{${Object.keys(value as Record<string, unknown>).sort().map((key) => `${JSON.stringify(key)}:${canonicalizePaymentRequest((value as Record<string, unknown>)[key])}`).join(',')}}`;
+  }
+  if (value === undefined) return 'undefined';
+  return JSON.stringify(value);
+}
+
+function paymentRequestHash(billId: string, payments: unknown, customerId: unknown): string {
+  return createHash('sha256')
+    .update(canonicalizePaymentRequest({ billId, payments, customer_id: customerId }))
+    .digest('hex');
+}
+
+function paymentIdempotencyKey(req: Request): string | null {
+  const supplied = req.get('Idempotency-Key')?.trim();
+  if (!supplied) return null;
+  if (supplied.length > MAX_IDEMPOTENCY_KEY_LENGTH || !/^[\x21-\x7e]+$/.test(supplied)) {
+    throw Object.assign(new Error('Idempotency-Key is invalid or too long'), { statusCode: 400 });
+  }
+  return supplied;
+}
+
+export function paymentAmountMinorUnits(value: unknown, currency: string, label = 'Payment amount'): number {
+  if (typeof value !== 'number' && typeof value !== 'string') {
+    throw Object.assign(new Error(`${label} must be a finite number greater than zero`), { statusCode: 400 });
+  }
+  const decimals = getCurrencyFractionDigits(currency);
+  const factor = getCurrencyMinorUnitFactor(currency);
+  const text = String(value).trim();
+  const pattern = decimals === 0 ? /^\d+$/ : new RegExp(`^\\d+(?:\\.\\d{1,${decimals}})?$`);
+  if (!pattern.test(text)) {
+    const decDesc = decimals === 0 ? 'without decimals' : `with at most ${decimals} decimal places`;
+    throw Object.assign(new Error(`${label} must be a finite number greater than zero ${decDesc}`), { statusCode: 400 });
+  }
+  const parsed = Number(text);
+  const minorUnits = Math.round(parsed * factor);
+  if (!Number.isFinite(parsed) || parsed <= 0 || !Number.isSafeInteger(minorUnits)) {
+    throw Object.assign(new Error(`${label} must be a finite number greater than zero`), { statusCode: 400 });
+  }
+  return minorUnits;
+}
+
+export function paymentAmountCents(value: unknown, label = 'Payment amount'): number {
+  return paymentAmountMinorUnits(value, 'USD', label);
+}
+
+interface PreparedPayment {
+  payment: PaymentInput;
+  amountCents: number;
+  tenderedCents?: number;
+  changeCents?: number;
+  amountOmitted?: boolean;
+}
+
+function validatePaymentFields(payment: PaymentInput, index: number, currency: string): void {
+  if (!payment || typeof payment !== 'object' || Array.isArray(payment)) {
+    throw Object.assign(new Error(`Unsupported payment method at line ${index + 1}`), { statusCode: 400 });
+  }
+  if (!payment.method) throw Object.assign(new Error('Payment method is required'), { statusCode: 400 });
+  if (typeof payment.method !== 'string' || payment.method.length > 60) throw Object.assign(new Error(`Unsupported payment method at line ${index + 1}`), { statusCode: 400 });
+  if (payment.method === 'custom' && !Number.isSafeInteger(Number(payment.payment_method_id))) {
+    throw Object.assign(new Error(`Custom payment method is required at line ${index + 1}`), { statusCode: 400 });
+  }
+  if (JSON.stringify(payment).length > MAX_PAYMENT_METADATA_BYTES) {
+    throw Object.assign(new Error(`Payment metadata at line ${index + 1} is too large`), { statusCode: 400 });
+  }
+  for (const [field, maxLength] of [['transaction_id', 256], ['notes', 1024] ] as const) {
+    const value = payment[field];
+    if (value !== undefined && (typeof value !== 'string' || value.length > maxLength || (field === 'transaction_id' && value.trim() === ''))) {
+      throw Object.assign(new Error(`${field} is invalid or too long`), { statusCode: 400 });
+    }
+  }
+  if (payment.amount !== undefined && payment.amount !== null) {
+    paymentAmountMinorUnits(payment.amount, currency);
+  }
+}
+
+function paymentTransactionKey(payment: unknown): string | null {
+  if (!payment || typeof payment !== 'object' || Array.isArray(payment)) return null;
+  const candidate = payment as PaymentInput;
+  const methodKey = candidate.payment_method_id === undefined ? candidate.method : `custom:${candidate.payment_method_id}`;
+  return typeof methodKey === 'string' && typeof candidate.transaction_id === 'string'
+    ? JSON.stringify([methodKey, candidate.transaction_id])
+    : null;
+}
+
+function transactionPaymentMatches(existing: any, candidate: PaymentInput, currency: string, db: ReturnType<typeof getDatabase>): boolean {
+  if (!existing) return false;
+  if (existing.method !== candidate.method || existing.transaction_id !== candidate.transaction_id) return false;
+  if ((existing.notes ?? null) !== (candidate.notes ?? null)) return false;
+  const candidateOmitted = candidate.amount === undefined || candidate.amount === null;
+  if (existing.amount_omitted !== undefined && Boolean(existing.amount_omitted) !== candidateOmitted) return false;
+  if (candidateOmitted) return true;
+  const factor = getCurrencyMinorUnitFactor(currency);
+  const requestedMinorUnits = paymentAmountMinorUnits(candidate.amount, currency);
+  const storedRequested = existing.requested_amount
+    ?? (isCashTender(db, existing) && existing.tendered_amount !== undefined ? existing.tendered_amount : existing.amount);
+  return typeof storedRequested === 'number' && Math.round(storedRequested * factor) === requestedMinorUnits;
+}
+
+function preparePaymentBatch(
+  db: ReturnType<typeof getDatabase>,
+  billId: string,
+  payments: PaymentInput[],
+  bodyCustomerId?: string | number,
+  allowOmittedAmount = false,
+): { bill: BillRow; prepared: PreparedPayment[]; existingPayments: Array<Record<string, unknown>>; effectiveCustomerId: string | null; idempotentReplay?: boolean } {
+  const bill = db.prepare('SELECT * FROM bills WHERE id = ?').get(billId) as BillRow | undefined;
+  if (!bill) throw Object.assign(new Error('Bill not found'), { statusCode: 404 });
+  if (!Array.isArray(payments) || payments.length === 0) throw Object.assign(new Error('payments must be a non-empty array'), { statusCode: 400 });
+  if (payments.length > MAX_PAYMENT_LINES) throw Object.assign(new Error(`A maximum of ${MAX_PAYMENT_LINES} payment lines is allowed`), { statusCode: 400 });
+  let existingPayments: Array<Record<string, unknown>> = [];
+  if (bill.payment_details) {
+    try {
+      const parsed = JSON.parse(bill.payment_details);
+      existingPayments = Array.isArray(parsed) ? parsed : [parsed];
+    } catch {
+      // Preserve settlement compatibility with legacy malformed JSON. The new
+      // line is still appended in a recoverable JSON array below.
+      existingPayments = [];
+    }
+  }
+  const currency = getTenantCurrency();
+  const minorFactor = getCurrencyMinorUnitFactor(currency);
+  payments.forEach((payment, index) => validatePaymentFields(payment, index, currency));
+  const resolvedPayments = payments.map((payment, index) => {
+    const rawMethod = payment.method || payment.payment_method || '';
+    const rawMethodId = payment.payment_method_id ?? payment.method_id;
+    const rawMethodName = payment.method_name || payment.methodName;
+
+    if (PAYMENT_METHODS.has(rawMethod)) {
+      return {
+        ...payment,
+        method: rawMethod,
+        ...(rawMethodId !== undefined ? { payment_method_id: Number(rawMethodId), method_id: Number(rawMethodId) } : {}),
+        ...(rawMethodName ? { method_name: String(rawMethodName), methodName: String(rawMethodName) } : {}),
+      };
+    }
+
+    let customId = rawMethodId;
+    if (typeof rawMethod === 'string' && rawMethod.startsWith('custom:')) {
+      const parsedId = Number(rawMethod.slice('custom:'.length));
+      if (!isNaN(parsedId)) customId = parsedId;
+    }
+
+    const configured = (customId !== undefined)
+      ? db.prepare('SELECT id, name FROM payment_methods WHERE id = ? AND is_active = 1').get(customId) as { id: number; name: string } | undefined
+      : db.prepare('SELECT id, name FROM payment_methods WHERE (lower(name) = lower(?) OR id = ?) AND is_active = 1').get(rawMethod, rawMethod) as { id: number; name: string } | undefined;
+
+    if (configured) {
+      const finalName = rawMethodName || configured.name;
+      return {
+        ...payment,
+        method: configured.name,
+        payment_method_id: Number(configured.id),
+        method_id: Number(configured.id),
+        method_name: finalName,
+        methodName: finalName,
+      };
+    }
+
+    if (typeof rawMethod === 'string' && rawMethod.trim().length > 0 && rawMethod !== 'custom') {
+      const existing = db.prepare('SELECT id, name FROM payment_methods WHERE lower(name) = lower(?)').get(rawMethod) as { id: number; name: string } | undefined;
+      if (existing) {
+        return {
+          ...payment,
+          method: existing.name,
+          payment_method_id: Number(existing.id),
+          method_id: Number(existing.id),
+          method_name: rawMethodName || existing.name,
+          methodName: rawMethodName || existing.name,
+        };
+      }
+      try {
+        const ins = db.prepare("INSERT INTO payment_methods (name, is_active, created_at, updated_at) VALUES (?, 1, datetime('now'), datetime('now'))").run(rawMethod);
+        return {
+          ...payment,
+          method: rawMethod,
+          payment_method_id: Number(ins.lastInsertRowid),
+          method_id: Number(ins.lastInsertRowid),
+          method_name: rawMethodName || rawMethod,
+          methodName: rawMethodName || rawMethod,
+        };
+      } catch {
+        // Fall through
+      }
+    }
+
+    throw Object.assign(new Error(`Unsupported or inactive custom payment method at line ${index + 1}`), { statusCode: 400 });
+  });
+  const requestedCustomerId = bodyCustomerId === undefined || bodyCustomerId === null || bodyCustomerId === ''
+    ? null
+    : String(bodyCustomerId);
+  const order = db.prepare('SELECT customer_id FROM orders WHERE id = ?').get(bill.order_id) as { customer_id?: string | number | null } | undefined;
+  const associatedCustomerId = bill.customer_id || order?.customer_id || null;
+  if (requestedCustomerId && associatedCustomerId && String(associatedCustomerId) !== requestedCustomerId) {
+    throw Object.assign(new Error('Payment customer does not match the bill customer'), { statusCode: 400 });
+  }
+  const usesWallet = resolvedPayments.some((payment) => payment.method === 'wallet');
+  if (usesWallet && !associatedCustomerId) {
+    throw Object.assign(new Error('Wallet payment requires a customer associated with the bill'), { statusCode: 400 });
+  }
+  const effectiveCustomerId = associatedCustomerId ? String(associatedCustomerId) : requestedCustomerId;
+  if (effectiveCustomerId && !db.prepare('SELECT id FROM customers WHERE id = ?').get(effectiveCustomerId)) {
+    throw Object.assign(new Error('Customer not found'), { statusCode: 400 });
+  }
+  const existingTransactionKeys = new Set(existingPayments.map(paymentTransactionKey).filter(Boolean));
+  const existingTransactionPayments = new Map<string, any>();
+  for (const existing of existingPayments) {
+    const transactionKey = paymentTransactionKey(existing);
+    if (transactionKey) existingTransactionPayments.set(transactionKey, existing);
+  }
+  for (const payment of resolvedPayments) {
+    const transactionKey = paymentTransactionKey(payment);
+    if (!transactionKey) continue;
+    const candidate = payment as PaymentInput;
+    const methodKey = candidate.payment_method_id === undefined ? candidate.method : `custom:${candidate.payment_method_id}`;
+    const reference = db.prepare('SELECT bill_id FROM payment_transaction_refs WHERE method = ? AND transaction_id = ?').get(methodKey, candidate.transaction_id) as { bill_id: string } | undefined;
+    if (reference && String(reference.bill_id) !== String(billId)) {
+      throw Object.assign(new Error('Payment transaction_id has already been used for another bill'), { statusCode: 409 });
+    }
+    if (reference) existingTransactionKeys.add(transactionKey);
+  }
+  const requestTransactionKeys = resolvedPayments.map(paymentTransactionKey);
+  const transactionMethods = new Map<string, string>();
+  for (const payment of resolvedPayments) {
+    if (typeof payment.transaction_id !== 'string' || payment.transaction_id.trim() === '') continue;
+    const methodKey = payment.payment_method_id === undefined ? payment.method : `custom:${payment.payment_method_id}`;
+    const previousMethod = transactionMethods.get(payment.transaction_id);
+    if (previousMethod && previousMethod !== methodKey) {
+      throw Object.assign(new Error('A transaction_id cannot be reused across payment methods in one batch'), { statusCode: 400 });
+    }
+    transactionMethods.set(payment.transaction_id, methodKey);
+  }
+  const replay = requestTransactionKeys.every((key, index) => (
+    key !== null
+    && existingTransactionKeys.has(key)
+    && transactionPaymentMatches(existingTransactionPayments.get(key), resolvedPayments[index], currency, db)
+  ));
+  if (replay) {
+    return { bill, prepared: [], existingPayments, effectiveCustomerId, idempotentReplay: true };
+  }
+  const seenTransactionKeys = new Set<string>();
+  for (const key of requestTransactionKeys) {
+    if (key && (seenTransactionKeys.has(key) || existingTransactionKeys.has(key))) {
+      throw Object.assign(new Error('Payment transaction_id has already been used for this bill'), { statusCode: 409 });
+    }
+    if (key) seenTransactionKeys.add(key);
+  }
+  if (bill.payment_status === 'refunded' || bill.payment_status === 'partially_refunded') {
+    throw Object.assign(new Error('Cannot accept payment on a refunded bill'), { statusCode: 409 });
+  }
+  if (bill.payment_status === 'paid') throw Object.assign(new Error('Bill is already paid'), { statusCode: 400 });
+  const remainingCents = Math.max(0, Math.round((Number(bill.total) - Number(bill.paid_amount || 0)) * minorFactor));
+  if (remainingCents <= 0) {
+    return { bill, prepared: [], existingPayments, effectiveCustomerId };
+  }
+  const raw = resolvedPayments.map((payment) => {
+    // Single-line payments may omit amount to pay remaining balance; multi-line requires explicit amounts.
+    const supportsOmittedAmount = allowOmittedAmount || payments.length === 1;
+    const amountValue = supportsOmittedAmount && payment.amount === null ? undefined : payment.amount;
+    const amount = amountValue === undefined
+      ? (supportsOmittedAmount ? remainingCents : undefined)
+      : paymentAmountMinorUnits(amountValue, currency);
+    if (amount === undefined) throw Object.assign(new Error('Payment amount is required for split payments'), { statusCode: 400 });
+    const methodId = payment.payment_method_id ?? payment.method_id;
+    const methodName = payment.method_name || payment.methodName;
+    const normalizedPayment: PaymentInput = {
+      method: String(payment.method),
+      ...(methodId !== undefined ? { payment_method_id: methodId } : {}),
+      ...(methodId !== undefined ? { method_id: methodId } : {}),
+      ...(methodName ? { method_name: methodName, methodName } : {}),
+    };
+    if (payment.transaction_id !== undefined) normalizedPayment.transaction_id = payment.transaction_id;
+    if (payment.notes !== undefined) normalizedPayment.notes = payment.notes;
+    return {
+      payment: normalizedPayment,
+      requestedCents: amount,
+      amountOmitted: amountValue === undefined,
+    };
+  });
+  const nonCashCents = raw.filter((line) => !isCashTender(db, line.payment)).reduce((sum, line) => sum + line.requestedCents, 0);
+  if (nonCashCents > remainingCents) throw Object.assign(new Error('Non-cash payment exceeds the bill balance'), { statusCode: 400 });
+  const cashRequiredCents = remainingCents - nonCashCents;
+  // Partial payments remain supported. Cash is allocated up to the amount
+  // needed after non-cash lines; a short tender simply leaves a partial bill.
+  let cashLeft = cashRequiredCents;
+  const prepared: PreparedPayment[] = raw.map((line) => {
+    if (!isCashTender(db, line.payment)) {
+      return {
+        payment: line.payment,
+        amountCents: line.requestedCents,
+        tenderedCents: line.payment.tendered !== undefined ? Math.round(Number(line.payment.tendered) * minorFactor) : line.requestedCents,
+        changeCents: line.payment.change !== undefined ? Math.round(Number(line.payment.change) * minorFactor) : 0,
+        amountOmitted: line.amountOmitted,
+      };
+    }
+    const applied = Math.min(line.requestedCents, cashLeft);
+    cashLeft -= applied;
+    if (applied === 0 && line.payment.transaction_id) {
+      throw Object.assign(new Error('A zero-applied cash line cannot carry a transaction_id'), { statusCode: 400 });
+    }
+    return { payment: line.payment, amountCents: applied, tenderedCents: line.requestedCents, changeCents: line.requestedCents - applied, amountOmitted: line.amountOmitted };
+  }).filter((line) => line.amountCents > 0);
+
+  if (prepared.some((line) => line.payment.method === 'wallet')) {
+    if (!effectiveCustomerId) throw Object.assign(new Error('Customer association is required for wallet payment'), { statusCode: 400 });
+    const credits = db.prepare(`SELECT COALESCE(SUM(amount), 0) as total FROM loyalty_ledger WHERE customer_id = ? AND type IN ('credit', 'earn') AND (expires_at IS NULL OR expires_at > datetime('now'))`).get(effectiveCustomerId) as { total: number };
+    const debits = db.prepare(`SELECT COALESCE(SUM(amount), 0) as total FROM loyalty_ledger WHERE customer_id = ? AND type IN ('redeem', 'debit')`).get(effectiveCustomerId) as { total: number };
+    const walletPoints = Math.max(0, Number(credits.total) - Number(debits.total));
+    const pointsRequired = prepared.filter((line) => line.payment.method === 'wallet').reduce((sum, line) => sum + line.amountCents, 0) / minorFactor * LOYALTY_REDEMPTION_RATE;
+    if (walletPoints < pointsRequired) throw Object.assign(new Error(`Insufficient wallet balance. Available: ${walletPoints} points, Required: ${pointsRequired}`), { statusCode: 400 });
+  }
+  return { bill, prepared, existingPayments, effectiveCustomerId };
+}
+
+function calculateCashback(db: ReturnType<typeof getDatabase>, bill: BillRow, customerId: string | null): number {
+  if (!customerId) return 0;
+  const enabled = (db.prepare(`SELECT value FROM settings WHERE key = 'loyalty_enabled'`).get() as { value?: string } | undefined)?.value;
+  if (enabled !== 'true' && enabled !== '1') return 0;
+  const globalRate = parseFloat((db.prepare(`SELECT value FROM settings WHERE key = 'global_cashback_percent'`).get() as { value?: string } | undefined)?.value || '0');
+  const order = db.prepare('SELECT subtotal, discount_amount FROM orders WHERE id = ?').get(bill.order_id) as { subtotal?: number; discount_amount?: number } | undefined;
+  const items = db.prepare(`SELECT oi.subtotal, p.cb_percent FROM order_items oi JOIN products p ON p.id = oi.product_id WHERE oi.order_id = ? AND oi.status NOT IN ('cancelled', 'voided', 'void_adjustment', 'refunded')`).all(bill.order_id) as { subtotal: number; cb_percent: number | null }[];
+  const orderDiscount = Number(order?.discount_amount || 0);
+  const orderSubtotal = Number(order?.subtotal || 0);
+  const fullOrderCashback = items.reduce((sum, item) => {
+    const discountShare = orderDiscount > 0 && orderSubtotal > 0 ? orderDiscount * item.subtotal / orderSubtotal : 0;
+    const rate = item.cb_percent !== null ? item.cb_percent : globalRate;
+    return sum + (rate > 0 ? Math.floor(Math.max(0, item.subtotal - discountShare) * rate / 100) * LOYALTY_REDEMPTION_RATE : 0);
+  }, 0);
+  const splitRatio = orderSubtotal > 0 && bill.split_group_id
+    ? Math.min(1, Number(bill.subtotal || 0) / orderSubtotal)
+    : 1;
+  return Math.floor(fullOrderCashback * splitRatio);
+}
+
+export function applyPaymentBatch(
+  db: ReturnType<typeof getDatabase>,
+  billId: string,
+  payments: PaymentInput[],
+  bodyCustomerId?: string | number,
+  allowOmittedAmount = false,
+  idempotencyKey?: string | null,
+  requestHash?: string,
+  idempotencyUserId?: string,
+): { bill: any; walletDebited: boolean; loyaltyPointsEarned: number } {
+  if (idempotencyKey && idempotencyUserId) {
+    // Look up idempotency record scoped to user or legacy fallback.
+    const prior = db.prepare(`
+      SELECT bill_id, request_hash, response_json
+      FROM payment_idempotency
+      WHERE (user_id = ? OR user_id = 'legacy') AND idempotency_key = ?
+      ORDER BY CASE WHEN user_id = ? THEN 0 ELSE 1 END
+      LIMIT 1
+    `).get(idempotencyUserId, idempotencyKey, idempotencyUserId) as { bill_id: string; request_hash: string; response_json: string } | undefined;
+    if (prior) {
+      if (String(prior.bill_id) !== String(billId) || prior.request_hash !== requestHash) {
+        throw Object.assign(new Error('Idempotency-Key was already used for a different payment request'), { statusCode: 409 });
+      }
+      try {
+        return JSON.parse(prior.response_json);
+      } catch {
+        throw Object.assign(new Error('Stored payment response is invalid'), { statusCode: 500 });
+      }
+    }
+  }
+  const { bill, prepared, existingPayments, effectiveCustomerId, idempotentReplay } = preparePaymentBatch(
+    db, billId, payments, bodyCustomerId, allowOmittedAmount,
+  );
+  if (idempotentReplay) {
+    return { bill: parseRowJson(db.prepare('SELECT * FROM bills WHERE id = ?').get(billId)), walletDebited: false, loyaltyPointsEarned: 0 };
+  }
+  // Shift enforcement (#279) runs after replay detection: retrying an already
+  // recorded payment must succeed even if its shift has since closed.
+  requireOpenSessionForCashTender(db, prepared.map((line) => line.payment));
+  const activeSessionId = getOpenSession(db)?.id ?? NO_CASH_SESSION_ID;
+  const currency = getTenantCurrency();
+  const minorFactor = getCurrencyMinorUnitFactor(currency);
+  const totalAppliedCents = prepared.reduce((sum, line) => sum + line.amountCents, 0);
+  const oldPaidCents = Math.round(Number(bill.paid_amount || 0) * minorFactor);
+  const totalCents = Math.round(Number(bill.total || 0) * minorFactor);
+  const newPaidCents = oldPaidCents + totalAppliedCents;
+  const newBalanceCents = Math.max(0, totalCents - newPaidCents);
+  const paymentStatus = newBalanceCents === 0 ? 'paid' : 'partial';
+  const newPayments = prepared.map((line) => {
+    const isDrawerTender = isCashTender(db, line.payment);
+    const methodId = line.payment.payment_method_id ?? line.payment.method_id;
+    const methodName = line.payment.method_name || line.payment.methodName || (line.payment.method === 'custom' && methodId ? (db.prepare('SELECT name FROM payment_methods WHERE id = ?').get(methodId) as { name?: string } | undefined)?.name : line.payment.method);
+    const tendered = isDrawerTender
+      ? (line.tenderedCents || 0) / minorFactor
+      : (line.tenderedCents !== undefined ? line.tenderedCents / minorFactor : line.amountCents / minorFactor);
+    const change = isDrawerTender
+      ? (line.changeCents || 0) / minorFactor
+      : (line.changeCents !== undefined ? line.changeCents / minorFactor : 0);
+
+    return {
+      ...line.payment,
+      method: line.payment.method,
+      payment_method_id: methodId,
+      method_id: methodId,
+      method_name: methodName,
+      amount: line.amountCents / minorFactor,
+      tendered,
+      change,
+      cash_session_id: activeSessionId,
+      requested_amount: (line.tenderedCents || line.amountCents) / minorFactor,
+      amount_omitted: Boolean(line.amountOmitted),
+      counts_as_cash_drawer_tender: isDrawerTender,
+      ...(isDrawerTender ? { tendered_amount: tendered, change_amount: change } : {}),
+      timestamp: now(),
+    };
+  });
+  let walletDebited = false;
+  for (const line of prepared) {
+    if (line.payment.method !== 'wallet' || line.amountCents <= 0) continue;
+    const pointsSpent = line.amountCents / minorFactor * LOYALTY_REDEMPTION_RATE;
+    db.prepare(`INSERT INTO loyalty_ledger (customer_id, bill_id, type, amount, description, created_at, updated_at) VALUES (?, ?, 'debit', ?, ?, ?, ?)`).run(effectiveCustomerId, bill.id, pointsSpent, `Payment for bill ${bill.bill_number}`, now(), now());
+    walletDebited = true;
+  }
+  const allPayments = existingPayments.concat(newPayments);
+  const changedAt = now();
+  const insertTransactionRef = db.prepare('INSERT INTO payment_transaction_refs (method, transaction_id, bill_id, created_at) VALUES (?, ?, ?, ?)');
+  for (const line of prepared) {
+    if (line.payment.transaction_id) {
+      const methodKey = line.payment.payment_method_id === undefined ? line.payment.method : `custom:${line.payment.payment_method_id}`;
+      insertTransactionRef.run(methodKey, line.payment.transaction_id, billId, changedAt);
+    }
+  }
+  if (!bill.customer_id && effectiveCustomerId) db.prepare('UPDATE bills SET customer_id = ?, updated_at = ? WHERE id = ?').run(effectiveCustomerId, changedAt, billId);
+
+  let primaryPaymentMethod = 'cash';
+  let primaryPaymentMethodId: number | null = null;
+  if (allPayments.length === 1) {
+    primaryPaymentMethod = String(allPayments[0].method_name || allPayments[0].method || 'cash');
+    const rawPid = allPayments[0].payment_method_id ?? allPayments[0].method_id;
+    primaryPaymentMethodId = rawPid != null ? Number(rawPid) : null;
+  } else if (allPayments.length > 1) {
+    primaryPaymentMethod = 'split';
+    primaryPaymentMethodId = null;
+  }
+
+  db.prepare(`
+    UPDATE bills SET
+      paid_amount = ?,
+      balance = ?,
+      payment_status = ?,
+      payment_details = ?,
+      payment_method = ?,
+      payment_method_id = ?,
+      paid_at = CASE WHEN ? = 'paid' THEN ? ELSE paid_at END,
+      updated_at = ?
+    WHERE id = ?
+  `).run(
+    newPaidCents / minorFactor,
+    newBalanceCents / minorFactor,
+    paymentStatus,
+    JSON.stringify(allPayments),
+    primaryPaymentMethod,
+    primaryPaymentMethodId,
+    paymentStatus,
+    paymentStatus === 'paid' ? changedAt : null,
+    changedAt,
+    billId
+  );
+
+  const insertBillPayment = db.prepare(`
+    INSERT INTO bill_payments (bill_id, order_id, method, payment_method_id, method_name, amount, tendered, change, created_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+  `);
+  const insertPayment = db.prepare(`
+    INSERT INTO payments (bill_id, order_id, method, payment_method_id, method_name, amount, tendered, change, created_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+  `);
+
+  for (const line of newPayments) {
+    const orderId = bill.order_id || null;
+    const mMethod = line.method || 'cash';
+    const mMethodId = line.payment_method_id ?? line.method_id ?? null;
+    const mMethodName = line.method_name || (mMethodId ? (db.prepare('SELECT name FROM payment_methods WHERE id = ?').get(mMethodId) as { name?: string } | undefined)?.name : mMethod);
+    const mAmount = Number(line.amount || 0);
+    const mTendered = line.tendered !== undefined ? Number(line.tendered) : mAmount;
+    const mChange = line.change !== undefined ? Number(line.change) : 0;
+
+    try {
+      insertBillPayment.run(billId, orderId, mMethod, mMethodId, mMethodName, mAmount, mTendered, mChange, changedAt);
+    } catch (e) {
+      console.warn('[Bills] Could not insert bill_payments row:', e);
+    }
+    try {
+      insertPayment.run(billId, orderId, mMethod, mMethodId, mMethodName, mAmount, mTendered, mChange, changedAt);
+    } catch (e) {
+      console.warn('[Bills] Could not insert payments row:', e);
+    }
+  }
+
+  let loyaltyPointsEarned = 0;
+  if (paymentStatus === 'paid') {
+    const unpaidSibling = db.prepare(`SELECT 1 FROM bills WHERE order_id = ? AND id != ? AND payment_status NOT IN ('paid', 'refunded', 'partially_refunded') LIMIT 1`).get(bill.order_id, bill.id);
+    const orderFullyPaid = !unpaidSibling;
+    if (orderFullyPaid) {
+      // Payment must not resurrect terminal orders (VALID_TRANSITIONS.cancelled = []).
+      const order = db.prepare('SELECT status, table_id FROM orders WHERE id = ?').get(bill.order_id) as { status: string; table_id?: number | null } | undefined;
+      const canComplete = order && !['cancelled', 'completed'].includes(order.status);
+      if (canComplete) {
+        db.prepare("UPDATE orders SET status = 'completed', completed_at = ?, updated_at = ? WHERE id = ?").run(changedAt, changedAt, bill.order_id);
+        if (order.table_id) db.prepare("UPDATE tables SET status = 'available', updated_at = ? WHERE id = ?").run(changedAt, order.table_id);
+      }
+    }
+    const cashback = calculateCashback(db, bill, effectiveCustomerId ? String(effectiveCustomerId) : null);
+    const alreadyCredited = db.prepare(`SELECT id FROM loyalty_ledger WHERE bill_id = ? AND type = 'credit'`).get(bill.id);
+    if (cashback > 0 && !alreadyCredited) {
+      const walletCents = allPayments.filter((p: any) => p.method === 'wallet').reduce((sum: number, p: any) => sum + Math.round(Number(p.amount || 0) * minorFactor), 0);
+      const finalCashback = Math.floor(cashback * (1 - Math.min(1, walletCents / Math.max(1, totalCents))));
+      if (finalCashback > 0) {
+        db.prepare(`INSERT INTO loyalty_ledger (customer_id, bill_id, type, amount, description, created_at, updated_at) VALUES (?, ?, 'credit', ?, ?, ?, ?)`).run(effectiveCustomerId, bill.id, finalCashback, `Cashback on bill ${bill.bill_number}`, changedAt, changedAt);
+        loyaltyPointsEarned = finalCashback;
+      }
+    }
+  }
+  const result = { bill: parseRowJson(db.prepare('SELECT * FROM bills WHERE id = ?').get(billId)), walletDebited, loyaltyPointsEarned };
+  if (idempotencyKey && requestHash && idempotencyUserId) {
+    db.prepare('INSERT INTO payment_idempotency (user_id, idempotency_key, bill_id, request_hash, response_json, created_at) VALUES (?, ?, ?, ?, ?, ?)')
+      .run(idempotencyUserId, idempotencyKey, billId, requestHash, JSON.stringify(result), changedAt);
+  }
+  return result;
+}
+
+export function enrichBillPayments(db: ReturnType<typeof getDatabase>, bill: any): any {
+  if (!bill) return bill;
+  let parsedDetails: any[] = [];
+  if (bill.payment_details) {
+    try {
+      const p = typeof bill.payment_details === 'string' ? JSON.parse(bill.payment_details) : bill.payment_details;
+      parsedDetails = Array.isArray(p) ? p : [p];
+    } catch {
+      parsedDetails = [];
+    }
+  }
+
+  if (parsedDetails.length === 0 && bill.id) {
+    try {
+      const rows = db.prepare(`
+        SELECT bp.*, pm.name as pm_name
+        FROM bill_payments bp
+        LEFT JOIN payment_methods pm ON bp.payment_method_id = pm.id
+        WHERE bp.bill_id = ?
+        ORDER BY bp.id ASC
+      `).all(bill.id) as Array<{
+        method: string;
+        payment_method_id?: number | null;
+        method_name?: string | null;
+        pm_name?: string | null;
+        amount?: number;
+        tendered?: number | null;
+        change?: number | null;
+      }>;
+      if (rows && rows.length > 0) {
+        parsedDetails = rows.map((r) => ({
+          method: r.method,
+          payment_method_id: r.payment_method_id,
+          method_id: r.payment_method_id,
+          method_name: r.method_name || r.pm_name || r.method,
+          amount: Number(r.amount || 0),
+          tendered: r.tendered != null ? Number(r.tendered) : Number(r.amount || 0),
+          change: r.change != null ? Number(r.change) : 0,
+        }));
+      }
+    } catch {
+      // ignore
+    }
+  }
+
+  if (parsedDetails.length > 0) {
+    for (const d of parsedDetails) {
+      if (!d.method_name || d.method_name === 'custom') {
+        const pmId = d.payment_method_id ?? d.method_id;
+        if (pmId) {
+          try {
+            const pm = db.prepare('SELECT name FROM payment_methods WHERE id = ?').get(pmId) as { name?: string } | undefined;
+            if (pm?.name) d.method_name = pm.name;
+          } catch {
+            // ignore
+          }
+        }
+      }
+    }
+    bill.payment_details = parsedDetails;
+    bill.payments = parsedDetails;
+  }
+  return bill;
+}
+
+router.post('/:id/pay', requirePermission('payments.take'), (req: Request, res: Response) => {
+  try {
+    const body = req.body;
+    if (!body || typeof body !== 'object') {
+      return res.status(400).json({ error: 'Payment body must be an object' });
+    }
+    const db = getDatabase();
+    let payments: any[];
+    if (Array.isArray(body.payments)) {
+      payments = body.payments.map((p: any) => ({
+        ...p,
+        method: p.method || p.payment_method,
+        payment_method_id: p.payment_method_id ?? p.method_id,
+      }));
+    } else {
+      const single = { ...body };
+      if (!single.method && single.payment_method) {
+        single.method = single.payment_method;
+      }
+      if (single.payment_method_id === undefined && single.method_id !== undefined) {
+        single.payment_method_id = single.method_id;
+      }
+      payments = [single];
+    }
+    const customerId = body.customer_id;
+    const requestHash = paymentRequestHash(req.params.id as string, payments, customerId);
+    const result = withTxn(() => applyPaymentBatch(
+      db, req.params.id as string, payments, customerId, true,
+      paymentIdempotencyKey(req), requestHash, String(req.user?.userId || ''),
+    ));
+
+    const billStatus = (result.bill as { payment_status?: string } | undefined)?.payment_status;
+    if (billStatus === 'paid') {
+      notifyKdsUpdate();
+      try {
+        const { sendAutoCheckoutReceipt } = require('../services/whatsapp-winback');
+        const bRow = db.prepare('SELECT order_id FROM bills WHERE id = ?').get(req.params.id) as { order_id?: number } | undefined;
+        if (bRow?.order_id) void sendAutoCheckoutReceipt(bRow.order_id).catch(() => {});
+      } catch {}
+    } else {
+      notifyOrderUpdated();
+    }
+
+    res.json(result);
+  } catch (error: any) {
+    const statusCode = error.statusCode || 500;
+    console.error('[API] Bill pay failed:', error);
+    res.status(statusCode).json({ error: statusCode >= 500 ? 'Bill payment failed' : error.message });
+  }
+});
+
+router.post('/:id/payment', requirePermission('payments.take'), (req: Request, res: Response) => {
+  try {
+    const payment = req.body;
+    if (!payment || typeof payment !== 'object' || Array.isArray(payment)) {
+      return res.status(400).json({ error: 'Payment body must be an object' });
+    }
+    if (!payment.method && payment.payment_method) {
+      payment.method = payment.payment_method;
+    }
+    if (payment.payment_method_id === undefined && payment.method_id !== undefined) {
+      payment.payment_method_id = payment.method_id;
+    }
+    const db = getDatabase();
+    const requestHash = paymentRequestHash(req.params.id as string, [payment], payment.customer_id);
+    const result = withTxn(() => applyPaymentBatch(
+      db, req.params.id as string, [payment], payment.customer_id, true,
+      paymentIdempotencyKey(req), requestHash, String(req.user?.userId || ''),
+    ));
+
+    const billStatus = (result.bill as { payment_status?: string } | undefined)?.payment_status;
+    if (billStatus === 'paid') notifyKdsUpdate();
+    else notifyOrderUpdated();
+
+    res.json(result);
+  } catch (error: any) {
+    const statusCode = error.statusCode || 500;
+    console.error('[API] Bill payment failed:', error);
+    res.status(statusCode).json({ error: statusCode >= 500 ? 'Bill payment failed' : error.message });
+  }
+});
+
+// Atomic split-payment batch endpoint applying payment lines in a single transaction.
+router.post('/:id/payments', requirePermission('payments.take'), (req: Request, res: Response) => {
+  try {
+    const body = req.body;
+    if (!body || typeof body !== 'object' || Array.isArray(body)) {
+      return res.status(400).json({ error: 'Payment batch body must be an object' });
+    }
+    const { payments: rawPayments, customer_id: bodyCustomerId } = body;
+    if (!Array.isArray(rawPayments) || rawPayments.length === 0) {
+      return res.status(400).json({ error: 'payments must be a non-empty array' });
+    }
+    const payments = rawPayments.map((p) => ({
+      ...p,
+      method: p.method || p.payment_method,
+      payment_method_id: p.payment_method_id ?? p.method_id,
+    }));
+
+    const db = getDatabase();
+    const requestHash = paymentRequestHash(req.params.id as string, payments, bodyCustomerId);
+    const result = withTxn(() => applyPaymentBatch(
+      db, req.params.id as string, payments, bodyCustomerId, false,
+      paymentIdempotencyKey(req), requestHash, String(req.user?.userId || ''),
+    ));
+
+    const billStatus = (result.bill as { payment_status?: string } | undefined)?.payment_status;
+    if (billStatus === 'paid') notifyKdsUpdate();
+    else notifyOrderUpdated();
+
+    res.json(result);
+  } catch (error: any) {
+    const statusCode = error.statusCode || 500;
+    const errorMessage = String(error.message || '');
+    const isCustomerMismatch = errorMessage === 'Payment customer does not match the bill customer';
+    console.error('[API] Batch bill payment failed:', error);
+    if (statusCode >= 500 || isCustomerMismatch) {
+      try {
+        cloudSync.reportDiagnostic({
+          event_id: randomUUID(),
+          event_code: 'payment.batch.failed',
+          severity: 'error',
+          message: 'Payment batch failed',
+          metadata: { status: statusCode, stage: 'payment_batch' },
+          occurred_at: new Date().toISOString(),
+        });
+      } catch { /* diagnostics must never mask the original failure */ }
+    }
+    res.status(statusCode).json({ error: statusCode >= 500 ? 'Bill payment failed' : error.message });
+  }
+});
+
+router.post('/:id/applyDiscount', requirePermission('bills.discount.apply'), (req: Request, res: Response) => {
+  try {
+    const { type, value, reason } = req.body;
+
+    if (!type || !['percentage', 'amount'].includes(type)) {
+      return res.status(400).json({ error: 'Valid discount type is required (percentage, amount)' });
+    }
+
+    if (value === undefined || typeof value !== 'number' || !Number.isFinite(value) || value < 0) {
+      return res.status(400).json({ error: 'Valid discount value is required' });
+    }
+
+    const db = getDatabase();
+    const bill = db.prepare('SELECT * FROM bills WHERE id = ?').get(req.params.id) as BillRow | undefined;
+    if (!bill) {
+      return res.status(404).json({ error: 'Bill not found' });
+    }
+
+    if (bill.payment_status === 'refunded' || bill.payment_status === 'partially_refunded') {
+      return res.status(409).json({ error: 'Cannot apply discount to a refunded bill' });
+    }
+    if (bill.payment_status === 'paid') {
+      return res.status(400).json({ error: 'Cannot apply discount to a paid bill' });
+    }
+    if (bill.split_group_id) {
+      return res.status(409).json({ error: 'Apply discounts before splitting a bill' });
+    }
+    const order = db.prepare('SELECT * FROM orders WHERE id = ?').get(bill.order_id) as OrderRow | undefined;
+    if (!order) {
+      return res.status(404).json({ error: 'Order not found' });
+    }
+
+    // Check if approval is required
+    const requiresApproval = getSettingValue('discount_requires_approval') === 'true';
+    if (requiresApproval && value > 0) {
+      const { override_pin } = req.body;
+      if (!override_pin) {
+        return res.status(403).json({ error: 'Manager PIN required for discounts', requiresApproval: true });
+      }
+      const clientIp = req.ip || req.socket.remoteAddress || 'unknown';
+      const rateLimitKey = `pin:${clientIp}:bill-discount`;
+      if (!checkPinRateLimit(rateLimitKey)) {
+        return res.status(429).json({ error: 'Too many PIN attempts. Try again in 15 minutes.' });
+      }
+      const managerId = req.body.manager_id || req.body.user_id;
+      type ApproverRow = { id: string; role: string; pin_hash: string };
+      let user: ApproverRow | null = null;
+      if (managerId) {
+        const candidate = db.prepare('SELECT * FROM users WHERE id = ? AND pin_hash IS NOT NULL AND is_active = 1').get(managerId) as ApproverRow | undefined;
+        if (candidate && hasRole(candidate.role, ROLE_ACCESS.ownerManager) && hasPermission(candidate.id, 'bills.discount.apply') && verifyPin(candidate.pin_hash, override_pin)) {
+          user = candidate;
+        }
+      }
+      if (!user) {
+        const managers = db.prepare('SELECT * FROM users WHERE pin_hash IS NOT NULL AND is_active = 1').all() as ApproverRow[];
+        for (const u of managers) {
+          if (hasRole(u.role, ROLE_ACCESS.ownerManager) && hasPermission(u.id, 'bills.discount.apply') && verifyPin(u.pin_hash, override_pin)) {
+            user = u;
+            break;
+          }
+        }
+      }
+      if (!user) {
+        return res.status(403).json({ error: 'Invalid manager PIN' });
+      }
+    }
+
+    // Check discount mode
+    const discountMode = getSettingValue('discount_mode') || 'percentage';
+    if (discountMode === 'none') {
+      return res.status(400).json({ error: 'Discounts are disabled' });
+    }
+    if (discountMode === 'flat' && type === 'percentage') {
+      return res.status(400).json({ error: 'Percentage discounts are disabled' });
+    }
+    if (discountMode === 'percentage' && type === 'amount') {
+      return res.status(400).json({ error: 'Flat amount discounts are disabled' });
+    }
+
+    // Check against limits from settings (0 = no limit)
+    if (type === 'percentage') {
+      const maxPercentage = parseFloat(getSettingValue('discount_max_percentage') || '25');
+      if (maxPercentage > 0 && value > maxPercentage) {
+        return res.status(400).json({ error: `discount value exceeds maximum percentage of ${maxPercentage}` });
+      }
+    } else {
+      const maxAmount = parseFloat(getSettingValue('discount_max_amount') || '0');
+      if (maxAmount > 0 && value > maxAmount) {
+        return res.status(400).json({ error: `discount value exceeds maximum amount of ${maxAmount}` });
+      }
+    }
+
+    let discountAmount = 0;
+    const billSubtotal = Number(bill.subtotal || 0);
+    if (type === 'percentage') {
+      discountAmount = (billSubtotal * Number(value)) / 100;
+    } else {
+      discountAmount = Number(value);
+    }
+    const currency = getTenantCurrency();
+    const decimals = getCurrencyFractionDigits(currency);
+    discountAmount = Math.min(discountAmount, billSubtotal);
+    discountAmount = Number(discountAmount.toFixed(decimals));
+
+    // Derive undiscounted tax basis directly from active items to prevent compounding discounts.
+    const tenantInfo = {
+      country: getSettingValue('country') || '',
+      business_type: getSettingValue('business_type') || 'restaurant',
+      state_code: getSettingValue('state_code') || '',
+      currency: getTenantCurrency(),
+      taxes_enabled: getSettingValue('taxes_enabled') === 'true',
+    };
+    const customer = bill.customer_id
+      ? ((db.prepare('SELECT * FROM customers WHERE id = ?').get(bill.customer_id) as Parameters<typeof recomputeOrderTotals>[0]['customer']) ?? null)
+      : null;
+    // The bill is the settlement boundary: it scales tax on its own stored
+    // subtotal and its own charges, and rounds the tax even with no discount
+    // applied, which is why this site passes 'always' and its own subtotal.
+    const { taxRollup, total: exactTotal } = recomputeOrderTotals({
+      tenantInfo,
+      chargeContext: {
+        ...order,
+        packaging_charge: bill.packaging_charge || 0,
+        delivery_charge: bill.delivery_charge || 0,
+        service_charge: bill.service_charge || 0,
+      },
+      customer,
+      totals: calculateOrderTotals(db, bill.order_id),
+      subtotalBasis: 'stored-order',
+      storedSubtotal: Number(bill.subtotal || 0),
+      discountAmount,
+      taxScaling: 'always',
+    });
+    const taxBreakdownJson = JSON.stringify(taxRollup.breakdowns);
+    const pack = getActiveCountryPack(tenantInfo.country);
+    const { total: newTotal, adjustment: newRoundOff } = applyPayableRounding(exactTotal, pack, currency);
+    const newBalance = Math.max(0, newTotal - (bill.paid_amount || 0));
+
+    const updatedBill = withTxn(() => {
+      db.prepare(`
+        UPDATE bills SET discount_amount = ?, discount_type = ?, discount_value = ?,
+          discount_reason = ?, tax_amount = ?, tax_breakdown = ?, tax_snapshot = ?,
+          total = ?, round_off = ?, balance = ?, updated_at = ?
+        WHERE id = ?
+      `).run(
+        discountAmount, type, value, reason || null, taxRollup.taxAmount, taxBreakdownJson,
+        taxRollup.snapshotJson, newTotal, newRoundOff, newBalance, now(), req.params.id,
+      );
+
+      // orders.total stays the exact, unrounded amount — only the bill (the
+      // settlement boundary) holds the pack-rounded payable total (#170).
+      db.prepare(`
+        UPDATE orders SET discount_amount = ?, discount_type = ?, discount_value = ?,
+          discount_reason = ?, tax_amount = ?, tax_breakdown = ?, tax_snapshot = ?,
+          total = ?, round_off = ?, updated_at = ?
+        WHERE id = ?
+      `).run(
+        discountAmount, type, value, reason || null, taxRollup.taxAmount, taxBreakdownJson,
+        taxRollup.snapshotJson, exactTotal, 0, now(), bill.order_id,
+      );
+
+      return parseRowJson(db.prepare('SELECT * FROM bills WHERE id = ?').get(req.params.id));
+    });
+
+    notifyOrderUpdated();
+    res.json({ bill: updatedBill });
+  } catch (error: any) {
+    const statusCode = error.statusCode || 500;
+    console.error('[API] Bill discount failed:', error);
+    res.status(statusCode).json({ error: statusCode >= 500 ? 'Internal server error' : error.message });
+  }
+});
+
+router.post('/:id/markPrinted', requirePermission('bills.print'), (req: Request, res: Response) => {
+  try {
+    const db = getDatabase();
+    const bill = db.prepare('SELECT * FROM bills WHERE id = ?').get(req.params.id);
+    if (!bill) {
+      return res.status(404).json({ error: 'Bill not found' });
+    }
+
+    db.prepare('UPDATE bills SET printed_at = ?, updated_at = ? WHERE id = ?')
+      .run(now(), now(), req.params.id);
+
+    const updatedBill = parseRowJson(db.prepare('SELECT * FROM bills WHERE id = ?').get(req.params.id));
+    res.json({ bill: updatedBill });
+  } catch (error: any) {
+    console.error("[API] Internal error:", error);
+    res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+// POST /api/bills/:id/print - Print or reprint bill
+router.post('/:id/print', requirePermission('printing.execute'), asyncHandler(async (req: Request, res: Response) => {
+  try {
+    const { print_type } = req.body;
+
+    if (!print_type || !['receipt', 'reprint'].includes(print_type)) {
+      return res.status(400).json({ error: 'print_type must be receipt or reprint' });
+    }
+
+    // User ID is set by the requireAuth middleware after JWT verification
+    const userId = String(req.user?.userId || req.user?.id || 'unknown');
+
+    const result = await printReceipt(parseInt(req.params.id as string), userId, print_type);
+    res.json(result);
+  } catch (error: any) {
+    // Return 404 for "Bill not found", 500 for other errors
+    const statusCode = error.message?.includes('Bill not found') ? 404 : 500;
+    console.error('[API] Receipt printing failed:', error);
+    res.status(statusCode).json({ error: statusCode >= 500 ? 'Receipt printing failed' : 'Bill not found' });
+  }
+}));
+
+// GET /api/bills/:id/print-history - Get print history for bill
+router.get('/:id/print-history', requirePermission('bills.read'), (req: Request, res: Response) => {
+  try {
+    const db = getDatabase();
+    const prints = db.prepare(`
+      SELECT pl.*, u.name as user_name
+      FROM print_logs pl
+      LEFT JOIN users u ON pl.user_id = u.id
+      WHERE pl.bill_id = ?
+      ORDER BY pl.printed_at DESC
+    `).all(req.params.id);
+
+    res.json({ prints });
+  } catch (error: any) {
+    console.error("[API] Internal error:", error);
+    res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+export const billRoutes = router;

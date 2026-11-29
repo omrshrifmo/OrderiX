@@ -1,0 +1,122 @@
+name: OrderiX Release
+
+on:
+  push:
+    tags:
+      - 'v[0-9]*'
+      - '[0-9]*'
+  workflow_dispatch:
+    inputs:
+      channel:
+        description: Release channel
+        required: true
+        default: stable
+        type: choice
+        options:
+          - stable
+          - beta
+      release_tag:
+        description: Existing release tag to build
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  verify-gates:
+    name: Pre-Release Quality & Hygiene Gates
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: '22'
+          cache: 'npm'
+      - run: npm ci
+      - run: node scripts/ci/hygiene-check.cjs --all
+      - run: node scripts/ci/anti-stub-check.cjs
+      - run: npm run lint
+      - run: npm run lint:budget
+      - run: npm run i18n:check
+      - run: npm run build
+      - run: npm run test:release-config
+      - run: npm run test:smoke
+      - run: npm run test:security
+      - run: npm run test:enterprise-suite
+
+  build-windows-nsis:
+    name: Build Windows x64 NSIS (.exe only)
+    needs: verify-gates
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: '22'
+          cache: 'npm'
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - run: npm ci
+      - run: npm run build
+      - run: npm run build:frontend
+      - name: Build OrderiX POS NSIS Installer
+        run: npx tauri build --bundles nsis
+      - name: Build OrderiX Owner Desktop NSIS Installer
+        run: node scripts/build-owner-desktop.cjs --win
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-nsis-artifacts
+          path: |
+            target/release/bundle/nsis/*.exe
+            target/**/release/bundle/nsis/*.exe
+
+  build-linux-appimage:
+    name: Build Linux x64 AppImage
+    needs: verify-gates
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: '22'
+          cache: 'npm'
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y libwebkit2gtk-4.1-dev build-essential curl wget file libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev
+      - run: npm ci
+      - run: npm run build
+      - run: npm run build:linux
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux-appimage-artifacts
+          path: target/release/bundle/appimage/*.AppImage
+
+  publish-release:
+    name: Draft GitHub Release
+    needs: [build-windows-nsis, build-linux-appimage]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist-release
+      - name: Compute SHA256SUMS and upload draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="${GITHUB_REF_NAME:-${{ inputs.release_tag }}}"
+          mkdir -p release-upload
+          find dist-release -type f \( -name '*.exe' -o -name '*.AppImage' \) -exec cp {} release-upload/ \;
+          (cd release-upload && sha256sum * > SHA256SUMS.txt)
+          gh release create "$TAG" release-upload/* --draft --title "OrderiX $TAG" --generate-notes

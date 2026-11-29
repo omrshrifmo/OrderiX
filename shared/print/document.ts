@@ -1,0 +1,1283 @@
+/**
+ * Renderer-independent PrintDocument v1 (#442, epic #438).
+ *
+ * A PrintDocument is the authoritative SEMANTIC representation of a printed
+ * receipt: an ordered list of blocks (business header, document meta,
+ * customer, item table, tax breakdown, totals, payments, messages). It is
+ * produced by pure builders from caller-supplied normalized snapshots and
+ * consumed by renderers that choose physical layout (ESC/POS token lines,
+ * HTML, …). No transport APIs and no byte tokens (`{CENTER}` etc.) exist in
+ * this model.
+ *
+ * PURITY RULES (same contract as the rest of `shared/print/`, see README.md):
+ *   - Types + pure functions only. No Electron, DOM, Node built-ins, DB,
+ *     filesystem, network, or transport IO of any kind.
+ *   - Builders perform NO database IO and NO financial recomputation. Tax
+ *     components, totals and payment amounts arrive as printed truth inside
+ *     {@link PrintData}; builders only apply presence/show decisions.
+ *   - Labels are carried as concept references plus already-resolved strings
+ *     (resolved through the injected {@link PrintContext.resolveLabel}
+ *     catalog lookup) or explicit bilingual pairs — never pre-concatenated
+ *     `"A / B"` strings.
+ *   - Every block carries its resolved base direction; embedded values are
+ *     annotated via the direction kernel so LTR islands (invoice numbers,
+ *     phone numbers, amounts) stay distinguishable inside RTL documents.
+ *
+ * First consumer: the classic thermal receipt rendered through the backend
+ * preview pipeline (#442). Merchant template schemas (#447/#448) and other
+ * renderers adopt this model in later issues; schema documentation is owned
+ * by #449.
+ */
+
+import type { BilingualLabel } from './bilingual';
+import type { DirectionSpec } from './direction';
+import { resolveDirectionSpec, resolveValueDirection } from './direction';
+import type {
+  PrintLanguageCode,
+  ResolvedPrintLanguages,
+  TextDirection,
+} from './types';
+
+// ---------------------------------------------------------------------------
+// Label & value primitives
+// ---------------------------------------------------------------------------
+
+/**
+ * Stable concept identifier from a print catalog (kernel C, #440).
+ * The shared catalog type is used by generated locale views, while semantic
+ * documents remain structural so legacy/browser-only concepts can cross the
+ * same boundary without a second untyped catalog.
+ */
+export type LabelConceptId = string;
+
+/**
+ * A semantic label: a concept reference plus its already-resolved renderings.
+ * `primary` is the primary receipt language string (fallbacks already
+ * applied by the injected resolver); `secondary` is the optional second
+ * receipt language rendering of the SAME concept. Renderers decide how the
+ * two variants share a line — the model never pre-concatenates them.
+ */
+export interface SemanticLabel {
+  /** Catalog concept this label resolves from, when it has one. */
+  readonly conceptId?: LabelConceptId;
+  /** Resolved primary-language text. */
+  readonly primary: string;
+  /** Resolved secondary-language text of the same concept, when configured. */
+  readonly secondary?: string;
+}
+
+/** Build a {@link SemanticLabel} from an explicit bilingual pair. */
+export function bilingualLabel(text: BilingualLabel, conceptId?: LabelConceptId): SemanticLabel {
+  return Object.freeze({
+    ...(conceptId !== undefined ? { conceptId } : {}),
+    ...(text.secondary !== undefined ? { secondary: text.secondary } : {}),
+    primary: text.primary,
+  });
+}
+
+/**
+ * A text value annotated with its resolved direction. Values classified as
+ * confident LTR islands (see `resolveValueDirection`) carry `'ltr'` even in
+ * RTL documents so renderers can embed them without bidi ambiguity.
+ */
+export interface DirectionalText {
+  readonly text: string;
+  readonly direction: TextDirection;
+}
+
+/** Annotate `text` with its value-scope direction for a document base direction. */
+export function directionalText(text: string, base: TextDirection): DirectionalText {
+  return Object.freeze({ text, direction: resolveValueDirection(text, base) });
+}
+
+// ---------------------------------------------------------------------------
+// Snapshots (PrintData) — normalized authoritative values, no live rows
+// ---------------------------------------------------------------------------
+
+/** One add-on line; price is the extended printed amount (0 = unpriced). */
+export interface ItemAddonSnapshot {
+  readonly name: string;
+  readonly price: number;
+  /** Addon unit quantity as printed truth, when the surface displays it. */
+  readonly quantity?: number;
+}
+
+/** One item row as printed truth. */
+export interface OrderItemSnapshot {
+  readonly productName: string;
+  readonly quantity: number;
+  readonly unitPrice: number;
+  readonly total: number;
+  readonly addons: readonly ItemAddonSnapshot[];
+  readonly specialInstructions: string;
+}
+
+/** The order behind the bill, as printed truth. */
+export interface OrderSnapshot {
+  readonly orderNumber: string;
+  /** Canonical stored timestamp; renderers localize for presentation. */
+  readonly createdAt: string;
+  readonly tableName: string;
+  /** Aggregator/web-order platform name (#284), e.g. "Swiggy". Empty when not an online order. */
+  readonly onlinePlatform: string;
+  /** The platform's own order id (#284), printed alongside the online-order banner. */
+  readonly externalOrderId: string;
+  readonly items: readonly OrderItemSnapshot[];
+}
+
+/** One captured payment line. */
+export interface PaymentSnapshot {
+  readonly method: string;
+  readonly methodId?: string;
+  readonly method_id?: string;
+  readonly methodName?: string;
+  readonly method_name?: string;
+  readonly amount: number;
+  /** Cash handed over, when the persisted payment carries it (cash tenders only). */
+  readonly tendered?: number;
+  /** Change handed back, when the persisted payment carries it (cash tenders only). */
+  readonly change?: number;
+}
+
+/** One display tax component (already reconciled by the caller). */
+export interface TaxComponentSnapshot {
+  readonly title: string;
+  readonly rate: number | null;
+  readonly amount: number;
+}
+
+/** The bill's financial truth. Amounts are never recomputed by builders. */
+export interface BillSnapshot {
+  readonly billNumber: string;
+  readonly subtotal: number;
+  readonly discountAmount: number;
+  readonly taxAmount: number;
+  readonly total: number;
+  readonly taxLabel?: string;
+  readonly tax_label?: string;
+  readonly paymentMethodLabel?: string;
+  readonly payment_method_label?: string;
+  /** Flat service charge, when the server-persisted bill carries one. */
+  readonly serviceCharge?: number;
+  /** Flat delivery charge, when the bill carries one (frontend bills). */
+  readonly deliveryCharge?: number;
+  /** Flat packaging charge, when the bill carries one. */
+  readonly packagingCharge?: number;
+  readonly taxComponents: readonly TaxComponentSnapshot[];
+  readonly payments: readonly PaymentSnapshot[];
+  readonly pointsEarned: number;
+  readonly pointsRedeemed: number;
+  readonly pointsBalance: number | null;
+}
+
+/**
+ * Merchant/business snapshot incl. the receipt show-flags. Builders apply
+ * these flags while composing blocks so renderers receive final content.
+ */
+export interface BusinessSnapshot {
+  readonly name: string;
+  readonly address: string;
+  readonly phone: string;
+  readonly taxRegistrationNumber: string;
+  /** Country-profile tax ID label (e.g. "GSTIN"), resolved by the caller. */
+  readonly taxIdLabel: string;
+  readonly instagramHandle: string;
+  readonly footerNote: string;
+  readonly customerName: string;
+  readonly customerPhone: string;
+  readonly showName: boolean;
+  readonly showAddress: boolean;
+  readonly showPhone: boolean;
+  /**
+   * Tri-state legacy flag: `'force'` prints the tax ID whenever a number
+   * exists, `'never'` suppresses it, `'auto'` prints it when the bill
+   * carries applicable tax.
+   */
+  readonly showTaxId: 'force' | 'never' | 'auto';
+  readonly showTaxBreakdown: boolean;
+  readonly showTableNumber: boolean;
+  readonly showCustomerName: boolean;
+  readonly showCustomerPhone: boolean;
+}
+
+/** Document variant determining title, banner, balance semantics, and drawer behavior. */
+export type CustomerDocumentVariant = 'final' | 'reprint' | 'preliminary';
+
+/** Explicit source kind distinguishing stored entities from ephemeral cart quotes. */
+export type PreliminarySourceKind = 'persisted_order' | 'active_cart';
+
+export interface PersistedOrderSource {
+  readonly kind: 'persisted_order';
+  readonly orderId: number | string;
+  readonly orderNumber: string;
+  readonly billId?: number | string | null;
+  readonly billNumber?: string | null;
+  readonly isPaid: boolean;
+}
+
+export interface ActiveCartSource {
+  readonly kind: 'active_cart';
+  readonly quoteId: string;
+  readonly createdAt: string;
+}
+
+export type CustomerDocumentSource = PersistedOrderSource | ActiveCartSource;
+
+export interface ActiveCartPreliminaryItem {
+  readonly productId: number;
+  readonly quantity: number;
+  readonly unitPrice?: number;
+  readonly addons?: readonly { readonly id?: number | string; readonly name?: string; readonly price?: number; readonly quantity?: number }[];
+  readonly specialInstructions?: string;
+}
+
+export interface ActiveCartPreliminaryPayload {
+  readonly items: readonly ActiveCartPreliminaryItem[];
+  readonly orderType: 'dine_in' | 'takeaway' | 'delivery' | 'online';
+  readonly tableId?: number | string | null;
+  readonly customerId?: number | string | null;
+  readonly guestCount?: number;
+  readonly deliveryAddress?: string;
+  readonly onlinePlatform?: string;
+  readonly externalOrderId?: string;
+  readonly orderNotes?: string;
+  readonly discount?: {
+    readonly type: 'percentage' | 'amount';
+    readonly value: number;
+    readonly reason?: string;
+  } | null;
+  readonly packagingCharge?: number;
+  readonly deliveryCharge?: number;
+  readonly serviceCharge?: number;
+}
+
+/**
+ * Normalized authoritative values passed in by callers. Renderers and
+ * builders perform no DB IO — everything printed must be present here.
+ */
+export interface PrintData {
+  readonly bill: BillSnapshot;
+  readonly order: OrderSnapshot;
+  readonly business: BusinessSnapshot;
+  readonly isReprint: boolean;
+  readonly documentVariant?: CustomerDocumentVariant;
+  readonly source?: CustomerDocumentSource;
+}
+
+// ---------------------------------------------------------------------------
+// PrintContext — environment/capability facts, all caller-resolved
+// ---------------------------------------------------------------------------
+
+/** Injected, pure label-catalog lookup (kernel C view at the call site). */
+export type LabelResolver = (conceptId: LabelConceptId, language: PrintLanguageCode) => string;
+
+/**
+ * Rendering environment for one document: paper geometry, resolved language
+ * policy (kernel C), base direction (caller-injected registry fact), and
+ * locale-formatting preferences derived from existing regionalization
+ * helpers at the call site.
+ */
+export interface PrintContext {
+  /** Printable paper columns (32…48 for thermal receipts today). */
+  readonly columns: number;
+  /** Ordered resolved languages, primary first (max 2 in v1). */
+  readonly languages: ResolvedPrintLanguages;
+  /** Base document direction for the primary language. */
+  readonly baseDirection: TextDirection;
+  /** BCP-47 locale used for date/number formatting (e.g. `en-IN`). */
+  readonly locale: string;
+  /** Canonical three-letter tenant currency code used for formatting. KOT rendering does not read this field. */
+  readonly currency: string;
+  /** Currency symbol as configured for the business. KOT rendering does not read this field. */
+  readonly currencySymbol: string;
+  /** Whether trailing `.00` decimals are trimmed on amounts. */
+  readonly trimDecimals: boolean;
+  /** Optional IANA timezone for business-local date presentation. */
+  readonly timezone?: string;
+  /** Pure label lookup injected from the generated print-label catalog. */
+  readonly resolveLabel: LabelResolver;
+}
+
+// ---------------------------------------------------------------------------
+// Document blocks v1
+// ---------------------------------------------------------------------------
+
+/** Business identity: big header name plus contact/tax facts used in footers. */
+export interface BusinessHeaderBlock {
+  readonly kind: 'business-header';
+  readonly direction: TextDirection;
+  readonly name: DirectionalText | null;
+  readonly address: DirectionalText | null;
+  readonly phone: DirectionalText | null;
+  readonly instagramHandle: DirectionalText | null;
+  /** Tax registration line, present per merchant flag + tax applicability. */
+  readonly taxId: { readonly label: SemanticLabel; readonly value: DirectionalText } | null;
+  /** Label used when the business phone renders as a labeled contact line. */
+  readonly phoneLabel: SemanticLabel | null;
+}
+
+/** Invoice identity: title concept, number, canonical timestamp, table. */
+export interface DocumentMetaBlock {
+  readonly kind: 'document-meta';
+  readonly direction: TextDirection;
+  /** Tax-invoice vs plain-invoice title, chosen by tax applicability, or preliminary title. */
+  readonly title: SemanticLabel;
+  /** Optional preliminary banner (e.g. "PRELIMINARY RECEIPT — NOT PAID") */
+  readonly preliminaryBanner?: SemanticLabel | null;
+  /** Label rendered alongside the invoice/order number. */
+  readonly invoiceNumberLabel: SemanticLabel;
+  /** Alternate bill-number label; layouts that head the receipt with "Bill #". */
+  readonly billNumberLabel: SemanticLabel;
+  /** Date label for layouts that print a labeled date line (e.g. compact). */
+  readonly dateLabel: SemanticLabel;
+  /** Invoice/order number. Null for active carts with no persisted order or bill. */
+  readonly invoiceNumber: DirectionalText | null;
+  /** Ephemeral quote reference for active cart preliminary receipts. */
+  readonly quoteReference?: { readonly label: SemanticLabel; readonly value: DirectionalText } | null;
+  /** Canonical stored timestamp; presentation formatting is a renderer duty. */
+  readonly timestamp: DirectionalText;
+  /** Table reference with its (uninterpolated) label concept. */
+  readonly table: { readonly label: SemanticLabel; readonly name: DirectionalText } | null;
+}
+
+/** Customer identity lines (name / phone), when present and shown. */
+export interface CustomerBlock {
+  readonly kind: 'customer';
+  readonly direction: TextDirection;
+  readonly name: DirectionalText | null;
+  readonly phone: DirectionalText | null;
+  /** Labels for layouts that render labeled customer lines (compact). */
+  readonly nameLabel: SemanticLabel;
+  readonly phoneLabel: SemanticLabel;
+}
+
+/** One add-on under an item row; price is its extended printed amount. */
+export interface ItemAddonValue {
+  readonly name: DirectionalText;
+  readonly price: number;
+  /** Addon unit quantity as printed truth, when the snapshot carries one. */
+  readonly quantity?: number;
+}
+
+/** One item row: semantic fields only — no layout widths, no byte tokens. */
+export interface ItemTableRow {
+  readonly direction: TextDirection;
+  readonly name: DirectionalText;
+  readonly quantity: number;
+  /** Per-unit price as printed truth, when the surface prints a rate column. */
+  readonly unitPrice?: number;
+  /** Line total as printed truth. */
+  readonly amount: number;
+  readonly addons: readonly ItemAddonValue[];
+  readonly specialInstructions: DirectionalText | null;
+}
+
+/** Column-header labels for the item table (concepts + resolved strings). */
+export interface ItemTableHeaderLabels {
+  readonly item: SemanticLabel;
+  readonly quantity: SemanticLabel;
+  readonly rate: SemanticLabel;
+  readonly amount: SemanticLabel;
+}
+
+/** Ordered item rows including addons and special instructions. */
+export interface ItemTableBlock {
+  readonly kind: 'item-table';
+  readonly direction: TextDirection;
+  readonly header: ItemTableHeaderLabels;
+  /** Label rendered before an item's special instruction text. */
+  readonly noteLabel: SemanticLabel;
+  readonly rows: readonly ItemTableRow[];
+}
+
+/**
+ * Per-component tax lines (only when the merchant shows the breakdown).
+ * Component titles are printed truth from the caller's tax resolution.
+ */
+export interface TaxBreakdownBlock {
+  readonly kind: 'tax-breakdown';
+  readonly direction: TextDirection;
+  readonly heading: SemanticLabel;
+  readonly lines: readonly {
+    readonly label: SemanticLabel;
+    readonly rate: number | null;
+    readonly amount: number;
+  }[];
+}
+
+/**
+ * Financial summary. All labels are semantic (bilingual pairs allowed);
+ * sign/points suffixes ("−", "pts") are presentation choices renderers make.
+ */
+export interface TotalsBlock {
+  readonly kind: 'totals';
+  readonly direction: TextDirection;
+  readonly subtotal: { readonly label: SemanticLabel; readonly amount: number };
+  readonly discount: { readonly label: SemanticLabel; readonly amount: number } | null;
+  /** Flat tax line, present only when no breakdown lines are emitted. */
+  readonly tax: { readonly label: SemanticLabel; readonly amount: number } | null;
+  /** Flat service-charge line, present when the server snapshot carries a nonzero charge. */
+  readonly serviceCharge: { readonly label: SemanticLabel; readonly amount: number } | null;
+  /** Flat delivery-charge line, present when the snapshot carries a nonzero charge. */
+  readonly deliveryCharge: { readonly label: SemanticLabel; readonly amount: number } | null;
+  /** Flat packaging-charge line, present when the snapshot carries a nonzero charge. */
+  readonly packagingCharge: { readonly label: SemanticLabel; readonly amount: number } | null;
+  readonly grandTotal: { readonly label: SemanticLabel; readonly amount: number };
+  /** Amount paid so far from confirmed DB payments (for preliminary receipts) */
+  readonly paidAmountSoFar?: { readonly label: SemanticLabel; readonly amount: number } | null;
+  /** Balance due remaining (grandTotal - paidAmountSoFar) (for preliminary receipts) */
+  readonly balanceDue?: { readonly label: SemanticLabel; readonly amount: number } | null;
+  readonly pointsRedeemed: { readonly label: SemanticLabel; readonly points: number } | null;
+  readonly pointsEarned: { readonly label: SemanticLabel; readonly points: number } | null;
+  readonly pointsBalance: { readonly label: SemanticLabel; readonly points: number } | null;
+}
+
+/** Captured payment lines; unknown methods keep their raw code as literal. */
+export interface PaymentsBlock {
+  readonly kind: 'payments';
+  readonly direction: TextDirection;
+  readonly heading: SemanticLabel;
+  readonly lines: readonly {
+    /** Raw payment-method code (e.g. `cash`). */
+    readonly method: string;
+    readonly label: SemanticLabel;
+    readonly amount: number;
+    /** Cash received row, present only when the payment was over-tendered. */
+    readonly tendered?: { readonly label: SemanticLabel; readonly amount: number };
+    /** Change row, present only when the persisted change is positive. */
+    readonly change?: { readonly label: SemanticLabel; readonly amount: number };
+  }[];
+}
+
+/**
+ * Banner/footer/thank-you messaging. Designed so future banners (e.g. the
+ * online-order banner, #284) become additional semantic entries rather than
+ * ad-hoc renderer strings; the reprint banner lives here today.
+ */
+export interface MessageBlock {
+  readonly kind: 'message';
+  readonly direction: TextDirection;
+  readonly reprintBanner: SemanticLabel | null;
+  /** Non-final notice for preliminary receipts (e.g. "This is not a tax invoice or final bill.") */
+  readonly nonFinalNotice?: SemanticLabel | null;
+  /** Online-order banner (#284): present whenever the order carries a platform/external id. */
+  readonly onlineOrderBanner: {
+    readonly label: SemanticLabel;
+    readonly platform: DirectionalText;
+    readonly externalOrderId: DirectionalText;
+  } | null;
+  readonly footerNote: DirectionalText | null;
+  readonly thankYou: SemanticLabel | null;
+  readonly taxIncluded: SemanticLabel;
+}
+
+/** Ordered union of every PrintDocument v1 block kind. */
+export type PrintDocumentBlock =
+  | BusinessHeaderBlock
+  | DocumentMetaBlock
+  | CustomerBlock
+  | ItemTableBlock
+  | TaxBreakdownBlock
+  | TotalsBlock
+  | PaymentsBlock
+  | MessageBlock;
+
+/**
+ * Renderer-independent semantic receipt document, version 1. Blocks appear
+ * in canonical document order; each carries its resolved direction.
+ */
+export interface PrintDocument {
+  readonly version: 1;
+  /** Per-scope direction spec for the whole document (direction kernel). */
+  readonly direction: DirectionSpec;
+  /** Ordered resolved languages the document's labels were resolved in. */
+  readonly languages: ResolvedPrintLanguages;
+  readonly blocks: readonly PrintDocumentBlock[];
+}
+
+/** Typed accessor for one block kind within a document. */
+export function getBlock<K extends PrintDocumentBlock['kind']>(
+  document: PrintDocument,
+  kind: K,
+): Extract<PrintDocumentBlock, { kind: K }> | undefined {
+  return document.blocks.find((block): block is Extract<PrintDocumentBlock, { kind: K }> => block.kind === kind);
+}
+
+// ---------------------------------------------------------------------------
+// Builder
+// ---------------------------------------------------------------------------
+
+interface LabelContext {
+  readonly ctx: PrintContext;
+  readonly primary: PrintLanguageCode;
+  readonly secondary?: PrintLanguageCode;
+}
+
+/** Concept ids for known payment methods; unknown methods stay literal. */
+const PAYMENT_METHOD_CONCEPTS: Readonly<Record<string, LabelConceptId>> = Object.freeze({
+  cash: 'pos.methodCash',
+  card: 'pos.methodCard',
+  wallet: 'pos.methodWallet',
+});
+
+const KOT_ORDER_TYPE_CONCEPTS: Readonly<Record<string, LabelConceptId>> = Object.freeze({
+  dine_in: 'pos.orderTypeDineIn',
+  delivery: 'pos.orderTypeDelivery',
+  online: 'pos.orderTypeOnline',
+  takeaway: 'pos.orderTypeTakeaway',
+});
+
+function resolveSemanticLabel(labels: LabelContext, conceptId: LabelConceptId): SemanticLabel {
+  return Object.freeze({
+    conceptId,
+    primary: labels.ctx.resolveLabel(conceptId, labels.primary),
+    ...(labels.secondary !== undefined
+      ? { secondary: labels.ctx.resolveLabel(conceptId, labels.secondary) }
+      : {}),
+  });
+}
+
+function literalLabel(primary: string): SemanticLabel {
+  return Object.freeze({ primary });
+}
+
+function paymentLabel(labels: LabelContext, method: string, displayName?: string): SemanticLabel {
+  const name = displayName?.trim();
+  if (name && !['cash', 'card', 'custom'].includes(name.toLowerCase())) {
+    return literalLabel(name);
+  }
+  const normMethod = (method || '').toLowerCase().trim();
+  const conceptId = PAYMENT_METHOD_CONCEPTS[normMethod];
+  if (conceptId !== undefined) {
+    return resolveSemanticLabel(labels, conceptId);
+  }
+  return literalLabel(name || method);
+}
+
+export function isGenericTaxTitle(title: string | null | undefined): boolean {
+  const normalized = (title || '').trim().toLowerCase();
+  return normalized === '' || normalized === 'tax' || normalized === 'taxes' || normalized === 'ضريبة' || normalized === 'ضرائب';
+}
+
+function formatTaxComponentLabel(component: TaxComponentSnapshot, labels: LabelContext): SemanticLabel {
+  const rawTitle = (component.title || '').trim();
+  const isGeneric = isGenericTaxTitle(rawTitle);
+  const baseLabel = isGeneric ? labels.ctx.resolveLabel('pos.tax', labels.primary) : rawTitle;
+
+  if (component.rate !== null && component.rate !== undefined && component.rate !== 0) {
+    const rateStr = `${component.rate}%`;
+    if (!rawTitle.includes(rateStr) && !rawTitle.includes(`${component.rate}`)) {
+      return literalLabel(`${baseLabel} ${rateStr}`);
+    }
+  }
+  return isGeneric ? resolveSemanticLabel(labels, 'pos.tax') : literalLabel(baseLabel);
+}
+
+function resolveTaxLabel(taxComponents: readonly TaxComponentSnapshot[], labels: LabelContext): SemanticLabel {
+  const active = taxComponents.filter((c) => toFiniteNumber(c.amount) !== 0 || (c.rate !== null && c.rate !== 0));
+  if (active.length === 1) {
+    return formatTaxComponentLabel(active[0], labels);
+  }
+  if (active.length > 1) {
+    const anySpecific = active.some((c) => !isGenericTaxTitle(c.title));
+    if (anySpecific) {
+      return literalLabel(active.map((c) => {
+        const title = (c.title || '').trim();
+        const base = isGenericTaxTitle(title) ? labels.ctx.resolveLabel('pos.tax', labels.primary) : title;
+        if (c.rate !== null && c.rate !== undefined && c.rate !== 0 && !title.includes(`${c.rate}`)) {
+          return `${base} ${c.rate}%`;
+        }
+        return base;
+      }).join(' + '));
+    }
+  }
+  return resolveSemanticLabel(labels, 'pos.tax');
+}
+
+function kotOrderTypeValue(labels: LabelContext, value: string): string {
+  const conceptId = KOT_ORDER_TYPE_CONCEPTS[value];
+  if (conceptId === undefined) return value.replace(/_/g, ' ').trim().toUpperCase();
+  return resolveSemanticLabel(labels, conceptId).primary;
+}
+
+function optionalDirectional(text: string | undefined | null, base: TextDirection): DirectionalText | null {
+  if (text === undefined || text === null || String(text).length === 0) return null;
+  return directionalText(String(text), base);
+}
+
+function toFiniteNumber(value: unknown): number {
+  const numeric = Number(value);
+  return Number.isFinite(numeric) ? numeric : 0;
+}
+
+/** Coerce a persisted optional payment amount; absent or invalid values stay undefined. */
+export function optionalPaymentAmount(value: unknown): number | undefined {
+  if ((typeof value !== 'number' && typeof value !== 'string') || String(value).trim() === '') return undefined;
+  const numeric = Number(value);
+  return Number.isFinite(numeric) ? numeric : undefined;
+}
+
+/** Cash receipt rows beyond the applied payment amount. */
+export interface CashTenderProjection {
+  /** Cash received: the persisted tendered amount, falling back to the applied amount. */
+  readonly tendered: number;
+  /** Change handed back; zero keeps the change row off the receipt. */
+  readonly change: number;
+}
+
+/**
+ * Project the optional tender fields of one cash payment. Rows print only when
+ * the tender exceeded the applied amount or the persisted change is positive,
+ * so exact payments and legacy records without the optional fields keep their
+ * existing output and never show derived change.
+ */
+export function projectCashTender(payment: {
+  readonly method: string;
+  readonly amount: number;
+  readonly tendered?: number;
+  readonly change?: number;
+}): CashTenderProjection | null {
+  if (payment.method.toLowerCase() !== 'cash') return null;
+  const tendered = optionalPaymentAmount(payment.tendered);
+  const change = optionalPaymentAmount(payment.change);
+  const overTendered = tendered !== undefined && tendered > payment.amount;
+  const positiveChange = change !== undefined && change > 0 ? change : 0;
+  if (!overTendered && positiveChange === 0) return null;
+  return { tendered: tendered ?? payment.amount, change: positiveChange };
+}
+
+/**
+ * Rows to print for one payment line: the applied amount first, then the
+ * cash-received and change rows when the payment projects them. Every
+ * renderer walks this list so the row order stays identical across surfaces.
+ */
+export function paymentDisplayRows(line: PaymentsBlock['lines'][number]): readonly {
+  readonly label: SemanticLabel;
+  readonly amount: number;
+}[] {
+  return [
+    { label: line.label, amount: line.amount },
+    ...(line.tendered ? [line.tendered] : []),
+    ...(line.change ? [line.change] : []),
+  ];
+}
+
+/**
+ * Build a PrintDocument v1 from normalized print data. Pure: reads only its
+ * arguments; performs no IO and no financial recomputation (totals, taxes
+ * and payments are copied verbatim from `printData.bill`).
+ */
+export function buildBillDocument(printData: PrintData, printContext: PrintContext): PrintDocument {
+  const { bill, order, business } = printData;
+  const base = printContext.baseDirection;
+
+  const labels: LabelContext = {
+    ctx: printContext,
+    primary: printContext.languages[0],
+    ...(printContext.languages.length > 1 ? { secondary: printContext.languages[1] } : {}),
+  };
+
+  const taxComponents = bill.taxComponents.filter(
+    (component) => toFiniteNumber(component.amount) !== 0,
+  );
+  const hasTax = toFiniteNumber(bill.taxAmount) !== 0 || taxComponents.length > 0;
+
+  const showBreakdown = business.showTaxBreakdown && taxComponents.length > 0;
+  const showTaxIdLine = business.taxRegistrationNumber.length > 0
+    && (business.showTaxId === 'force'
+      || (business.showTaxId === 'auto' && hasTax));
+
+  const header: BusinessHeaderBlock = Object.freeze({
+    kind: 'business-header',
+    direction: base,
+    name: business.showName ? optionalDirectional(business.name, base) : null,
+    address: business.showAddress ? optionalDirectional(business.address, base) : null,
+    phone: business.showPhone ? optionalDirectional(business.phone, base) : null,
+    instagramHandle: optionalDirectional(business.instagramHandle, base),
+    taxId: showTaxIdLine
+      ? Object.freeze({
+        label: literalLabel(business.taxIdLabel.length > 0 ? business.taxIdLabel : 'Tax ID'),
+        value: directionalText(business.taxRegistrationNumber, base),
+      })
+      : null,
+    phoneLabel: business.showPhone && business.phone.length > 0
+      ? resolveSemanticLabel(labels, 'receipt.phone')
+      : null,
+  });
+
+  const isPreliminary = printData.documentVariant === 'preliminary';
+  const isCart = printData.source?.kind === 'active_cart';
+
+  const meta: DocumentMetaBlock = Object.freeze({
+    kind: 'document-meta',
+    direction: base,
+    title: isPreliminary
+      ? resolveSemanticLabel(labels, 'print.preliminaryTitle')
+      : resolveSemanticLabel(labels, hasTax ? 'print.taxInvoiceTitle' : 'print.invoiceTitle'),
+    preliminaryBanner: isPreliminary
+      ? resolveSemanticLabel(labels, 'print.preliminaryBanner')
+      : null,
+    invoiceNumberLabel: resolveSemanticLabel(labels, 'print.invoiceNumber'),
+    billNumberLabel: resolveSemanticLabel(labels, 'receipt.billNumber'),
+    dateLabel: resolveSemanticLabel(labels, 'receipt.date'),
+    invoiceNumber: isCart
+      ? null
+      : directionalText(
+        bill.billNumber.length > 0 ? bill.billNumber : order.orderNumber,
+        base,
+      ),
+    quoteReference: isCart && printData.source && printData.source.kind === 'active_cart'
+      ? Object.freeze({
+        label: resolveSemanticLabel(labels, 'print.quoteReference'),
+        value: directionalText(printData.source.quoteId, base),
+      })
+      : null,
+    timestamp: directionalText(order.createdAt, base),
+    table: business.showTableNumber && order.tableName.length > 0
+      ? Object.freeze({
+        label: resolveSemanticLabel(labels, 'pos.tableLabel'),
+        name: directionalText(order.tableName, base),
+      })
+      : null,
+  });
+
+  const customer: CustomerBlock = Object.freeze({
+    kind: 'customer',
+    direction: base,
+    name: business.showCustomerName ? optionalDirectional(business.customerName, base) : null,
+    phone: business.showCustomerPhone ? optionalDirectional(business.customerPhone, base) : null,
+    nameLabel: resolveSemanticLabel(labels, 'pos.customer'),
+    phoneLabel: resolveSemanticLabel(labels, 'print.numberShort'),
+  });
+
+  const items: ItemTableBlock = Object.freeze({
+    kind: 'item-table',
+    direction: base,
+    header: Object.freeze({
+      item: resolveSemanticLabel(labels, 'receipt.item'),
+      quantity: resolveSemanticLabel(labels, 'receipt.qty'),
+      rate: resolveSemanticLabel(labels, 'receipt.rate'),
+      amount: resolveSemanticLabel(labels, 'receipt.amount'),
+    }),
+    noteLabel: resolveSemanticLabel(labels, 'print.note'),
+    rows: Object.freeze(order.items.map((item) => Object.freeze({
+      direction: base,
+      name: directionalText(item.productName, base),
+      quantity: item.quantity,
+      unitPrice: item.unitPrice,
+      amount: item.total,
+      addons: Object.freeze(item.addons.map((addon) => Object.freeze({
+        name: directionalText(addon.name, base),
+        price: addon.price,
+        quantity: addon.quantity,
+      }))),
+      specialInstructions: optionalDirectional(item.specialInstructions, base),
+    }))),
+  });
+
+  const breakdown: TaxBreakdownBlock = Object.freeze({
+    kind: 'tax-breakdown',
+    direction: base,
+    heading: resolveSemanticLabel(labels, 'receipt.taxDetails'),
+    lines: Object.freeze((showBreakdown ? taxComponents : []).map((component) => Object.freeze({
+      label: literalLabel(component.title),
+      rate: component.rate,
+      amount: component.amount,
+    }))),
+  });
+
+  const confirmedPaid = bill.payments.reduce((sum, p) => sum + toFiniteNumber(p.amount), 0);
+  const balanceRemaining = Math.max(0, bill.total - confirmedPaid);
+
+  const totals: TotalsBlock = Object.freeze({
+    kind: 'totals',
+    direction: base,
+    subtotal: Object.freeze({
+      label: resolveSemanticLabel(labels, 'pos.subtotal'),
+      amount: bill.subtotal,
+    }),
+    discount: bill.discountAmount > 0
+      ? Object.freeze({
+        label: resolveSemanticLabel(labels, 'pos.discount'),
+        amount: bill.discountAmount,
+      })
+      : null,
+    tax: !showBreakdown && toFiniteNumber(bill.taxAmount) !== 0
+      ? Object.freeze({
+        label: (bill.taxLabel || bill.tax_label) ? literalLabel(bill.taxLabel || bill.tax_label!) : resolveTaxLabel(taxComponents, labels),
+        amount: bill.taxAmount,
+      })
+      : null,
+    serviceCharge: toFiniteNumber(bill.serviceCharge) !== 0
+      ? Object.freeze({
+        label: resolveSemanticLabel(labels, 'receipt.serviceCharge'),
+        amount: toFiniteNumber(bill.serviceCharge),
+      })
+      : null,
+    deliveryCharge: toFiniteNumber(bill.deliveryCharge) !== 0
+      ? Object.freeze({
+        label: resolveSemanticLabel(labels, 'pos.delivery'),
+        amount: toFiniteNumber(bill.deliveryCharge),
+      })
+      : null,
+    packagingCharge: toFiniteNumber(bill.packagingCharge) !== 0
+      ? Object.freeze({
+        label: resolveSemanticLabel(labels, 'pos.packaging'),
+        amount: toFiniteNumber(bill.packagingCharge),
+      })
+      : null,
+    grandTotal: Object.freeze({
+      label: resolveSemanticLabel(labels, 'print.grandTotal'),
+      amount: bill.total,
+    }),
+    paidAmountSoFar: isPreliminary && confirmedPaid > 0
+      ? Object.freeze({
+        label: resolveSemanticLabel(labels, 'print.paidSoFar'),
+        amount: confirmedPaid,
+      })
+      : null,
+    balanceDue: isPreliminary
+      ? Object.freeze({
+        label: resolveSemanticLabel(labels, 'print.balanceDue'),
+        amount: balanceRemaining,
+      })
+      : null,
+    pointsRedeemed: bill.pointsRedeemed > 0
+      ? Object.freeze({
+        label: resolveSemanticLabel(labels, 'print.pointsRedeemed'),
+        points: bill.pointsRedeemed,
+      })
+      : null,
+    pointsEarned: bill.pointsEarned > 0
+      ? Object.freeze({
+        label: resolveSemanticLabel(labels, 'print.pointsEarned'),
+        points: bill.pointsEarned,
+      })
+      : null,
+    pointsBalance: bill.pointsBalance !== null && bill.pointsBalance !== 0
+      ? Object.freeze({
+        label: resolveSemanticLabel(labels, 'print.pointsBalance'),
+        points: bill.pointsBalance,
+      })
+      : null,
+  });
+
+  const payments: PaymentsBlock = Object.freeze({
+    kind: 'payments',
+    direction: base,
+    heading: resolveSemanticLabel(labels, 'receipt.payments'),
+    lines: Object.freeze(bill.payments
+      .filter((payment) => (payment.method && payment.method.length > 0) || Boolean(payment.methodName || payment.method_name))
+      .map((payment): PaymentsBlock['lines'][number] => {
+        const displayName = (payment.methodName || payment.method_name || '').trim();
+        const line = {
+          method: payment.method || displayName,
+          label: paymentLabel(labels, payment.method, displayName),
+          amount: payment.amount,
+        };
+        const tender = projectCashTender(payment);
+        if (tender === null) return Object.freeze(line);
+        return Object.freeze({
+          ...line,
+          tendered: Object.freeze({
+            label: resolveSemanticLabel(labels, 'receipt.cashReceived'),
+            amount: tender.tendered,
+          }),
+          ...(tender.change > 0
+            ? {
+              change: Object.freeze({
+                label: resolveSemanticLabel(labels, 'pos.changeReturned'),
+                amount: tender.change,
+              }),
+            }
+            : {}),
+        });
+      })),
+  });
+
+  const hasOnlineOrderInfo = order.onlinePlatform.length > 0 || order.externalOrderId.length > 0;
+  const messages: MessageBlock = Object.freeze({
+    kind: 'message',
+    direction: base,
+    reprintBanner: (!isPreliminary && printData.isReprint) ? resolveSemanticLabel(labels, 'receipt.reprint') : null,
+    nonFinalNotice: isPreliminary ? resolveSemanticLabel(labels, 'print.preliminaryFooterNotice') : null,
+    onlineOrderBanner: hasOnlineOrderInfo
+      ? Object.freeze({
+        label: resolveSemanticLabel(labels, 'receipt.onlineOrder'),
+        platform: directionalText(order.onlinePlatform, base),
+        externalOrderId: directionalText(order.externalOrderId, base),
+      })
+      : null,
+    footerNote: business.footerNote.length > 0 ? directionalText(business.footerNote, base) : null,
+    thankYou: isPreliminary ? null : resolveSemanticLabel(labels, 'print.thankYouShort'),
+    taxIncluded: resolveSemanticLabel(labels, 'receipt.taxIncluded'),
+  });
+
+  return Object.freeze({
+    version: 1 as const,
+    direction: resolveDirectionSpec(base),
+    languages: printContext.languages,
+    blocks: Object.freeze([
+      header,
+      customer,
+      meta,
+      items,
+      totals,
+      breakdown,
+      payments,
+      messages,
+    ] as readonly PrintDocumentBlock[]),
+  });
+}
+
+// ---------------------------------------------------------------------------
+// KOT document variant (kitchen order ticket) — #443
+// ---------------------------------------------------------------------------
+
+/** Whether an order item belongs on a new kitchen ticket. */
+export function isKotItemPending(status: unknown): boolean {
+  return status !== 'served' && status !== 'ready';
+}
+
+/** One add-on under a KOT item row; quantity is display-only kitchen truth. */
+export interface KotAddonSnapshot {
+  readonly name: string;
+  /** Add-on unit quantity, when greater than the default of one. */
+  readonly quantity?: number;
+}
+/** One item on the kitchen ticket, as printed truth. */
+export interface KotItemSnapshot {
+  readonly productName: string;
+  readonly quantity: number;
+  readonly unitPrice?: number;
+  readonly totalPrice?: number;
+  readonly addons: readonly KotAddonSnapshot[];
+  readonly specialInstructions: string;
+}
+
+/** The order behind the ticket (order number, canonical timestamp, table, type, optional customer). */
+export interface KotOrderSnapshot {
+  readonly orderNumber: string;
+  readonly createdAt: string;
+  readonly tableName: string;
+  readonly orderType: string;
+  /** Customer display name, when the order carries one. */
+  readonly customerName?: string;
+  /** Internal label, included only when explicitly enabled by setting kot_show_internal_labels */
+  readonly internalLabel?: string;
+}
+
+/**
+ * Normalized authoritative values for one kitchen ticket. Pure snapshot —
+ * no live rows; callers normalize before building.
+ */
+export interface KotPrintData {
+  readonly stationName: string;
+  readonly order: KotOrderSnapshot;
+  readonly items: readonly KotItemSnapshot[];
+}
+
+/** Ticket header: banner, station, order number, table, type, optional customer, time. */
+export interface KotHeaderBlock {
+  readonly kind: 'kot-header';
+  readonly direction: TextDirection;
+  readonly banner: SemanticLabel;
+  readonly stationLabel: SemanticLabel;
+  readonly stationName: DirectionalText;
+  readonly orderNumberLabel: SemanticLabel;
+  readonly orderNumber: DirectionalText;
+  /** Table reference with its (uninterpolated) label concept. */
+  readonly table: { readonly label: SemanticLabel; readonly name: DirectionalText } | null;
+  readonly orderType: { readonly label: SemanticLabel; readonly value: DirectionalText; readonly code: string } | null;
+  readonly customer: { readonly label: SemanticLabel; readonly name: DirectionalText } | null;
+  /** Internal label, included only when explicitly enabled by setting kot_show_internal_labels */
+  readonly internalLabel?: DirectionalText | null;
+  readonly timeLabel: SemanticLabel;
+  /** Canonical stored timestamp; presentation formatting is a renderer duty. */
+  readonly timestamp: DirectionalText;
+}
+
+/** Ordered kitchen item rows with addons and preparation instructions. */
+export interface KotAddonValue extends DirectionalText {
+  /** Add-on unit quantity, when greater than the default of one. */
+  readonly quantity?: number;
+}
+
+export interface KotItemsBlock {
+  readonly kind: 'kot-items';
+  readonly direction: TextDirection;
+  readonly rows: readonly {
+    readonly quantity: number;
+    readonly name: DirectionalText;
+    readonly unitPrice?: number;
+    readonly totalPrice?: number;
+    readonly addons: readonly KotAddonValue[];
+    readonly specialInstructions: DirectionalText | null;
+  }[];
+}
+
+/** Ordered union of KOT v1 block kinds. */
+export type KotDocumentBlock = KotHeaderBlock | KotItemsBlock;
+
+/**
+ * Renderer-independent semantic kitchen-ticket document, version 1.
+ * KOT language policy is single-primary (v1): exactly one resolved language.
+ */
+export interface KotDocument {
+  readonly version: 1;
+  readonly direction: DirectionSpec;
+  readonly languages: ResolvedPrintLanguages;
+  readonly blocks: readonly KotDocumentBlock[];
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return !!value && typeof value === 'object';
+}
+
+function isDirection(value: unknown): value is TextDirection {
+  return value === 'ltr' || value === 'rtl';
+}
+
+function isDirectionSpec(value: unknown): value is DirectionSpec {
+  return isRecord(value)
+    && isDirection(value.base)
+    && isDirection(value.document)
+    && isDirection(value.block)
+    && isDirection(value.value);
+}
+
+function isLanguages(value: unknown): value is ResolvedPrintLanguages {
+  return Array.isArray(value)
+    && (value.length === 1 || value.length === 2)
+    && value.every((language) => typeof language === 'string' && language.length > 0);
+}
+
+function isSemanticLabel(value: unknown): value is SemanticLabel {
+  return isRecord(value)
+    && typeof value.primary === 'string'
+    && (value.conceptId === undefined || typeof value.conceptId === 'string')
+    && (value.secondary === undefined || typeof value.secondary === 'string');
+}
+
+function isDirectionalText(value: unknown): value is DirectionalText {
+  return isRecord(value) && typeof value.text === 'string' && isDirection(value.direction);
+}
+
+function isFiniteNumber(value: unknown): value is number {
+  return typeof value === 'number' && Number.isFinite(value);
+}
+
+function isOptionalDirectionalText(value: unknown): value is DirectionalText | null {
+  return value === null || isDirectionalText(value);
+}
+
+function isPrintDocumentBlock(value: unknown): value is PrintDocumentBlock {
+  if (!isRecord(value) || !isDirection(value.direction) || typeof value.kind !== 'string') return false;
+  switch (value.kind) {
+    case 'business-header':
+      return isOptionalDirectionalText(value.name)
+        && isOptionalDirectionalText(value.address)
+        && isOptionalDirectionalText(value.phone)
+        && isOptionalDirectionalText(value.instagramHandle)
+        && (value.taxId === null || (isRecord(value.taxId) && isSemanticLabel(value.taxId.label) && isDirectionalText(value.taxId.value)))
+        && (value.phoneLabel === null || isSemanticLabel(value.phoneLabel));
+    case 'document-meta':
+      return isSemanticLabel(value.title)
+        && isSemanticLabel(value.invoiceNumberLabel)
+        && isSemanticLabel(value.billNumberLabel)
+        && isSemanticLabel(value.dateLabel)
+        && isDirectionalText(value.invoiceNumber)
+        && isDirectionalText(value.timestamp)
+        && (value.table === null || (isRecord(value.table) && isSemanticLabel(value.table.label) && isDirectionalText(value.table.name)));
+    case 'customer':
+      return isOptionalDirectionalText(value.name)
+        && isOptionalDirectionalText(value.phone)
+        && isSemanticLabel(value.nameLabel)
+        && isSemanticLabel(value.phoneLabel);
+    case 'item-table':
+      return isRecord(value.header)
+        && isSemanticLabel(value.header.item)
+        && isSemanticLabel(value.header.quantity)
+        && isSemanticLabel(value.header.rate)
+        && isSemanticLabel(value.header.amount)
+        && isSemanticLabel(value.noteLabel)
+        && Array.isArray(value.rows)
+        && value.rows.every((row) => isRecord(row)
+          && isDirection(row.direction)
+          && isDirectionalText(row.name)
+          && isFiniteNumber(row.quantity)
+          && (row.unitPrice === undefined || isFiniteNumber(row.unitPrice))
+          && isFiniteNumber(row.amount)
+          && Array.isArray(row.addons)
+          && row.addons.every((addon) => isRecord(addon)
+            && isDirectionalText(addon.name)
+            && isFiniteNumber(addon.price)
+            && (addon.quantity === undefined || isFiniteNumber(addon.quantity)))
+          && isOptionalDirectionalText(row.specialInstructions));
+    case 'tax-breakdown':
+      return isSemanticLabel(value.heading)
+        && Array.isArray(value.lines)
+        && value.lines.every((line) => isRecord(line)
+          && isSemanticLabel(line.label)
+          && (line.rate === null || isFiniteNumber(line.rate))
+          && isFiniteNumber(line.amount));
+    case 'totals':
+      return ['subtotal', 'grandTotal'].every((key) => isRecord(value[key])
+        && isSemanticLabel(value[key].label)
+        && isFiniteNumber(value[key].amount))
+        && ['discount', 'tax', 'serviceCharge', 'deliveryCharge', 'packagingCharge'].every((key) => value[key] === null || (isRecord(value[key]) && isSemanticLabel(value[key].label) && isFiniteNumber(value[key].amount)))
+        && ['pointsRedeemed', 'pointsEarned', 'pointsBalance'].every((key) => value[key] === null || (isRecord(value[key]) && isSemanticLabel(value[key].label) && isFiniteNumber(value[key].points)));
+    case 'payments':
+      return isSemanticLabel(value.heading)
+        && Array.isArray(value.lines)
+        && value.lines.every((line) => isRecord(line)
+          && typeof line.method === 'string'
+          && isSemanticLabel(line.label)
+          && isFiniteNumber(line.amount)
+          && (line.tendered === undefined || (isRecord(line.tendered)
+            && isSemanticLabel(line.tendered.label)
+            && isFiniteNumber(line.tendered.amount)))
+          && (line.change === undefined || (isRecord(line.change)
+            && isSemanticLabel(line.change.label)
+            && isFiniteNumber(line.change.amount))));
+    case 'message':
+      return (value.reprintBanner === null || isSemanticLabel(value.reprintBanner))
+        && (value.onlineOrderBanner === null || (isRecord(value.onlineOrderBanner)
+          && isSemanticLabel(value.onlineOrderBanner.label)
+          && isDirectionalText(value.onlineOrderBanner.platform)
+          && isDirectionalText(value.onlineOrderBanner.externalOrderId)))
+        && isOptionalDirectionalText(value.footerNote)
+        && (value.thankYou === null || isSemanticLabel(value.thankYou))
+        && isSemanticLabel(value.taxIncluded);
+    default:
+      return false;
+  }
+}
+
+export function isPrintDocument(value: unknown): value is PrintDocument {
+  const blockKinds = new Set(['business-header', 'document-meta', 'customer', 'item-table', 'tax-breakdown', 'totals', 'payments', 'message']);
+  return isRecord(value)
+    && value.version === 1
+    && isDirectionSpec(value.direction)
+    && isLanguages(value.languages)
+    && Array.isArray(value.blocks)
+    && value.blocks.length === blockKinds.size
+    && value.blocks.every(isPrintDocumentBlock)
+    && value.blocks.every((block) => isRecord(block) && blockKinds.has(block.kind))
+    && new Set(value.blocks.map((block) => isRecord(block) ? block.kind : undefined)).size === value.blocks.length;
+}
+
+function isKotDocumentBlock(value: unknown): value is KotDocumentBlock {
+  if (!isRecord(value) || !isDirection(value.direction) || typeof value.kind !== 'string') return false;
+  if (value.kind === 'kot-header') {
+    return isSemanticLabel(value.banner)
+      && isSemanticLabel(value.stationLabel)
+      && isDirectionalText(value.stationName)
+      && isSemanticLabel(value.orderNumberLabel)
+      && isDirectionalText(value.orderNumber)
+      && (value.table === null || (isRecord(value.table) && isSemanticLabel(value.table.label) && isDirectionalText(value.table.name)))
+      && (value.orderType === null || (isRecord(value.orderType) && isSemanticLabel(value.orderType.label) && isDirectionalText(value.orderType.value) && typeof value.orderType.code === 'string'))
+      && (value.customer === null || (isRecord(value.customer) && isSemanticLabel(value.customer.label) && isDirectionalText(value.customer.name)))
+      && isSemanticLabel(value.timeLabel)
+      && isDirectionalText(value.timestamp);
+  }
+  if (value.kind !== 'kot-items' || !Array.isArray(value.rows)) return false;
+  return value.rows.every((row) => isRecord(row)
+    && isFiniteNumber(row.quantity)
+    && isDirectionalText(row.name)
+    && (row.unitPrice === undefined || isFiniteNumber(row.unitPrice))
+    && (row.totalPrice === undefined || isFiniteNumber(row.totalPrice))
+    && Array.isArray(row.addons)
+    && row.addons.every((addon) => isRecord(addon) && isDirectionalText(addon)
+      && (addon.quantity === undefined || isFiniteNumber(addon.quantity)))
+    && isOptionalDirectionalText(row.specialInstructions));
+}
+
+export function isKotDocument(value: unknown): value is KotDocument {
+  return isRecord(value)
+    && value.version === 1
+    && isDirectionSpec(value.direction)
+    && isLanguages(value.languages)
+    && value.languages.length === 1
+    && Array.isArray(value.blocks)
+    && value.blocks.length === 2
+    && isRecord(value.blocks[0])
+    && value.blocks[0].kind === 'kot-header'
+    && isRecord(value.blocks[1])
+    && value.blocks[1].kind === 'kot-items'
+    && value.blocks.filter((block) => isRecord(block) && block.kind === 'kot-header').length === 1
+    && value.blocks.filter((block) => isRecord(block) && block.kind === 'kot-items').length === 1
+    && value.blocks.every(isKotDocumentBlock);
+}
+
+/**
+ * Build a KotDocument v1 from normalized kitchen-ticket data. Pure: reads
+ * only its arguments and performs no IO or recomputation.
+ */
+export function buildKotDocument(printData: KotPrintData, printContext: PrintContext): KotDocument {
+  const base = printContext.baseDirection;
+  const primary = printContext.languages[0];
+
+  const labels: LabelContext = { ctx: printContext, primary };
+
+  const header: KotHeaderBlock = Object.freeze({
+    kind: 'kot-header',
+    direction: base,
+    banner: resolveSemanticLabel(labels, 'print.kot.banner'),
+    stationLabel: resolveSemanticLabel(labels, 'print.kot.station'),
+    stationName: directionalText(String(printData.stationName ?? ''), base),
+    orderNumberLabel: resolveSemanticLabel(labels, 'pos.orderNumber'),
+    orderNumber: directionalText(String(printData.order?.orderNumber ?? ''), base),
+    table: typeof printData.order?.tableName === 'string' && printData.order.tableName.length > 0
+      ? Object.freeze({
+        label: resolveSemanticLabel(labels, 'pos.tableLabel'),
+        name: directionalText(printData.order.tableName, base),
+      })
+      : null,
+    orderType: typeof printData.order?.orderType === 'string' && printData.order.orderType.length > 0
+      ? Object.freeze({
+        label: resolveSemanticLabel(labels, 'print.kot.type'),
+        value: directionalText(kotOrderTypeValue(labels, printData.order.orderType), base),
+        code: printData.order.orderType,
+      })
+      : null,
+    customer: typeof printData.order?.customerName === 'string' && printData.order.customerName.length > 0
+      ? Object.freeze({
+        label: resolveSemanticLabel(labels, 'pos.customer'),
+        name: directionalText(printData.order.customerName, base),
+      })
+      : null,
+    internalLabel: typeof printData.order?.internalLabel === 'string' && printData.order.internalLabel.length > 0
+      ? directionalText(printData.order.internalLabel, base)
+      : null,
+    timeLabel: resolveSemanticLabel(labels, 'print.time'),
+    timestamp: directionalText(String(printData.order?.createdAt ?? ''), base),
+  });
+
+  const items: KotItemsBlock = Object.freeze({
+    kind: 'kot-items',
+    direction: base,
+    rows: Object.freeze((Array.isArray(printData.items) ? printData.items : []).map((item) => Object.freeze({
+      quantity: Number(item?.quantity) || 0,
+      name: directionalText(String(item?.productName ?? ''), base),
+      ...(typeof item?.unitPrice === 'number' && Number.isFinite(item.unitPrice) ? { unitPrice: item.unitPrice } : {}),
+      ...(typeof item?.totalPrice === 'number' && Number.isFinite(item.totalPrice) ? { totalPrice: item.totalPrice } : {}),
+      addons: Object.freeze((item?.addons ?? new Array<KotAddonSnapshot>())
+        .filter((addon: KotAddonSnapshot) => typeof addon?.name === 'string' && addon.name.length > 0)
+        .map((addon: KotAddonSnapshot) => Object.freeze({
+          ...directionalText(String(addon.name), base),
+          ...(typeof addon.quantity === 'number' && Number.isFinite(addon.quantity) && addon.quantity > 0
+            ? { quantity: addon.quantity }
+            : {}),
+        }))),
+      specialInstructions: optionalDirectional(item?.specialInstructions, base),
+    }))),
+  });
+
+  return Object.freeze({
+    version: 1 as const,
+    direction: resolveDirectionSpec(base),
+    languages: printContext.languages,
+    blocks: Object.freeze([header, items] as readonly KotDocumentBlock[]),
+  });
+}
