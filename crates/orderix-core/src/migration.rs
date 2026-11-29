@@ -176,3 +176,91 @@ fn unify_legacy_recipes_into_bom(conn: &mut Connection) -> Result<usize> {
     tx.commit()?;
     Ok(migrated)
 }
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct FinalizeMigrationReport {
+    pub ok: bool,
+    pub target_db: String,
+    pub archived_source_path: String,
+    pub target_integrity_ok: bool,
+}
+
+/// Explicitly finalizes a completed FloCafe -> OrderiX migration by verifying
+/// `target_orderix_db` integrity and archiving `source_flocafe_db` so the old
+/// FloCafe install remains untouched until this endpoint is explicitly called.
+pub fn finalize_flocafe_migration(
+    source_flocafe_db: &Path,
+    target_orderix_db: &Path,
+) -> Result<FinalizeMigrationReport> {
+    anyhow::ensure!(
+        target_orderix_db.exists(),
+        "target OrderiX database not found: {}",
+        target_orderix_db.display()
+    );
+    let conn = Connection::open(target_orderix_db)?;
+    let integrity: String = conn.query_row("PRAGMA integrity_check;", [], |r| r.get(0))?;
+    anyhow::ensure!(
+        integrity == "ok",
+        "target OrderiX database integrity check failed: {integrity}"
+    );
+    drop(conn);
+
+    anyhow::ensure!(
+        source_flocafe_db.exists(),
+        "source FloCafe database not found: {}",
+        source_flocafe_db.display()
+    );
+
+    let stamp = chrono::Utc::now().format("%Y%m%d-%H%M%S").to_string();
+    let archived_path = PathBuf::from(format!(
+        "{}.migrated-{}.bak",
+        source_flocafe_db.display(),
+        stamp
+    ));
+    std::fs::rename(source_flocafe_db, &archived_path).with_context(|| {
+        format!(
+            "failed archiving {} to {}",
+            source_flocafe_db.display(),
+            archived_path.display()
+        )
+    })?;
+
+    Ok(FinalizeMigrationReport {
+        ok: true,
+        target_db: target_orderix_db.display().to_string(),
+        archived_source_path: archived_path.display().to_string(),
+        target_integrity_ok: true,
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_readonly_migration_and_explicit_finalize() {
+        let dir = std::env::temp_dir().join(format!("orderix-mig-{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let src = dir.join("flocafe.db");
+        let dst = dir.join("orderix.db");
+        let rb = dir.join("rollback");
+
+        {
+            let c = Connection::open(&src).unwrap();
+            c.execute_batch("CREATE TABLE meta (k TEXT PRIMARY KEY, v TEXT); INSERT INTO meta VALUES ('v', '4.9');").unwrap();
+        }
+
+        let report = migrate_flocafe_db_readonly(&src, &dst, &rb).unwrap();
+        assert!(report.source_untouched);
+        assert!(src.exists());
+        assert!(dst.exists());
+
+        let fin = finalize_flocafe_migration(&src, &dst).unwrap();
+        assert!(fin.ok);
+        assert!(fin.target_integrity_ok);
+        assert!(!src.exists());
+        assert!(PathBuf::from(&fin.archived_source_path).exists());
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+}

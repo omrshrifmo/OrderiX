@@ -4,7 +4,7 @@ import { usePosSettingsStore } from '@/store/pos-settings';
 
 /**
  * Universal Hook for Bilingual UI & RTL Handling
- * Synced with FloCafe's active POS language store
+ * Synced with OrderiX's active POS language store
  */
 export function useAppLanguage() {
   const language = usePosSettingsStore((s) => s.language);

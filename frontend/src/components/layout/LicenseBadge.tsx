@@ -229,7 +229,7 @@ export default function LicenseBadge() {
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <ShieldCheck className="size-5 text-emerald-400" />
-                <h3 className="font-semibold text-sm">FloCafe Hardware License</h3>
+                <h3 className="font-semibold text-sm">OrderiX Hardware License</h3>
               </div>
               <button
                 type="button"
@@ -455,7 +455,7 @@ export default function LicenseBadge() {
                     <div className="p-2.5 rounded-lg bg-rose-500/10 border border-rose-500/30 text-rose-300 text-[11px] flex items-start gap-2">
                       <ShieldAlert className="size-4 text-rose-400 shrink-0 mt-0.5" />
                       <span>
-                        Locking this device immediately invalidates the active license and triggers the full-screen hardware lock. FloCafe will refuse to run until re-activated by the owner.
+                        Locking this device immediately invalidates the active license and triggers the full-screen hardware lock. OrderiX will refuse to run until re-activated by the owner.
                       </span>
                     </div>
 

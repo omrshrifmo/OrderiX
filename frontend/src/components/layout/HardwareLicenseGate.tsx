@@ -115,7 +115,7 @@ export default function HardwareLicenseGate({ children }: { children: React.Reac
   const handleActivate = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!tierKeyContent.trim()) {
-      setErrorMsg('Please select a valid FloCafe Duration Key file (.flokey).');
+      setErrorMsg('Please select a valid OrderiX / legacy FloCafe Duration Key file (.orxkey / .flokey).');
       return;
     }
 
@@ -181,16 +181,16 @@ export default function HardwareLicenseGate({ children }: { children: React.Reac
   // Reason mapping
   const lockReason = status?.reason;
   let reasonTitle = 'Hardware License Required';
-  let reasonDescription = 'This physical computer is not yet licensed for offline operation. Load a FloCafe .flokey license file to activate this hardware.';
+  let reasonDescription = 'This physical computer is not yet licensed for offline operation. Load an OrderiX .orxkey (or legacy .flokey) license file to activate this hardware.';
   let badgeColor = 'bg-amber-500/10 text-amber-400 border-amber-500/20';
 
   if (lockReason === 'hardware_mismatch') {
     reasonTitle = 'Hardware Mismatch — Anti-Copy Protection';
-    reasonDescription = 'FloCafe installation folder or database was copied from another computer. FloCafe is bound to physical hardware and refuses to run on unauthorized devices.';
+    reasonDescription = 'OrderiX installation folder or database was copied from another computer. OrderiX is bound to physical hardware and refuses to run on unauthorized devices.';
     badgeColor = 'bg-red-500/10 text-red-400 border-red-500/20';
   } else if (lockReason === 'license_expired') {
     reasonTitle = 'Time-Limited License Expired';
-    reasonDescription = `Your ${status?.tier || ''} license has expired. Please load a renewed license key to continue using FloCafe.`;
+    reasonDescription = `Your ${status?.tier || ''} license has expired. Please load a renewed license key to continue using OrderiX.`;
     badgeColor = 'bg-orange-500/10 text-orange-400 border-orange-500/20';
   } else if (lockReason === 'clock_tamper_detected') {
     reasonTitle = 'System Clock Tampering Detected';
@@ -212,7 +212,7 @@ export default function HardwareLicenseGate({ children }: { children: React.Reac
           </div>
           <div className="min-w-0 flex-1">
             <h2 className="text-xl font-bold text-white tracking-tight flex items-center gap-2">
-              FloCafe Hardware Security
+              OrderiX Hardware Security
             </h2>
             <div className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium border mt-2 ${badgeColor}`}>
               <AlertTriangle className="size-3.5 shrink-0" />
@@ -245,7 +245,7 @@ export default function HardwareLicenseGate({ children }: { children: React.Reac
             </button>
           </div>
           <p className="text-[11px] text-slate-500">
-            Provide this Hardware Fingerprint to the FloCafe owner to receive your signed offline activation key.
+            Provide this Hardware Fingerprint to the OrderiX owner to receive your signed offline activation key.
           </p>
         </div>
 
@@ -384,7 +384,7 @@ export default function HardwareLicenseGate({ children }: { children: React.Reac
 
         <div className="text-center pt-2 border-t border-slate-800/80">
           <p className="text-[11px] text-slate-500">
-            FloCafe Offline Cryptographic Hardware-Bound Protection • v4.0.10
+            OrderiX Offline Cryptographic Hardware-Bound Protection • v5.0.0
           </p>
         </div>
       </div>

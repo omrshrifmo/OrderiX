@@ -93,7 +93,118 @@ pub fn write_encrypted_usb_mirror(
     };
     let manifest_path = mirror_dir.join(format!("{enc_name}.manifest.json"));
     std::fs::write(&manifest_path, serde_json::to_string_pretty(&manifest)?)?;
+    let _ = enforce_backup_retention(mirror_dir);
     Ok((enc_path, manifest))
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct RetentionReport {
+    pub kept_daily: usize,
+    pub kept_monthly: usize,
+    pub total_kept: usize,
+    pub deleted_count: usize,
+}
+
+fn extract_backup_ym_ymd(file_name: &str) -> Option<(String, String)> {
+    // Matches orderix-backup-YYYYMMDD-HHMMSS.orxbak or *-YYYYMMDD*.db
+    for part in file_name.split(['-', '_', '.']) {
+        if part.len() == 8 && part.bytes().all(|b| b.is_ascii_digit()) {
+            let y = &part[0..4];
+            let m = &part[4..6];
+            let d = &part[6..8];
+            return Some((format!("{y}-{m}"), format!("{y}-{m}-{d}")));
+        }
+    }
+    None
+}
+
+/// Enforces the 30-daily + 12-monthly local backup retention policy on `backup_dir`.
+pub fn enforce_backup_retention(backup_dir: &Path) -> Result<RetentionReport> {
+    prune_local_backups(backup_dir, 30, 12)
+}
+
+pub fn prune_local_backups(
+    backup_dir: &Path,
+    keep_daily: usize,
+    keep_monthly: usize,
+) -> Result<RetentionReport> {
+    if !backup_dir.exists() {
+        return Ok(RetentionReport {
+            kept_daily: 0,
+            kept_monthly: 0,
+            total_kept: 0,
+            deleted_count: 0,
+        });
+    }
+
+    let mut entries: Vec<(String, PathBuf, String, String)> = Vec::new();
+    for entry in std::fs::read_dir(backup_dir)? {
+        let entry = entry?;
+        let path = entry.path();
+        if !path.is_file() {
+            continue;
+        }
+        let name = entry.file_name().to_string_lossy().to_string();
+        if name.starts_with(".tmp-") {
+            continue;
+        }
+        if !(name.ends_with(".orxbak") || name.ends_with(".db")) {
+            continue;
+        }
+        let (ym, ymd) = extract_backup_ym_ymd(&name).unwrap_or_else(|| {
+            let modified = entry
+                .metadata()
+                .and_then(|m| m.modified())
+                .unwrap_or(std::time::SystemTime::UNIX_EPOCH);
+            let dt: chrono::DateTime<chrono::Utc> = modified.into();
+            (
+                dt.format("%Y-%m").to_string(),
+                dt.format("%Y-%m-%d").to_string(),
+            )
+        });
+        entries.push((name, path, ym, ymd));
+    }
+
+    // Newest first by day then filename
+    entries.sort_by(|a, b| b.3.cmp(&a.3).then_with(|| b.0.cmp(&a.0)));
+
+    let mut daily_days = std::collections::HashSet::new();
+    let mut monthly_months = std::collections::HashSet::new();
+    let mut kept_paths = std::collections::HashSet::new();
+
+    for (_, path, _, ymd) in &entries {
+        if daily_days.len() < keep_daily && !daily_days.contains(ymd) {
+            daily_days.insert(ymd.clone());
+            kept_paths.insert(path.clone());
+        }
+    }
+
+    for (_, path, ym, _) in &entries {
+        if monthly_months.len() < keep_monthly && !monthly_months.contains(ym) {
+            monthly_months.insert(ym.clone());
+            kept_paths.insert(path.clone());
+        }
+    }
+
+    let mut deleted_count = 0usize;
+    for (name, path, _, _) in &entries {
+        if !kept_paths.contains(path) {
+            if std::fs::remove_file(path).is_ok() {
+                deleted_count += 1;
+            }
+            let manifest = backup_dir.join(format!("{name}.manifest.json"));
+            if manifest.exists() {
+                let _ = std::fs::remove_file(&manifest);
+            }
+        }
+    }
+
+    Ok(RetentionReport {
+        kept_daily: daily_days.len(),
+        kept_monthly: monthly_months.len(),
+        total_kept: kept_paths.len(),
+        deleted_count,
+    })
 }
 
 pub fn verify_and_restore_encrypted_backup(
@@ -140,4 +251,39 @@ pub fn verify_and_restore_encrypted_backup(
     let integrity: String = conn.query_row("PRAGMA integrity_check;", [], |r| r.get(0))?;
     anyhow::ensure!(integrity == "ok", "restored DB integrity check failed: {integrity}");
     Ok(actual_plain_sha)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_30_daily_12_monthly_retention() {
+        let dir = std::env::temp_dir().join(format!("orderix-ret-{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(&dir).unwrap();
+
+        // 30 daily backups in 2026-11 (counts as 1 month: 2026-11) + 11 prior monthly backups in 2025 (total 12 months)
+        for d in 1..=30 {
+            let f = dir.join(format!("orderix-backup-202611{d:02}-120000.orxbak"));
+            std::fs::write(&f, b"x").unwrap();
+            std::fs::write(dir.join(format!("orderix-backup-202611{d:02}-120000.orxbak.manifest.json")), b"{}").unwrap();
+        }
+        for m in 2..=12 {
+            let f = dir.join(format!("orderix-backup-2025{m:02}01-120000.orxbak"));
+            std::fs::write(&f, b"x").unwrap();
+        }
+        // Two extra old backups from 2024 that exceed 30 daily + 12 monthly
+        std::fs::write(dir.join("orderix-backup-20240101-120000.orxbak"), b"old").unwrap();
+        std::fs::write(dir.join("orderix-backup-20240201-120000.orxbak"), b"old").unwrap();
+
+        let report = enforce_backup_retention(&dir).unwrap();
+        assert_eq!(report.kept_daily, 30);
+        assert_eq!(report.kept_monthly, 12);
+        assert_eq!(report.deleted_count, 2);
+        assert!(!dir.join("orderix-backup-20240101-120000.orxbak").exists());
+        assert!(!dir.join("orderix-backup-20240201-120000.orxbak").exists());
+        assert!(dir.join("orderix-backup-20261130-120000.orxbak").exists());
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 }

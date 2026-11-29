@@ -636,7 +636,7 @@ export default function HrmPage() {
             <div className="flex items-center justify-between border-b border-border pb-3">
               <div>
                 <h3 className="font-bold text-foreground text-lg">{tr('Staff Payslip', 'قسيمة راتب الموظف')}</h3>
-                <span className="text-xs text-muted-foreground">{currentTenant?.business_name || 'FloCafe'}</span>
+                <span className="text-xs text-muted-foreground">{currentTenant?.business_name || 'OrderiX'}</span>
               </div>
               <button type="button" onClick={() => setSelectedPayslip(null)} className="text-muted-foreground hover:text-foreground">
                 <X className="h-5 w-5" />

@@ -116,7 +116,7 @@ export function printCenteredZReportSlip(
   let html = '';
   if (mode === 'pre_blind_cashier') {
     const slipData: PreBlindSlipData = {
-      storeName: closureData.store_name || closureData.storeName || 'FloCafe',
+      storeName: closureData.store_name || closureData.storeName || 'OrderiX',
       branchName: closureData.branch_name || closureData.branchName,
       closureNumber: closureData.id || closureData.closureNumber,
       date: closureData.business_date || closureData.date,
@@ -135,7 +135,7 @@ export function printCenteredZReportSlip(
       : {}) as Record<string, unknown>;
 
     const slipData: FullZReportSlipData = {
-      storeName: closureData.store_name || closureData.storeName || 'FloCafe',
+      storeName: closureData.store_name || closureData.storeName || 'OrderiX',
       branchName: closureData.branch_name || closureData.branchName,
       taxNumber: closureData.tax_number || closureData.taxNumber || '300000000000003',
       closureNumber: closureData.id || closureData.closureNumber,

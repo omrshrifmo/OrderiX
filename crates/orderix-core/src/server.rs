@@ -18,6 +18,7 @@ use tower_http::cors::{Any, CorsLayer};
 use uuid::Uuid;
 
 use crate::backup::{verify_and_restore_encrypted_backup, write_encrypted_usb_mirror};
+use crate::migration::finalize_flocafe_migration;
 use crate::bom::{
     RefundBomAction, apply_bom_stock_delta, generate_draft_pos_for_low_stock, handle_refund_bom,
     list_low_stock_alerts, receive_purchase_order, resolve_item_bom_lines,
@@ -104,6 +105,7 @@ pub fn build_api_router(state: AppState) -> Router {
         .route("/api/failover/promote", post(failover_promote_handler))
         .route("/api/backup/usb-mirror", post(usb_mirror_handler))
         .route("/api/backup/restore", post(usb_restore_handler))
+        .route("/api/migration/finalize", post(finalize_migration_handler))
         .route("/api/lan/ca.crt", get(lan_ca_handler))
         .route("/api/lan/trust-guide", get(lan_trust_guide_handler))
         .route("/api/settings/offline-mode", post(set_offline_mode_handler))
@@ -860,6 +862,30 @@ async fn usb_restore_handler(Json(req): Json<UsbRestoreReq>) -> impl IntoRespons
     .await
     {
         Ok(Ok(sha)) => Json(serde_json::json!({ "ok": true, "plaintext_sha256": sha })).into_response(),
+        Ok(Err(e)) => (StatusCode::BAD_REQUEST, Json(serde_json::json!({ "error": e.to_string() }))).into_response(),
+        Err(e) => (StatusCode::INTERNAL_SERVER_ERROR, Json(serde_json::json!({ "error": e.to_string() }))).into_response(),
+    }
+}
+
+#[derive(Deserialize)]
+struct FinalizeMigrationReq {
+    source_flocafe_db: String,
+    target_orderix_db: Option<String>,
+}
+
+async fn finalize_migration_handler(
+    State(st): State<AppState>,
+    Json(req): Json<FinalizeMigrationReq>,
+) -> impl IntoResponse {
+    let src = PathBuf::from(&req.source_flocafe_db);
+    let dst = req
+        .target_orderix_db
+        .as_deref()
+        .filter(|s| !s.trim().is_empty())
+        .map(PathBuf::from)
+        .unwrap_or_else(|| st.db.db_path().to_path_buf());
+    match tokio::task::spawn_blocking(move || finalize_flocafe_migration(&src, &dst)).await {
+        Ok(Ok(report)) => Json(report).into_response(),
         Ok(Err(e)) => (StatusCode::BAD_REQUEST, Json(serde_json::json!({ "error": e.to_string() }))).into_response(),
         Err(e) => (StatusCode::INTERNAL_SERVER_ERROR, Json(serde_json::json!({ "error": e.to_string() }))).into_response(),
     }

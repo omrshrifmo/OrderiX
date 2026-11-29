@@ -61,7 +61,7 @@ export function CashCloseModal({ model }: { model: CashCloseModel }) {
       {
         ...closedZ,
         closure_type: closureType,
-        storeName: 'FloCafe',
+        storeName: 'OrderiX',
         cashierName: closedZ.closed_by_name || 'Staff',
         declared_cash: closedZ.counted_cash_cents ? closedZ.counted_cash_cents / minorFactor : 0,
         actual_cash: closedZ.counted_cash_cents ? closedZ.counted_cash_cents / minorFactor : 0,

@@ -1,7 +1,7 @@
 import * as fs from 'fs';
 import * as path from 'path';
 
-// Clears V8 and GPU caches on Electron version changes to prevent stale ABI crashes.
+// Clears V8 and GPU caches on runtime version changes to prevent stale ABI crashes.
 export const STALE_RENDER_CACHE_DIRS = [
   'Code Cache',
   'GPUCache',
@@ -10,9 +10,9 @@ export const STALE_RENDER_CACHE_DIRS = [
   'Shader Cache',
 ];
 
-const VERSION_MARKER_FILENAME = '.electron-version';
+const VERSION_MARKER_FILENAME = '.runtime-version';
 
-// Minimal logger interface matching electron-log usage.
+// Minimal logger interface.
 interface Logger {
   debug: (...args: unknown[]) => void;
   warn: (...args: unknown[]) => void;

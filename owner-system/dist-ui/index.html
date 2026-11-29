@@ -494,7 +494,7 @@ input,textarea,select{font-family:var(--font)}
     </div>
     <div class="modal-body">
       <p style="font-size:.78rem;color:var(--muted);margin-bottom:8px">
-        Import single/multiple <code>.orxkey</code> files or a combined <code>flo-owner-vault-bundle.orxkey</code>, or paste raw JSON.
+        Import single/multiple <code>.orxkey</code> files or a combined <code>orderix-owner-vault-bundle.orxkey</code>, or paste raw JSON.
       </p>
       <div style="display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap">
         <button class="btn btn-primary btn-sm" onclick="document.getElementById('vault-file-input').click()">&#128194; Choose File(s) / Bundle</button>
@@ -670,7 +670,7 @@ function exportVaultBundle(){
   const blob=new Blob([jsonStr],{type:'application/json'});
   const a=document.createElement('a');
   a.href=URL.createObjectURL(blob);
-  a.download='flo-owner-vault-bundle.orxkey';
+  a.download='orderix-owner-vault-bundle.orxkey';
   document.body.appendChild(a);
   a.click();
   document.body.removeChild(a);

@@ -69,7 +69,7 @@ const NETWORK_ERROR_CODES: ReadonlySet<string> = new Set([
 
 const NETWORK_ERROR_CODE_PATTERN = /^(?:ERR_NETWORK_|ERR_INTERNET_|ERR_CONNECTION_)/;
 
-/** electron-updater-specific code for a missing/unreachable latest.yml channel manifest. */
+/** Updater-specific code for a missing/unreachable latest.yml channel manifest. */
 const CHANNEL_FILE_NOT_FOUND = 'ERR_UPDATER_CHANNEL_FILE_NOT_FOUND';
 const MISSING_UPDATE_CONFIG_PATTERN = /(?:\bENOENT\b|no such file|file not found|cannot find).*app-update\.yml|app-update\.yml.*(?:\bENOENT\b|no such file|file not found)/i;
 
@@ -94,7 +94,7 @@ export function isMissingUpdateConfigError(err: unknown): boolean {
   return errorCode(err) === 'ENOENT';
 }
 
-/** Classify an electron-updater error into an honest user-facing state. */
+/** Classify an updater error into an honest user-facing state. */
 export function classifyUpdateError(err: unknown, phase: UpdateErrorPhase = 'check'): ClassifiedUpdateError {
   const detail = errorMessage(err);
   const code = errorCode(err);

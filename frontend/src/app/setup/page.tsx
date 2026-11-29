@@ -730,15 +730,15 @@ export default function SetupPage() {
                     />
                     <span>
                       {t('termsIntro')}{' '}
-                      <a href="https://github.com/omrshrifmo/FloCafe2#readme" target="_blank" rel="noopener noreferrer" className="text-primary underline">
+                      <a href="https://github.com/omrshrifmo/OrderiX#readme" target="_blank" rel="noopener noreferrer" className="text-primary underline">
                         {t('terms')}
                       </a>
                       ,{' '}
-                      <a href="https://github.com/omrshrifmo/FloCafe2#readme" target="_blank" rel="noopener noreferrer" className="text-primary underline">
+                      <a href="https://github.com/omrshrifmo/OrderiX#readme" target="_blank" rel="noopener noreferrer" className="text-primary underline">
                         {t('privacy')}
                       </a>
                       , {t('termsAnd')}{' '}
-                      <a href="https://github.com/omrshrifmo/FloCafe2#readme" target="_blank" rel="noopener noreferrer" className="text-primary underline">
+                      <a href="https://github.com/omrshrifmo/OrderiX#readme" target="_blank" rel="noopener noreferrer" className="text-primary underline">
                         {t('disclaimer')}
                       </a>
                       .

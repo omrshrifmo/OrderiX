@@ -762,83 +762,8 @@ export function getCanvasDocumentRenderFunction(): string {
   `;
 }
 
-function getElectronBinaryPath(): string {
-  try {
-    const electron = require('electron');
-    if (typeof electron === 'string') return electron;
-    if (electron && typeof electron.path === 'string') return electron.path;
-  } catch {}
-
-  const candidatePaths = [
-    path.join(process.cwd(), 'node_modules/.bin/electron'),
-    path.join(process.cwd(), 'node_modules/electron/dist/electron'),
-    path.join(__dirname, '../../node_modules/electron/dist/electron'),
-  ];
-  for (const p of candidatePaths) {
-    if (fs.existsSync(p)) return p;
-  }
-  return 'electron';
-}
-
-function renderViaWorker(request: BrandedReceiptRequest, fonts: BundledFontDef[], timeoutMs = 10000): any {
-  const electronPath = getElectronBinaryPath();
-  const candidateWorkerPaths = [
-    path.join(__dirname, 'canvas-worker.cjs'),
-    path.join(__dirname, '../printers/canvas-worker.cjs'),
-    path.join(process.cwd(), 'main/printers/canvas-worker.cjs'),
-    path.join(process.cwd(), 'dist/main/printers/canvas-worker.cjs'),
-  ];
-
-  let workerPath = candidateWorkerPaths.find((p) => fs.existsSync(p));
-  if (!workerPath) {
-    throw new Error('Canvas worker script not found');
-  }
-
-  const outputFile = path.join(os.tmpdir(), `flocafe-canvas-${Date.now()}-${Math.random().toString(36).slice(2)}.json`);
-
-  const payload = JSON.stringify({
-    request,
-    fonts,
-    outputFile,
-    renderScript: getCanvasDocumentRenderFunction(),
-  });
-
-  const env = { ...process.env };
-  delete env.ELECTRON_RUN_AS_NODE;
-
-  try {
-    const child = spawnSync(electronPath, [workerPath], {
-      input: payload,
-      env,
-      encoding: 'utf8',
-      timeout: timeoutMs,
-      maxBuffer: 64 * 1024 * 1024,
-      windowsHide: true,
-    });
-
-    if (child.error) {
-      throw child.error;
-    }
-
-    if (fs.existsSync(outputFile)) {
-      const data = fs.readFileSync(outputFile, 'utf8');
-      try {
-        return JSON.parse(data);
-      } finally {
-        try { fs.unlinkSync(outputFile); } catch {}
-      }
-    }
-
-    if (!child.stdout || child.stdout.trim().length === 0) {
-      throw new Error(`Canvas worker exited with code ${child.status}: ${child.stderr || 'No output'}`);
-    }
-
-    return JSON.parse(child.stdout.trim());
-  } finally {
-    try {
-      if (fs.existsSync(outputFile)) fs.unlinkSync(outputFile);
-    } catch {}
-  }
+function renderViaWorker(_request: BrandedReceiptRequest, _fonts: BundledFontDef[], _timeoutMs = 10000): any {
+  throw new Error('Canvas worker unavailable in native OrderiX runtime; use ESC/POS or Rust renderer');
 }
 
 // ── Primary Canonical Document Renderer ─────────────────────────────────────

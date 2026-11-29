@@ -1567,9 +1567,9 @@ export function buildDetailedClosureBreakdown(
       SELECT e.id, e.amount, e.category, e.notes, e.created_at, u.name as user_name
       FROM operating_expenses e
       LEFT JOIN users u ON u.id = e.created_by
-      WHERE (e.created_at >= ? AND e.created_at <= ? OR DATE(e.created_at) = DATE(?))
+      WHERE (e.created_at >= ? AND e.created_at <= ?)
       ORDER BY e.created_at ASC
-    `).all(periodStart, periodEnd, businessDate) as typeof opExpenses;
+    `).all(periodStart, periodEnd) as typeof opExpenses;
   } catch (e) {
     console.warn('[CashClosures] opExpenses query fallback:', e);
   }
@@ -1580,9 +1580,9 @@ export function buildDetailedClosureBreakdown(
       SELECT s.id, s.amount, s.reference_note as notes, s.created_at, s.actor_user_name as user_name
       FROM safe_vault_ledger s
       WHERE s.tx_type = 'mid_shift_safe_drop'
-        AND (s.created_at >= ? AND s.created_at <= ? OR DATE(s.created_at) = DATE(?))
+        AND (s.created_at >= ? AND s.created_at <= ?)
       ORDER BY s.created_at ASC
-    `).all(periodStart, periodEnd, businessDate) as typeof safeDrops;
+    `).all(periodStart, periodEnd) as typeof safeDrops;
   } catch (e) {
     console.warn('[CashClosures] safeDrops query fallback:', e);
   }

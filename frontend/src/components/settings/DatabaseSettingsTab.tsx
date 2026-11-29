@@ -464,7 +464,7 @@ export function DatabaseSettingsTab({
                         <span>{t('googleDriveDestination')}:</span>
                         <Folder size={13} className="text-muted-foreground" />
                         <span className="font-mono text-[11px] text-foreground font-medium">
-                          {googleDriveStatus.destination_folder_name || 'flocafe_backups'}
+                          {googleDriveStatus.destination_folder_name || 'orderix_backups'}
                         </span>
                         {googleDriveStatus.destination_folder_name && (
                           <button
@@ -576,7 +576,7 @@ export function DatabaseSettingsTab({
                   <div className="flex items-center gap-2 px-3 py-2 border border-border rounded-lg bg-muted/40 text-foreground text-sm font-mono justify-between">
                     <span className={googleDriveStatus.connected ? "text-foreground font-medium" : "text-muted-foreground text-xs"}>
                       {googleDriveStatus.connected
-                        ? (googleDriveStatus.destination_folder_name || 'flocafe_backups')
+                        ? (googleDriveStatus.destination_folder_name || 'orderix_backups')
                         : '—'}
                     </span>
                     {googleDriveStatus.connected && googleDriveStatus.destination_folder_name && (

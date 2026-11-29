@@ -4354,7 +4354,7 @@ export default function SettingsPage() {
         <TabsContent value="about">
           <SettingsTabShell>
             <div className="bg-card rounded-xl border border-border p-6">
-              <h2 className="font-semibold text-foreground mb-4">{t('aboutFloCafe')}</h2>
+              <h2 className="font-semibold text-foreground mb-4">{t('aboutOrderiX')}</h2>
               <p className="text-sm text-muted-foreground mb-6">
                 {t('aboutDescription')}
               </p>

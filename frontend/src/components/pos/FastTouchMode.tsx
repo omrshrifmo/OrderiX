@@ -64,7 +64,7 @@ interface FastTouchModeProps {
   onOpenShift?: () => void;
 }
 
-// Canonical Category Color Mapping matching FloCafe category palette
+// Canonical Category Color Mapping matching OrderiX category palette
 const CATEGORY_COLOR_MAP: Record<string, { bg: string; text: string; border: string; activeBg: string; activeText: string; accentStripe: string }> = {
   red: {
     bg: 'bg-red-50/80 dark:bg-red-950/30',

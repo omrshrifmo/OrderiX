@@ -1689,7 +1689,7 @@ export function ReceiptBrandingSettings({
                 <div className="pt-2 border-t border-border space-y-3">
                   {activeResolvedStyle.renderMode === 'branded_raster' ? (
                     <div className="text-[11px] text-muted-foreground bg-muted/40 border border-border rounded-lg p-3 leading-relaxed">
-                      ℹ️ <strong>Disabled in Branded Raster Mode:</strong> Legacy code pages (PC864, PC720, WPC1256) are emergency unbranded text fallback choices only. They are inactive while Full-Page Branded Raster is selected because FloCafe renders full Unicode-aware pages with native fonts directly to raster bitmap, without using printer text code pages.
+                      ℹ️ <strong>Disabled in Branded Raster Mode:</strong> Legacy code pages (PC864, PC720, WPC1256) are emergency unbranded text fallback choices only. They are inactive while Full-Page Branded Raster is selected because OrderiX renders full Unicode-aware pages with native fonts directly to raster bitmap, without using printer text code pages.
                     </div>
                   ) : (
                     <div className="space-y-2">
@@ -1879,9 +1879,9 @@ export function ReceiptBrandingSettings({
               /* Diagnostic View */
               <div className="space-y-2">
                 <div className="bg-amber-100 border border-amber-400 text-amber-950 font-bold text-center text-[10px] p-2 rounded leading-tight">
-                  FLOCAFE PRINTER DIAGNOSTIC — NOT A SALES RECEIPT
+                  ORDERIX PRINTER DIAGNOSTIC — NOT A SALES RECEIPT
                   <br />
-                  اختبار طابعة FloCafe — ليست فاتورة بيع
+                  اختبار طابعة OrderiX — ليست فاتورة بيع
                 </div>
 
                 {activeResolvedStyle.logo.showLogo && logo && (
@@ -1895,7 +1895,7 @@ export function ReceiptBrandingSettings({
                 )}
 
                 <div className="text-center font-bold text-xs text-black">
-                  {activeDoc === 'kot' ? (kotData?.station_name || 'Main Kitchen / المطبخ الرئيسي') : (receiptData?.business_name || 'FloCafe Coffee & Bakery')}
+                  {activeDoc === 'kot' ? (kotData?.station_name || 'Main Kitchen / المطبخ الرئيسي') : (receiptData?.business_name || 'OrderiX Coffee & Bakery')}
                 </div>
 
                 <div className="bg-gray-100 p-2 rounded text-[9px] font-mono space-y-0.5 text-gray-800">
@@ -2101,7 +2101,7 @@ export function ReceiptBrandingSettings({
                     fontSize: activeResolvedStyle.typography.storeNameSize === 'xlarge' ? '18px' : (activeResolvedStyle.typography.storeNameSize === 'large' ? '15px' : '13px'),
                   }}
                 >
-                  {receiptData?.business_name || 'FloCafe Coffee & Bakery'}
+                  {receiptData?.business_name || 'OrderiX Coffee & Bakery'}
                 </h3>
                 <p className="text-[10px] text-center text-gray-700 leading-tight">
                   {receiptData?.business_address || (previewScript === 'en' ? 'King Fahd Road, Riyadh' : 'طريق الملك فهد، الرياض')}
@@ -2210,7 +2210,7 @@ export function ReceiptBrandingSettings({
                       : 'شكراً لزيارتكم ويسعدنا خدمتكم دائماً\nThank You For Visiting!')}
                 </div>
                 <div className="text-center text-[9px] text-gray-400 font-mono pt-1">
-                  FloCafe POS · {is58mm ? '58mm' : '80mm'}
+                  OrderiX POS · {is58mm ? '58mm' : '80mm'}
                 </div>
               </div>
             )}
