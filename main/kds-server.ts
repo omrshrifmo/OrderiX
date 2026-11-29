@@ -116,9 +116,9 @@ export function startKdsServer(): Promise<void> {
         return res.status(401).json({ error: 'Invalid token' });
       }
       try {
-        const decoded = jwt.verify(token, getJWTSecret()) as any;
+        const decoded = jwt.verify(token, getJWTSecret()) as { userId: string; iat?: number };
         const db = getDatabase();
-        const user = db.prepare('SELECT id, email, role, category_ids, tokens_valid_after FROM users WHERE id = ? AND is_active = 1').get(decoded.userId) as any;
+        const user = db.prepare('SELECT id, email, role, category_ids, tokens_valid_after FROM users WHERE id = ? AND is_active = 1').get(decoded.userId) as { id: string; email: string; role: string; category_ids: string | null; tokens_valid_after: number | null } | undefined;
         if (!user || isTokenStale(decoded.iat, user.tokens_valid_after)) {
           return res.status(401).json({ error: 'Invalid token' });
         }
@@ -129,7 +129,7 @@ export function startKdsServer(): Promise<void> {
         const stationAssignmentsConfigured = hasUserKdsStationAssignments(db, user.id);
         if (!stationIds || stationAssignmentsConfigured === null) return res.status(401).json({ error: 'Invalid token' });
         if (stationAssignmentsConfigured && stationIds.length === 0) return res.status(403).json({ error: 'No active kitchen station is assigned to this user' });
-        (req as any).user = {
+        (req as Request & { user?: KdsRequestUser }).user = {
           userId: user.id,
           email: user.email,
           role: user.role,
@@ -139,7 +139,7 @@ export function startKdsServer(): Promise<void> {
           iat: decoded.iat,
         } satisfies KdsRequestUser;
         next();
-      } catch (error) {
+      } catch {
         return res.status(401).json({ error: 'Invalid token' });
       }
     };
@@ -255,9 +255,9 @@ export function startKdsServer(): Promise<void> {
     // token on page load/reload instead of forcing a fresh login every time.
     app.get('/api/auth/me', requireAuth, (req: Request, res: Response) => {
       try {
-        const authedUser = (req as any).user as KdsRequestUser;
+        const authedUser = (req as Request & { user: KdsRequestUser }).user;
         const db = getDatabase();
-        const row = db.prepare('SELECT id, name, email, role FROM users WHERE id = ?').get(authedUser.userId) as any;
+        const row = db.prepare('SELECT id, name, email, role FROM users WHERE id = ?').get(authedUser.userId) as { id: string; name: string; email: string; role: string } | undefined;
         if (!row) {
           return res.status(404).json({ error: 'User not found' });
         }
@@ -268,7 +268,7 @@ export function startKdsServer(): Promise<void> {
           authorization_revision: effectivePermissionRevision(row.id),
           },
         });
-      } catch (error: any) {
+      } catch {
         res.status(500).json({ error: 'Internal server error' });
       }
     });
@@ -280,7 +280,7 @@ export function startKdsServer(): Promise<void> {
       }
       try {
         const db = getDatabase();
-        const kdsUser = (req as any).user as KdsRequestUser;
+        const kdsUser = (req as Request & { user: KdsRequestUser }).user;
         const liveUser = db.prepare('SELECT role, category_ids, is_active FROM users WHERE id = ?').get(kdsUser.userId) as { role: string; category_ids: string | null; is_active: number } | undefined;
         if (!liveUser?.is_active) return res.status(403).json({ error: 'User account is not active' });
         const categoryIds = categoryIdsForRole(liveUser.role, liveUser.category_ids);
@@ -334,43 +334,46 @@ export function startKdsServer(): Promise<void> {
         }
 
         // Batch item and addon fetches across all active orders to avoid N+1 queries.
-        const orderIds = (orders as any[]).map((o: any) => o.id);
-        const itemsByOrder: Record<string, any[]> = {};
+        type KdsRow = Record<string, unknown>;
+        const typedOrders = orders as KdsRow[];
+        const orderIds = typedOrders.map((o) => String(o.id));
+        const itemsByOrder: Record<string, KdsRow[]> = {};
         if (orderIds.length > 0) {
           const placeholders = orderIds.map(() => '?').join(',');
           const rawItems = db.prepare(`
             SELECT oi.*, p.category_id
             FROM order_items oi LEFT JOIN products p ON p.id = oi.product_id
             WHERE oi.order_id IN (${placeholders}) ORDER BY oi.order_id, oi.id
-          `).all(...orderIds) as any[];
+          `).all(...orderIds) as KdsRow[];
           for (const item of rawItems) {
-            if (!itemsByOrder[item.order_id]) itemsByOrder[item.order_id] = [];
-            itemsByOrder[item.order_id].push(item);
+            const oid = String(item.order_id);
+            if (!itemsByOrder[oid]) itemsByOrder[oid] = [];
+            itemsByOrder[oid].push(item);
           }
         }
 
         // #150: hide the void reversal line (bill adjustment, not a kitchen
         // item) and age voided items off the board after their grace period.
-        const isVisibleItem = (item: any, order: any) => item.status !== 'void_adjustment'
-          && !['completed', 'cancelled', 'refunded'].includes(item.status)
-          && (item.status !== 'voided' || isVoidedItemKdsVisible(item.voided_at))
-          && isKdsStationItemAllowed(stationIds, stationRoutingCategoryIds, order.kitchen_station_id, item.category_id, order.kitchen_station_id ? stationScope?.categoryIdsByStation[String(order.kitchen_station_id)] : undefined, stationScope.hasUnrestrictedStation);
+        const isVisibleItem = (item: KdsRow, order: KdsRow) => item.status !== 'void_adjustment'
+          && !['completed', 'cancelled', 'refunded'].includes(String(item.status))
+          && (item.status !== 'voided' || isVoidedItemKdsVisible(item.voided_at as string | null))
+          && isKdsStationItemAllowed(stationIds, stationRoutingCategoryIds, order.kitchen_station_id as string | number | null, item.category_id as string | number | null, order.kitchen_station_id ? stationScope?.categoryIdsByStation[String(order.kitchen_station_id)] : undefined, stationScope.hasUnrestrictedStation);
 
-        const allVisibleItems = (orders as any[])
-          .flatMap((order: any) => (itemsByOrder[order.id] || []).filter((item: any) => isVisibleItem(item, order)));
-        const itemsWithAddons = attachEffectiveAddons(db, allVisibleItems.map(parseItemJson) as any[]);
-        const addonsByItemId = new Map(itemsWithAddons.map((item: any) => [item.id, item]));
+        const allVisibleItems = typedOrders
+          .flatMap((order) => (itemsByOrder[String(order.id)] || []).filter((item) => isVisibleItem(item, order)));
+        const itemsWithAddons = attachEffectiveAddons(db, allVisibleItems.map(parseItemJson) as never[]);
+        const addonsByItemId = new Map((itemsWithAddons as KdsRow[]).map((item) => [item.id, item]));
 
-        const ordersWithItems = (orders as any[]).map((order: any) => {
-          let items = (itemsByOrder[order.id] || [])
-            .filter((item: any) => isVisibleItem(item, order))
-            .map((item: any) => addonsByItemId.get(item.id) || item);
+        const ordersWithItems = typedOrders.map((order) => {
+          let items = (itemsByOrder[String(order.id)] || [])
+            .filter((item) => isVisibleItem(item, order))
+            .map((item) => addonsByItemId.get(item.id) || item);
 
           // Filter by category if provided
           if (allowedProductIds) {
-            items = items.filter((item: any) => allowedProductIds!.has(item.product_id));
+            items = items.filter((item) => allowedProductIds!.has(String(item.product_id)));
           }
-          items = items.map((item: any) => projectKdsItem(item, restrictedKdsPayload));
+          items = items.map((item) => projectKdsItem(item, restrictedKdsPayload));
 
           return {
             ...projectKdsOrder(order, restrictedKdsPayload),
@@ -407,7 +410,7 @@ export function startKdsServer(): Promise<void> {
         }
 
         const db = getDatabase();
-        const kdsUser = (req as any).user as KdsRequestUser;
+        const kdsUser = (req as Request & { user: KdsRequestUser }).user;
         const liveUser = db.prepare('SELECT role, category_ids, is_active FROM users WHERE id = ?').get(kdsUser.userId) as { role: string; category_ids: string | null; is_active: number } | undefined;
         if (!liveUser?.is_active) return res.status(403).json({ error: 'User account is not active' });
         const categoryIds = categoryIdsForRole(liveUser.role, liveUser.category_ids);
@@ -495,7 +498,7 @@ export function startKdsServer(): Promise<void> {
       }
       try {
         const db = getDatabase();
-        const kdsUser = (req as any).user as KdsRequestUser;
+        const kdsUser = (req as Request & { user: KdsRequestUser }).user;
         const liveUser = db.prepare('SELECT role, category_ids, is_active FROM users WHERE id = ?').get(kdsUser.userId) as { role: string; category_ids: string | null; is_active: number } | undefined;
         if (!liveUser?.is_active) return res.status(403).json({ error: 'User account is not active' });
         const liveCategoryIds = categoryIdsForRole(liveUser.role, liveUser.category_ids);
