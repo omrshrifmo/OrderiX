@@ -253,6 +253,70 @@ pub fn verify_and_restore_encrypted_backup(
     Ok(actual_plain_sha)
 }
 
+/// Runs one nightly snapshot + 30-daily/12-monthly retention cycle.
+pub fn run_nightly_backup_cycle(
+    src_db: &Path,
+    backup_dir: &Path,
+) -> Result<(PathBuf, String, RetentionReport)> {
+    let stamp = chrono::Utc::now().format("%Y%m%d-%H%M%S").to_string();
+    let dst_db = backup_dir.join(format!("orderix-backup-{stamp}.db"));
+    let sha256 = create_sqlite_snapshot(src_db, &dst_db)?;
+    let report = enforce_backup_retention(backup_dir)?;
+    Ok((dst_db, sha256, report))
+}
+
+/// Spawns a background nightly `tokio` scheduler that runs `create_sqlite_snapshot` +
+/// `enforce_backup_retention` (30 daily + 12 monthly) every 24 hours.
+pub fn start_nightly_backup_scheduler(src_db: PathBuf, backup_dir: PathBuf) {
+    use std::sync::OnceLock;
+    static STARTED: OnceLock<()> = OnceLock::new();
+    if STARTED.set(()).is_err() {
+        return;
+    }
+
+    tokio::spawn(async move {
+        let mut ticker = tokio::time::interval(std::time::Duration::from_secs(24 * 60 * 60));
+        ticker.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
+        // Skip immediate startup tick; first nightly backup runs after 24h interval.
+        ticker.tick().await;
+        loop {
+            ticker.tick().await;
+            let src = src_db.clone();
+            let dir = backup_dir.clone();
+            let res = tokio::task::spawn_blocking(move || run_nightly_backup_cycle(&src, &dir)).await;
+            match res {
+                Ok(Ok((path, _sha, report))) => {
+                    tracing::info!(
+                        backup_path = %path.display(),
+                        kept_daily = report.kept_daily,
+                        kept_monthly = report.kept_monthly,
+                        deleted = report.deleted_count,
+                        "nightly SQLite backup cycle completed"
+                    );
+                }
+                Ok(Err(e)) => {
+                    tracing::warn!(error = %e, "nightly SQLite backup cycle failed");
+                }
+                Err(e) => {
+                    tracing::warn!(error = %e, "nightly SQLite backup task panicked");
+                }
+            }
+        }
+    });
+}
+
+/// Generates a portable recovery passphrase QR SVG for offline/USB disaster recovery.
+pub fn generate_recovery_passphrase_qr_svg(passphrase: &str) -> Result<String> {
+    let trimmed = passphrase.trim();
+    anyhow::ensure!(!trimmed.is_empty(), "recovery passphrase must not be empty");
+    let payload = format!("orderix://recovery?passphrase={trimmed}");
+    let code = qrcode::QrCode::new(payload.as_bytes()).context("failed encoding recovery QR")?;
+    Ok(code
+        .render::<qrcode::render::svg::Color>()
+        .min_dimensions(240, 240)
+        .build())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -285,5 +349,13 @@ mod tests {
         assert!(dir.join("orderix-backup-20261130-120000.orxbak").exists());
 
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn test_recovery_passphrase_qr_svg() {
+        let svg = generate_recovery_passphrase_qr_svg("correct-horse-battery-staple").unwrap();
+        assert!(svg.contains("<svg"));
+        assert!(svg.contains("</svg>"));
+        assert!(generate_recovery_passphrase_qr_svg("   ").is_err());
     }
 }

@@ -26,6 +26,7 @@
   },
   "bundle": {
     "active": true,
+    "createUpdaterArtifacts": true,
     "targets": ["nsis", "appimage"],
     "externalBin": ["binaries/orderix-wa-worker", "binaries/orderix-api-worker"],
     "icon": [
@@ -41,6 +42,14 @@
         "languages": ["English", "Arabic"],
         "installMode": "perMachine"
       }
+    }
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDIyMDlFOEU1MEI4MjVFMkEKUldRcVhvSUw1ZWdKSW12ZFdJbHRLNHpFTnA1bHRWVzJ6U3p2STIzd3RaSDNVNy9rNUErWE1Hb0QK",
+      "endpoints": [
+        "https://github.com/omrshrifmo/OrderiX/releases/latest/download/latest.json"
+      ]
     }
   }
 }

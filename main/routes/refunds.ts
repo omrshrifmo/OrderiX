@@ -93,7 +93,7 @@ router.post('/', requirePermission('refunds.initiate'), (req: Request, res: Resp
     const userId = String(req.user?.userId || '');
     const clientIp = req.ip || req.socket.remoteAddress || 'unknown';
 
-    const isWaste = body.bom_action === 'waste' || body.waste === true || body.waste === 'true' || body.waste === 1;
+    const isWaste = body.bom_action === 'waste' || body.bom_action === 'spoiled_waste' || body.waste === true || body.waste === 'true' || body.waste === 1;
     const refundRequest: RefundRequest = {
       billId,
       orderItemId,
@@ -133,7 +133,7 @@ router.post('/items/:itemId', requirePermission('refunds.initiate'), (req: Reque
     } | undefined;
     if (!item) return res.status(404).json({ error: 'Order item not found' });
 
-    const isWaste = body.bom_action === 'waste' || body.waste === true || body.waste === 'true' || body.waste === 1;
+    const isWaste = body.bom_action === 'waste' || body.bom_action === 'spoiled_waste' || body.waste === true || body.waste === 'true' || body.waste === 1;
     const actorId = String(req.user?.userId || 'system');
     const timestamp = now();
 

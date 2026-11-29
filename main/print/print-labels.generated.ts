@@ -2218,7 +2218,7 @@ const PRINT_LABELS: Record<PrintLabelLanguage, PrintLabelTable> = {
     'print.zReport.paymentCount': "x{count}",
     'print.zReport.count': "Aantal:",
     'print.zReport.amount': "Totaal:",
-    'print.test.title': "Flo-printertest",
+    'print.test.title': "OrderiX-printertest",
     'print.test.networkUsb': "Netwerk / USB testafdruk",
     'print.test.columns': "Kolommen",
     'print.test.wrapHint': "Als de volgende regel wordt afgebroken, kiest u een kleinere kolomwaarde.",

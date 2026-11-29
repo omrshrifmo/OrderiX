@@ -11,6 +11,7 @@ use crate::finance_math::{compute_bom_gross_quantity, compute_weighted_avg_cost,
 #[serde(rename_all = "snake_case")]
 pub enum RefundBomAction {
     ReturnToStock,
+    #[serde(alias = "waste")]
     SpoiledWaste,
 }
 

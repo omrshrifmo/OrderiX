@@ -2,6 +2,7 @@ import { spawn, type ChildProcess } from 'node:child_process';
 import QRCode from 'qrcode';
 import { getSettingValue, setSettingValue } from '../db';
 import { broadcastWsEvent } from './kds';
+import { sendMessage as sendWhatsappMessage } from './whatsapp';
 
 export interface TunnelState {
   enabled: boolean;
@@ -43,6 +44,34 @@ async function refreshQrForUrl(url: string | null): Promise<void> {
     cachedQrDataUrl = await QRCode.toDataURL(`${url}/customer-app`, { margin: 1, width: 240 });
   } catch {
     cachedQrDataUrl = null;
+  }
+}
+
+async function dispatchTunnelLinkToOwner(publicUrl: string | null): Promise<void> {
+  if (!publicUrl) return;
+  const ownerPhone = (
+    getSettingValue('owner_whatsapp_number') ||
+    getSettingValue('owner_phone') ||
+    getSettingValue('whatsapp_owner_number') ||
+    ''
+  ).trim();
+  if (!ownerPhone) return;
+
+  const storeName = getSettingValue('business_name') || 'OrderiX';
+  const customerAppUrl = `${publicUrl}/customer-app`;
+  const body = `${storeName} — Protected Remote Access is online: ${customerAppUrl}`;
+
+  try {
+    await sendWhatsappMessage({
+      phoneE164: ownerPhone,
+      body,
+      billId: null,
+      customerId: null,
+      kind: 'auto_followup',
+      userId: 'system',
+    });
+  } catch {
+    // Non-fatal: WhatsApp sidecar may be offline or unconfigured
   }
 }
 
@@ -134,6 +163,7 @@ export class TunnelService {
             void refreshQrForUrl(detectedPublicUrl).then(() => {
               broadcastTunnelUpdate(TunnelService.getStatus());
             });
+            void dispatchTunnelLinkToOwner(detectedPublicUrl);
             if (!settled) {
               settled = true;
               resolve(TunnelService.getStatus());
@@ -175,6 +205,7 @@ export class TunnelService {
             if (token && detectedPublicUrl) {
               lastConnectedTime = new Date().toISOString();
               void refreshQrForUrl(detectedPublicUrl);
+              void dispatchTunnelLinkToOwner(detectedPublicUrl);
             }
             resolve(TunnelService.getStatus());
           }

@@ -88,6 +88,7 @@ export default function RefundModal({ order, bills, onClose, onRefunded }: Props
   const [amount, setAmount] = useState('');
   const [amountTouched, setAmountTouched] = useState(false);
   const [method, setMethod] = useState('cash');
+  const [bomAction, setBomAction] = useState<'return_to_stock' | 'spoiled_waste'>('return_to_stock');
   const [customMethods, setCustomMethods] = useState<CustomPaymentMethod[]>([]);
   const [loyaltyEnabled, setLoyaltyEnabled] = useState(false);
   const [reason, setReason] = useState('');
@@ -174,6 +175,7 @@ export default function RefundModal({ order, bills, onClose, onRefunded }: Props
     setItemId('');
     setAmountTouched(false);
     setScope('whole');
+    setBomAction('return_to_stock');
   }
 
   useEffect(() => {
@@ -243,6 +245,7 @@ export default function RefundModal({ order, bills, onClose, onRefunded }: Props
       const body: Record<string, unknown> = {
         bill_id: effectiveBill.id,
         method,
+        bom_action: bomAction,
         reason: reason.trim() || undefined,
         approver_id: approverIdAtSubmission,
         override_pin: overridePin,
@@ -348,6 +351,30 @@ export default function RefundModal({ order, bills, onClose, onRefunded }: Props
           <p className="text-xs text-muted-foreground">
             {t('refundBalanceLabel', { amount: formatCurrency(refundableCents / minorFactor) })}
           </p>
+
+          <div>
+            <span className="block text-sm font-medium text-foreground mb-1">
+              {t('refundBomActionLabel')}
+            </span>
+            <div className="grid grid-cols-2 gap-2" role="group" aria-label={t('refundBomActionLabel')}>
+              <button
+                type="button"
+                onClick={() => setBomAction('return_to_stock')}
+                aria-pressed={bomAction === 'return_to_stock'}
+                className={`rounded-lg border px-3 py-2 text-sm font-medium transition-colors ${bomAction === 'return_to_stock' ? 'border-brand bg-brand/10 text-brand' : 'border-border text-muted-foreground'}`}
+              >
+                {t('refundBomReturnToStock')}
+              </button>
+              <button
+                type="button"
+                onClick={() => setBomAction('spoiled_waste')}
+                aria-pressed={bomAction === 'spoiled_waste'}
+                className={`rounded-lg border px-3 py-2 text-sm font-medium transition-colors ${bomAction === 'spoiled_waste' ? 'border-amber-500 bg-amber-500/10 text-amber-600 dark:text-amber-400' : 'border-border text-muted-foreground'}`}
+              >
+                {t('refundBomSpoiledWaste')}
+              </button>
+            </div>
+          </div>
 
           <div>
             <label htmlFor="refundMethod" className="block text-sm font-medium text-foreground mb-1">

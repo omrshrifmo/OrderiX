@@ -115,7 +115,7 @@ const ALL_NAV_ITEMS: NavItem[] = [
   // 5. Team & Safety
   { workspace: 'team-safety', href: '/staff', labelKey: 'staff', icon: UserCog, permission: 'staff.view', businessTypes: null },
   { workspace: 'team-safety', href: '/customers', labelKey: 'customers', icon: Users, permission: 'customers.view', businessTypes: null },
-  { workspace: 'team-safety', href: '/haccp', label: 'HACCP Safety', icon: ShieldCheck, permission: 'haccp.logs.view', businessTypes: null },
+  { workspace: 'team-safety', href: '/haccp', labelKey: 'haccpSafety', icon: ShieldCheck, permission: 'haccp.logs.view', businessTypes: null },
   // 6. Owner Pulse & System
   { workspace: 'owner-pulse', href: '/owner-pulse', label: 'Owner Pulse', icon: Sparkles, permission: 'dashboard.view', businessTypes: null },
   { workspace: 'owner-pulse', href: '/whatsapp', labelKey: 'whatsapp', icon: MessageCircle, permission: 'whatsapp.use', businessTypes: null },

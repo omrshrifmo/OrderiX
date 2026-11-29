@@ -458,7 +458,8 @@
     "uptimeLabel": "Actief sinds: ",
     "user": "Gebruiker",
     "whatsapp": "WhatsApp",
-    "inventory": "Voorraad"
+    "inventory": "Voorraad",
+    "haccpSafety": "HACCP-veiligheid"
   },
   "orders": {
     "active": "Actief",
@@ -635,7 +636,10 @@
     "billCreationFailedSafe": "Rekening kon niet veilig worden aangemaakt. Er is geen betaling afgeschreven en de bestelling is niet gewijzigd. Ondersteunings-ID: {supportId}",
     "retrySafely": "Veilig opnieuw proberen",
     "refreshOrder": "Bestelling vernieuwen",
-    "viewExistingBill": "Bestaande rekening bekijken"
+    "viewExistingBill": "Bestaande rekening bekijken",
+    "refundBomActionLabel": "Voorraad- / receptverwerking",
+    "refundBomReturnToStock": "Terug naar voorraad",
+    "refundBomSpoiledWaste": "Bedorven / Verspilling"
   },
   "pos": {
     "addCustomer": "Klant toevoegen",
@@ -1052,7 +1056,7 @@
       "amount": "Totaal:"
     },
     "test": {
-      "title": "Flo-printertest",
+      "title": "OrderiX-printertest",
       "networkUsb": "Netwerk / USB testafdruk",
       "columns": "Kolommen",
       "wrapHint": "Als de volgende regel wordt afgebroken, kiest u een kleinere kolomwaarde.",
@@ -1467,7 +1471,7 @@
     "cloudRefreshDeletion": "Verwijderingsstatus vernieuwen",
     "cloudRefreshingDeletion": "Verwijderingsstatus vernieuwen…",
     "cloudRegistrationFailed": "Registratie mislukt. Controleer uw verbinding",
-    "cloudRegistrationPending": "Verzoek verzonden — uw API-sleutel wordt binnen 7 dagen per e-mail verzonden. RevFlo-rapporten en andere functies worden ontgrendeld zodra deze worden toegepast.",
+    "cloudRegistrationPending": "Verzoek verzonden — uw API-sleutel wordt binnen 7 dagen per e-mail verzonden. OrderiX-rapporten en andere functies worden ontgrendeld zodra deze worden toegepast.",
     "cloudRegistrationSuccess": "Geregistreerd bij CoreAdmin",
     "cloudResumeHint": "Schakel Cloud Services hieronder in en sla de wijzigingen op om de cloudservices te hervatten.",
     "cloudResumeHintStopped": "Hervat cloudservices en synchronisatie van bonnen op dit apparaat.",
@@ -1579,8 +1583,8 @@
     "editPrinter": "Bewerk printer",
     "editStation": "Station bewerken",
     "email": "E-mail",
-    "enableBillSync": "Schakel Cloud Sync voor RevFlo in",
-    "enableBillSyncHint": "Laat OrderiX veilig communiceren met CoreAdmin voor cloudfuncties zoals mobiele RevFlo-rapportage en apparaatkoppeling. Informatie die nodig is voor deze functies kan via CoreAdmin naar uw geautoriseerde apparaten worden verzonden. Cloud Sync is optioneel en standaard uitgeschakeld.",
+    "enableBillSync": "Schakel Cloud Sync voor OrderiX in",
+    "enableBillSyncHint": "Laat OrderiX veilig communiceren met CoreAdmin voor cloudfuncties zoals mobiele OrderiX-rapportage en apparaatkoppeling. Informatie die nodig is voor deze functies kan via CoreAdmin naar uw geautoriseerde apparaten worden verzonden. Cloud Sync is optioneel en standaard uitgeschakeld.",
     "enableLoyalty": "Loyaliteitsprogramma inschakelen",
     "enableLoyaltyProgram": "Loyaliteitsprogramma inschakelen",
     "enableOnlineOrderPolling": "Online bestelgegevens opvragen vanuit OrderFlow",
@@ -1605,7 +1609,7 @@
     "fixesApplied": "{count, plural, one {# correctie toegepast} other {# correcties toegepast}}",
     "fixesAppliedPartial": "{applied} correctie(s) toegepast, {failed} mislukt",
     "floadminSalesReporting": "CoreAdmin — Verkooprapportage",
-    "floadminSalesReportingHint": "Verbind OrderiX met CoreAdmin om functies zoals RevFlo mobiele rapportage en apparaatkoppeling in te schakelen.",
+    "floadminSalesReportingHint": "Verbind OrderiX met CoreAdmin om functies zoals OrderiX mobiele rapportage en apparaatkoppeling in te schakelen.",
     "footerMessage": "Voettekstbericht",
     "footerMessageHint": "Gedrukt onderaan elke bon",
     "footerMessagePlaceholder": "bijv. Bedankt voor uw bezoek!",
@@ -1800,7 +1804,7 @@
     "mergeInto": "Samenvoegen in",
     "mergePaymentMethodConfirm": "Deze methode en alle eerdere betalingen samenvoegen met de geselecteerde methode? Dit kan niet ongedaan worden gemaakt.",
     "mobileApp": "App-code",
-    "mobileAppHint": "Voer deze code in de RevFlo-app in om deze aan uw account te koppelen.",
+    "mobileAppHint": "Voer deze code in de OrderiX-app in om deze aan uw account te koppelen.",
     "mobilePairingNeedsCloud": "Initialiseer eerst de bovenstaande cloudservices: koppelingscodes worden uitgegeven door CoreAdmin.",
     "moreApps": "Meer apps",
     "moreAppsHint": "Companion-apps voor de Flo POS-familie. Scan een QR-code met uw telefoon om te downloaden.",
@@ -1842,8 +1846,8 @@
     "pairedDevices": "Gekoppelde apparaten",
     "pairingCodeFailed": "Kan geen code genereren",
     "pairingCodeRotated": "Nieuwe koppelingscode gegenereerd",
-    "pairingCodeSingleUse": "Met deze code kan slechts één RevFlo-apparaat worden gekoppeld. Genereer een nieuwe code voor een ander apparaat.",
-    "pairingQrAlt": "RevFlo-koppelingscode QR",
+    "pairingCodeSingleUse": "Met deze code kan slechts één OrderiX-apparaat worden gekoppeld. Genereer een nieuwe code voor een ander apparaat.",
+    "pairingQrAlt": "OrderiX-koppelingscode QR",
     "paperSize": "Papierformaat",
     "paperSize58": "2,5\" (58 mm)",
     "paperSize80": "3,5\" (80 mm)",
@@ -1944,7 +1948,7 @@
     "restoreConfirm": "Herstellen vanaf {fileName}? Hierdoor worden alle huidige gegevens overschreven.",
     "restoreFailedGeneric": "Herstellen mislukt",
     "retry": "Opnieuw proberen",
-    "revflo": "RevFlo",
+    "revflo": "OrderiX",
     "revfloHint": "Bekijk live verkopen, dagelijkse samenvattingen en rapporten voor uw winkel vanaf uw telefoon.",
     "role": "Rol",
     "rowCountsForAll": "Rijtellingen voor alle tafels",
@@ -2234,12 +2238,12 @@
     "chooseCountryRequired": "Kies uw land om door te gaan",
     "chooseLanguage": "Kies uw taal",
     "chooseLanguageHint": "Kies de taal voor dit installatieproces voordat u het land kiest.",
-    "cloudEnableHint": "Cloudservices zijn optioneel en standaard uitgeschakeld. Zorg ervoor dat ze OrderiX verbinding kunnen maken met CoreAdmin voor functies zoals RevFlo-rapportage, apparaatkoppeling en ondersteunde accountservices.",
+    "cloudEnableHint": "Cloudservices zijn optioneel en standaard uitgeschakeld. Zorg ervoor dat ze OrderiX verbinding kunnen maken met CoreAdmin voor functies zoals OrderiX-rapportage, apparaatkoppeling en ondersteunde accountservices.",
     "cloudEnableLabel": "Schakel cloudservices in",
     "cloudRecoveryNoteDisabled": "Cloudservices zijn uitgeschakeld. Wachtwoordherstel bij deze installatie is afhankelijk van de Master-PIN die in de vorige stap is ingesteld. Als u zowel uw wachtwoord als de Master-PIN vergeet, vereist herstel een herinitialisatie van de lokale database (Instellingen → Databasetools), waardoor lokale gegevens worden gewist na een geforceerde back-up.",
     "cloudRecoveryNoteEnabled": "Op e-mail gebaseerde wachtwoordreset vereist dat cloudservices zijn ingeschakeld en bereikbaar zijn. Let op: deze app-build voert nog niet de cloud-ondersteunde stap voor e-mailherstel uit. Master-PIN herstel is wat momenteel daadwerkelijk beschikbaar is.",
     "cloudSubtitle": "Optioneel. Zelf-gehoste of aangepaste implementaties kunnen dit naar hun eigen server verwijzen in plaats van naar de standaard Flo-cloud.",
-    "cloudManagedAutomaticallyDescription": "OrderiX maakt automatisch verbinding, zodat RevFlo-koppeling en -ondersteuning werken zonder een handmatige goedkeuringsstap.",
+    "cloudManagedAutomaticallyDescription": "OrderiX maakt automatisch verbinding, zodat OrderiX-koppeling en -ondersteuning werken zonder een handmatige goedkeuringsstap.",
     "cloudManagedAutomaticallyTitle": "Cloudservices worden automatisch ingeschakeld",
     "cloudTitle": "Clouddiensten",
     "cloudUrlHint": "Vooraf gevuld met de standaard Flo-cloudserver. Bewerkbaar voor zelf-gehoste of aangepaste implementaties.",
@@ -3225,7 +3229,8 @@
     "noRuns": "0",
     "submitSuccess": "OK",
     "submitError": "ERR",
-    "loadError": "ERR"
+    "loadError": "ERR",
+    "reviewedInManagerConsole": "Beoordeeld in beheerconsole"
   },
   "hrm": {
     "title": "[nl] HR & Payroll",

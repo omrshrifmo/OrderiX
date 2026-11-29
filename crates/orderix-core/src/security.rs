@@ -107,6 +107,60 @@ pub fn spawn_protected_quick_tunnel(local_port: u16, allowed_mail: &str) -> Resu
     Ok(child)
 }
 
+/// Dispatches the active Cloudflare Quick Tunnel URL to the configured Owner WhatsApp number via local API.
+pub async fn notify_owner_tunnel_link(api_port: u16, owner_whatsapp: &str, public_url: &str) -> Result<()> {
+    let phone = owner_whatsapp.trim();
+    if phone.is_empty() || public_url.trim().is_empty() {
+        return Ok(());
+    }
+    let client = reqwest::Client::builder()
+        .timeout(Duration::from_secs(5))
+        .build()?;
+    let body = serde_json::json!({
+        "phone": phone,
+        "message": format!("OrderiX Protected Remote Access is online: {}/customer-app", public_url.trim_end_matches('/')),
+    });
+    let _ = client
+        .post(format!("http://127.0.0.1:{api_port}/api/whatsapp/send"))
+        .json(&body)
+        .send()
+        .await;
+    Ok(())
+}
+
+/// Spawns `cloudflared` Protected Quick Tunnel and automatically dispatches detected `trycloudflare.com`
+/// URLs to the configured Owner WhatsApp number on start and reconnect.
+pub fn spawn_protected_quick_tunnel_with_owner_notify(
+    local_port: u16,
+    allowed_mail: &str,
+    owner_whatsapp: Option<String>,
+    api_port: u16,
+) -> Result<Child> {
+    use tokio::io::{AsyncBufReadExt, BufReader};
+
+    let mut child = spawn_protected_quick_tunnel(local_port, allowed_mail)?;
+    if let Some(phone) = owner_whatsapp.filter(|p| !p.trim().is_empty())
+        && let Some(stderr) = child.stderr.take()
+    {
+        tokio::spawn(async move {
+            let mut lines = BufReader::new(stderr).lines();
+            while let Ok(Some(line)) = lines.next_line().await {
+                if let Some(start) = line.find("https://") {
+                    let candidate: String = line[start..]
+                        .chars()
+                        .take_while(|c| !c.is_whitespace() && *c != '"' && *c != '\'')
+                        .collect();
+                    if candidate.contains(".trycloudflare.com") {
+                        let _ = notify_owner_tunnel_link(api_port, &phone, &candidate).await;
+                        break;
+                    }
+                }
+            }
+        });
+    }
+    Ok(child)
+}
+
 /// Lazy-loads the isolated WhatsApp Baileys sidecar ONLY when WhatsApp is enabled (0 MB idle RAM when disabled).
 pub fn spawn_whatsapp_sidecar(sidecar_bin: &str, api_port: u16, data_dir: &str) -> Result<Child> {
     let child = Command::new(sidecar_bin)

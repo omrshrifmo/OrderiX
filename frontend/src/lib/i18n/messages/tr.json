@@ -458,7 +458,8 @@
     "uptimeLabel": "Çalışma Süresi",
     "user": "Kullanıcı",
     "whatsapp": "WhatsApp",
-    "inventory": "Stok"
+    "inventory": "Stok",
+    "haccpSafety": "HACCP Güvenliği"
   },
   "orders": {
     "active": "Aktif",
@@ -635,7 +636,10 @@
     "billCreationFailedSafe": "Hesap güvenli bir şekilde oluşturulamadı. Hiçbir ödeme alınmadı ve sipariş değiştirilmedi. Destek Kimliği: {supportId}",
     "retrySafely": "Güvenle Yeniden Dene",
     "refreshOrder": "Siparişi Yenile",
-    "viewExistingBill": "Mevcut Hesabı Görüntüle"
+    "viewExistingBill": "Mevcut Hesabı Görüntüle",
+    "refundBomActionLabel": "Stok / Reçete İşlemi",
+    "refundBomReturnToStock": "Stoğa İade Et",
+    "refundBomSpoiledWaste": "Bozuk / Fire"
   },
   "pos": {
     "addCustomer": "Müşteri Ekle",
@@ -1467,7 +1471,7 @@
     "cloudRefreshDeletion": "Silme durumunu yenile",
     "cloudRefreshingDeletion": "Yenileniyor…",
     "cloudRegistrationFailed": "Kayıt başarısız oldu — bağlantınızı kontrol edin",
-    "cloudRegistrationPending": "Talep gönderildi — API anahtarınız 7 gün içinde e-posta ile iletilecektir. Uygulandıktan sonra RevFlo raporları ve diğer özellikler açılır.",
+    "cloudRegistrationPending": "Talep gönderildi — API anahtarınız 7 gün içinde e-posta ile iletilecektir. Uygulandıktan sonra OrderiX raporları ve diğer özellikler açılır.",
     "cloudRegistrationSuccess": "CoreAdmin'e kaydedildi",
     "cloudResumeHint": "Bulut hizmetlerini devam ettirmek için aşağıdan Bulut Hizmetlerini etkinleştirin ve değişiklikleri kaydedin.",
     "cloudResumeHintStopped": "Bu cihazda bulut hizmetlerini ve adisyon senkronizasyonunu devam ettirin.",
@@ -1579,8 +1583,8 @@
     "editPrinter": "Yazıcıyı Düzenle",
     "editStation": "İstasyonu Düzenle",
     "email": "E-posta",
-    "enableBillSync": "RevFlo İçin Bulut Senkronizasyonunu Etkinleştir",
-    "enableBillSyncHint": "OrderiX'nin RevFlo mobil raporlama ve cihaz eşleştirme gibi bulut özellikleri için CoreAdmin ile iletişim kurmasını sağlar. Bulut senkronizasyonu isteğe bağlıdır ve varsayılan olarak kapalıdır.",
+    "enableBillSync": "OrderiX İçin Bulut Senkronizasyonunu Etkinleştir",
+    "enableBillSyncHint": "OrderiX'nin OrderiX mobil raporlama ve cihaz eşleştirme gibi bulut özellikleri için CoreAdmin ile iletişim kurmasını sağlar. Bulut senkronizasyonu isteğe bağlıdır ve varsayılan olarak kapalıdır.",
     "enableLoyalty": "Sadakat Programını Etkinleştir",
     "enableLoyaltyProgram": "Sadakat Programını Etkinleştir",
     "enableOnlineOrderPolling": "OrderFlow üzerinden çevrimiçi sipariş almayı etkinleştir",
@@ -1605,7 +1609,7 @@
     "fixesApplied": "{count, plural, one {# düzeltme uygulandı} other {# düzeltme uygulandı}}",
     "fixesAppliedPartial": "{applied} düzeltme uygulandı, {failed} başarısız oldu",
     "floadminSalesReporting": "CoreAdmin — Satış Raporlama",
-    "floadminSalesReportingHint": "RevFlo mobil raporlama ve cihaz eşleştirmeyi etkinleştirmek için OrderiX'yi CoreAdmin ile bağlayın.",
+    "floadminSalesReportingHint": "OrderiX mobil raporlama ve cihaz eşleştirmeyi etkinleştirmek için OrderiX'yi CoreAdmin ile bağlayın.",
     "footerMessage": "Fiş Alt Bilgi Mesajı",
     "footerMessageHint": "Her fişin en altında yazdırılır",
     "footerMessagePlaceholder": "Örn. Bizi tercih ettiğiniz için teşekkür ederiz!",
@@ -1944,8 +1948,8 @@
     "restoreConfirm": "{fileName} yedeğinden geri yüklemek istediğinizden emin misiniz? Mevcut verilerin üzerine yazılacaktır.",
     "restoreFailedGeneric": "Geri yükleme işlemi başarısız oldu",
     "retry": "Yeniden Dene",
-    "revflo": "RevFlo",
-    "revfloHint": "RevFlo bulut senkronizasyonu",
+    "revflo": "OrderiX",
+    "revfloHint": "OrderiX bulut senkronizasyonu",
     "role": "Rol",
     "rowCountsForAll": "Tablolardaki toplam kayıt sayısı",
     "rows": "Satırlar",
@@ -2234,12 +2238,12 @@
     "chooseCountryRequired": "Devam etmek için ülkenizi seçin",
     "chooseLanguage": "Dilinizi Seçin",
     "chooseLanguageHint": "Ülke seçiminden önce bu kurulum sihirbazının dilini seçin.",
-    "cloudEnableHint": "Bulut Hizmetleri isteğe bağlıdır ve varsayılan olarak kapalıdır. CoreAdmin, RevFlo raporlama ve uzaktan eşleştirme için etkinleştirebilirsiniz.",
+    "cloudEnableHint": "Bulut Hizmetleri isteğe bağlıdır ve varsayılan olarak kapalıdır. CoreAdmin, OrderiX raporlama ve uzaktan eşleştirme için etkinleştirebilirsiniz.",
     "cloudEnableLabel": "Bulut hizmetlerini etkinleştir",
     "cloudRecoveryNoteDisabled": "Bulut hizmetleri kapalı. Şifre kurtarma önceki adımda ayarlanan Ana PIN koduna dayanır. Hem şifrenizi hem Ana PIN'i unutursanız veritabanını sıfırlamak gerekir.",
     "cloudRecoveryNoteEnabled": "E-posta ile şifre sıfırlama bulut hizmetlerinin açık olmasını gerektirir. Ana PIN ile kurtarma her zaman geçerlidir.",
     "cloudSubtitle": "İsteğe bağlı. Özel veya yerel sunucu dağıtımları için kendi sunucu adresinizi belirleyebilirsiniz.",
-    "cloudManagedAutomaticallyDescription": "OrderiX, RevFlo eşleştirmesi ve desteğin manuel onay gerektirmeden çalışması için otomatik bağlanır.",
+    "cloudManagedAutomaticallyDescription": "OrderiX, OrderiX eşleştirmesi ve desteğin manuel onay gerektirmeden çalışması için otomatik bağlanır.",
     "cloudManagedAutomaticallyTitle": "Bulut Hizmetleri otomatik olarak etkindir",
     "cloudTitle": "Bulut Hizmetleri",
     "cloudUrlHint": "Varsayılan Flo bulut sunucusu ile doldurulmuştur. Özel dağıtımlar için düzenlenebilir.",
@@ -3225,7 +3229,8 @@
     "noRuns": "0",
     "submitSuccess": "OK",
     "submitError": "ERR",
-    "loadError": "ERR"
+    "loadError": "ERR",
+    "reviewedInManagerConsole": "Yönetici konsolunda incelendi"
   },
   "hrm": {
     "title": "İnsan Kaynakları ve Bordro",

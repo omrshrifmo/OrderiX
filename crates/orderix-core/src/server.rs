@@ -17,7 +17,10 @@ use tokio::sync::RwLock;
 use tower_http::cors::{Any, CorsLayer};
 use uuid::Uuid;
 
-use crate::backup::{verify_and_restore_encrypted_backup, write_encrypted_usb_mirror};
+use crate::backup::{
+    generate_recovery_passphrase_qr_svg, start_nightly_backup_scheduler,
+    verify_and_restore_encrypted_backup, write_encrypted_usb_mirror,
+};
 use crate::migration::finalize_flocafe_migration;
 use crate::bom::{
     RefundBomAction, apply_bom_stock_delta, generate_draft_pos_for_low_stock, handle_refund_bom,
@@ -105,6 +108,7 @@ pub fn build_api_router(state: AppState) -> Router {
         .route("/api/failover/promote", post(failover_promote_handler))
         .route("/api/backup/usb-mirror", post(usb_mirror_handler))
         .route("/api/backup/restore", post(usb_restore_handler))
+        .route("/api/backup/recovery-qr", get(backup_recovery_qr_handler))
         .route("/api/migration/finalize", post(finalize_migration_handler))
         .route("/api/lan/ca.crt", get(lan_ca_handler))
         .route("/api/lan/trust-guide", get(lan_trust_guide_handler))
@@ -868,6 +872,22 @@ async fn usb_restore_handler(Json(req): Json<UsbRestoreReq>) -> impl IntoRespons
 }
 
 #[derive(Deserialize)]
+struct RecoveryQrQuery {
+    passphrase: Option<String>,
+}
+
+async fn backup_recovery_qr_handler(Query(q): Query<RecoveryQrQuery>) -> impl IntoResponse {
+    let passphrase = q
+        .passphrase
+        .or_else(|| std::env::var("ORDERIX_RECOVERY_PASSPHRASE").ok())
+        .unwrap_or_default();
+    match generate_recovery_passphrase_qr_svg(&passphrase) {
+        Ok(svg) => Json(serde_json::json!({ "ok": true, "svg": svg })).into_response(),
+        Err(e) => (StatusCode::BAD_REQUEST, Json(serde_json::json!({ "error": e.to_string() }))).into_response(),
+    }
+}
+
+#[derive(Deserialize)]
 struct FinalizeMigrationReq {
     source_flocafe_db: String,
     target_orderix_db: Option<String>,
@@ -1097,6 +1117,7 @@ async fn sentinel_discover_peers_handler() -> impl IntoResponse {
 }
 
 pub async fn start_unified_servers(state: AppState, bind_host: [u8; 4]) -> Result<()> {
+    start_nightly_backup_scheduler(state.db.db_path().to_path_buf(), state.data_dir.join("backups"));
     let api_addr = SocketAddr::from((bind_host, 3001));
     let kds_addr = SocketAddr::from((bind_host, 3002));
     let pwa_addr = SocketAddr::from((bind_host, 3003));

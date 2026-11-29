@@ -458,7 +458,8 @@
     "uptimeLabel": "Uptime",
     "user": "Gumagamit",
     "whatsapp": "WhatsApp",
-    "inventory": "Imbentaryo"
+    "inventory": "Imbentaryo",
+    "haccpSafety": "Kaligtasan sa HACCP"
   },
   "orders": {
     "active": "Aktibo",
@@ -635,7 +636,10 @@
     "billCreationFailedSafe": "Hindi ligtas na nagawa ang bill. Walang ibinawas na bayad at hindi binago ang order. ID ng Suporta: {supportId}",
     "retrySafely": "Ligtas na Subukan Muli",
     "refreshOrder": "I-refresh ang Order",
-    "viewExistingBill": "Tingnan ang Umiiral na Bill"
+    "viewExistingBill": "Tingnan ang Umiiral na Bill",
+    "refundBomActionLabel": "Paghawak ng Imbentaryo / Sangkap",
+    "refundBomReturnToStock": "Ibalik sa Stock",
+    "refundBomSpoiledWaste": "Sira / Sayang"
   },
   "pos": {
     "addCustomer": "Magdagdag ng Customer",
@@ -1579,8 +1583,8 @@
     "editPrinter": "I-edit ang Printer",
     "editStation": "I-edit ang Istasyon",
     "email": "Email",
-    "enableBillSync": "I-enable ang Cloud Sync para sa RevFlo",
-    "enableBillSyncHint": "Pahintulutan ang OrderiX na makipag-ugnayan sa CoreAdmin para sa RevFlo mobile reporting.",
+    "enableBillSync": "I-enable ang Cloud Sync para sa OrderiX",
+    "enableBillSyncHint": "Pahintulutan ang OrderiX na makipag-ugnayan sa CoreAdmin para sa OrderiX mobile reporting.",
     "enableLoyalty": "I-enable ang Loyalty Program",
     "enableLoyaltyProgram": "I-enable ang Loyalty Program",
     "enableOnlineOrderPolling": "I-enable ang pagkuha ng online order mula sa OrderFlow",
@@ -1605,7 +1609,7 @@
     "fixesApplied": "{count, plural, one {# pag-aayos ang na-apply} other {# mga pag-aayos ang na-apply}}",
     "fixesAppliedPartial": "{applied} pag-aayos ang na-apply, {failed} ang nabigo",
     "floadminSalesReporting": "CoreAdmin — Pag-uulat ng Benta",
-    "floadminSalesReportingHint": "Ikonekta ang OrderiX sa CoreAdmin upang paganahin ang RevFlo mobile reporting.",
+    "floadminSalesReportingHint": "Ikonekta ang OrderiX sa CoreAdmin upang paganahin ang OrderiX mobile reporting.",
     "footerMessage": "Mensahe sa Ibaba ng Resibo",
     "footerMessageHint": "Ipiniprint sa pinakababa ng bawat bill",
     "footerMessagePlaceholder": "hal. Salamat sa iyong pagbisita!",
@@ -1800,7 +1804,7 @@
     "mergeInto": "Pagsamahin sa",
     "mergePaymentMethodConfirm": "Pagsamahin ang paraang ito at ang lahat ng nakaraang pagbabayad nito sa napiling paraan? Hindi na ito mababawi.",
     "mobileApp": "App Code",
-    "mobileAppHint": "Ilagay ang code na ito sa RevFlo app upang ipares ito sa iyong account.",
+    "mobileAppHint": "Ilagay ang code na ito sa OrderiX app upang ipares ito sa iyong account.",
     "mobilePairingNeedsCloud": "Simulan muna ang mga serbisyong cloud sa itaas — ang mga pairing code ay ibinibigay ng CoreAdmin.",
     "moreApps": "Iba Pang Apps",
     "moreAppsHint": "Mga kasamang app para sa pamilya ng Flo POS. I-scan ang QR code gamit ang iyong telepono upang mag-download.",
@@ -1842,8 +1846,8 @@
     "pairedDevices": "Mga nakapares na device",
     "pairingCodeFailed": "Nabigong generate code",
     "pairingCodeRotated": "Nagawa ang bagong pairing code",
-    "pairingCodeSingleUse": "Maaaring magpares ang code na ito ng isang RevFlo device lamang. Gumawa ng bagong code para sa ibang device.",
-    "pairingQrAlt": "QR code ng RevFlo pairing",
+    "pairingCodeSingleUse": "Maaaring magpares ang code na ito ng isang OrderiX device lamang. Gumawa ng bagong code para sa ibang device.",
+    "pairingQrAlt": "QR code ng OrderiX pairing",
     "paperSize": "Laki ng Papel",
     "paperSize58": "2.5\" (58mm)",
     "paperSize80": "3.5\" (80mm)",
@@ -1944,7 +1948,7 @@
     "restoreConfirm": "Sigurado ka bang gusto mong mag-restore mula sa {fileName}? Papalitan nito ang kasalukuyang data.",
     "restoreFailedGeneric": "I-restore failed",
     "retry": "Subukang Muli",
-    "revflo": "RevFlo",
+    "revflo": "OrderiX",
     "revfloHint": "Tingnan ang live na benta, pang-araw-araw na buod, at mga ulat para sa iyong tindahan mula sa iyong telepono.",
     "role": "Tungkulin",
     "rowCountsForAll": "Bilang ng row para sa lahat ng lamesa",
@@ -3225,7 +3229,8 @@
     "noRuns": "0",
     "submitSuccess": "OK",
     "submitError": "ERR",
-    "loadError": "ERR"
+    "loadError": "ERR",
+    "reviewedInManagerConsole": "Sinuri sa manager console"
   },
   "hrm": {
     "title": "[fil] HR & Payroll",

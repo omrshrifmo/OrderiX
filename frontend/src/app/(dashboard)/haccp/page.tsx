@@ -408,7 +408,7 @@ export default function HaccpPage() {
 
   const handleReviewRun = async (runId: number, status: 'approved' | 'rejected') => {
     try {
-      await api.post(`/haccp/runs/${runId}/review`, { status, review_notes: 'Reviewed in manager console' });
+      await api.post(`/haccp/runs/${runId}/review`, { status, review_notes: t('reviewedInManagerConsole') });
       toast.success(`Inspection marked as ${status}`);
       void loadTemplatesAndRuns();
     } catch {
