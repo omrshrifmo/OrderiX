@@ -387,7 +387,7 @@ export function startServer(): Promise<void> {
 
       listeningServer.once('listening', onListening);
       listeningServer.once('error', onError);
-      listeningServer.listen(attemptedPort, '0.0.0.0');
+      listeningServer.listen(attemptedPort, process.env.ORDERIX_INTERNAL_API_HOST || '0.0.0.0');
     };
 
     tryListen();

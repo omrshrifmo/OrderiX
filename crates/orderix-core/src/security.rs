@@ -124,6 +124,102 @@ pub fn spawn_whatsapp_sidecar(sidecar_bin: &str, api_port: u16, data_dir: &str) 
     Ok(child)
 }
 
+/// Resolves the Tauri-bundled `orderix-api-worker` sidecar binary next to the current executable,
+/// falling back to `orderix-api-worker` on `PATH`.
+pub fn resolve_api_worker_bin() -> String {
+    let bin_name = if cfg!(windows) {
+        "orderix-api-worker.exe"
+    } else {
+        "orderix-api-worker"
+    };
+    if let Ok(exe) = std::env::current_exe()
+        && let Some(dir) = exe.parent()
+    {
+        let candidate = dir.join(bin_name);
+        if candidate.exists() {
+            return candidate.to_string_lossy().into_owned();
+        }
+    }
+    bin_name.to_string()
+}
+
+fn api_worker_slot() -> &'static std::sync::Mutex<Option<Child>> {
+    use std::sync::{Mutex, OnceLock};
+    static SLOT: OnceLock<Mutex<Option<Child>>> = OnceLock::new();
+    SLOT.get_or_init(|| Mutex::new(None))
+}
+
+fn api_worker_shutdown() -> &'static std::sync::atomic::AtomicBool {
+    use std::sync::atomic::{AtomicBool, Ordering};
+    static SHUTDOWN: AtomicBool = AtomicBool::new(false);
+    let _ = Ordering::SeqCst;
+    &SHUTDOWN
+}
+
+/// Starts the isolated `orderix-api-worker` sidecar with `ORDERIX_DB_PATH` and auto-restarts on unexpected exit.
+pub fn start_api_worker_supervisor(db_path: &std::path::Path) {
+    use std::sync::atomic::Ordering;
+    api_worker_shutdown().store(false, Ordering::SeqCst);
+    let db_str = db_path.to_string_lossy().into_owned();
+    let port = std::env::var("ORDERIX_INTERNAL_API_PORT").unwrap_or_else(|_| "3011".to_string());
+
+    tokio::spawn(async move {
+        let bin = resolve_api_worker_bin();
+        loop {
+            if api_worker_shutdown().load(Ordering::SeqCst) {
+                break;
+            }
+            let spawned = Command::new(&bin)
+                .env("ORDERIX_DB_PATH", &db_str)
+                .env("ORDERIX_INTERNAL_API_PORT", &port)
+                .stdout(std::process::Stdio::piped())
+                .stderr(std::process::Stdio::piped())
+                .spawn();
+
+            match spawned {
+                Ok(child) => {
+                    if let Ok(mut guard) = api_worker_slot().lock() {
+                        *guard = Some(child);
+                    }
+                    loop {
+                        tokio::time::sleep(std::time::Duration::from_secs(2)).await;
+                        if api_worker_shutdown().load(Ordering::SeqCst) {
+                            stop_api_worker();
+                            return;
+                        }
+                        let exited = api_worker_slot()
+                            .lock()
+                            .ok()
+                            .and_then(|mut g| g.as_mut().and_then(|c| c.try_wait().ok().flatten()).map(|_| true))
+                            .unwrap_or(false);
+                        if exited {
+                            if let Ok(mut guard) = api_worker_slot().lock() {
+                                *guard = None;
+                            }
+                            break;
+                        }
+                    }
+                }
+                Err(_) => {
+                    tokio::time::sleep(std::time::Duration::from_secs(3)).await;
+                }
+            }
+            tokio::time::sleep(std::time::Duration::from_secs(2)).await;
+        }
+    });
+}
+
+/// Stops the `orderix-api-worker` sidecar cleanly on application exit.
+pub fn stop_api_worker() {
+    use std::sync::atomic::Ordering;
+    api_worker_shutdown().store(true, Ordering::SeqCst);
+    if let Ok(mut guard) = api_worker_slot().lock()
+        && let Some(mut child) = guard.take()
+    {
+        let _ = child.start_kill();
+    }
+}
+
 /// Resolves the Tauri-bundled `orderix-wa-worker` sidecar binary next to the current executable,
 /// falling back to `orderix-wa-worker` on `PATH`.
 pub fn resolve_whatsapp_sidecar_bin() -> String {
@@ -132,12 +228,12 @@ pub fn resolve_whatsapp_sidecar_bin() -> String {
     } else {
         "orderix-wa-worker"
     };
-    if let Ok(exe) = std::env::current_exe() {
-        if let Some(dir) = exe.parent() {
-            let candidate = dir.join(bin_name);
-            if candidate.exists() {
-                return candidate.to_string_lossy().into_owned();
-            }
+    if let Ok(exe) = std::env::current_exe()
+        && let Some(dir) = exe.parent()
+    {
+        let candidate = dir.join(bin_name);
+        if candidate.exists() {
+            return candidate.to_string_lossy().into_owned();
         }
     }
     bin_name.to_string()
@@ -156,19 +252,18 @@ pub fn sync_whatsapp_sidecar(
     let slot = CHILD.get_or_init(|| Mutex::new(None));
 
     if !enabled {
-        if let Ok(mut guard) = slot.lock() {
-            if let Some(mut child) = guard.take() {
-                let _ = child.kill();
-                let _ = child.wait();
-            }
+        if let Ok(mut guard) = slot.lock()
+            && let Some(mut child) = guard.take()
+        {
+            let _ = child.start_kill();
         }
         return;
     }
 
-    if let Ok(guard) = slot.lock() {
-        if guard.is_some() {
-            return;
-        }
+    if let Ok(guard) = slot.lock()
+        && guard.is_some()
+    {
+        return;
     }
 
     tokio::spawn(async move {
@@ -185,11 +280,10 @@ pub fn sync_whatsapp_sidecar(
                     loop {
                         tokio::time::sleep(std::time::Duration::from_secs(2)).await;
                         if !*wa_enabled_flag.read().await {
-                            if let Ok(mut guard) = slot.lock() {
-                                if let Some(mut c) = guard.take() {
-                                    let _ = c.kill();
-                                    let _ = c.wait();
-                                }
+                            if let Ok(mut guard) = slot.lock()
+                                && let Some(mut c) = guard.take()
+                            {
+                                let _ = c.start_kill();
                             }
                             return;
                         }

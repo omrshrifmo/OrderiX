@@ -68,6 +68,8 @@ jobs:
       - run: npm run build:frontend
       - name: Build WhatsApp Sidecar SEA (Windows x64)
         run: node scripts/build-wa-worker-sea.mjs --target x86_64-pc-windows-msvc
+      - name: Build API Worker Sidecar SEA (Windows x64)
+        run: node scripts/build-api-worker-sea.mjs --target x86_64-pc-windows-msvc
       - name: Build OrderiX POS NSIS Installer
         run: npx tauri build --bundles nsis
       - name: Build OrderiX Owner Desktop NSIS Installer
@@ -99,6 +101,8 @@ jobs:
       - run: npm run build
       - name: Build WhatsApp Sidecar SEA (Linux x64)
         run: node scripts/build-wa-worker-sea.mjs --target x86_64-unknown-linux-gnu
+      - name: Build API Worker Sidecar SEA (Linux x64)
+        run: node scripts/build-api-worker-sea.mjs --target x86_64-unknown-linux-gnu
       - run: npm run build:linux
       - uses: actions/upload-artifact@v4
         with:

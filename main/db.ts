@@ -421,6 +421,7 @@ export function getDbPath(): string {
     ? path.resolve(__dirname, '../..')
     : path.resolve(__dirname, '..');
   const userDataPath = app.isPackaged ? app.getPath('userData') : projectRoot;
+  if (process.env.ORDERIX_DB_PATH) return process.env.ORDERIX_DB_PATH;
   return path.join(userDataPath, 'flo.db');
 }
 
@@ -945,7 +946,12 @@ export function initDatabase(recoverInterruptedReplacement = true, allowDuringSh
 
   console.log(`[DB] Opening database at: ${dbPath}`);
   dbHealthError = null;
-  db = new Database(dbPath);
+  db = new Database(
+    dbPath,
+    process.env.ORDERIX_NATIVE_SQLITE_PATH
+      ? { nativeBinding: process.env.ORDERIX_NATIVE_SQLITE_PATH }
+      : undefined,
+  );
   db.pragma('journal_mode = WAL');
   db.pragma('synchronous = NORMAL');
   db.pragma('busy_timeout = 5000');

@@ -27,7 +27,7 @@
   "bundle": {
     "active": true,
     "targets": ["nsis", "appimage"],
-    "externalBin": ["binaries/orderix-wa-worker"],
+    "externalBin": ["binaries/orderix-wa-worker", "binaries/orderix-api-worker"],
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",

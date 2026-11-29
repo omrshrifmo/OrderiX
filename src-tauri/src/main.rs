@@ -56,7 +56,9 @@ fn main() {
     let state = AppState::new(db, data_dir.clone(), role).expect("failed initializing core state");
 
     let _mdns = register_mdns_hub("OrderiX-POS-Hub", 3001, "primary").ok();
+    let db_path_for_worker = db_path.clone();
     rt.block_on(async move {
+        orderix_core::security::start_api_worker_supervisor(&db_path_for_worker);
         start_unified_servers(state, [0, 0, 0, 0])
             .await
             .expect("failed starting OrderiX Core servers (:3001, :3002, :3003, :3009)");
@@ -64,6 +66,11 @@ fn main() {
 
     tauri::Builder::default()
         .invoke_handler(tauri::generate_handler![get_core_ports])
-        .run(tauri::generate_context!())
-        .expect("error running OrderiX desktop shell");
+        .build(tauri::generate_context!())
+        .expect("error building OrderiX desktop shell")
+        .run(|_app_handle, event| {
+            if matches!(event, tauri::RunEvent::Exit | tauri::RunEvent::ExitRequested { .. }) {
+                orderix_core::security::stop_api_worker();
+            }
+        });
 }
