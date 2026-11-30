@@ -948,7 +948,23 @@
     "billCreationFailedSafe": "Tagihan tidak dapat dibuat dengan aman. Tidak ada pembayaran yang dipotong dan pesanan tidak diubah. ID Dukungan: {supportId}",
     "retrySafely": "Coba Lagi dengan Aman",
     "refreshOrder": "Segarkan Pesanan",
-    "viewExistingBill": "Lihat Tagihan yang Ada"
+    "viewExistingBill": "Lihat Tagihan yang Ada",
+    "switchCashier": "Ganti Kasir",
+    "switchCashierTitle": "Ganti Kasir Cepat",
+    "switchCashierHint": "Masukkan PIN staf Anda untuk berganti kasir tanpa keluar.",
+    "switchCashierPinLabel": "PIN Staf",
+    "switchCashierSubmit": "Ganti",
+    "switchCashierSuccess": "Beralih ke {name}",
+    "switchCashierFailed": "PIN tidak valid atau gagal beralih",
+    "paymentQueueButton": "Antrean Bayar",
+    "paymentQueueTitle": "Antrean Pembayaran",
+    "paymentQueueSearchPlaceholder": "Cari berdasarkan pesanan, token, meja, atau pelanggan...",
+    "paymentQueueEnterHint": "Tekan Enter untuk membayar pesanan yang dipilih",
+    "paymentQueueEmpty": "Tidak ada pesanan belum dibayar di antrean",
+    "paymentQueueLoadFailed": "Gagal memuat pesanan yang belum dibayar",
+    "paymentQueuePayFailed": "Gagal membuka pembayaran untuk pesanan",
+    "scheduleOrderLabel": "Jadwalkan",
+    "clearScheduledOrder": "Hapus waktu terjadwal"
   },
   "printTest": {
     "amt": "Jml",
@@ -1280,7 +1296,8 @@
     "update": "Perbarui",
     "updateProduct": "Perbarui Produk",
     "updated": "Produk diperbarui",
-    "uploadCsv": "Unggah CSV"
+    "uploadCsv": "Unggah CSV",
+    "fieldSkipKitchen": "Item siap saji (lewati dapur / KDS)"
   },
   "receipt": {
     "amount": "Jumlah",

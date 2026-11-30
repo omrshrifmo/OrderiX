@@ -948,7 +948,23 @@
     "billCreationFailedSafe": "Rechnung konnte nicht sicher erstellt werden. Es wurde keine Zahlung abgebucht und die Bestellung blieb unverändert. Support-ID: {supportId}",
     "retrySafely": "Sicher wiederholen",
     "refreshOrder": "Bestellung aktualisieren",
-    "viewExistingBill": "Bestehende Rechnung anzeigen"
+    "viewExistingBill": "Bestehende Rechnung anzeigen",
+    "switchCashier": "Kassierer wechseln",
+    "switchCashierTitle": "Schneller Kassiererwechsel",
+    "switchCashierHint": "Geben Sie Ihre Mitarbeiter-PIN ein, um ohne Abmeldung zu wechseln.",
+    "switchCashierPinLabel": "Mitarbeiter-PIN",
+    "switchCashierSubmit": "Wechseln",
+    "switchCashierSuccess": "Gewechselt zu {name}",
+    "switchCashierFailed": "Ungültige PIN oder Wechsel fehlgeschlagen",
+    "paymentQueueButton": "Zahlungswarteschlange",
+    "paymentQueueTitle": "Zahlungswarteschlange",
+    "paymentQueueSearchPlaceholder": "Nach Bestellung, Token, Tisch oder Kunde suchen...",
+    "paymentQueueEnterHint": "Drücken Sie Enter, um die ausgewählte Bestellung zu bezahlen",
+    "paymentQueueEmpty": "Keine unbezahlten Bestellungen in der Warteschlange",
+    "paymentQueueLoadFailed": "Unbezahlte Bestellungen konnten nicht geladen werden",
+    "paymentQueuePayFailed": "Zahlung für Bestellung konnte nicht geöffnet werden",
+    "scheduleOrderLabel": "Planen",
+    "clearScheduledOrder": "Geplante Zeit löschen"
   },
   "printTest": {
     "amt": "Betrag",
@@ -1280,7 +1296,8 @@
     "update": "Aktualisieren",
     "updateProduct": "Produkt aktualisieren",
     "updated": "Produkt aktualisiert",
-    "uploadCsv": "CSV hochladen"
+    "uploadCsv": "CSV hochladen",
+    "fieldSkipKitchen": "Fertigprodukt (Küche / KDS überspringen)"
   },
   "receipt": {
     "amount": "Betrag",

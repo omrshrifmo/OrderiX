@@ -948,7 +948,23 @@
     "billCreationFailedSafe": "बिल सुरक्षित रूपमा सिर्जना गर्न सकिएन। कुनै भुक्तानी लिइएन र अर्डर परिवर्तन भएन। समर्थन आईडी: {supportId}",
     "retrySafely": "सुरक्षित रूपमा पुनः प्रयास गर्नुहोस्",
     "refreshOrder": "अर्डर ताजा गर्नुहोस्",
-    "viewExistingBill": "अवस्थित बिल हेर्नुहोस्"
+    "viewExistingBill": "अवस्थित बिल हेर्नुहोस्",
+    "switchCashier": "क्यासियर बदल्नुहोस्",
+    "switchCashierTitle": "द्रुत क्यासियर परिवर्तन",
+    "switchCashierHint": "लग आउट नगरी क्यासियर बदल्न आफ्नो स्टाफ पिन प्रविष्ट गर्नुहोस्।",
+    "switchCashierPinLabel": "स्टाफ पिन",
+    "switchCashierSubmit": "बदल्नुहोस्",
+    "switchCashierSuccess": "{name} मा बदलियो",
+    "switchCashierFailed": "अमान्य पिन वा परिवर्तन असफल भयो",
+    "paymentQueueButton": "भुक्तानी लाम",
+    "paymentQueueTitle": "भुक्तानी लाम",
+    "paymentQueueSearchPlaceholder": "अर्डर, टोकन, टेबल वा ग्राहकद्वारा खोज्नुहोस्...",
+    "paymentQueueEnterHint": "चयन गरिएको अर्डर तिर्न Enter थिच्नुहोस्",
+    "paymentQueueEmpty": "लाममा कुनै नतिरेको अर्डर छैन",
+    "paymentQueueLoadFailed": "नतिरेका अर्डरहरू लोड गर्न असफल",
+    "paymentQueuePayFailed": "अर्डरको भुक्तानी खोल्न असफल",
+    "scheduleOrderLabel": "तालिका",
+    "clearScheduledOrder": "तोकिएको समय हटाउनुहोस्"
   },
   "printTest": {
     "amt": "रकम",
@@ -1280,7 +1296,8 @@
     "update": "अपडेट गर्नुहोस्",
     "updateProduct": "उत्पादन अपडेट गर्नुहोस्",
     "updated": "उत्पादन अपडेट गरियो",
-    "uploadCsv": "CSV अपलोड गर्नुहोस्"
+    "uploadCsv": "CSV अपलोड गर्नुहोस्",
+    "fieldSkipKitchen": "तयारी वस्तु (भान्सा / KDS छोड्नुहोस्)"
   },
   "receipt": {
     "amount": "रकम",

@@ -948,7 +948,23 @@
     "billCreationFailedSafe": "Fatura nuk mund të krijohej në mënyrë të sigurt. Nuk u mor asnjë pagesë dhe porosia nuk u ndryshua. ID e mbështetjes: {supportId}",
     "retrySafely": "Riprovo me siguri",
     "refreshOrder": "Rifresko porosinë",
-    "viewExistingBill": "Shiko faturën ekzistuese"
+    "viewExistingBill": "Shiko faturën ekzistuese",
+    "switchCashier": "Ndërro arkëtarin",
+    "switchCashierTitle": "Ndërrim i shpejtë i arkëtarit",
+    "switchCashierHint": "Vendosni PIN-in e stafit për të ndërruar arkëtarin pa dalë.",
+    "switchCashierPinLabel": "PIN i stafit",
+    "switchCashierSubmit": "Ndërro",
+    "switchCashierSuccess": "U kalua te {name}",
+    "switchCashierFailed": "PIN i pavlefshëm ose ndërrimi dështoi",
+    "paymentQueueButton": "Radha e pagesës",
+    "paymentQueueTitle": "Radha e pagesës",
+    "paymentQueueSearchPlaceholder": "Kërko sipas porosisë, numrit, tavolinës ose klientit...",
+    "paymentQueueEnterHint": "Shtypni Enter për të paguar porosinë e zgjedhur",
+    "paymentQueueEmpty": "Nuk ka porosi të papaguara në radhë",
+    "paymentQueueLoadFailed": "Ngarkimi i porosive të papaguara dështoi",
+    "paymentQueuePayFailed": "Hapja e pagesës për porosinë dështoi",
+    "scheduleOrderLabel": "Planifiko",
+    "clearScheduledOrder": "Pastro orën e planifikuar"
   },
   "printTest": {
     "amt": "Shuma",
@@ -1280,7 +1296,8 @@
     "update": "Përditëso",
     "updateProduct": "Përditëso produktin",
     "updated": "Produkti u përditësua",
-    "uploadCsv": "Ngarko CSV"
+    "uploadCsv": "Ngarko CSV",
+    "fieldSkipKitchen": "Artikull i gatshëm (kapërce kuzhinën / KDS)"
   },
   "receipt": {
     "amount": "Shuma",

@@ -948,7 +948,23 @@
     "billCreationFailedSafe": "تعذر إنشاء الفاتورة بأمان. لم يتم خصم أي دفعة ولم يتم تعديل الطلب. استخدم رمز الدعم التالي: {supportId}",
     "retrySafely": "إعادة المحاولة بأمان",
     "refreshOrder": "تحديث الطلب",
-    "viewExistingBill": "عرض الفاتورة الحالية"
+    "viewExistingBill": "عرض الفاتورة الحالية",
+    "switchCashier": "تبديل الكاشير",
+    "switchCashierTitle": "تبديل سريع للكاشير",
+    "switchCashierHint": "أدخل رمز PIN الخاص بك لتبديل الكاشير دون تسجيل الخروج.",
+    "switchCashierPinLabel": "رمز PIN للموظف",
+    "switchCashierSubmit": "تبديل",
+    "switchCashierSuccess": "تم التبديل إلى {name}",
+    "switchCashierFailed": "رمز PIN غير صحيح أو فشل التبديل",
+    "paymentQueueButton": "طابور الدفع",
+    "paymentQueueTitle": "طابور الدفع",
+    "paymentQueueSearchPlaceholder": "ابحث برقم الطلب أو الرمز أو الطاولة أو العميل...",
+    "paymentQueueEnterHint": "اضغط Enter لدفع الطلب المحدد",
+    "paymentQueueEmpty": "لا توجد طلبات غير مدفوعة في الطابور",
+    "paymentQueueLoadFailed": "فشل تحميل الطلبات غير المدفوعة",
+    "paymentQueuePayFailed": "فشل فتح الدفع للطلب",
+    "scheduleOrderLabel": "جدولة",
+    "clearScheduledOrder": "مسح وقت الجدولة"
   },
   "printTest": {
     "amt": "المبلغ",
@@ -1280,7 +1296,8 @@
     "update": "تحديث",
     "updateProduct": "تحديث المنتج",
     "updated": "تم تحديث المنتج",
-    "uploadCsv": "تحميل ملف CSV"
+    "uploadCsv": "تحميل ملف CSV",
+    "fieldSkipKitchen": "صنف جاهز (تخطي المطبخ / KDS)"
   },
   "receipt": {
     "amount": "المبلغ",

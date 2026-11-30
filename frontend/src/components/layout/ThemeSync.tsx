@@ -5,7 +5,7 @@ import { useThemeMode, THEME_REHYDRATION_EVENT } from '@/store/theme';
 import type { ThemeMode } from '@/store/theme';
 import api from '@/lib/api';
 
-const THEME_MIRROR_KEY = 'flo-theme-resolved';
+const THEME_MIRROR_KEY = 'orderix-theme-resolved';
 const RETRY_DELAY_MS = 1000;
 /** One delayed re-check for a long-lived popup whose transient outage outlived startup. */
 const RECHECK_DELAY_MS = 60_000;

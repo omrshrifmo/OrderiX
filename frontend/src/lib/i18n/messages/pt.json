@@ -948,7 +948,23 @@
     "billCreationFailedSafe": "Não foi possível criar a conta com segurança. Nenhum pagamento foi cobrado e o pedido não foi alterado. ID de suporte: {supportId}",
     "retrySafely": "Tentar novamente com segurança",
     "refreshOrder": "Atualizar pedido",
-    "viewExistingBill": "Ver conta existente"
+    "viewExistingBill": "Ver conta existente",
+    "switchCashier": "Trocar operador",
+    "switchCashierTitle": "Troca rápida de operador",
+    "switchCashierHint": "Digite seu PIN de funcionário para trocar de operador sem sair.",
+    "switchCashierPinLabel": "PIN do funcionário",
+    "switchCashierSubmit": "Trocar",
+    "switchCashierSuccess": "Trocado para {name}",
+    "switchCashierFailed": "PIN inválido ou falha ao trocar",
+    "paymentQueueButton": "Fila de pagamento",
+    "paymentQueueTitle": "Fila de pagamento",
+    "paymentQueueSearchPlaceholder": "Buscar por pedido, senha, mesa ou cliente...",
+    "paymentQueueEnterHint": "Pressione Enter para pagar o pedido selecionado",
+    "paymentQueueEmpty": "Nenhum pedido em aberto na fila",
+    "paymentQueueLoadFailed": "Falha ao carregar pedidos em aberto",
+    "paymentQueuePayFailed": "Falha ao abrir pagamento do pedido",
+    "scheduleOrderLabel": "Agendar",
+    "clearScheduledOrder": "Limpar horário agendado"
   },
   "printTest": {
     "amt": "Total",
@@ -1280,7 +1296,8 @@
     "update": "Atualizar",
     "updateProduct": "Atualizar Produto",
     "updated": "Produto atualizado",
-    "uploadCsv": "Enviar CSV"
+    "uploadCsv": "Enviar CSV",
+    "fieldSkipKitchen": "Item pronto (ignorar cozinha / KDS)"
   },
   "receipt": {
     "amount": "Valor",

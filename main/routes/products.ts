@@ -302,6 +302,7 @@ function serializeProduct(product: Record<string, unknown> | null | undefined): 
     is_active: toBoolean(product.is_active),
     track_inventory: toBoolean(product.track_inventory),
     allow_fractional_quantity: toBoolean(product.allow_fractional_quantity),
+    skip_kitchen: toBoolean(product.skip_kitchen),
     has_image: toBoolean(product.has_image),
     category: serializeCategory(product.category as Record<string, unknown> | null | undefined),
     addon_groups: Array.isArray(product.addon_groups) ? product.addon_groups.map((g) => serializeAddonGroup(g as Record<string, unknown>)) : product.addon_groups,
@@ -785,7 +786,7 @@ router.post('/', requirePermission('catalog.manage'), (req: Request, res: Respon
       sale_unit, allow_fractional_quantity, weight_precision,
       inventory_product_id, inventory_deduction_quantity,
       tax_category_id, tax_behavior, track_inventory, stock_quantity,
-      low_stock_threshold, is_active, image_url, sort_order, cb_percent, tags, addon_group_ids, reason
+      low_stock_threshold, is_active, image_url, sort_order, cb_percent, tags, addon_group_ids, reason, skip_kitchen
     } = req.body;
     const normalizedBarcode = normalizeBarcode(barcode);
     const productName = normalizeRequiredName(name);
@@ -854,8 +855,8 @@ router.post('/', requirePermission('catalog.manage'), (req: Request, res: Respon
           sale_unit, allow_fractional_quantity, weight_precision,
           inventory_product_id, inventory_deduction_quantity,
           tax_type, tax_rate, tax_category_id, tax_behavior, track_inventory, stock_quantity, low_stock_threshold,
-          is_active, image_url, sort_order, cb_percent, tags, created_at, updated_at)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+          is_active, skip_kitchen, image_url, sort_order, cb_percent, tags, created_at, updated_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       `).run(
         id, normalizeNullableString(category_id), productName, normalizeNullableString(sku), normalizedBarcode, normalizeNullableString(description), price, cost_price || 0,
         normalizeSaleUnit(sale_unit), allow_fractional_quantity ? 1 : 0, weight_precision ?? 3,
@@ -867,7 +868,7 @@ router.post('/', requirePermission('catalog.manage'), (req: Request, res: Respon
           : null,
         'none', 0, normalizeNullableString(tax_category_id), tax_behavior || 'country_default',
         track_inventory ? 1 : 0, 0, low_stock_threshold || 0,
-        is_active !== false ? 1 : 0, normalizeNullableString(image_url),
+        is_active !== false ? 1 : 0, skip_kitchen ? 1 : 0, normalizeNullableString(image_url),
         sort_order || 0, cb_percent !== undefined ? cb_percent : null, JSON.stringify(tags || []),
         now(), now()
       );
@@ -919,7 +920,7 @@ router.put('/:id', requirePermission('catalog.manage'), (req: Request, res: Resp
       sale_unit, allow_fractional_quantity, weight_precision,
       inventory_product_id, inventory_deduction_quantity,
       tax_category_id, tax_behavior, track_inventory, stock_quantity,
-      low_stock_threshold, is_active, image_url, sort_order, cb_percent, tags, addon_group_ids
+      low_stock_threshold, is_active, image_url, sort_order, cb_percent, tags, addon_group_ids, skip_kitchen
     } = req.body;
     const normalizedBarcode = normalizeBarcode(barcode);
     const hasName = hasOwn(req.body, 'name');
@@ -985,6 +986,7 @@ router.put('/:id', requirePermission('catalog.manage'), (req: Request, res: Resp
     const hasTags = hasOwn(req.body, 'tags');
     const hasSaleUnit = hasOwn(req.body, 'sale_unit');
     const hasAllowFractionalQuantity = hasOwn(req.body, 'allow_fractional_quantity');
+    const hasSkipKitchen = hasOwn(req.body, 'skip_kitchen');
     const hasWeightPrecision = hasOwn(req.body, 'weight_precision');
     const hasInventoryProductId = hasOwn(req.body, 'inventory_product_id');
     const hasInventoryDeductionQuantity = hasOwn(req.body, 'inventory_deduction_quantity');
@@ -1033,6 +1035,7 @@ router.put('/:id', requirePermission('catalog.manage'), (req: Request, res: Resp
           track_inventory = COALESCE(@track_inventory, track_inventory),
           low_stock_threshold = COALESCE(@low_stock_threshold, low_stock_threshold),
           is_active = COALESCE(@is_active, is_active),
+          skip_kitchen = CASE WHEN @has_skip_kitchen = 1 THEN @skip_kitchen ELSE skip_kitchen END,
           image_url = CASE WHEN @has_image_url = 1 THEN @image_url ELSE image_url END,
           sort_order = COALESCE(@sort_order, sort_order),
           cb_percent = CASE WHEN @has_cb_percent = 1 THEN @cb_percent ELSE cb_percent END,
@@ -1052,6 +1055,8 @@ router.put('/:id', requirePermission('catalog.manage'), (req: Request, res: Resp
         sale_unit: normalizeSaleUnit(sale_unit),
         has_allow_fractional_quantity: hasAllowFractionalQuantity ? 1 : 0,
         allow_fractional_quantity: allow_fractional_quantity ? 1 : 0,
+        has_skip_kitchen: hasSkipKitchen ? 1 : 0,
+        skip_kitchen: skip_kitchen ? 1 : 0,
         has_weight_precision: hasWeightPrecision ? 1 : 0,
         weight_precision: weight_precision ?? null,
         has_inventory_product_id: hasInventoryProductId ? 1 : 0,

@@ -16,6 +16,7 @@ import {
 import { ORDER_TYPE_LABEL_KEYS, type OrderType } from '@/lib/order-types';
 import { useTranslations } from 'use-intl';
 import { Ltr } from '@/components/layout/Ltr';
+import { formatDailyToken } from '@/lib/utils';
 
 export interface KdsTabsViewProps {
   orders: KdsOrder[];
@@ -87,6 +88,11 @@ export function KdsTabsView({ orders, updating, updateItemStatus }: KdsTabsViewP
               <div className="flex justify-between items-center mb-3 gap-2">
                 <div className="flex items-center gap-1.5 min-w-0 flex-wrap">
                   <Ltr as="span" className="font-bold text-base shrink-0">#{order.order_number}</Ltr>
+                  {formatDailyToken(order.daily_token) && (
+                    <Badge variant="outline" className="font-mono text-xs bg-amber-500/15 text-amber-600 border-amber-500/40 shrink-0">
+                      <Ltr>{formatDailyToken(order.daily_token)}</Ltr>
+                    </Badge>
+                  )}
                   <Badge
                     variant="outline"
                     className={ORDER_TYPE_BADGE_STYLES[order.type] || 'bg-muted text-foreground border-border'}

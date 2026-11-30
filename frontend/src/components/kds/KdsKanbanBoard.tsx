@@ -22,6 +22,7 @@ import { ORDER_TYPE_LABEL_KEYS, type OrderType } from '@/lib/order-types';
 import { useTranslations } from 'use-intl';
 import { useConfirm } from '@/hooks/use-confirm';
 import { Ltr } from '@/components/layout/Ltr';
+import { formatDailyToken } from '@/lib/utils';
 
 export interface KdsKanbanBoardProps {
   orders: KdsOrder[];
@@ -213,6 +214,11 @@ function KanbanOrderCard({
         <div className="flex justify-between items-center mb-2 gap-2">
           <div className="flex items-center gap-1.5 min-w-0 flex-wrap">
             <Ltr as="span" className="font-bold text-sm shrink-0">#{order.order_number}</Ltr>
+            {formatDailyToken(order.daily_token) && (
+              <Badge variant="outline" className="font-mono text-xs bg-amber-500/15 text-amber-600 border-amber-500/40 shrink-0">
+                <Ltr>{formatDailyToken(order.daily_token)}</Ltr>
+              </Badge>
+            )}
             <Badge
               variant="outline"
               className={ORDER_TYPE_BADGE_STYLES[order.type] || 'bg-muted text-foreground border-border'}
@@ -298,6 +304,16 @@ function VoidedColumn({
           <div key={order.id} className={`rounded-xl border-2 ${config.border} bg-card p-3 flex flex-col shadow-sm opacity-80`}>
             <div className="flex items-center gap-1.5 min-w-0 flex-wrap mb-2">
               <Ltr as="span" className="font-bold text-sm shrink-0">#{order.order_number}</Ltr>
+              {formatDailyToken(order.daily_token) && (
+                <Badge variant="outline" className="font-mono text-xs bg-amber-500/15 text-amber-600 border-amber-500/40 shrink-0">
+                  <Ltr>{formatDailyToken(order.daily_token)}</Ltr>
+                </Badge>
+              )}
+            {formatDailyToken(order.daily_token) && (
+              <Badge variant="outline" className="font-mono text-xs bg-amber-500/15 text-amber-600 border-amber-500/40 shrink-0">
+                <Ltr>{formatDailyToken(order.daily_token)}</Ltr>
+              </Badge>
+            )}
               {order.table?.name && (
                 <Badge variant="secondary">{t('tableLabel', { name: order.table.name })}</Badge>
               )}

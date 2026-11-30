@@ -283,7 +283,7 @@ test('Dashboard, POS, and orders screens render LTR in English and RTL in Persia
     await page.getByRole('button', { name: 'Printers', exact: true }).click();
     await page.getByRole('button', { name: 'Add Manually' }).click();
     await page.getByRole('button', { name: 'Add Printer', exact: true }).click();
-    const toast = page.locator('.flo-toast-card').first();
+    const toast = page.locator('.orderix-toast-card').first();
     await expect(toast).toBeVisible();
 
     // Switch back to the tab with the language selector — the Toaster lives
@@ -299,7 +299,7 @@ test('Dashboard, POS, and orders screens render LTR in English and RTL in Persia
     // alone would pass even against the unfixed code. Asserting the DOM
     // identity change instead pins down the actual mechanism, deterministically.
     const preFlipToastHandle = await page.evaluateHandle(
-      () => document.querySelector('.flo-toast-card')
+      () => document.querySelector('.orderix-toast-card')
     );
 
     // Flip direction live, with the toast still on screen and its removal

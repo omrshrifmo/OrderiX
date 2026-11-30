@@ -104,6 +104,7 @@ export interface KdsOrderItem {
 export interface KdsOrder {
   id: number;
   order_number: string;
+  daily_token?: number | null;
   type: string;
   table_id?: string | number | null;
   customer_id?: string | null;
@@ -175,7 +176,7 @@ const LOGIN_ENDPOINT = '/auth/login';
 const ME_ENDPOINT = '/auth/me';
 const ORDERS_ENDPOINT = '/kitchen/orders';
 const ITEM_STATUS_ENDPOINT = '/order-items/:itemId/status';
-const KDS_AUTH_BLOCKED_KEY = 'flocafe:kds-auth-blocked';
+const KDS_AUTH_BLOCKED_KEY = 'orderix:kds-auth-blocked';
 
 function isKdsAuthBlocked(): boolean {
   try { return window.sessionStorage.getItem(KDS_AUTH_BLOCKED_KEY) === '1'; } catch { return false; }

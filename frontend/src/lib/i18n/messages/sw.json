@@ -948,7 +948,23 @@
     "billCreationFailedSafe": "Bill could not be created safely. No payment was taken and the order was not changed. Support ID: {supportId}",
     "retrySafely": "Retry Safely",
     "refreshOrder": "Refresh Order",
-    "viewExistingBill": "View Existing Bill"
+    "viewExistingBill": "View Existing Bill",
+    "switchCashier": "Badilisha Keshia",
+    "switchCashierTitle": "Kubadilisha Keshia Haraka",
+    "switchCashierHint": "Weka PIN yako ya mfanyakazi kubadilisha keshia bila kutoka.",
+    "switchCashierPinLabel": "PIN ya Mfanyakazi",
+    "switchCashierSubmit": "Badilisha",
+    "switchCashierSuccess": "Umebadilishwa kuwa {name}",
+    "switchCashierFailed": "PIN si sahihi au kubadilisha kumeshindwa",
+    "paymentQueueButton": "Foleni ya Malipo",
+    "paymentQueueTitle": "Foleni ya Malipo",
+    "paymentQueueSearchPlaceholder": "Tafuta kwa oda, tokeni, meza, au mteja...",
+    "paymentQueueEnterHint": "Bonyeza Enter kulipia oda iliyochaguliwa",
+    "paymentQueueEmpty": "Hakuna oda ambazo hazijalipwa kwenye foleni",
+    "paymentQueueLoadFailed": "Imeshindwa kupakia oda ambazo hazijalipwa",
+    "paymentQueuePayFailed": "Imeshindwa kufungua malipo ya oda",
+    "scheduleOrderLabel": "Panga muda",
+    "clearScheduledOrder": "Futa muda uliopangwa"
   },
   "printTest": {
     "amt": "Amt",
@@ -1280,7 +1296,8 @@
     "update": "Update",
     "updateProduct": "Update Product",
     "updated": "Product updated",
-    "uploadCsv": "Upload CSV"
+    "uploadCsv": "Upload CSV",
+    "fieldSkipKitchen": "Bidhaa iliyo tayari (ruka jiko / KDS)"
   },
   "receipt": {
     "amount": "Amount",

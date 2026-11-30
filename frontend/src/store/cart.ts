@@ -64,6 +64,7 @@ interface CartState {
   aggregatorOrderRef: string;
   courierStaffId: string | null;
   courierName: string;
+  scheduledFor: string | null;
   discount: { type: 'percentage' | 'amount'; value: number; reason?: string } | null;
 
   addItem: (product: Product, quantity?: number, addons?: Addon[], specialInstructions?: string) => void;
@@ -85,6 +86,7 @@ interface CartState {
   setDeliveryChannel: (id: string | null, name?: string | null) => void;
   setAggregatorOrderRef: (ref: string) => void;
   setCourier: (id: string | null, name?: string) => void;
+  setScheduledFor: (scheduledFor: string | null) => void;
   setDiscount: (discount: CartState['discount']) => void;
 
   subtotal: () => number;
@@ -98,6 +100,7 @@ export const useCartStore = create<CartState>((set, get) => ({
   heldOrderId: null,
   customerId: null,
   customer: null,
+  scheduledFor: null,
   customerSource: null,
   guestCount: 1,
   deliveryAddress: '',
@@ -176,7 +179,7 @@ export const useCartStore = create<CartState>((set, get) => ({
   },
 
   clearCart: () => {
-    set({ items: [], tableId: null, heldOrderId: null, customerId: null, customer: null, customerSource: null, guestCount: 1, orderType: 'dine_in', deliveryAddress: '', onlinePlatform: '', externalOrderId: '', orderNotes: '', discount: null });
+    set({ items: [], tableId: null, heldOrderId: null, customerId: null, customer: null, customerSource: null, guestCount: 1, orderType: 'dine_in', deliveryAddress: '', onlinePlatform: '', externalOrderId: '', orderNotes: '', scheduledFor: null, discount: null });
   },
 
   loadItems: (items, tableId, customerId, guestCount, orderNotes, heldOrderId) => {
@@ -201,6 +204,7 @@ export const useCartStore = create<CartState>((set, get) => ({
   setDeliveryChannel: (id, name = null) => set({ deliveryChannelId: id, deliveryChannelName: name }),
   setAggregatorOrderRef: (ref) => set({ aggregatorOrderRef: ref }),
   setCourier: (id, name = '') => set({ courierStaffId: id, courierName: name }),
+  setScheduledFor: (scheduledFor) => set({ scheduledFor }),
   setDiscount: (discount) => set({ discount }),
 
   subtotal: () => {

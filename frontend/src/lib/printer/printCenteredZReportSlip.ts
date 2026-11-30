@@ -217,12 +217,12 @@ export function printCenteredZReportSlip(
 </html>`;
 
   try {
-    const existingFrame = document.getElementById('flocafe-zreport-print-frame');
+    const existingFrame = document.getElementById('orderix-zreport-print-frame');
     if (existingFrame && existingFrame.parentNode) {
       existingFrame.parentNode.removeChild(existingFrame);
     }
     const iframe = document.createElement('iframe');
-    iframe.id = 'flocafe-zreport-print-frame';
+    iframe.id = 'orderix-zreport-print-frame';
     iframe.style.position = 'fixed';
     iframe.style.right = '0';
     iframe.style.bottom = '0';

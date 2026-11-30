@@ -100,7 +100,7 @@ export default function ProductsPage() {
     sale_unit: 'each' as Product['sale_unit'], allow_fractional_quantity: false, weight_precision: '3',
     inventory_product_id: '', inventory_deduction_quantity: '1',
     tax_category_id: '', tax_behavior: 'country_default', description: '',
-    track_inventory: false, stock_quantity: '0', low_stock_threshold: '5', is_active: true,
+    track_inventory: false, stock_quantity: '0', low_stock_threshold: '5', is_active: true, skip_kitchen: false,
     tags: [] as string[],
     customTag: '',
     addon_group_ids: [] as string[],
@@ -248,7 +248,7 @@ export default function ProductsPage() {
       sale_unit: 'each', allow_fractional_quantity: false, weight_precision: '3',
       inventory_product_id: '', inventory_deduction_quantity: '1',
       tax_category_id: '', tax_behavior: 'country_default', description: '',
-      track_inventory: false, stock_quantity: '0', low_stock_threshold: '5', is_active: true,
+      track_inventory: false, stock_quantity: '0', low_stock_threshold: '5', is_active: true, skip_kitchen: false,
       tags: [], customTag: '', addon_group_ids: [], image_url: null,
     });
     setImageTouched(false);
@@ -284,6 +284,7 @@ export default function ProductsPage() {
       stock_quantity: String(product.stock_quantity || '0'),
       low_stock_threshold: String(product.low_stock_threshold ?? '5'),
       is_active: product.is_active,
+      skip_kitchen: !!product.skip_kitchen,
       tags: product.tags || [],
       customTag: '',
       addon_group_ids: product.addon_groups?.map((g) => g.id) || [],
@@ -328,6 +329,7 @@ export default function ProductsPage() {
         stock_quantity: Number(form.stock_quantity),
         low_stock_threshold: Number(form.low_stock_threshold),
         is_active: form.is_active,
+        skip_kitchen: form.skip_kitchen,
         tags: form.tags.length > 0 ? form.tags : null,
         addon_group_ids: form.addon_group_ids,
       };
@@ -782,6 +784,15 @@ export default function ProductsPage() {
                     className="rounded border-gray-300 dark:border-border text-brand focus:ring-brand"
                   />
                   <span className="text-sm text-foreground">{t('fieldAllowFractionalQuantity')}</span>
+                </label>
+                <label className="flex items-center gap-2 col-span-2">
+                  <input
+                    type="checkbox"
+                    checked={form.skip_kitchen}
+                    onChange={(e) => setForm({ ...form, skip_kitchen: e.target.checked })}
+                    className="rounded border-gray-300 dark:border-border text-brand focus:ring-brand"
+                  />
+                  <span className="text-sm text-foreground">{t('fieldSkipKitchen')}</span>
                 </label>
               </div>
               <div className="grid grid-cols-2 gap-4">

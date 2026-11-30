@@ -46,6 +46,7 @@ type OrdersKey = keyof AppConfig['Messages']['orders'];
 type WhatsAppStatusKey = keyof AppConfig['Messages']['whatsapp']['status'];
 
 const orderStatusBadge: Record<Order['status'], { bg: string; text: string; labelKey: OrdersKey }> = {
+  scheduled: { bg: 'bg-amber-100 dark:bg-amber-950/40', text: 'text-amber-700 dark:text-amber-300', labelKey: 'pending' },
   pending: { bg: 'bg-yellow-100 dark:bg-yellow-950/40', text: 'text-yellow-700 dark:text-yellow-300', labelKey: 'pending' },
   preparing: { bg: 'bg-blue-100 dark:bg-blue-950/40', text: 'text-blue-700 dark:text-blue-300', labelKey: 'preparing' },
   ready: { bg: 'bg-green-100 dark:bg-green-950/40', text: 'text-green-700 dark:text-green-300', labelKey: 'ready' },
@@ -69,6 +70,7 @@ const whatsappReceiptStatusBadge: Record<'sent' | 'partial' | 'pending' | 'faile
 };
 
 const itemStatusDot: Record<OrderItem['status'], { dot: string; labelKey: OrdersKey }> = {
+  scheduled: { dot: 'bg-amber-400', labelKey: 'itemStatusWaiting' },
   pending: { dot: 'bg-yellow-400', labelKey: 'itemStatusWaiting' },
   preparing: { dot: 'bg-blue-500', labelKey: 'itemStatusPreparing' },
   ready: { dot: 'bg-green-500', labelKey: 'itemStatusReady' },

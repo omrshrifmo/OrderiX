@@ -9,6 +9,7 @@ import api from '@/lib/api';
 import { useTranslations } from 'use-intl';
 import { useFormatCurrency } from '@/hooks/useFormatCurrency';
 import toast from 'react-hot-toast';
+import { formatDailyToken } from '@/lib/utils';
 import type { Table, Order, Bill, OrderItem } from '@/lib/types';
 import { SplitCheckModal } from '@/components/pos/SplitCheckModal';
 import MoveOrderModal from '@/components/pos/MoveOrderModal';
@@ -292,7 +293,14 @@ export default function TableCheckoutModal({
                 {order.bill?.payment_status === 'paid' ? t('paid') : t('unpaid')}
               </span>
             </div>
-            <p className="text-sm text-muted-foreground">{t('orderNumber', { number: order.order_number })}</p>
+            <div className="flex items-center gap-2">
+              <p className="text-sm text-muted-foreground">{t('orderNumber', { number: order.order_number })}</p>
+              {formatDailyToken(order.daily_token) && (
+                <span className="px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-600 text-xs font-mono font-bold border border-amber-500/40">
+                  {formatDailyToken(order.daily_token)}
+                </span>
+              )}
+            </div>
           </div>
           <button onClick={onClose} className="touch-target rounded-full text-muted-foreground hover:text-foreground active:bg-muted" aria-label={t('close')}>
             <X size={20} />

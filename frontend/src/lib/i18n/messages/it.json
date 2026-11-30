@@ -948,7 +948,23 @@
     "billCreationFailedSafe": "Impossibile creare il conto in sicurezza. Nessun pagamento addebitato e l'ordine non è stato modificato. ID supporto: {supportId}",
     "retrySafely": "Riprova in sicurezza",
     "refreshOrder": "Aggiorna ordine",
-    "viewExistingBill": "Visualizza conto esistente"
+    "viewExistingBill": "Visualizza conto esistente",
+    "switchCashier": "Cambia cassiere",
+    "switchCashierTitle": "Cambio rapido cassiere",
+    "switchCashierHint": "Inserisci il tuo PIN personale per cambiare cassiere senza uscire.",
+    "switchCashierPinLabel": "PIN personale",
+    "switchCashierSubmit": "Cambia",
+    "switchCashierSuccess": "Passato a {name}",
+    "switchCashierFailed": "PIN non valido o cambio non riuscito",
+    "paymentQueueButton": "Coda pagamenti",
+    "paymentQueueTitle": "Coda pagamenti",
+    "paymentQueueSearchPlaceholder": "Cerca per ordine, gettone, tavolo o cliente...",
+    "paymentQueueEnterHint": "Premi Invio per pagare l’ordine selezionato",
+    "paymentQueueEmpty": "Nessun ordine non pagato in coda",
+    "paymentQueueLoadFailed": "Impossibile caricare gli ordini non pagati",
+    "paymentQueuePayFailed": "Impossibile aprire il pagamento per l’ordine",
+    "scheduleOrderLabel": "Programma",
+    "clearScheduledOrder": "Cancella orario programmato"
   },
   "printTest": {
     "amt": "Importo",
@@ -1280,7 +1296,8 @@
     "update": "Aggiorna",
     "updateProduct": "Aggiorna prodotto",
     "updated": "Prodotto aggiornato",
-    "uploadCsv": "Carica CSV"
+    "uploadCsv": "Carica CSV",
+    "fieldSkipKitchen": "Articolo pronto (salta cucina / KDS)"
   },
   "receipt": {
     "amount": "Importo",

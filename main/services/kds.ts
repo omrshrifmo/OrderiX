@@ -473,14 +473,14 @@ function handleStatusUpdate(client: KdsClient, message: any): void {
 
 /** Returns SQL condition for orders needing kitchen attention or unserved items. */
 function activeOrdersCondition(): string {
-  if (!isKdsEnabled()) return `o.status NOT IN ('completed', 'cancelled')`;
+  if (!isKdsEnabled()) return `o.status NOT IN ('completed', 'cancelled', 'scheduled')`;
   // Fast indexed CTE query matching active orders or unserved items.
   return `o.id IN (
     SELECT id FROM orders WHERE status IN ('pending','preparing','ready','served')
     UNION
     SELECT o2.id FROM orders o2
-    JOIN order_items oi2 ON oi2.order_id = o2.id AND oi2.status NOT IN ('served','cancelled')
-    WHERE o2.status NOT IN ('pending','preparing','ready','served','cancelled')
+    JOIN order_items oi2 ON oi2.order_id = o2.id AND oi2.status NOT IN ('served','cancelled','scheduled') AND COALESCE(oi2.skip_kitchen, 0) = 0
+    WHERE o2.status NOT IN ('pending','preparing','ready','served','cancelled','scheduled')
   )`;
 }
 
@@ -541,7 +541,8 @@ function sendActiveOrders(ws: WebSocket, categoryIds: string[], stationIds: stri
   const allVisibleItems = typedOrders
     .flatMap((o) => itemsByOrder[o.id] || [])
     .filter((i) => i.status !== 'void_adjustment'
-      && !['completed', 'cancelled', 'refunded'].includes(String(i.status))
+      && !['completed', 'cancelled', 'refunded', 'scheduled'].includes(String(i.status))
+      && !i.skip_kitchen
       && (i.status !== 'voided' || isVoidedItemKdsVisible(i.voided_at as string | null | undefined))
       && isKdsStationItemAllowed(stationIds, stationRoutingCategoryIds, typedOrders.find((order) => order.id === i.order_id)?.kitchen_station_id, typeof i.category_id === 'string' ? i.category_id : null, typedOrders.find((order) => order.id === i.order_id)?.kitchen_station_id ? stationScope.categoryIdsByStation[String(typedOrders.find((order) => order.id === i.order_id)?.kitchen_station_id)] : undefined, stationScope.hasUnrestrictedStation));
   const itemsWithAddons = attachEffectiveAddons(db, allVisibleItems.map((it) => parseItemJson(it as Parameters<typeof parseItemJson>[0])) as Parameters<typeof attachEffectiveAddons>[1]);
@@ -552,7 +553,8 @@ function sendActiveOrders(ws: WebSocket, categoryIds: string[], stationIds: stri
     // item) and age voided items off the board after their grace period.
     const visibleItems = (itemsByOrder[order.id] || [])
       .filter((i: any) => i.status !== 'void_adjustment'
-        && !['completed', 'cancelled', 'refunded'].includes(i.status)
+        && !['completed', 'cancelled', 'refunded', 'scheduled'].includes(i.status)
+        && !i.skip_kitchen
         && (i.status !== 'voided' || isVoidedItemKdsVisible(i.voided_at))
         && isKdsStationItemAllowed(stationIds, stationRoutingCategoryIds, order.kitchen_station_id, i.category_id, order.kitchen_station_id ? stationScope.categoryIdsByStation[String(order.kitchen_station_id)] : undefined, stationScope.hasUnrestrictedStation))
       .map((i: any) => addonsByItemId.get(i.id) || i);

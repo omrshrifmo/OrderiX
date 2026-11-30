@@ -948,7 +948,23 @@
     "billCreationFailedSafe": "Impossible de créer la facture en toute sécurité. Aucun paiement débité et la commande n'a pas été modifiée. ID d'assistance : {supportId}",
     "retrySafely": "Réessayer en toute sécurité",
     "refreshOrder": "Actualiser la commande",
-    "viewExistingBill": "Voir la facture existante"
+    "viewExistingBill": "Voir la facture existante",
+    "switchCashier": "Changer de caissier",
+    "switchCashierTitle": "Changement rapide de caissier",
+    "switchCashierHint": "Saisissez votre code PIN personnel pour changer de caissier sans déconnexion.",
+    "switchCashierPinLabel": "Code PIN du personnel",
+    "switchCashierSubmit": "Changer",
+    "switchCashierSuccess": "Basculé vers {name}",
+    "switchCashierFailed": "Code PIN invalide ou échec du changement",
+    "paymentQueueButton": "File de paiement",
+    "paymentQueueTitle": "File de paiement",
+    "paymentQueueSearchPlaceholder": "Rechercher par commande, jeton, table ou client...",
+    "paymentQueueEnterHint": "Appuyez sur Entrée pour payer la commande sélectionnée",
+    "paymentQueueEmpty": "Aucune commande impayée dans la file",
+    "paymentQueueLoadFailed": "Échec du chargement des commandes impayées",
+    "paymentQueuePayFailed": "Échec de l’ouverture du paiement de la commande",
+    "scheduleOrderLabel": "Planifier",
+    "clearScheduledOrder": "Effacer l’heure planifiée"
   },
   "printTest": {
     "amt": "Montant",
@@ -1280,7 +1296,8 @@
     "update": "Mettre à jour",
     "updateProduct": "Mettre à jour le produit",
     "updated": "Produit mis à jour",
-    "uploadCsv": "Téléverser un fichier CSV"
+    "uploadCsv": "Téléverser un fichier CSV",
+    "fieldSkipKitchen": "Article prêt (ignorer la cuisine / KDS)"
   },
   "receipt": {
     "amount": "Montant",

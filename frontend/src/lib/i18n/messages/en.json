@@ -948,7 +948,23 @@
     "billCreationFailedSafe": "Bill could not be created safely. No payment was taken and the order was not changed. Support ID: {supportId}",
     "retrySafely": "Retry Safely",
     "refreshOrder": "Refresh Order",
-    "viewExistingBill": "View Existing Bill"
+    "viewExistingBill": "View Existing Bill",
+    "switchCashier": "Switch Cashier",
+    "switchCashierTitle": "Quick Cashier Switch",
+    "switchCashierHint": "Enter your staff PIN to switch cashier without logging out.",
+    "switchCashierPinLabel": "Staff PIN",
+    "switchCashierSubmit": "Switch",
+    "switchCashierSuccess": "Switched to {name}",
+    "switchCashierFailed": "Invalid PIN or switch failed",
+    "paymentQueueButton": "Pay Queue",
+    "paymentQueueTitle": "Payment Queue",
+    "paymentQueueSearchPlaceholder": "Search by order, token, table, or customer...",
+    "paymentQueueEnterHint": "Press Enter to pay the selected order",
+    "paymentQueueEmpty": "No unpaid orders in queue",
+    "paymentQueueLoadFailed": "Failed to load unpaid orders",
+    "paymentQueuePayFailed": "Failed to open payment for order",
+    "scheduleOrderLabel": "Schedule",
+    "clearScheduledOrder": "Clear scheduled time"
   },
   "printTest": {
     "amt": "Amt",
@@ -1280,7 +1296,8 @@
     "update": "Update",
     "updateProduct": "Update Product",
     "updated": "Product updated",
-    "uploadCsv": "Upload CSV"
+    "uploadCsv": "Upload CSV",
+    "fieldSkipKitchen": "Ready-made item (skip kitchen / KDS)"
   },
   "receipt": {
     "amount": "Amount",

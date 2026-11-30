@@ -948,7 +948,23 @@
     "billCreationFailedSafe": "請求書を安全に作成できませんでした。支払いは引き落とされず、注文も変更されていません。サポートID: {supportId}",
     "retrySafely": "安全に再試行",
     "refreshOrder": "注文を更新",
-    "viewExistingBill": "既存の請求書を表示"
+    "viewExistingBill": "既存の請求書を表示",
+    "switchCashier": "レジ担当切替",
+    "switchCashierTitle": "クイック担当切替",
+    "switchCashierHint": "ログアウトせずに担当者を切り替えるにはスタッフPINを入力してください。",
+    "switchCashierPinLabel": "スタッフPIN",
+    "switchCashierSubmit": "切替",
+    "switchCashierSuccess": "{name} に切り替えました",
+    "switchCashierFailed": "PINが無効か切替に失敗しました",
+    "paymentQueueButton": "会計待ち",
+    "paymentQueueTitle": "会計待ちキュー",
+    "paymentQueueSearchPlaceholder": "注文番号・トークン・テーブル・顧客で検索...",
+    "paymentQueueEnterHint": "Enterキーで選択中の注文を会計します",
+    "paymentQueueEmpty": "未払いの注文はありません",
+    "paymentQueueLoadFailed": "未払い注文の読み込みに失敗しました",
+    "paymentQueuePayFailed": "注文の会計画面を開けませんでした",
+    "scheduleOrderLabel": "予約時間",
+    "clearScheduledOrder": "予約時間をクリア"
   },
   "printTest": {
     "amt": "金額",
@@ -1280,7 +1296,8 @@
     "update": "更新",
     "updateProduct": "商品を更新",
     "updated": "商品を更新しました",
-    "uploadCsv": "CSVをアップロード"
+    "uploadCsv": "CSVをアップロード",
+    "fieldSkipKitchen": "既製品（キッチン / KDSをスキップ）"
   },
   "receipt": {
     "amount": "金額",

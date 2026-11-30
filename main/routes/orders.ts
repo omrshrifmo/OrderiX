@@ -862,8 +862,18 @@ router.post('/', orderWriteRateLimit, requirePermission('orders.create'), (req: 
       packaging_charge, delivery_charge, service_charge, items,
       online_platform, external_order_id, internal_label,
       delivery_channel_id, delivery_channel_name, aggregator_order_ref,
-      courier_staff_id, courier_name,
+      courier_staff_id, courier_name, scheduled_for,
     } = body;
+    let scheduledForIso: string | null = null;
+    let isScheduledFuture = false;
+    if (typeof scheduled_for === 'string' && scheduled_for.trim().length > 0) {
+      const parsedScheduledMs = Date.parse(scheduled_for.trim());
+      if (!Number.isFinite(parsedScheduledMs)) {
+        return res.status(400).json({ error: 'scheduled_for must be a valid ISO date/time' });
+      }
+      scheduledForIso = new Date(parsedScheduledMs).toISOString();
+      isScheduledFuture = parsedScheduledMs > Date.now();
+    }
     // Carries optional service charge without automatic calculation policy.
     const idempotencyKey = orderIdempotencyKey(req);
     const idempotencyUserId = String(req.user?.userId || '');
@@ -1000,20 +1010,28 @@ router.post('/', orderWriteRateLimit, requirePermission('orders.create'), (req: 
         orderId = existingActiveOrder.id;
         orderNumber = existingActiveOrder.order_number;
       } else {
+        const businessDate = utcTodayDate();
+        const tokenRow = db.prepare(`
+          SELECT COALESCE(MAX(daily_token), 0) + 1 AS next_token
+          FROM orders
+          WHERE COALESCE(business_date, substr(created_at, 1, 10)) = ?
+        `).get(businessDate) as { next_token: number } | undefined;
+        const dailyToken = tokenRow?.next_token ?? 1;
+        const initialOrderStatus = isScheduledFuture ? 'scheduled' : 'pending';
         const orderResult = db.prepare(`
-          INSERT INTO orders (order_number, table_id, customer_id, user_id, type, guest_count, special_instructions,
+          INSERT INTO orders (order_number, daily_token, business_date, scheduled_for, table_id, customer_id, user_id, type, guest_count, special_instructions,
             packaging_charge, delivery_charge, packaging_tax_category_id, delivery_tax_category_id,
             service_charge, service_charge_tax_category_id, online_platform, external_order_id, internal_label,
             delivery_channel_id, delivery_channel_name, aggregator_order_ref, aggregator_commission_rate, aggregator_commission_amount,
             courier_staff_id, courier_name, status, created_at, updated_at)
-          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, 'pending', ?, ?)
-        `).run(orderNumber, table_id || null, orderCustomerId, authenticatedUserId, type, guest_count || null,
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?)
+        `).run(orderNumber, dailyToken, businessDate, scheduledForIso, table_id || null, orderCustomerId, authenticatedUserId, type, guest_count || null,
           special_instructions || null, pkgCharge, delCharge,
           chargeContext.packaging_tax_category_id, chargeContext.delivery_tax_category_id,
           serviceCharge, chargeContext.service_charge_tax_category_id,
           onlinePlatform || null, externalOrderId || null, internalLabel,
           deliveryChannelId, deliveryChannelName, aggregator_order_ref || externalOrderId || null, commissionRate,
-          courier_staff_id || null, courier_name || null, now(), now());
+          courier_staff_id || null, courier_name || null, initialOrderStatus, now(), now());
         orderId = Number(orderResult.lastInsertRowid);
       }
 
@@ -1029,9 +1047,10 @@ router.post('/', orderWriteRateLimit, requirePermission('orders.create'), (req: 
       const insertItem = db.prepare(`
         INSERT INTO order_items (order_id, product_id, product_name, product_sku, unit_price, quantity, inventory_deducted_quantity, inventory_product_id,
           subtotal, tax_amount, tax_breakdown, tax_snapshot, tax_type, discount_amount, total, variant_selection,
-          modifier_selection, special_instructions, recipe_snapshot, status, created_at, updated_at)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?)
+          modifier_selection, special_instructions, recipe_snapshot, skip_kitchen, status, created_at, updated_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       `);
+      let hasKitchenItems = false;
 
       for (const item of items) {
         const product = db.prepare('SELECT * FROM products WHERE id = ?').get(item.product_id) as ProductRow | undefined;
@@ -1130,6 +1149,12 @@ router.post('/', orderWriteRateLimit, requirePermission('orders.create'), (req: 
         const itemTotal = itemSubtotal + (taxResult.tax_type === 'inclusive' ? 0 : taxResult.tax_amount);
         subtotal += itemSubtotal;
 
+        const skipKitchen = item.skip_kitchen !== undefined
+          ? (item.skip_kitchen ? 1 : 0)
+          : (Number((product as ProductRow & { skip_kitchen?: number | boolean }).skip_kitchen) === 1 ? 1 : 0);
+        if (!skipKitchen) hasKitchenItems = true;
+        const itemStatus = skipKitchen ? 'served' : (isScheduledFuture ? 'scheduled' : 'pending');
+
         const insertItemResult = insertItem.run(
           orderId, product.id, product.name, product.sku, unitPrice, quantity,
           deduction ? deduction.deductedQuantity : 0, deduction ? deduction.productId : null,
@@ -1139,6 +1164,8 @@ router.post('/', orderWriteRateLimit, requirePermission('orders.create'), (req: 
           JSON.stringify(item.modifier_selection || null),
           item.special_instructions || null,
           null,
+          skipKitchen,
+          itemStatus,
           itemCreatedAt, itemCreatedAt
         );
         insertOrderItemAddons(db, insertItemResult.lastInsertRowid, item.addons, itemCreatedAt);
@@ -1192,12 +1219,13 @@ router.post('/', orderWriteRateLimit, requirePermission('orders.create'), (req: 
       if (existingActiveOrder) {
         recalculateAndPersistOrder(db, orderId);
       } else {
+        const nextStatus = isScheduledFuture ? 'scheduled' : (!hasKitchenItems ? 'ready' : 'pending');
         db.prepare(`
           UPDATE orders SET subtotal = ?, tax_amount = ?, tax_breakdown = ?, tax_snapshot = ?, total = ?,
-            round_off = ?, aggregator_commission_amount = ?, updated_at = ? WHERE id = ?
+            round_off = ?, aggregator_commission_amount = ?, status = ?, updated_at = ? WHERE id = ?
         `).run(
           subtotal, taxRollup.taxAmount, JSON.stringify(taxRollup.breakdowns),
-          taxRollup.snapshotJson, total, roundOff, commissionAmount, now(), orderId,
+          taxRollup.snapshotJson, total, roundOff, commissionAmount, nextStatus, now(), orderId,
         );
       }
 
@@ -1240,11 +1268,13 @@ router.post('/', orderWriteRateLimit, requirePermission('orders.create'), (req: 
         db.prepare('INSERT INTO order_idempotency (user_id, idempotency_key, request_hash, response_json, created_at) VALUES (?, ?, ?, ?, ?)')
           .run(idempotencyUserId, idempotencyKey, requestHash, JSON.stringify(response), now());
       }
-      return { order, orderItems, idempotentReplay: false };
+      return { order, orderItems, idempotentReplay: false, shouldNotifyKds: !isScheduledFuture && (hasKitchenItems || Boolean(existingActiveOrder)) };
     });
 
     if (!result.idempotentReplay) {
-      notifyKdsUpdate();
+      if (result.shouldNotifyKds) {
+        notifyKdsUpdate();
+      }
       notifyOrderUpdated();
       broadcastWsEvent('orders_updated', { order: result.order });
       if (result.order.table_id) {
@@ -1378,8 +1408,8 @@ router.post('/:id/items', orderWriteRateLimit, requirePermission('orders.create'
       const insertItem = db.prepare(`
         INSERT INTO order_items (order_id, product_id, product_name, product_sku, unit_price, quantity, inventory_deducted_quantity, inventory_product_id,
           subtotal, tax_amount, tax_breakdown, tax_snapshot, tax_type, discount_amount, total, variant_selection,
-          modifier_selection, special_instructions, recipe_snapshot, status, created_at, updated_at)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?)
+          modifier_selection, special_instructions, recipe_snapshot, skip_kitchen, status, created_at, updated_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       `);
 
       const insertedItemIds: (number | bigint)[] = [];
@@ -1421,6 +1451,11 @@ router.post('/:id/items', orderWriteRateLimit, requirePermission('orders.create'
         const itemTaxSnapshotJson = taxResult.tax_snapshot ? JSON.stringify(taxResult.tax_snapshot) : null;
 
         const itemCreatedAt = now();
+        const itemSkipKitchen = item.skip_kitchen !== undefined
+          ? (item.skip_kitchen ? 1 : 0)
+          : (Number((product as ProductRow & { skip_kitchen?: number | boolean }).skip_kitchen) === 1 ? 1 : 0);
+        const itemStatus = itemSkipKitchen ? 'served' : (currentOrder.status === 'scheduled' ? 'scheduled' : 'pending');
+
         const insertItemResult = insertItem.run(
           req.params.id, product.id, product.name, product.sku, unitPrice, quantity,
           deduction ? deduction.deductedQuantity : 0, deduction ? deduction.productId : null,
@@ -1430,6 +1465,8 @@ router.post('/:id/items', orderWriteRateLimit, requirePermission('orders.create'
           JSON.stringify(item.modifier_selection || null),
           item.special_instructions || null,
           null,
+          itemSkipKitchen,
+          itemStatus,
           itemCreatedAt, itemCreatedAt
         );
         insertOrderItemAddons(db, insertItemResult.lastInsertRowid, item.addons, itemCreatedAt);
@@ -3357,5 +3394,52 @@ router.post('/:id/transfer-items', orderWriteRateLimit, requirePermission('table
     res.status(error.statusCode || 500).json({ error: error.statusCode ? error.message : 'Internal server error' });
   }
 });
+
+export function releaseDueScheduledOrders(): number {
+  const db = getDatabase();
+  const currentIso = now();
+  const dueOrders = db.prepare(`
+    SELECT id FROM orders
+    WHERE status = 'scheduled'
+      AND scheduled_for IS NOT NULL
+      AND scheduled_for <= ?
+  `).all(currentIso) as Array<{ id: number }>;
+
+  if (dueOrders.length === 0) return 0;
+
+  const releasedIds: number[] = [];
+  withTxn(() => {
+    for (const row of dueOrders) {
+      const hasKitchenItems = Boolean(db.prepare(`
+        SELECT 1 FROM order_items
+        WHERE order_id = ? AND status = 'scheduled' AND COALESCE(skip_kitchen, 0) = 0
+        LIMIT 1
+      `).get(row.id));
+
+      db.prepare(`
+        UPDATE order_items
+        SET status = 'pending', updated_at = ?
+        WHERE order_id = ? AND status = 'scheduled' AND COALESCE(skip_kitchen, 0) = 0
+      `).run(currentIso, row.id);
+
+      const nextStatus = hasKitchenItems ? 'pending' : 'ready';
+      const updated = db.prepare(`
+        UPDATE orders
+        SET status = ?, updated_at = ?
+        WHERE id = ? AND status = 'scheduled'
+      `).run(nextStatus, currentIso, row.id);
+      if (updated.changes > 0) {
+        releasedIds.push(row.id);
+      }
+    }
+  });
+
+  if (releasedIds.length > 0) {
+    notifyKdsUpdate();
+    notifyOrderUpdated();
+    broadcastWsEvent('orders_updated', { released_order_ids: releasedIds });
+  }
+  return releasedIds.length;
+}
 
 export const orderRoutes = router;

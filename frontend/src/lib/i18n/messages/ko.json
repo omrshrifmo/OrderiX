@@ -948,7 +948,23 @@
     "billCreationFailedSafe": "청구서를 안전하게 생성할 수 없습니다. 결제는 진행되지 않았으며 주문도 변경되지 않았습니다. 지원 ID: {supportId}",
     "retrySafely": "안전하게 재시도",
     "refreshOrder": "주문 새로고침",
-    "viewExistingBill": "기존 청구서 보기"
+    "viewExistingBill": "기존 청구서 보기",
+    "switchCashier": "캐셔 전환",
+    "switchCashierTitle": "빠른 캐셔 전환",
+    "switchCashierHint": "로그아웃 없이 캐셔를 전환하려면 직원 PIN을 입력하세요.",
+    "switchCashierPinLabel": "직원 PIN",
+    "switchCashierSubmit": "전환",
+    "switchCashierSuccess": "{name}(으)로 전환됨",
+    "switchCashierFailed": "잘못된 PIN이거나 전환에 실패했습니다",
+    "paymentQueueButton": "결제 대기열",
+    "paymentQueueTitle": "결제 대기열",
+    "paymentQueueSearchPlaceholder": "주문번호, 토큰, 테이블 또는 고객으로 검색...",
+    "paymentQueueEnterHint": "선택한 주문을 결제하려면 Enter를 누르세요",
+    "paymentQueueEmpty": "대기열에 미결제 주문이 없습니다",
+    "paymentQueueLoadFailed": "미결제 주문을 불러오지 못했습니다",
+    "paymentQueuePayFailed": "주문 결제 창을 열지 못했습니다",
+    "scheduleOrderLabel": "예약",
+    "clearScheduledOrder": "예약 시간 지우기"
   },
   "printTest": {
     "amt": "금액",
@@ -1280,7 +1296,8 @@
     "update": "업데이트",
     "updateProduct": "상품 업데이트",
     "updated": "상품이 업데이트되었습니다",
-    "uploadCsv": "CSV 업로드"
+    "uploadCsv": "CSV 업로드",
+    "fieldSkipKitchen": "완제품 (주방 / KDS 건너뛰기)"
   },
   "receipt": {
     "amount": "금액",

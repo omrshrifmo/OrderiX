@@ -948,7 +948,23 @@
     "billCreationFailedSafe": "No se pudo crear la factura de forma segura. No se realizó ningún cobro y el pedido no fue modificado. ID de soporte: {supportId}",
     "retrySafely": "Reintentar de forma segura",
     "refreshOrder": "Actualizar pedido",
-    "viewExistingBill": "Ver factura existente"
+    "viewExistingBill": "Ver factura existente",
+    "switchCashier": "Cambiar cajero",
+    "switchCashierTitle": "Cambio rápido de cajero",
+    "switchCashierHint": "Ingresa tu PIN de personal para cambiar de cajero sin cerrar sesión.",
+    "switchCashierPinLabel": "PIN de personal",
+    "switchCashierSubmit": "Cambiar",
+    "switchCashierSuccess": "Cambiado a {name}",
+    "switchCashierFailed": "PIN inválido o error al cambiar",
+    "paymentQueueButton": "Cola de pagos",
+    "paymentQueueTitle": "Cola de pagos",
+    "paymentQueueSearchPlaceholder": "Buscar por pedido, turno, mesa o cliente...",
+    "paymentQueueEnterHint": "Presiona Enter para pagar el pedido seleccionado",
+    "paymentQueueEmpty": "No hay pedidos sin pagar en la cola",
+    "paymentQueueLoadFailed": "Error al cargar pedidos pendientes",
+    "paymentQueuePayFailed": "Error al abrir el pago del pedido",
+    "scheduleOrderLabel": "Programar",
+    "clearScheduledOrder": "Borrar hora programada"
   },
   "printTest": {
     "amt": "Total",
@@ -1280,7 +1296,8 @@
     "update": "Actualizar",
     "updateProduct": "Actualizar producto",
     "updated": "Producto actualizado",
-    "uploadCsv": "Subir CSV"
+    "uploadCsv": "Subir CSV",
+    "fieldSkipKitchen": "Artículo listo (omitir cocina / KDS)"
   },
   "receipt": {
     "amount": "Monto",

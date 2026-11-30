@@ -498,8 +498,9 @@ export function buildClassicReceiptBytes(
   }
 
   if (meta) {
+    const tokenSuffix = meta.dailyToken ? ` (${meta.dailyToken.text})` : '';
     const docIdText = meta.invoiceNumber
-      ? `${labelOf(meta.invoiceNumberLabel)} ${meta.invoiceNumber.text}`
+      ? `${labelOf(meta.invoiceNumberLabel)} ${meta.invoiceNumber.text}${tokenSuffix}`
       : meta.quoteReference
         ? `${labelOf(meta.quoteReference.label)} ${meta.quoteReference.value.text}`
         : '';
@@ -640,8 +641,9 @@ export function buildClassicReceiptBytes(
   // Footer
   if (showFooter) {
     if (header?.taxId && meta) {
+      const tokenSuffix = meta.dailyToken ? ` (${meta.dailyToken.text})` : '';
       const docIdText = meta.invoiceNumber
-        ? `${labelOf(meta.invoiceNumberLabel)} ${meta.invoiceNumber.text}`
+        ? `${labelOf(meta.invoiceNumberLabel)} ${meta.invoiceNumber.text}${tokenSuffix}`
         : meta.quoteReference
           ? `${labelOf(meta.quoteReference.label)} ${meta.quoteReference.value.text}`
           : '';
@@ -734,8 +736,9 @@ export function buildCompactReceiptBytes(
 
   // Invoice number and timestamp on one line (document-meta block)
   if (meta) {
+    const tokenSuffix = meta.dailyToken ? ` (${meta.dailyToken.text})` : '';
     const docIdText = meta.invoiceNumber
-      ? `${labelOf(meta.invoiceNumberLabel)} ${meta.invoiceNumber.text}`
+      ? `${labelOf(meta.invoiceNumberLabel)} ${meta.invoiceNumber.text}${tokenSuffix}`
       : meta.quoteReference
         ? `${labelOf(meta.quoteReference.label)} ${meta.quoteReference.value.text}`
         : '';

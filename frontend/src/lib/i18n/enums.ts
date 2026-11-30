@@ -19,6 +19,7 @@ export const ROLE_LABEL_KEYS = SHARED_ROLE_LABEL_KEYS as Record<string, StaffKey
 
 /** Order-level status → label (exhaustively typed against `Order['status']`). */
 export const ORDER_STATUS_LABEL_KEYS = {
+  scheduled: 'pending',
   pending: 'pending',
   preparing: 'preparing',
   ready: 'ready',
@@ -30,6 +31,7 @@ export const ORDER_STATUS_LABEL_KEYS = {
 /** Individual order-item status → label. Note `pending` ≠ `waiting`: the
  *  backend emits `pending` for fresh items; `waiting` is the KDS term. */
 export const ITEM_STATUS_LABEL_KEYS = {
+  scheduled: 'itemStatusPending',
   pending: 'itemStatusPending',
   waiting: 'itemStatusWaiting',
   preparing: 'itemStatusPreparing',

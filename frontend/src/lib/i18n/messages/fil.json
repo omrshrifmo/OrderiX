@@ -948,7 +948,23 @@
     "billCreationFailedSafe": "Hindi ligtas na nagawa ang bill. Walang ibinawas na bayad at hindi binago ang order. ID ng Suporta: {supportId}",
     "retrySafely": "Ligtas na Subukan Muli",
     "refreshOrder": "I-refresh ang Order",
-    "viewExistingBill": "Tingnan ang Umiiral na Bill"
+    "viewExistingBill": "Tingnan ang Umiiral na Bill",
+    "switchCashier": "Palitan ang Kahero",
+    "switchCashierTitle": "Mabilis na Pagpalit ng Kahero",
+    "switchCashierHint": "Ilagay ang iyong staff PIN para magpalit ng kahero nang hindi nag-logout.",
+    "switchCashierPinLabel": "PIN ng Staff",
+    "switchCashierSubmit": "Palitan",
+    "switchCashierSuccess": "Lumipat kay {name}",
+    "switchCashierFailed": "Maling PIN o nabigo ang pagpalit",
+    "paymentQueueButton": "Pila ng Bayad",
+    "paymentQueueTitle": "Pila ng Bayad",
+    "paymentQueueSearchPlaceholder": "Maghanap ayon sa order, token, mesa, o customer...",
+    "paymentQueueEnterHint": "Pindutin ang Enter para bayaran ang napiling order",
+    "paymentQueueEmpty": "Walang hindi bayad na order sa pila",
+    "paymentQueueLoadFailed": "Nabigong i-load ang mga hindi bayad na order",
+    "paymentQueuePayFailed": "Nabigong buksan ang pagbabayad ng order",
+    "scheduleOrderLabel": "Iskedyul",
+    "clearScheduledOrder": "I-clear ang naka-iskedyul na oras"
   },
   "printTest": {
     "amt": "Halaga",
@@ -1280,7 +1296,8 @@
     "update": "I-update",
     "updateProduct": "I-update ang Produkto",
     "updated": "Na-update ang produkto",
-    "uploadCsv": "Mag-upload ng CSV"
+    "uploadCsv": "Mag-upload ng CSV",
+    "fieldSkipKitchen": "Ready-made na item (laktawan ang kusina / KDS)"
   },
   "receipt": {
     "amount": "Halaga",

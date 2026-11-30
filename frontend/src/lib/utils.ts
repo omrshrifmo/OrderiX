@@ -29,3 +29,8 @@ export function roundToQuantityPrecision(value: number, step: number): number {
   const precision = Math.round(-Math.log10(step))
   return Number(value.toFixed(precision))
 }
+
+export function formatDailyToken(token?: number | null): string | null {
+  if (token == null || !Number.isFinite(token) || token <= 0) return null
+  return `#${String(Math.trunc(token)).padStart(3, '0')}`
+}

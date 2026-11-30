@@ -948,7 +948,23 @@
     "billCreationFailedSafe": "صورتحساب با امنیت ایجاد نشد. هیچ پرداختی کسر نشد و سفارش تغییر نکرد. شناسه پشتیبانی: {supportId}",
     "retrySafely": "تلاش مجدد ایمن",
     "refreshOrder": "به‌روزرسانی سفارش",
-    "viewExistingBill": "مشاهده صورتحساب موجود"
+    "viewExistingBill": "مشاهده صورتحساب موجود",
+    "switchCashier": "تغییر صندوقدار",
+    "switchCashierTitle": "تغییر سریع صندوقدار",
+    "switchCashierHint": "برای تغییر صندوقدار بدون خروج، پین پرسنلی خود را وارد کنید.",
+    "switchCashierPinLabel": "پین پرسنل",
+    "switchCashierSubmit": "تغییر",
+    "switchCashierSuccess": "تغییر یافت به {name}",
+    "switchCashierFailed": "پین نامعتبر است یا تغییر ناموفق بود",
+    "paymentQueueButton": "صف پرداخت",
+    "paymentQueueTitle": "صف پرداخت",
+    "paymentQueueSearchPlaceholder": "جستجو بر اساس سفارش، نوبت، میز یا مشتری...",
+    "paymentQueueEnterHint": "برای پرداخت سفارش انتخاب‌شده Enter را بزنید",
+    "paymentQueueEmpty": "سفارش پرداخت‌نشده‌ای در صف نیست",
+    "paymentQueueLoadFailed": "بارگذاری سفارش‌های پرداخت‌نشده ناموفق بود",
+    "paymentQueuePayFailed": "باز کردن پرداخت سفارش ناموفق بود",
+    "scheduleOrderLabel": "زمان‌بندی",
+    "clearScheduledOrder": "پاک کردن زمان برنامه‌ریزی‌شده"
   },
   "printTest": {
     "amt": "مبلغ",
@@ -1280,7 +1296,8 @@
     "update": "به‌روزرسانی",
     "updateProduct": "به‌روزرسانی کالا",
     "updated": "کالا به‌روزرسانی شد",
-    "uploadCsv": "بارگذاری CSV"
+    "uploadCsv": "بارگذاری CSV",
+    "fieldSkipKitchen": "کالای آماده (رد کردن آشپزخانه / KDS)"
   },
   "receipt": {
     "amount": "مبلغ",

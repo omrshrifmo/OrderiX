@@ -948,7 +948,23 @@
     "billCreationFailedSafe": "Bill could not be created safely. No payment was taken and the order was not changed. Support ID: {supportId}",
     "retrySafely": "Retry Safely",
     "refreshOrder": "Refresh Order",
-    "viewExistingBill": "View Existing Bill"
+    "viewExistingBill": "View Existing Bill",
+    "switchCashier": "החלף קופאי",
+    "switchCashierTitle": "החלפת קופאי מהירה",
+    "switchCashierHint": "הזן את קוד ה-PIN של הצוות כדי להחליף קופאי ללא התנתקות.",
+    "switchCashierPinLabel": "קוד PIN צוות",
+    "switchCashierSubmit": "החלף",
+    "switchCashierSuccess": "הוחלף אל {name}",
+    "switchCashierFailed": "קוד PIN שגוי או שההחלפה נכשלה",
+    "paymentQueueButton": "תור תשלומים",
+    "paymentQueueTitle": "תור תשלומים",
+    "paymentQueueSearchPlaceholder": "חפש לפי הזמנה, מספר יומי, שולחן או לקוח...",
+    "paymentQueueEnterHint": "לחץ Enter לתשלום ההזמנה שנבחרה",
+    "paymentQueueEmpty": "אין הזמנות שלא שולמו בתור",
+    "paymentQueueLoadFailed": "טעינת ההזמנות שלא שולמו נכשלה",
+    "paymentQueuePayFailed": "פתיחת התשלום להזמנה נכשלה",
+    "scheduleOrderLabel": "תזמון",
+    "clearScheduledOrder": "נקה זמן מתוזמן"
   },
   "printTest": {
     "amt": "Amt",
@@ -1280,7 +1296,8 @@
     "update": "Update",
     "updateProduct": "Update Product",
     "updated": "Product updated",
-    "uploadCsv": "Upload CSV"
+    "uploadCsv": "Upload CSV",
+    "fieldSkipKitchen": "פריט מוכן מראש (דלג על מטבח / KDS)"
   },
   "receipt": {
     "amount": "Amount",

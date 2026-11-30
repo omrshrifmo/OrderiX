@@ -160,6 +160,7 @@ export function buildBillPrintData(bill: Bill, opts: BillBusinessOptions = {}): 
     source: opts.source ?? (bill as { source?: CustomerDocumentSource } | null | undefined)?.source,
     order: {
       orderNumber: String(order?.order_number ?? ''),
+      dailyToken: order?.daily_token ?? null,
       createdAt: String(order?.created_at ?? ''),
       tableName: String(order?.table?.name ?? ''),
       onlinePlatform: String(order?.online_platform ?? ''),
@@ -326,6 +327,7 @@ export function buildFrontendKotDocument(
     stationName: String(opts.stationName ?? ''),
     order: {
       orderNumber: String(order.order_number ?? ''),
+      dailyToken: order.daily_token ?? null,
       createdAt: String(order.created_at ?? ''),
       tableName: firstText(order.table?.name, orderShape.table_name, orderShape.tableName),
       orderType: String(order.type ?? '').trim(),

@@ -948,7 +948,23 @@
     "billCreationFailedSafe": "Rekening kon niet veilig worden aangemaakt. Er is geen betaling afgeschreven en de bestelling is niet gewijzigd. Ondersteunings-ID: {supportId}",
     "retrySafely": "Veilig opnieuw proberen",
     "refreshOrder": "Bestelling vernieuwen",
-    "viewExistingBill": "Bestaande rekening bekijken"
+    "viewExistingBill": "Bestaande rekening bekijken",
+    "switchCashier": "Kassier wisselen",
+    "switchCashierTitle": "Snel kassier wisselen",
+    "switchCashierHint": "Voer uw personeelspincode in om zonder uitloggen van kassier te wisselen.",
+    "switchCashierPinLabel": "Personeelspincode",
+    "switchCashierSubmit": "Wisselen",
+    "switchCashierSuccess": "Gewisseld naar {name}",
+    "switchCashierFailed": "Ongeldige pincode of wisselen mislukt",
+    "paymentQueueButton": "Betaalwachtrij",
+    "paymentQueueTitle": "Betaalwachtrij",
+    "paymentQueueSearchPlaceholder": "Zoek op bestelling, token, tafel of klant...",
+    "paymentQueueEnterHint": "Druk op Enter om de geselecteerde bestelling te betalen",
+    "paymentQueueEmpty": "Geen onbetaalde bestellingen in de wachtrij",
+    "paymentQueueLoadFailed": "Kan onbetaalde bestellingen niet laden",
+    "paymentQueuePayFailed": "Kan betaling voor bestelling niet openen",
+    "scheduleOrderLabel": "Plannen",
+    "clearScheduledOrder": "Geplande tijd wissen"
   },
   "printTest": {
     "amt": "Bedrag",
@@ -1280,7 +1296,8 @@
     "update": "Bijwerken",
     "updateProduct": "Product bijwerken",
     "updated": "Product bijgewerkt",
-    "uploadCsv": "CSV uploaden"
+    "uploadCsv": "CSV uploaden",
+    "fieldSkipKitchen": "Kant-en-klaar artikel (keuken / KDS overslaan)"
   },
   "receipt": {
     "amount": "Bedrag",

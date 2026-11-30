@@ -948,7 +948,23 @@
     "billCreationFailedSafe": "Bill could not be created safely. No payment was taken and the order was not changed. Support ID: {supportId}",
     "retrySafely": "Retry Safely",
     "refreshOrder": "Refresh Order",
-    "viewExistingBill": "View Existing Bill"
+    "viewExistingBill": "View Existing Bill",
+    "switchCashier": "Змінити касира",
+    "switchCashierTitle": "Швидка зміна касира",
+    "switchCashierHint": "Введіть PIN співробітника, щоб змінити касира без виходу.",
+    "switchCashierPinLabel": "PIN співробітника",
+    "switchCashierSubmit": "Змінити",
+    "switchCashierSuccess": "Перемкнено на {name}",
+    "switchCashierFailed": "Недійсний PIN або помилка перемикання",
+    "paymentQueueButton": "Черга оплати",
+    "paymentQueueTitle": "Черга оплати",
+    "paymentQueueSearchPlaceholder": "Пошук за замовленням, токеном, столом чи клієнтом...",
+    "paymentQueueEnterHint": "Натисніть Enter для оплати вибраного замовлення",
+    "paymentQueueEmpty": "Немає неоплачених замовлень у черзі",
+    "paymentQueueLoadFailed": "Не вдалося завантажити неоплачені замовлення",
+    "paymentQueuePayFailed": "Не вдалося відкрити оплату замовлення",
+    "scheduleOrderLabel": "Запланувати",
+    "clearScheduledOrder": "Очистити запланований час"
   },
   "printTest": {
     "amt": "Amt",
@@ -1280,7 +1296,8 @@
     "update": "Update",
     "updateProduct": "Update Product",
     "updated": "Product updated",
-    "uploadCsv": "Upload CSV"
+    "uploadCsv": "Upload CSV",
+    "fieldSkipKitchen": "Готовий товар (пропустити кухню / KDS)"
   },
   "receipt": {
     "amount": "Amount",

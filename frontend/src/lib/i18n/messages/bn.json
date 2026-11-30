@@ -948,7 +948,23 @@
     "billCreationFailedSafe": "বিল নিরাপদে তৈরি করা যায়নি। কোনো অর্থ কাটা হয়নি এবং অর্ডার পরিবর্তিত হয়নি। সহায়তা আইডি: {supportId}",
     "retrySafely": "নিরাপদে পুনরায় চেষ্টা করুন",
     "refreshOrder": "অর্ডার রিফ্রেশ করুন",
-    "viewExistingBill": "বিদ্যমান বিল দেখুন"
+    "viewExistingBill": "বিদ্যমান বিল দেখুন",
+    "switchCashier": "ক্যাশিয়ার পরিবর্তন",
+    "switchCashierTitle": "দ্রুত ক্যাশিয়ার পরিবর্তন",
+    "switchCashierHint": "লগ আউট না করে ক্যাশিয়ার পরিবর্তন করতে আপনার স্টাফ পিন দিন।",
+    "switchCashierPinLabel": "স্টাফ পিন",
+    "switchCashierSubmit": "পরিবর্তন",
+    "switchCashierSuccess": "{name}-এ পরিবর্তিত হয়েছে",
+    "switchCashierFailed": "ভুল পিন বা পরিবর্তন ব্যর্থ হয়েছে",
+    "paymentQueueButton": "পেমেন্ট সারি",
+    "paymentQueueTitle": "পেমেন্ট সারি",
+    "paymentQueueSearchPlaceholder": "অর্ডার, টোকেন, টেবিল বা গ্রাহক দিয়ে খুঁজুন...",
+    "paymentQueueEnterHint": "নির্বাচিত অর্ডার পরিশোধ করতে Enter চাপুন",
+    "paymentQueueEmpty": "সারিতে কোনো অপরিশোধিত অর্ডার নেই",
+    "paymentQueueLoadFailed": "অপরিশোধিত অর্ডার লোড করতে ব্যর্থ",
+    "paymentQueuePayFailed": "অর্ডারের পেমেন্ট খুলতে ব্যর্থ",
+    "scheduleOrderLabel": "সময়সূচী",
+    "clearScheduledOrder": "নির্ধারিত সময় মুছুন"
   },
   "printTest": {
     "amt": "এএমটি",
@@ -1280,7 +1296,8 @@
     "update": "আপডেট",
     "updateProduct": "পণ্য আপডেট করুন",
     "updated": "পণ্য আপডেট করা হয়েছে",
-    "uploadCsv": "CSV আপলোড করুন"
+    "uploadCsv": "CSV আপলোড করুন",
+    "fieldSkipKitchen": "রেডি-মেড আইটেম (কিচেন / KDS এড়িয়ে যান)"
   },
   "receipt": {
     "amount": "পরিমাণ",

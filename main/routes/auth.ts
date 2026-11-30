@@ -985,5 +985,82 @@ router.post('/verify-admin-pin', (req: Request, res: Response) => {
   }
 });
 
+// ── POST /api/auth/quick-pin-switch ───────────────────────────────────────────
+// Fast cashier/staff switch by PIN without full logout, backed by PIN rate limiting.
+
+router.post('/quick-pin-switch', (req: Request, res: Response) => {
+  try {
+    const { pin } = req.body || {};
+    if (!pin || typeof pin !== 'string' || !pin.trim()) {
+      return res.status(400).json({ ok: false, error: 'PIN is required' });
+    }
+    const trimmedPin = pin.trim();
+    const clientIp = req.ip || req.socket?.remoteAddress || '127.0.0.1';
+    const rateLimitKey = `quick-pin-switch-${clientIp}`;
+    if (!checkPinRateLimit(rateLimitKey)) {
+      return res.status(429).json({ ok: false, error: 'Too many incorrect PIN attempts. Please try again later.' });
+    }
+
+    const db = getDatabase();
+    const candidates = db.prepare(`
+      SELECT id, name, email, role, pin, pin_hash, category_ids
+      FROM users
+      WHERE is_active = 1
+        AND (pin_hash IS NOT NULL OR pin IS NOT NULL)
+    `).all() as {
+      id: string;
+      name: string;
+      email: string;
+      role: string;
+      pin?: string | null;
+      pin_hash?: string | null;
+      category_ids?: string | null;
+    }[];
+
+    const matched = candidates.find((candidate) => {
+      if (candidate.pin_hash && bcrypt.compareSync(trimmedPin, candidate.pin_hash)) {
+        return true;
+      }
+      if (candidate.pin && String(candidate.pin) === trimmedPin) {
+        return true;
+      }
+      return false;
+    });
+
+    if (!matched) {
+      recordFailedPinAttempt(rateLimitKey);
+      return res.status(401).json({ ok: false, error: 'Invalid PIN' });
+    }
+
+    resetPinRateLimit(rateLimitKey);
+    const token = jwt.sign(
+      { userId: matched.id, email: matched.email, role: matched.role, remember: false, jti: randomUUID() },
+      getJWTSecret(),
+      { expiresIn: expiresInFor(false) }
+    );
+    const tenant = buildLocalTenant(db, matched.id, matched.role);
+
+    return res.json({
+      ok: true,
+      access_token: token,
+      token_type: 'bearer',
+      expires_in: 86400,
+      user: {
+        id: matched.id,
+        name: matched.name,
+        email: matched.email,
+        role: matched.role,
+        category_ids: parseCategoryIds(matched.category_ids),
+        permission_ids: tenant.permission_ids || [],
+      },
+      tenant,
+      tenants: [tenant],
+    });
+  } catch (error: any) {
+    console.error('[Auth] quick-pin-switch error:', error);
+    return res.status(500).json({ ok: false, error: 'Failed to switch cashier' });
+  }
+});
+
 export const authRoutes = router;
 

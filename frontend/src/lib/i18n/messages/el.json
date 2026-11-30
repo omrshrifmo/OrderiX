@@ -948,7 +948,23 @@
     "billCreationFailedSafe": "Bill could not be created safely. No payment was taken and the order was not changed. Support ID: {supportId}",
     "retrySafely": "Retry Safely",
     "refreshOrder": "Refresh Order",
-    "viewExistingBill": "View Existing Bill"
+    "viewExistingBill": "View Existing Bill",
+    "switchCashier": "Αλλαγή ταμία",
+    "switchCashierTitle": "Γρήγορη αλλαγή ταμία",
+    "switchCashierHint": "Εισαγάγετε το PIN προσωπικού για αλλαγή ταμία χωρίς αποσύνδεση.",
+    "switchCashierPinLabel": "PIN προσωπικού",
+    "switchCashierSubmit": "Αλλαγή",
+    "switchCashierSuccess": "Εναλλαγή σε {name}",
+    "switchCashierFailed": "Μη έγκυρο PIN ή αποτυχία εναλλαγής",
+    "paymentQueueButton": "Ουρά πληρωμών",
+    "paymentQueueTitle": "Ουρά πληρωμών",
+    "paymentQueueSearchPlaceholder": "Αναζήτηση κατά παραγγελία, διακριτικό, τραπέζι ή πελάτη...",
+    "paymentQueueEnterHint": "Πατήστε Enter για πληρωμή της επιλεγμένης παραγγελίας",
+    "paymentQueueEmpty": "Δεν υπάρχουν απλήρωτες παραγγελίες στην ουρά",
+    "paymentQueueLoadFailed": "Αποτυχία φόρτωσης απλήρωτων παραγγελιών",
+    "paymentQueuePayFailed": "Αποτυχία ανοίγματος πληρωμής για την παραγγελία",
+    "scheduleOrderLabel": "Προγραμματισμός",
+    "clearScheduledOrder": "Εκκαθάριση προγραμματισμένης ώρας"
   },
   "printTest": {
     "amt": "Amt",
@@ -1280,7 +1296,8 @@
     "update": "Update",
     "updateProduct": "Update Product",
     "updated": "Product updated",
-    "uploadCsv": "Upload CSV"
+    "uploadCsv": "Upload CSV",
+    "fieldSkipKitchen": "Έτοιμο είδος (παράλειψη κουζίνας / KDS)"
   },
   "receipt": {
     "amount": "Amount",

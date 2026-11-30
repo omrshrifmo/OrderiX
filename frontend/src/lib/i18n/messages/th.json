@@ -948,7 +948,23 @@
     "billCreationFailedSafe": "ไม่สามารถสร้างบิลได้อย่างปลอดภัย ไม่มีการหักเงินและไม่มีการเปลี่ยนแปลงคำสั่งซื้อ รหัสสนับสนุน: {supportId}",
     "retrySafely": "ลองใหม่ได้อย่างปลอดภัย",
     "refreshOrder": "รีเฟรชคำสั่งซื้อ",
-    "viewExistingBill": "ดูบิลที่มีอยู่"
+    "viewExistingBill": "ดูบิลที่มีอยู่",
+    "switchCashier": "เปลี่ยนแคชเชียร์",
+    "switchCashierTitle": "เปลี่ยนแคชเชียร์ด่วน",
+    "switchCashierHint": "กรอกรหัส PIN พนักงานเพื่อเปลี่ยนแคชเชียร์โดยไม่ต้องออกจากระบบ",
+    "switchCashierPinLabel": "PIN พนักงาน",
+    "switchCashierSubmit": "เปลี่ยน",
+    "switchCashierSuccess": "เปลี่ยนเป็น {name} แล้ว",
+    "switchCashierFailed": "PIN ไม่ถูกต้องหรือเปลี่ยนไม่สำเร็จ",
+    "paymentQueueButton": "คิวชำระเงิน",
+    "paymentQueueTitle": "คิวชำระเงิน",
+    "paymentQueueSearchPlaceholder": "ค้นหาจากเลขออเดอร์ โทเค็น โต๊ะ หรือลูกค้า...",
+    "paymentQueueEnterHint": "กด Enter เพื่อชำระเงินออเดอร์ที่เลือก",
+    "paymentQueueEmpty": "ไม่มีออเดอร์ค้างชำระในคิว",
+    "paymentQueueLoadFailed": "โหลดออเดอร์ค้างชำระไม่สำเร็จ",
+    "paymentQueuePayFailed": "เปิดหน้าชำระเงินของออเดอร์ไม่สำเร็จ",
+    "scheduleOrderLabel": "ตั้งเวลา",
+    "clearScheduledOrder": "ล้างเวลาที่ตั้งไว้"
   },
   "printTest": {
     "amt": "จำนวนเงิน",
@@ -1280,7 +1296,8 @@
     "update": "อัปเดต",
     "updateProduct": "อัปเดตสินค้า",
     "updated": "อัปเดตสินค้าแล้ว",
-    "uploadCsv": "อัปโหลด CSV"
+    "uploadCsv": "อัปโหลด CSV",
+    "fieldSkipKitchen": "สินค้าพร้อมเสิร์ฟ (ข้ามครัว / KDS)"
   },
   "receipt": {
     "amount": "จำนวนเงิน",

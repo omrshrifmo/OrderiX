@@ -948,7 +948,23 @@
     "billCreationFailedSafe": "بل محفوظ طریقے سے نہیں بنایا جا سکا۔ کوئی ادائیگی نہیں لی گئی اور آرڈر میں کوئی تبدیلی نہیں ہوئی۔ سپورٹ شناختی کوڈ: {supportId}",
     "retrySafely": "محفوظ طریقے سے دوبارہ کوشش کریں",
     "refreshOrder": "آرڈر تازہ کریں",
-    "viewExistingBill": "موجودہ بل دیکھیں"
+    "viewExistingBill": "موجودہ بل دیکھیں",
+    "switchCashier": "کیشیئر تبدیل کریں",
+    "switchCashierTitle": "فوری کیشیئر تبدیلی",
+    "switchCashierHint": "لاگ آؤٹ کیے بغیر کیشیئر تبدیل کرنے کے لیے اپنا اسٹاف پن درج کریں۔",
+    "switchCashierPinLabel": "اسٹاف پن",
+    "switchCashierSubmit": "تبدیل کریں",
+    "switchCashierSuccess": "{name} پر تبدیل ہو گیا",
+    "switchCashierFailed": "غلط پن یا تبدیلی ناکام ہوگئی",
+    "paymentQueueButton": "ادائیگی کی قطار",
+    "paymentQueueTitle": "ادائیگی کی قطار",
+    "paymentQueueSearchPlaceholder": "آرڈر، ٹوکن، ٹیبل یا گاہک سے تلاش کریں...",
+    "paymentQueueEnterHint": "منتخب آرڈر ادا کرنے کے لیے Enter دبائیں",
+    "paymentQueueEmpty": "قطار میں کوئی غیر ادا شدہ آرڈر نہیں",
+    "paymentQueueLoadFailed": "غیر ادا شدہ آرڈرز لوڈ کرنے میں ناکامی",
+    "paymentQueuePayFailed": "آرڈر کی ادائیگی کھولنے میں ناکامی",
+    "scheduleOrderLabel": "شیڈول",
+    "clearScheduledOrder": "شیڈول وقت صاف کریں"
   },
   "printTest": {
     "amt": "رقم",
@@ -1280,7 +1296,8 @@
     "update": "اپ ڈیٹ",
     "updateProduct": "پروڈکٹ اپ ڈیٹ",
     "updated": "پروڈکٹ اپ ڈیٹ ہو گیا",
-    "uploadCsv": "CSV اپ لوڈ کریں"
+    "uploadCsv": "CSV اپ لوڈ کریں",
+    "fieldSkipKitchen": "تیار آئٹم (کچن / KDS چھوڑیں)"
   },
   "receipt": {
     "amount": "رقم",

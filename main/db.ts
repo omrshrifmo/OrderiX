@@ -6755,6 +6755,29 @@ export const MIGRATIONS: { version: number; name: string; up: () => void }[] = [
       } catch { /* legacy tables optional */ }
     },
   },
+  {
+    version: 116,
+    name: 'v116_daily_token_skip_kitchen_scheduled_orders',
+    up: () => {
+      const ordCols = getColumns(db, 'orders');
+      if (ordCols.length > 0) {
+        if (!ordCols.includes('daily_token')) db.exec('ALTER TABLE orders ADD COLUMN daily_token INTEGER');
+        if (!ordCols.includes('scheduled_for')) db.exec('ALTER TABLE orders ADD COLUMN scheduled_for TEXT DEFAULT NULL');
+      }
+      const prodCols = getColumns(db, 'products');
+      if (prodCols.length > 0) {
+        if (!prodCols.includes('skip_kitchen')) db.exec('ALTER TABLE products ADD COLUMN skip_kitchen INTEGER NOT NULL DEFAULT 0');
+      }
+      const itemCols = getColumns(db, 'order_items');
+      if (itemCols.length > 0) {
+        if (!itemCols.includes('skip_kitchen')) db.exec('ALTER TABLE order_items ADD COLUMN skip_kitchen INTEGER NOT NULL DEFAULT 0');
+      }
+      db.exec(`
+        CREATE INDEX IF NOT EXISTS idx_orders_daily_token ON orders(business_date, daily_token);
+        CREATE INDEX IF NOT EXISTS idx_orders_scheduled_for ON orders(status, scheduled_for);
+      `);
+    },
+  },
 ];
 
 function syncBackupBeforeMigration(fromVersion: number, toVersion: number): void {

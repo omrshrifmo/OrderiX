@@ -948,7 +948,23 @@
     "billCreationFailedSafe": "Bill could not be created safely. No payment was taken and the order was not changed. Support ID: {supportId}",
     "retrySafely": "Retry Safely",
     "refreshOrder": "Refresh Order",
-    "viewExistingBill": "View Existing Bill"
+    "viewExistingBill": "View Existing Bill",
+    "switchCashier": "Zmień kasjera",
+    "switchCashierTitle": "Szybka zmiana kasjera",
+    "switchCashierHint": "Wpisz kod PIN pracownika, aby zmienić kasjera bez wylogowania.",
+    "switchCashierPinLabel": "PIN pracownika",
+    "switchCashierSubmit": "Zmień",
+    "switchCashierSuccess": "Przełączono na {name}",
+    "switchCashierFailed": "Nieprawidłowy PIN lub błąd przełączania",
+    "paymentQueueButton": "Kolejka płatności",
+    "paymentQueueTitle": "Kolejka płatności",
+    "paymentQueueSearchPlaceholder": "Szukaj wg zamówienia, tokena, stolika lub klienta...",
+    "paymentQueueEnterHint": "Naciśnij Enter, aby opłacić wybrane zamówienie",
+    "paymentQueueEmpty": "Brak nieopłaconych zamówień w kolejce",
+    "paymentQueueLoadFailed": "Nie udało się wczytać nieopłaconych zamówień",
+    "paymentQueuePayFailed": "Nie udało się otworzyć płatności za zamówienie",
+    "scheduleOrderLabel": "Zaplanuj",
+    "clearScheduledOrder": "Wyczyść zaplanowany czas"
   },
   "printTest": {
     "amt": "Amt",
@@ -1280,7 +1296,8 @@
     "update": "Update",
     "updateProduct": "Update Product",
     "updated": "Product updated",
-    "uploadCsv": "Upload CSV"
+    "uploadCsv": "Upload CSV",
+    "fieldSkipKitchen": "Produkt gotowy (pomiń kuchnię / KDS)"
   },
   "receipt": {
     "amount": "Amount",

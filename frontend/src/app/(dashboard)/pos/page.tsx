@@ -24,6 +24,7 @@ import TableCheckoutModal from '@/components/pos/TableCheckoutModal';
 import PaymentModal from '@/components/pos/PaymentModal';
 import PrepaidCheckoutModal, { type PrepaidPayment, type PrepaidDiscount } from '@/components/pos/PrepaidCheckoutModal';
 import PosTopbar from '@/components/pos/PosTopbar';
+import PaymentQueueDrawer from '@/components/pos/PaymentQueueDrawer';
 import { FastTouchMode } from '@/components/pos/FastTouchMode';
 import { ShiftOpenModal } from '@/components/dashboard/ShiftOpenModal';
 import { ShiftCloseModal } from '@/components/dashboard/ShiftCloseModal';
@@ -135,6 +136,7 @@ export default function POSPage() {
   const [checkoutTable, setCheckoutTable] = useState<Table | null>(null);
   const [paymentBill, setPaymentBill] = useState<Bill | null>(null);
   const [showCustomerPrompt, setShowCustomerPrompt] = useState(false);
+  const [showPaymentQueue, setShowPaymentQueue] = useState(false);
   const [showPrepaidCheckout, setShowPrepaidCheckout] = useState(false);
   const [pendingOrder, setPendingOrder] = useState<Order | null>(null);
   const [supportError, setSupportError] = useState<{ title: string; subject: string; code: string; message: string; payload: Record<string, unknown> } | null>(null);
@@ -552,8 +554,8 @@ export default function POSPage() {
       }
     };
 
-    window.addEventListener('flo-menu-new-order', handleNewOrder);
-    return () => window.removeEventListener('flo-menu-new-order', handleNewOrder);
+    window.addEventListener('orderix-menu-new-order', handleNewOrder);
+    return () => window.removeEventListener('orderix-menu-new-order', handleNewOrder);
   }, [cart, confirm, tOrders]);
 
   useEffect(() => {
@@ -778,6 +780,7 @@ export default function POSPage() {
           aggregator_order_ref: cart.aggregatorOrderRef || undefined,
           courier_staff_id: cart.courierStaffId || undefined,
           courier_name: cart.courierName || undefined,
+          scheduled_for: cart.scheduledFor ? new Date(cart.scheduledFor).toISOString() : undefined,
           items: cart.items.map((item) => ({
             product_id: item.product.id,
             quantity: item.quantity,
@@ -1339,6 +1342,7 @@ export default function POSPage() {
         tables={tables}
         onShowTablePicker={() => setShowTablePicker(true)}
         onShowCashMovement={cashDrawer.openModal}
+        onShowPaymentQueue={() => setShowPaymentQueue(true)}
         // Re-fetch on entry: the mount snapshot can be hours stale on a
         // multi-terminal POS (backend still guards stale operations). On a
         // load failure offer nothing — unknown state is not "no shift".
@@ -1500,6 +1504,12 @@ export default function POSPage() {
           onBillUpdate={(updated) => setPaymentBill(updated)}
         />
       )}
+
+      <PaymentQueueDrawer
+        open={showPaymentQueue}
+        onClose={() => setShowPaymentQueue(false)}
+        onPayBill={(bill) => setPaymentBill(bill)}
+      />
 
       {showCustomerPrompt && (
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">

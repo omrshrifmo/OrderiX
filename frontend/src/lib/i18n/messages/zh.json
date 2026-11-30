@@ -948,7 +948,23 @@
     "billCreationFailedSafe": "无法安全创建账单。未扣取任何款项，订单未发生变更。支持编号：{supportId}",
     "retrySafely": "安全重试",
     "refreshOrder": "刷新订单",
-    "viewExistingBill": "查看已有账单"
+    "viewExistingBill": "查看已有账单",
+    "switchCashier": "切换收银员",
+    "switchCashierTitle": "快速切换收银员",
+    "switchCashierHint": "输入员工 PIN 码即可在不退出的情况下切换收银员。",
+    "switchCashierPinLabel": "员工 PIN",
+    "switchCashierSubmit": "切换",
+    "switchCashierSuccess": "已切换至 {name}",
+    "switchCashierFailed": "PIN 码无效或切换失败",
+    "paymentQueueButton": "待结账队列",
+    "paymentQueueTitle": "待结账队列",
+    "paymentQueueSearchPlaceholder": "按订单号、取餐号、桌号或顾客搜索...",
+    "paymentQueueEnterHint": "按 Enter 键结账所选订单",
+    "paymentQueueEmpty": "队列中没有未付款订单",
+    "paymentQueueLoadFailed": "加载未付款订单失败",
+    "paymentQueuePayFailed": "无法打开订单付款页面",
+    "scheduleOrderLabel": "预约时间",
+    "clearScheduledOrder": "清除预约时间"
   },
   "printTest": {
     "amt": "金额",
@@ -1280,7 +1296,8 @@
     "update": "更新",
     "updateProduct": "更新商品",
     "updated": "商品已更新",
-    "uploadCsv": "上传 CSV"
+    "uploadCsv": "上传 CSV",
+    "fieldSkipKitchen": "现成品（跳过厨房 / KDS）"
   },
   "receipt": {
     "amount": "金额",

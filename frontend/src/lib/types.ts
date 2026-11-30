@@ -93,6 +93,7 @@ export interface Product {
   stock_quantity: number;
   low_stock_threshold: number | null;
   is_active: boolean;
+  skip_kitchen?: boolean;
   available_online: boolean;
   has_image: boolean;
   updated_at: string;
@@ -169,10 +170,12 @@ export interface Customer {
 export interface Order {
   id: number;
   order_number: string;
+  daily_token?: number | null;
+  scheduled_for?: string | null;
   table_id: string | null;
   customer_id: number | string | null;
   type: 'dine_in' | 'takeaway' | 'delivery' | 'online';
-  status: 'pending' | 'preparing' | 'ready' | 'served' | 'completed' | 'cancelled';
+  status: 'scheduled' | 'pending' | 'preparing' | 'ready' | 'served' | 'completed' | 'cancelled';
   subtotal: number;
   tax_amount: number;
   discount_amount: number;
@@ -216,7 +219,8 @@ export interface OrderItem {
   tax_snapshot?: TaxSnapshot | null;
   addons: { id?: number | string | null; name: string; price?: number; quantity?: number }[] | null;
   special_instructions: string | null;
-  status: 'pending' | 'preparing' | 'ready' | 'served' | 'cancelled' | 'voided' | 'void_adjustment';
+  skip_kitchen?: boolean;
+  status: 'scheduled' | 'pending' | 'preparing' | 'ready' | 'served' | 'cancelled' | 'voided' | 'void_adjustment';
 }
 
 export interface Bill {

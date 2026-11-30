@@ -948,7 +948,23 @@
     "billCreationFailedSafe": "Bill could not be created safely. No payment was taken and the order was not changed. Support ID: {supportId}",
     "retrySafely": "Retry Safely",
     "refreshOrder": "Refresh Order",
-    "viewExistingBill": "View Existing Bill"
+    "viewExistingBill": "View Existing Bill",
+    "switchCashier": "Byt kassör",
+    "switchCashierTitle": "Snabbt kassörsbyte",
+    "switchCashierHint": "Ange din personal-PIN för att byta kassör utan att logga ut.",
+    "switchCashierPinLabel": "Personal-PIN",
+    "switchCashierSubmit": "Byt",
+    "switchCashierSuccess": "Bytte till {name}",
+    "switchCashierFailed": "Ogiltig PIN eller bytet misslyckades",
+    "paymentQueueButton": "Betalkö",
+    "paymentQueueTitle": "Betalkö",
+    "paymentQueueSearchPlaceholder": "Sök på order, nummerbricka, bord eller kund...",
+    "paymentQueueEnterHint": "Tryck på Enter för att betala vald order",
+    "paymentQueueEmpty": "Inga obetalda ordrar i kön",
+    "paymentQueueLoadFailed": "Kunde inte ladda obetalda ordrar",
+    "paymentQueuePayFailed": "Kunde inte öppna betalning för order",
+    "scheduleOrderLabel": "Schemalägg",
+    "clearScheduledOrder": "Rensa schemalagd tid"
   },
   "printTest": {
     "amt": "Amt",
@@ -1280,7 +1296,8 @@
     "update": "Update",
     "updateProduct": "Update Product",
     "updated": "Product updated",
-    "uploadCsv": "Upload CSV"
+    "uploadCsv": "Upload CSV",
+    "fieldSkipKitchen": "Färdig vara (hoppa över kök / KDS)"
   },
   "receipt": {
     "amount": "Amount",

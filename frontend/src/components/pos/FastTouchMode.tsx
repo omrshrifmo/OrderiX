@@ -11,7 +11,7 @@ import { Badge } from '@/components/ui/badge';
 import { useTranslations, useLocale } from 'use-intl';
 import api from '@/lib/api';
 import axios from 'axios';
-import { parseDbTimestamp } from '@/lib/utils';
+import { parseDbTimestamp, formatDailyToken } from '@/lib/utils';
 import toast from 'react-hot-toast';
 import type { Category, Product, Table, CartItem, Order, OrderItem, Customer } from '@/lib/types';
 import { useAppLanguage } from '@/lib/i18n/bilingual';
@@ -878,7 +878,7 @@ export function FastTouchMode({
   return (
     <div
       style={{ WebkitAppRegion: 'no-drag' } as React.CSSProperties}
-      className="fixed inset-x-0 bottom-0 top-[var(--flo-titlebar-height,40px)] z-40 bg-background flex flex-col overflow-hidden select-none app-region-no-drag"
+      className="fixed inset-x-0 bottom-0 top-[var(--orderix-titlebar-height,40px)] z-40 bg-background flex flex-col overflow-hidden select-none app-region-no-drag"
     >
       {/* =========================================================================
           TOP BAR:
@@ -1164,8 +1164,13 @@ export function FastTouchMode({
                       : tr('Takeaway Order', 'طلب سفري')}
                   </div>
                   {activeTableOrder && (
-                    <div className="text-[10px] text-muted-foreground font-mono">
-                      #{activeTableOrder.order_number} · {activeTableOrder.status}
+                    <div className="text-[10px] text-muted-foreground font-mono flex items-center gap-1.5">
+                      <span>#{activeTableOrder.order_number} · {activeTableOrder.status}</span>
+                      {formatDailyToken(activeTableOrder.daily_token) && (
+                        <span className="px-1.5 py-0.2 rounded bg-amber-500/15 text-amber-600 font-bold border border-amber-500/40">
+                          {formatDailyToken(activeTableOrder.daily_token)}
+                        </span>
+                      )}
                     </div>
                   )}
                 </div>
@@ -2177,8 +2182,13 @@ export function FastTouchMode({
                     className="p-2.5 rounded-xl border border-border bg-muted/20 flex items-center justify-between text-xs"
                   >
                     <div>
-                      <div className="font-bold text-foreground">
-                        {tr('Order #', 'طلب رقم #')}{ord.order_number || String(ord.id).slice(0, 8)}
+                      <div className="font-bold text-foreground flex items-center gap-1.5">
+                        <span>{tr('Order #', 'طلب رقم #')}{ord.order_number || String(ord.id).slice(0, 8)}</span>
+                        {formatDailyToken((ord as Order).daily_token) && (
+                          <span className="px-1.5 py-0.2 rounded bg-amber-500/15 text-amber-600 text-[10px] font-mono border border-amber-500/40">
+                            {formatDailyToken((ord as Order).daily_token)}
+                          </span>
+                        )}
                       </div>
                       <div className="text-[11px] text-muted-foreground">
                         {tr('Driver', 'السائق')}: <span className="font-semibold text-foreground">{ord.courier_name || tr('In-House Courier', 'سائق المتجر')}</span>

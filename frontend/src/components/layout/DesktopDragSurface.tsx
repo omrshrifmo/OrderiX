@@ -16,13 +16,13 @@ export default function DesktopDragSurface() {
 
   useEffect(() => {
     if (isElectron) {
-      document.documentElement.dataset.floDesktopTitlebar = 'true';
+      document.documentElement.dataset.orderixDesktopTitlebar = 'true';
       if (window.electronAPI?.platform) {
-        document.documentElement.dataset.floPlatform = window.electronAPI.platform;
+        document.documentElement.dataset.orderixPlatform = window.electronAPI.platform;
       }
     } else {
-      delete document.documentElement.dataset.floDesktopTitlebar;
-      delete document.documentElement.dataset.floPlatform;
+      delete document.documentElement.dataset.orderixDesktopTitlebar;
+      delete document.documentElement.dataset.orderixPlatform;
     }
   }, [isElectron]);
 
@@ -33,7 +33,7 @@ export default function DesktopDragSurface() {
       <div
         aria-hidden="true"
         data-testid="desktop-drag-surface"
-        className="flo-title-bar flo-title-bar--root-drag flex shrink-0"
+        className="orderix-title-bar orderix-title-bar--root-drag flex shrink-0"
       />
       <WindowControls />
     </>

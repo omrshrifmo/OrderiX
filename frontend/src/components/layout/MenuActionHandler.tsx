@@ -104,18 +104,18 @@ export default function MenuActionHandler() {
       switch (action) {
         case 'new-order':
           if (pathname === '/pos' || pathname === '/pos.html') {
-            window.dispatchEvent(new CustomEvent('flo-menu-new-order'));
+            window.dispatchEvent(new CustomEvent('orderix-menu-new-order'));
           } else {
             router.push('/pos');
           }
           break;
         case 'quick-search':
           if (pathname === '/pos' || pathname === '/pos.html') {
-            window.dispatchEvent(new CustomEvent('flo-menu-quick-search'));
+            window.dispatchEvent(new CustomEvent('orderix-menu-quick-search'));
           } else {
             router.push('/pos');
             setTimeout(() => {
-              window.dispatchEvent(new CustomEvent('flo-menu-quick-search'));
+              window.dispatchEvent(new CustomEvent('orderix-menu-quick-search'));
             }, 300);
           }
           break;

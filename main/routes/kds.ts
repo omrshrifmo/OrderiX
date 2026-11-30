@@ -90,8 +90,8 @@ router.get('/orders', requireKdsEnabled, (req: Request, res: Response) => {
         SELECT id FROM orders WHERE status IN ('pending','preparing','ready','served')
         UNION
         SELECT o.id FROM orders o
-        JOIN order_items oi ON oi.order_id = o.id AND oi.status NOT IN ('served','cancelled')
-        WHERE o.status NOT IN ('pending','preparing','ready','served','cancelled')
+        JOIN order_items oi ON oi.order_id = o.id AND oi.status NOT IN ('served','cancelled','scheduled') AND COALESCE(oi.skip_kitchen, 0) = 0
+        WHERE o.status NOT IN ('pending','preparing','ready','served','cancelled','scheduled')
       )
       SELECT o.*, t.number as table_name, t.floor, t.section, t.kitchen_station_id
       FROM orders o
@@ -146,7 +146,8 @@ router.get('/orders', requireKdsEnabled, (req: Request, res: Response) => {
     const allVisibleItems = orders
       .flatMap((o) => itemsByOrder[o.id] || [])
       .filter((i) => i.status !== 'void_adjustment'
-        && !['completed', 'cancelled', 'refunded'].includes(i.status)
+        && !['completed', 'cancelled', 'refunded', 'scheduled'].includes(i.status)
+        && !i.skip_kitchen
         && (i.status !== 'voided' || isVoidedItemKdsVisible(i.voided_at))
         && (!allowedProductIds || allowedProductIds.has(String(i.product_id)))
         && isKdsStationItemAllowed(payloadStationIds, requestedRoutingCategoryIds, ordersById.get(i.order_id)?.kitchen_station_id, i.category_id, ordersById.get(i.order_id)?.kitchen_station_id ? requestedScope.categoryIdsByStation[String(ordersById.get(i.order_id)?.kitchen_station_id)] : undefined, requestedScope.hasUnrestrictedStation));
@@ -158,7 +159,8 @@ router.get('/orders', requireKdsEnabled, (req: Request, res: Response) => {
       // item) and age voided items off the board after their grace period.
       const visibleItems = (itemsByOrder[order.id] || [])
         .filter((i) => i.status !== 'void_adjustment'
-          && !['completed', 'cancelled', 'refunded'].includes(i.status)
+          && !['completed', 'cancelled', 'refunded', 'scheduled'].includes(i.status)
+          && !i.skip_kitchen
           && (i.status !== 'voided' || isVoidedItemKdsVisible(i.voided_at))
           && (!allowedProductIds || allowedProductIds.has(String(i.product_id)))
           && isKdsStationItemAllowed(payloadStationIds, requestedRoutingCategoryIds, order.kitchen_station_id, i.category_id, order.kitchen_station_id ? requestedScope.categoryIdsByStation[String(order.kitchen_station_id)] : undefined, requestedScope.hasUnrestrictedStation))

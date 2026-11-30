@@ -28,30 +28,30 @@ export default function TitleBar() {
 
   useEffect(() => {
     if (isElectron) {
-      document.documentElement.dataset.floDesktopTitlebar = 'true';
+      document.documentElement.dataset.orderixDesktopTitlebar = 'true';
       if (window.electronAPI?.platform) {
-        document.documentElement.dataset.floPlatform = window.electronAPI.platform;
+        document.documentElement.dataset.orderixPlatform = window.electronAPI.platform;
       }
     } else {
-      delete document.documentElement.dataset.floDesktopTitlebar;
-      delete document.documentElement.dataset.floPlatform;
+      delete document.documentElement.dataset.orderixDesktopTitlebar;
+      delete document.documentElement.dataset.orderixPlatform;
     }
   }, [isElectron]);
 
   useEffect(() => {
     const handleFocus = () => {
-      document.documentElement.dataset.floWindowFocused = 'true';
+      document.documentElement.dataset.orderixWindowFocused = 'true';
     };
     const handleBlur = () => {
-      document.documentElement.dataset.floWindowFocused = 'false';
+      document.documentElement.dataset.orderixWindowFocused = 'false';
     };
-    document.documentElement.dataset.floWindowFocused = typeof document !== 'undefined' && document.hasFocus() ? 'true' : 'false';
+    document.documentElement.dataset.orderixWindowFocused = typeof document !== 'undefined' && document.hasFocus() ? 'true' : 'false';
     window.addEventListener('focus', handleFocus);
     window.addEventListener('blur', handleBlur);
     return () => {
       window.removeEventListener('focus', handleFocus);
       window.removeEventListener('blur', handleBlur);
-      delete document.documentElement.dataset.floWindowFocused;
+      delete document.documentElement.dataset.orderixWindowFocused;
     };
   }, []);
 
@@ -79,12 +79,12 @@ export default function TitleBar() {
   return (
     <header
       data-testid="desktop-title-bar"
-      className="flo-title-bar hidden shrink-0 md:flex"
+      className="orderix-title-bar hidden shrink-0 md:flex"
       aria-label={businessName}
     >
-      <div className="flo-title-bar__safe-area pointer-events-none flex items-center justify-between">
+      <div className="orderix-title-bar__safe-area pointer-events-none flex items-center justify-between">
         {/* Leading edge: Sidebar toggle button (placed after traffic lights on macOS, top-left on Windows/Linux) */}
-        <div className="flo-title-bar__interactive pointer-events-auto flex items-center translate-y-[1.5px]">
+        <div className="orderix-title-bar__interactive pointer-events-auto flex items-center translate-y-[1.5px]">
           <SidebarTrigger
             aria-label={tNav('toggleSidebar')}
             className="size-7 rounded-md text-muted-foreground hover:text-foreground hover:bg-accent/60 transition-colors"
@@ -96,7 +96,7 @@ export default function TitleBar() {
         <ApplicationMenuRow />
 
         {/* Trailing edge: Alerts Bell, License Badge & Update badge */}
-        <div className="flo-title-bar__interactive pointer-events-auto ms-auto flex items-center gap-1.5">
+        <div className="orderix-title-bar__interactive pointer-events-auto ms-auto flex items-center gap-1.5">
           <LicenseBadge />
           <OperationalAlertsBell />
           <UpdateBadge />
@@ -104,7 +104,7 @@ export default function TitleBar() {
       </div>
 
       {/* Centered business name and user identity */}
-      <div className="flo-title-bar__identity pointer-events-none absolute inset-0 m-auto flex h-fit w-fit flex-col items-center justify-center leading-tight text-center max-w-[min(60vw,32rem)] select-none">
+      <div className="orderix-title-bar__identity pointer-events-none absolute inset-0 m-auto flex h-fit w-fit flex-col items-center justify-center leading-tight text-center max-w-[min(60vw,32rem)] select-none">
         <span className="truncate text-xs font-semibold text-foreground max-w-full" title={businessName}>
           {businessName}
         </span>

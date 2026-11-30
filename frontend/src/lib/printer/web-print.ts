@@ -328,7 +328,7 @@ export function generateBillHtml(
     <div class="bill-details">
       <table>
         <tr>
-          ${meta?.invoiceNumber ? `<td><strong>${escapeHtml(invoiceNumberLabel)}</strong> ${directionalValue(meta.invoiceNumber, base)}</td>` : (meta?.quoteReference ? `<td><strong>${escapeHtml(meta.quoteReference.label.primary)}</strong> ${directionalValue(meta.quoteReference.value, base)}</td>` : '<td></td>')}
+          ${meta?.invoiceNumber ? `<td><strong>${escapeHtml(invoiceNumberLabel)}</strong> ${directionalValue(meta.invoiceNumber, base)}${meta.dailyToken ? ` <span style="font-family:monospace;font-weight:bold;padding:1px 4px;border:1px solid #000;border-radius:3px;">${directionalValue(meta.dailyToken, base)}</span>` : ''}</td>` : (meta?.quoteReference ? `<td><strong>${escapeHtml(meta.quoteReference.label.primary)}</strong> ${directionalValue(meta.quoteReference.value, base)}</td>` : '<td></td>')}
           <td class="text-end"><strong>${escapeHtml(L.date)}</strong> ${meta ? escapeHtml(formatReceiptDate(meta.timestamp.text, tenant, LANGUAGES[lang]?.locale ?? lang)) : ''}</td>
         </tr>
         ${meta?.table ? `<tr><td><strong>${escapeHtml(L.table)}</strong> ${escapeHtml(meta.table.name.text)}</td><td></td></tr>` : ''}

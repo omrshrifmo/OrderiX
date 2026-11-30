@@ -6,7 +6,7 @@ import { useAppLanguage } from '@/lib/i18n/bilingual';
 import {
   ShoppingCart, UtensilsCrossed, Package, Truck, Globe,
   Plus, Minus, Trash2, Pause, MapPin, SquarePen,
-  Users, Printer,
+  Users, Printer, Clock, X,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useCartStore, buildActiveCartPayload } from '@/store/cart';
@@ -332,6 +332,30 @@ export default function CartPanel({ tables, submitting, onPlaceOrder, onEditItem
               placeholder={t('externalOrderIdPlaceholder')}
               className="flex-1 min-h-11 px-3 py-2 text-sm border border-border bg-card rounded-lg focus:ring-2 focus:ring-brand focus:border-brand outline-none"
             />
+          </div>
+        )}
+        {/* Scheduled Order time input */}
+        {!existingOrder && (
+          <div className="flex items-center gap-2 rounded-lg border border-border bg-card px-2.5 py-1.5">
+            <Clock size={14} className="text-muted-foreground shrink-0" />
+            <span className="text-xs text-muted-foreground shrink-0">{t('scheduleOrderLabel')}</span>
+            <input
+              type="datetime-local"
+              aria-label={t('scheduleOrderLabel')}
+              value={cart.scheduledFor || ''}
+              onChange={(e) => cart.setScheduledFor(e.target.value || null)}
+              className="flex-1 min-w-0 bg-transparent text-xs text-foreground outline-none"
+            />
+            {cart.scheduledFor && (
+              <button
+                type="button"
+                onClick={() => cart.setScheduledFor(null)}
+                className="text-muted-foreground hover:text-foreground p-0.5"
+                aria-label={t('clearScheduledOrder')}
+              >
+                <X size={13} />
+              </button>
+            )}
           </div>
         )}
       </div>

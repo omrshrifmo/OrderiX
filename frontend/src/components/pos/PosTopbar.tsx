@@ -6,11 +6,12 @@ import CustomerSearch from './CustomerSearch';
 import { useCartStore } from '@/store/cart';
 import { useAuthStore } from '@/store/auth';
 import { usePosSettingsStore } from '@/store/pos-settings';
-import { Banknote, LayoutGrid, Maximize2, Minimize2, LockOpen, Lock, Zap, Coffee, X, ShieldAlert, ArrowDownCircle } from 'lucide-react';
+import { Banknote, LayoutGrid, Maximize2, Minimize2, LockOpen, Lock, Zap, Coffee, X, ShieldAlert, ArrowDownCircle, KeyRound, Receipt } from 'lucide-react';
 import type { Table } from '@/lib/types';
 import { useTranslations } from 'use-intl';
 import api from '@/lib/api';
 import { useAppLanguage } from '@/lib/i18n/bilingual';
+import toast from 'react-hot-toast';
 
 interface Props {
   tables: Table[];
@@ -18,6 +19,7 @@ interface Props {
   onShowCashMovement: () => void;
   onShowShift: () => void;
   onShowFullDayClose?: () => void;
+  onShowPaymentQueue?: () => void;
   shiftHasOpenSession: boolean;
   shiftLoading: boolean;
   shiftError: string | null;
@@ -27,11 +29,12 @@ interface Props {
   onToggleFastTouch?: () => void;
 }
 
-export default function PosTopbar({ tables, onShowTablePicker, onShowCashMovement, onShowShift, onShowFullDayClose, shiftHasOpenSession, shiftLoading, shiftError, canUseShift, fullscreen, onToggleFullscreen, onToggleFastTouch }: Props) {
+export default function PosTopbar({ tables, onShowTablePicker, onShowCashMovement, onShowShift, onShowFullDayClose, onShowPaymentQueue, shiftHasOpenSession, shiftLoading, shiftError, canUseShift, fullscreen, onToggleFullscreen, onToggleFastTouch }: Props) {
   const cart = useCartStore();
-  const { currentTenant } = useAuthStore();
+  const { currentTenant, user, quickPinSwitch } = useAuthStore();
   const tablesRequired = usePosSettingsStore((s) => s.tablesRequired);
   const t = useTranslations('pos');
+  const tCommon = useTranslations('common');
   const tDashboard = useTranslations('dashboard');
   const { tr } = useAppLanguage();
   const isRestaurant = (currentTenant?.business_type ?? 'restaurant') === 'restaurant';
@@ -56,6 +59,30 @@ export default function PosTopbar({ tables, onShowTablePicker, onShowCashMovemen
   const [noSaleReason, setNoSaleReason] = useState('');
   const [safeSubmitting, setSafeSubmitting] = useState(false);
   const [safeSuccessMsg, setSafeSuccessMsg] = useState<string | null>(null);
+
+  // Quick PIN Cashier Switch Modal State
+  const [showPinSwitchModal, setShowPinSwitchModal] = useState(false);
+  const [switchPin, setSwitchPin] = useState('');
+  const [switchPinError, setSwitchPinError] = useState<string | null>(null);
+  const [switchPinSubmitting, setSwitchPinSubmitting] = useState(false);
+
+  const handleQuickPinSwitch = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!switchPin.trim()) return;
+    setSwitchPinSubmitting(true);
+    setSwitchPinError(null);
+    try {
+      const switchedUser = await quickPinSwitch(switchPin.trim());
+      toast.success(t('switchCashierSuccess', { name: switchedUser.name }));
+      setShowPinSwitchModal(false);
+      setSwitchPin('');
+    } catch (err: unknown) {
+      const msg = (err as { response?: { data?: { error?: string } } })?.response?.data?.error || t('switchCashierFailed');
+      setSwitchPinError(msg);
+    } finally {
+      setSwitchPinSubmitting(false);
+    }
+  };
 
   useEffect(() => {
     if (showWasteModal && products.length === 0) {
@@ -226,6 +253,34 @@ export default function PosTopbar({ tables, onShowTablePicker, onShowCashMovemen
         <div className="shrink-0">
           <PrinterStatus />
         </div>
+
+        {onShowPaymentQueue && (
+          <button
+            type="button"
+            onClick={onShowPaymentQueue}
+            className="touch-target shrink-0 gap-1.5 rounded-lg border border-brand/40 bg-brand/10 px-3 text-sm font-semibold text-brand transition-colors hover:bg-brand/20 active:bg-brand/25 whitespace-nowrap"
+            title={t('paymentQueueButton')}
+            aria-label={t('paymentQueueButton')}
+          >
+            <Receipt size={16} />
+            <span className="hidden sm:inline">{t('paymentQueueButton')}</span>
+          </button>
+        )}
+
+        <button
+          type="button"
+          onClick={() => {
+            setSwitchPin('');
+            setSwitchPinError(null);
+            setShowPinSwitchModal(true);
+          }}
+          className="touch-target shrink-0 gap-1.5 rounded-lg border border-border bg-card px-3 text-sm font-medium text-foreground transition-colors hover:bg-muted active:bg-muted whitespace-nowrap"
+          title={t('switchCashier')}
+          aria-label={t('switchCashier')}
+        >
+          <KeyRound size={15} />
+          <span className="hidden md:inline max-w-[110px] truncate">{user?.name || t('switchCashier')}</span>
+        </button>
         {onToggleFastTouch && (
           <button
             type="button"
@@ -496,6 +551,63 @@ export default function PosTopbar({ tables, onShowTablePicker, onShowCashMovemen
                 </div>
               </form>
             )}
+          </div>
+        </div>
+      )}
+
+      {/* Quick PIN Cashier Switch Modal */}
+      {showPinSwitchModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
+          <div className="w-full max-w-sm rounded-2xl bg-card border border-border shadow-2xl overflow-hidden p-6 animate-in fade-in zoom-in-95">
+            <div className="flex items-center justify-between pb-3 border-b border-border">
+              <div className="flex items-center gap-2">
+                <KeyRound className="text-brand" size={18} />
+                <h3 className="font-bold text-base text-foreground">{t('switchCashierTitle')}</h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowPinSwitchModal(false)}
+                className="text-muted-foreground hover:text-foreground p-1 rounded-full"
+                aria-label={t('close')}
+              >
+                <X size={18} />
+              </button>
+            </div>
+            <form onSubmit={handleQuickPinSwitch} className="mt-4 space-y-4">
+              <p className="text-xs text-muted-foreground">{t('switchCashierHint')}</p>
+              <div>
+                <label className="block text-xs font-semibold text-muted-foreground mb-1">{t('switchCashierPinLabel')}</label>
+                <input
+                  type="password"
+                  inputMode="numeric"
+                  autoFocus
+                  maxLength={12}
+                  value={switchPin}
+                  onChange={(e) => setSwitchPin(e.target.value)}
+                  placeholder="••••"
+                  className="w-full rounded-xl border border-border bg-background px-3 py-2.5 text-center text-lg tracking-widest font-mono outline-none focus:ring-2 focus:ring-brand/30 focus:border-brand"
+                />
+              </div>
+              {switchPinError && (
+                <p className="text-xs text-red-500 font-medium">{switchPinError}</p>
+              )}
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  onClick={() => setShowPinSwitchModal(false)}
+                  className="flex-1 rounded-xl border border-border py-2 text-sm font-medium hover:bg-muted"
+                >
+                  {tCommon('cancel')}
+                </button>
+                <button
+                  type="submit"
+                  disabled={switchPinSubmitting || !switchPin.trim()}
+                  className="flex-1 rounded-xl bg-brand py-2 text-sm font-semibold text-white hover:bg-brand/90 disabled:opacity-50"
+                >
+                  {t('switchCashierSubmit')}
+                </button>
+              </div>
+            </form>
           </div>
         </div>
       )}

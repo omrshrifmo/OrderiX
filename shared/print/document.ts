@@ -115,6 +115,7 @@ export interface OrderItemSnapshot {
 /** The order behind the bill, as printed truth. */
 export interface OrderSnapshot {
   readonly orderNumber: string;
+  readonly dailyToken?: number | null;
   /** Canonical stored timestamp; renderers localize for presentation. */
   readonly createdAt: string;
   readonly tableName: string;
@@ -332,6 +333,7 @@ export interface DocumentMetaBlock {
   readonly dateLabel: SemanticLabel;
   /** Invoice/order number. Null for active carts with no persisted order or bill. */
   readonly invoiceNumber: DirectionalText | null;
+  readonly dailyToken?: DirectionalText | null;
   /** Ephemeral quote reference for active cart preliminary receipts. */
   readonly quoteReference?: { readonly label: SemanticLabel; readonly value: DirectionalText } | null;
   /** Canonical stored timestamp; presentation formatting is a renderer duty. */
@@ -726,6 +728,9 @@ export function buildBillDocument(printData: PrintData, printContext: PrintConte
         bill.billNumber.length > 0 ? bill.billNumber : order.orderNumber,
         base,
       ),
+    ...(order.dailyToken != null && Number.isFinite(order.dailyToken) && order.dailyToken > 0
+      ? { dailyToken: directionalText(`#${String(Math.trunc(order.dailyToken)).padStart(3, '0')}`, base) }
+      : {}),
     quoteReference: isCart && printData.source && printData.source.kind === 'active_cart'
       ? Object.freeze({
         label: resolveSemanticLabel(labels, 'print.quoteReference'),
@@ -958,6 +963,7 @@ export interface KotItemSnapshot {
 /** The order behind the ticket (order number, canonical timestamp, table, type, optional customer). */
 export interface KotOrderSnapshot {
   readonly orderNumber: string;
+  readonly dailyToken?: number | null;
   readonly createdAt: string;
   readonly tableName: string;
   readonly orderType: string;

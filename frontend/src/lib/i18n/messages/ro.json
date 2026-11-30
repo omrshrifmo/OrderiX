@@ -948,7 +948,23 @@
     "billCreationFailedSafe": "Bill could not be created safely. No payment was taken and the order was not changed. Support ID: {supportId}",
     "retrySafely": "Retry Safely",
     "refreshOrder": "Refresh Order",
-    "viewExistingBill": "View Existing Bill"
+    "viewExistingBill": "View Existing Bill",
+    "switchCashier": "Schimbă casierul",
+    "switchCashierTitle": "Schimbare rapidă casier",
+    "switchCashierHint": "Introdu codul PIN de angajat pentru a schimba casierul fără deconectare.",
+    "switchCashierPinLabel": "PIN angajat",
+    "switchCashierSubmit": "Schimbă",
+    "switchCashierSuccess": "Comutat la {name}",
+    "switchCashierFailed": "PIN invalid sau comutare eșuată",
+    "paymentQueueButton": "Coadă de plată",
+    "paymentQueueTitle": "Coadă de plată",
+    "paymentQueueSearchPlaceholder": "Caută după comandă, tichet, masă sau client...",
+    "paymentQueueEnterHint": "Apasă Enter pentru a plăti comanda selectată",
+    "paymentQueueEmpty": "Nicio comandă neplătită în coadă",
+    "paymentQueueLoadFailed": "Nu s-au putut încărca comenzile neplătite",
+    "paymentQueuePayFailed": "Nu s-a putut deschide plata pentru comandă",
+    "scheduleOrderLabel": "Programează",
+    "clearScheduledOrder": "Șterge ora programată"
   },
   "printTest": {
     "amt": "Amt",
@@ -1280,7 +1296,8 @@
     "update": "Update",
     "updateProduct": "Update Product",
     "updated": "Product updated",
-    "uploadCsv": "Upload CSV"
+    "uploadCsv": "Upload CSV",
+    "fieldSkipKitchen": "Produs gata preparat (omite bucătăria / KDS)"
   },
   "receipt": {
     "amount": "Amount",

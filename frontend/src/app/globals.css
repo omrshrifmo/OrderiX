@@ -78,10 +78,10 @@
   --sidebar-ring: #3248FF;
 
   /* Hoisted to :root so fixed app chrome can offset below the title bar;
-   * consumed by both .flo-title-bar and the sidebar inset rules below. */
-  --flo-titlebar-height: 40px;
-  --flo-titlebar-fallback-controls-width: 132px;
-  --flo-sidebar-block-start: 0px;
+   * consumed by both .orderix-title-bar and the sidebar inset rules below. */
+  --orderix-titlebar-height: 40px;
+  --orderix-titlebar-fallback-controls-width: 132px;
+  --orderix-sidebar-block-start: 0px;
 }
 
 body {
@@ -115,10 +115,10 @@ input[type="number"] {
  * The safe-area env values exclude native buttons and update on geometrychange;
  * physical positioning is intentional for WCO's physical x/width values while
  * content spacing and flow use logical properties for RTL locales. */
-.flo-title-bar {
+.orderix-title-bar {
   position: relative;
-  block-size: var(--flo-titlebar-height);
-  min-block-size: var(--flo-titlebar-height);
+  block-size: var(--orderix-titlebar-height);
+  min-block-size: var(--orderix-titlebar-height);
   align-items: center;
   overflow: hidden;
   border-block-end: 1px solid var(--border);
@@ -129,16 +129,16 @@ input[type="number"] {
   transition: opacity 150ms ease;
 }
 
-html[data-flo-window-focused='false'] .flo-title-bar {
+html[data-orderix-window-focused='false'] .orderix-title-bar {
   opacity: 0.6;
 }
 
-.flo-title-bar__safe-area {
+.orderix-title-bar__safe-area {
   position: absolute;
   inset-block-start: env(titlebar-area-y, 0px);
   left: env(titlebar-area-x, 0px);
   inline-size: env(titlebar-area-width, 100%);
-  block-size: env(titlebar-area-height, var(--flo-titlebar-height));
+  block-size: env(titlebar-area-height, var(--orderix-titlebar-height));
   max-inline-size: 100%;
   box-sizing: border-box;
   display: flex;
@@ -150,7 +150,7 @@ html[data-flo-window-focused='false'] .flo-title-bar {
 /* macOS uses native traffic lights on the top-left (occupying ~68px).
  * Traffic lights stay physically on the left even in RTL locales.
  * Safe area spans full width with 96px left padding (leaving 28px gap after green light) and 0.75rem right padding. */
-html[data-flo-platform='darwin'] .flo-title-bar__safe-area {
+html[data-orderix-platform='darwin'] .orderix-title-bar__safe-area {
   left: 0;
   right: 0;
   inline-size: 100%;
@@ -158,20 +158,20 @@ html[data-flo-platform='darwin'] .flo-title-bar__safe-area {
   padding-right: 0.75rem;
 }
 
-body:has(.flo-title-bar__fallback-controls) .flo-title-bar__safe-area {
+body:has(.orderix-title-bar__fallback-controls) .orderix-title-bar__safe-area {
   left: auto;
   right: auto;
   inset-inline-start: 0;
-  inset-inline-end: var(--flo-titlebar-fallback-controls-width);
+  inset-inline-end: var(--orderix-titlebar-fallback-controls-width);
   inline-size: auto;
 }
 
-.flo-title-bar__interactive,
-.flo-title-bar button,
-.flo-title-bar a,
-.flo-title-bar [role='button'],
-.flo-title-bar__fallback-controls,
-.flo-title-bar__fallback-controls button {
+.orderix-title-bar__interactive,
+.orderix-title-bar button,
+.orderix-title-bar a,
+.orderix-title-bar [role='button'],
+.orderix-title-bar__fallback-controls,
+.orderix-title-bar__fallback-controls button {
   -webkit-app-region: no-drag;
   app-region: no-drag;
 }
@@ -180,17 +180,17 @@ body:has(.flo-title-bar__fallback-controls) .flo-title-bar__safe-area {
  * overlay is unavailable ('html-fallback'). Logical properties keep them on
  * the trailing edge for RTL locales; sizes echo standard caption-button hit
  * targets while staying consistent with the 40px bar height. */
-.flo-title-bar__fallback-controls {
+.orderix-title-bar__fallback-controls {
   position: fixed;
   inset-block-start: 0;
   inset-inline-end: 0;
-  block-size: var(--flo-titlebar-height);
+  block-size: var(--orderix-titlebar-height);
   display: flex;
   align-items: stretch;
   z-index: 30;
 }
 
-.flo-title-bar__fallback-button {
+.orderix-title-bar__fallback-button {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -201,12 +201,12 @@ body:has(.flo-title-bar__fallback-controls) .flo-title-bar__safe-area {
   color: var(--muted-foreground);
 }
 
-.flo-title-bar__fallback-button:hover {
+.orderix-title-bar__fallback-button:hover {
   background: var(--accent);
   color: var(--accent-foreground);
 }
 
-.flo-title-bar__fallback-button--close:hover {
+.orderix-title-bar__fallback-button--close:hover {
   background: #e81123;
   color: #ffffff;
 }
@@ -216,12 +216,12 @@ body:has(.flo-title-bar__fallback-controls) .flo-title-bar__safe-area {
  * click pops that entry's real submenu from the main-process menu. macOS
  * renders nothing here and keeps its native menu bar. Logical properties keep
  * the row on the inline-start edge for RTL locales; the buttons are already
- * no-drag through the shared `.flo-title-bar button` rule above. */
-.flo-title-bar__menu {
+ * no-drag through the shared `.orderix-title-bar button` rule above. */
+.orderix-title-bar__menu {
   gap: 0.125rem;
 }
 
-.flo-title-bar__menu-button {
+.orderix-title-bar__menu-button {
   padding: 0.25rem 0.5rem;
   border: none;
   border-radius: 4px;
@@ -232,25 +232,25 @@ body:has(.flo-title-bar__fallback-controls) .flo-title-bar__safe-area {
   white-space: nowrap;
 }
 
-.flo-title-bar__menu-button:hover {
+.orderix-title-bar__menu-button:hover {
   background: var(--accent);
   color: var(--accent-foreground);
 }
 
 /* Keep the centered business identity clear of the menu row. */
-.flo-title-bar:has(.flo-title-bar__menu) .flo-title-bar__identity {
+.orderix-title-bar:has(.orderix-title-bar__menu) .orderix-title-bar__identity {
   max-inline-size: min(28vw, 16rem);
 }
 
 /* When the application menu row is present, the identity yields below 72rem
  * so the menu buttons never collide with the identity box. */
 @media (max-width: 72rem) {
-  .flo-title-bar:has(.flo-title-bar__menu) .flo-title-bar__identity {
+  .orderix-title-bar:has(.orderix-title-bar__menu) .orderix-title-bar__identity {
     display: none;
   }
 }
 
-.flo-title-bar--root-drag {
+.orderix-title-bar--root-drag {
   position: fixed;
   inset-block-start: 0;
   inset-inline: 0;
@@ -264,16 +264,16 @@ body:has(.flo-title-bar__fallback-controls) .flo-title-bar__safe-area {
 }
 
 /* Under Electron the fixed app sidebar must start below the custom title bar
- * instead of sliding beneath it. data-flo-desktop-titlebar is set on <html>
+ * instead of sliding beneath it. data-orderix-desktop-titlebar is set on <html>
  * only when window.electronAPI exists (TitleBar.tsx), so browser/LAN keeps
- * the viewport-top geometry (--flo-sidebar-block-start stays 0px). Block-axis
+ * the viewport-top geometry (--orderix-sidebar-block-start stays 0px). Block-axis
  * logical properties are direction-independent, keeping RTL correct. */
-html[data-flo-desktop-titlebar='true'] {
-  --flo-sidebar-block-start: var(--flo-titlebar-height);
+html[data-orderix-desktop-titlebar='true'] {
+  --orderix-sidebar-block-start: var(--orderix-titlebar-height);
 }
 
 /* Modern minimalist toast styling (Linear / Sonner aesthetic) */
-.flo-toast-card {
+.orderix-toast-card {
   position: relative !important;
   overflow: hidden !important;
   background: rgba(255, 255, 255, 0.96) !important;
@@ -294,7 +294,7 @@ html[data-flo-desktop-titlebar='true'] {
   max-width: 380px !important;
 }
 
-.dark .flo-toast-card {
+.dark .orderix-toast-card {
   background: rgba(24, 24, 27, 0.94) !important;
   border-color: rgba(255, 255, 255, 0.12) !important;
   color: #fafafa !important;
@@ -302,7 +302,7 @@ html[data-flo-desktop-titlebar='true'] {
 
 /* Toast time-drain progress bar: visual indicator running out linearly from 100% to 0%.
  * Pauses on hover in sync with react-hot-toast's dismiss timer. */
-@keyframes flo-toast-drain {
+@keyframes orderix-toast-drain {
   from {
     transform: scaleX(1);
   }
@@ -311,7 +311,7 @@ html[data-flo-desktop-titlebar='true'] {
   }
 }
 
-.flo-toast-drain {
+.orderix-toast-drain {
   position: absolute;
   inset-block-end: 0;
   inset-inline-start: 0;
@@ -319,31 +319,31 @@ html[data-flo-desktop-titlebar='true'] {
   block-size: 2.5px;
   background-color: var(--sidebar-primary, #3248FF);
   transform-origin: left center;
-  animation-name: flo-toast-drain;
+  animation-name: orderix-toast-drain;
   animation-timing-function: linear;
   animation-fill-mode: forwards;
   pointer-events: none;
 }
 
-html[dir='rtl'] .flo-toast-drain {
+html[dir='rtl'] .orderix-toast-drain {
   transform-origin: right center;
 }
 
-.flo-toast-card:hover .flo-toast-drain,
-div:hover > .flo-toast-drain,
-[data-rht-toaster]:hover .flo-toast-drain {
+.orderix-toast-card:hover .orderix-toast-drain,
+div:hover > .orderix-toast-drain,
+[data-rht-toaster]:hover .orderix-toast-drain {
   animation-play-state: paused;
 }
 
-.flo-toast-drain--success {
+.orderix-toast-drain--success {
   background-color: #10b981;
 }
 
-.flo-toast-drain--error {
+.orderix-toast-drain--error {
   background-color: #f43f5e;
 }
 
-.flo-toast-drain--blank {
+.orderix-toast-drain--blank {
   background-color: var(--sidebar-primary, #3248FF);
 }
 

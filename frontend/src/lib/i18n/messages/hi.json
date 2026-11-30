@@ -948,7 +948,23 @@
     "billCreationFailedSafe": "बिल सुरक्षित रूप से नहीं बनाया जा सका। कोई भुगतान नहीं लिया गया और ऑर्डर में कोई बदलाव नहीं हुआ। सहायता आईडी: {supportId}",
     "retrySafely": "सुरक्षित रूप से पुनः प्रयास करें",
     "refreshOrder": "ऑर्डर रीफ्रेश करें",
-    "viewExistingBill": "मौजूदा बिल देखें"
+    "viewExistingBill": "मौजूदा बिल देखें",
+    "switchCashier": "कैशियर बदलें",
+    "switchCashierTitle": "त्वरित कैशियर स्विच",
+    "switchCashierHint": "लॉग आउट किए बिना कैशियर बदलने के लिए अपना स्टाफ पिन दर्ज करें।",
+    "switchCashierPinLabel": "स्टाफ पिन",
+    "switchCashierSubmit": "बदलें",
+    "switchCashierSuccess": "{name} पर स्विच किया गया",
+    "switchCashierFailed": "अमान्य पिन या स्विच विफल",
+    "paymentQueueButton": "भुगतान कतार",
+    "paymentQueueTitle": "भुगतान कतार",
+    "paymentQueueSearchPlaceholder": "ऑर्डर, टोकन, टेबल या ग्राहक से खोजें...",
+    "paymentQueueEnterHint": "चयनित ऑर्डर का भुगतान करने के लिए Enter दबाएं",
+    "paymentQueueEmpty": "कतार में कोई अवैतनिक ऑर्डर नहीं है",
+    "paymentQueueLoadFailed": "अवैतनिक ऑर्डर लोड करने में विफल",
+    "paymentQueuePayFailed": "ऑर्डर के लिए भुगतान खोलने में विफल",
+    "scheduleOrderLabel": "शेड्यूल",
+    "clearScheduledOrder": "निर्धारित समय साफ़ करें"
   },
   "printTest": {
     "amt": "राशि",
@@ -1280,7 +1296,8 @@
     "update": "अद्यतन करें",
     "updateProduct": "उत्पाद अद्यतन करें",
     "updated": "उत्पाद अद्यतन किया गया",
-    "uploadCsv": "सीएसवी अपलोड करें"
+    "uploadCsv": "सीएसवी अपलोड करें",
+    "fieldSkipKitchen": "तैयार आइटम (रसोई / KDS छोड़ें)"
   },
   "receipt": {
     "amount": "रकम",

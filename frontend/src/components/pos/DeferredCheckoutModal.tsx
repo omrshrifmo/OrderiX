@@ -7,6 +7,7 @@ import api from '@/lib/api';
 import toast from 'react-hot-toast';
 import { useTranslations } from 'use-intl';
 import { useFormatCurrency } from '@/hooks/useFormatCurrency';
+import { formatDailyToken } from '@/lib/utils';
 import type { Order, Customer } from '@/lib/types';
 
 interface Props {
@@ -155,7 +156,14 @@ export default function DeferredCheckoutModal({ order, onClose, onSuccess }: Pro
         {/* Body */}
         <div className="p-4 flex-1 overflow-y-auto space-y-4">
           <div className="p-3 bg-muted/40 rounded-xl flex justify-between items-center text-sm">
-            <span className="text-muted-foreground">Order #{order.order_number}</span>
+            <span className="text-muted-foreground flex items-center gap-1.5">
+              <span>Order #{order.order_number}</span>
+              {formatDailyToken(order.daily_token) && (
+                <span className="px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-600 text-xs font-mono font-bold border border-amber-500/40">
+                  {formatDailyToken(order.daily_token)}
+                </span>
+              )}
+            </span>
             <span className="font-bold text-foreground">{fmt(Number(balance))}</span>
           </div>
 

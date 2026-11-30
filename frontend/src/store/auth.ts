@@ -30,6 +30,7 @@ interface AuthState {
   printLanguageLoadErrors: Language[];
 
   login: (email: string, password: string, rememberMe?: boolean) => Promise<void>;
+  quickPinSwitch: (pin: string) => Promise<User>;
   selectTenant: (tenantId: number) => Promise<void>;
   logout: () => void;
   loadFromStorage: () => Promise<void>;
@@ -91,6 +92,25 @@ export const useAuthStore = create<AuthState>((set) => ({
       currentTenant,
       printLanguageLoadErrors: failedLanguages,
     });
+  },
+
+  quickPinSwitch: async (pin: string) => {
+    const operation = ++authOperation;
+    clearBillTemplateProvenance();
+    const { data } = await api.post('/auth/quick-pin-switch', { pin });
+    if (operation !== authOperation) return data.user;
+    const tenants: Tenant[] = data.tenants || (data.tenant ? [data.tenant] : []);
+    const currentTenant = data.tenant || (tenants.length === 1 ? tenants[0] : null);
+    persistSession(data.access_token, currentTenant);
+    syncTenantLanguage(currentTenant);
+    set({
+      user: data.user,
+      token: data.access_token,
+      tenants,
+      currentTenant,
+      loading: false,
+    });
+    return data.user as User;
   },
 
   selectTenant: async (tenantId: number) => {

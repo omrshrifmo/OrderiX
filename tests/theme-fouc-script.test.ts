@@ -205,17 +205,17 @@ const cases: Array<{
   },
   {
     name: 'param light overrides dark mirror',
-    g: { search: '?theme=light', localStorage: { 'flo-theme-resolved': 'dark' } },
+    g: { search: '?theme=light', localStorage: { 'orderix-theme-resolved': 'dark' } },
     expectDark: false,
   },
   {
     name: 'mirror dark, no param, OS light → dark',
-    g: { search: '', localStorage: { 'flo-theme-resolved': 'dark' }, matchMediaMatches: false },
+    g: { search: '', localStorage: { 'orderix-theme-resolved': 'dark' }, matchMediaMatches: false },
     expectDark: true,
   },
   {
     name: 'mirror light, no param, OS dark → light',
-    g: { search: '', localStorage: { 'flo-theme-resolved': 'light' }, matchMediaMatches: true },
+    g: { search: '', localStorage: { 'orderix-theme-resolved': 'light' }, matchMediaMatches: true },
     expectDark: false,
   },
   {
@@ -237,7 +237,7 @@ const cases: Array<{
     name: 'garbage param + garbage mirror + OS dark → dark',
     g: {
       search: '?theme=banana',
-      localStorage: { 'flo-theme-resolved': 'wat' },
+      localStorage: { 'orderix-theme-resolved': 'wat' },
       matchMediaMatches: true,
     },
     expectDark: true,

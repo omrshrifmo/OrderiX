@@ -948,7 +948,23 @@
     "billCreationFailedSafe": "Bill could not be created safely. No payment was taken and the order was not changed. Support ID: {supportId}",
     "retrySafely": "Retry Safely",
     "refreshOrder": "Refresh Order",
-    "viewExistingBill": "View Existing Bill"
+    "viewExistingBill": "View Existing Bill",
+    "switchCashier": "Tukar Juruwang",
+    "switchCashierTitle": "Tukar Juruwang Pantas",
+    "switchCashierHint": "Masukkan PIN kakitangan anda untuk menukar juruwang tanpa log keluar.",
+    "switchCashierPinLabel": "PIN Kakitangan",
+    "switchCashierSubmit": "Tukar",
+    "switchCashierSuccess": "Bertukar kepada {name}",
+    "switchCashierFailed": "PIN tidak sah atau pertukaran gagal",
+    "paymentQueueButton": "Baris Bayaran",
+    "paymentQueueTitle": "Baris Pembayaran",
+    "paymentQueueSearchPlaceholder": "Cari mengikut pesanan, token, meja, atau pelanggan...",
+    "paymentQueueEnterHint": "Tekan Enter untuk membayar pesanan yang dipilih",
+    "paymentQueueEmpty": "Tiada pesanan belum dibayar dalam baris",
+    "paymentQueueLoadFailed": "Gagal memuatkan pesanan belum dibayar",
+    "paymentQueuePayFailed": "Gagal membuka bayaran untuk pesanan",
+    "scheduleOrderLabel": "Jadual",
+    "clearScheduledOrder": "Kosongkan masa dijadualkan"
   },
   "printTest": {
     "amt": "Amt",
@@ -1280,7 +1296,8 @@
     "update": "Update",
     "updateProduct": "Update Product",
     "updated": "Product updated",
-    "uploadCsv": "Upload CSV"
+    "uploadCsv": "Upload CSV",
+    "fieldSkipKitchen": "Item siap sedia (langkau dapur / KDS)"
   },
   "receipt": {
     "amount": "Amount",

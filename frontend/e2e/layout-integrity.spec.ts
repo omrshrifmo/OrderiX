@@ -69,7 +69,7 @@ test('LAN/browser sidebar pins to the viewport top with zero title-bar markup on
     expect(await page.evaluate(() => Boolean(window.electronAPI)), `${route.name}: capability absent`).toBe(false);
     await expect(page.getByTestId('desktop-title-bar'), route.name).toHaveCount(0);
     await expect(page.getByTestId('desktop-drag-surface'), route.name).toHaveCount(0);
-    await expect(page.locator('html'), route.name).not.toHaveAttribute('data-flo-desktop-titlebar');
+    await expect(page.locator('html'), route.name).not.toHaveAttribute('data-orderix-desktop-titlebar');
 
     await assertViewportTopGeometry(`${route.name} expanded sidebar`);
     await page.keyboard.press('Control+b');
@@ -82,11 +82,11 @@ test('LAN/browser sidebar pins to the viewport top with zero title-bar markup on
   const forced = await sidebar.evaluate((element) => {
     const html = document.documentElement;
     try {
-      html.dataset.floDesktopTitlebar = 'true';
+      html.dataset.orderixDesktopTitlebar = 'true';
       const rect = element.getBoundingClientRect();
       return { y: rect.y, height: rect.height };
     } finally {
-      delete html.dataset.floDesktopTitlebar;
+      delete html.dataset.orderixDesktopTitlebar;
     }
   });
   expect(forced.y, 'desktop flag offsets sidebar below title bar').toBeCloseTo(40, 0);

@@ -633,7 +633,7 @@ export const usePrinterStore = create<PrinterState>()(
       },
     }),
     {
-      name: 'flo-printer-settings',
+      name: 'orderix-printer-settings',
       partialize: (state) => ({ printMode: state.printMode, paperWidth: state.paperWidth, printMethod: state.printMethod }),
       // v1: the 'gst' print-mode value was renamed to 'tax'. Carry existing
       // browsers' saved selection forward instead of silently resetting it.

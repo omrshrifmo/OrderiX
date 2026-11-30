@@ -65,8 +65,8 @@ export default function ProductGrid({
       searchInputRef.current?.focus();
       searchInputRef.current?.select();
     };
-    window.addEventListener('flo-menu-quick-search', handleQuickSearch);
-    return () => window.removeEventListener('flo-menu-quick-search', handleQuickSearch);
+    window.addEventListener('orderix-menu-quick-search', handleQuickSearch);
+    return () => window.removeEventListener('orderix-menu-quick-search', handleQuickSearch);
   }, []);
   const cartQuantities = useMemo(() => {
     const quantities = new Map<Product['id'], number>();

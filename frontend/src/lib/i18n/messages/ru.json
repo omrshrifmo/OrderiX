@@ -948,7 +948,23 @@
     "billCreationFailedSafe": "Не удалось безопасно создать счёт. Оплата не списана, заказ не изменён. ID поддержки: {supportId}",
     "retrySafely": "Повторить безопасно",
     "refreshOrder": "Обновить заказ",
-    "viewExistingBill": "Просмотреть существующий счёт"
+    "viewExistingBill": "Просмотреть существующий счёт",
+    "switchCashier": "Сменить кассира",
+    "switchCashierTitle": "Быстрая смена кассира",
+    "switchCashierHint": "Введите PIN сотрудника для смены кассира без выхода из системы.",
+    "switchCashierPinLabel": "PIN сотрудника",
+    "switchCashierSubmit": "Сменить",
+    "switchCashierSuccess": "Выполнен вход: {name}",
+    "switchCashierFailed": "Неверный PIN или ошибка смены",
+    "paymentQueueButton": "Очередь оплаты",
+    "paymentQueueTitle": "Очередь оплаты",
+    "paymentQueueSearchPlaceholder": "Поиск по заказу, токену, столу или клиенту...",
+    "paymentQueueEnterHint": "Нажмите Enter для оплаты выбранного заказа",
+    "paymentQueueEmpty": "Нет неоплаченных заказов в очереди",
+    "paymentQueueLoadFailed": "Не удалось загрузить неоплаченные заказы",
+    "paymentQueuePayFailed": "Не удалось открыть оплату заказа",
+    "scheduleOrderLabel": "Отложить",
+    "clearScheduledOrder": "Очистить время"
   },
   "printTest": {
     "amt": "Сумма",
@@ -1280,7 +1296,8 @@
     "update": "Обновить",
     "updateProduct": "Обновить товар",
     "updated": "Товар обновлён",
-    "uploadCsv": "Загрузить CSV"
+    "uploadCsv": "Загрузить CSV",
+    "fieldSkipKitchen": "Готовый товар (пропустить кухню / KDS)"
   },
   "receipt": {
     "amount": "Сумма",

@@ -10,7 +10,7 @@ export type TableSortField = 'number' | 'name' | 'status' | 'floor';
 export type TableSortDirection = 'asc' | 'desc';
 
 export const UNASSIGNED_FLOOR = '__unassigned__';
-export const STORAGE_KEY = 'flocafe_table_picker_prefs';
+export const STORAGE_KEY = 'orderix_table_picker_prefs';
 
 export interface TablePickerPrefs {
   sortField: TableSortField;

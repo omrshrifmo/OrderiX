@@ -16,6 +16,7 @@ import expressRateLimit from 'express-rate-limit';
 import { staticRouteRateLimit, corsOptions, getUserAuthStatus, isAllowedPrivateIp, isTokenRevoked, isTokenStale } from './middleware/security';
 import { initFromDb as initWhatsAppFromDb } from './services/whatsapp';
 import { initWinBackBackgroundJob } from './services/whatsapp-winback';
+import { releaseDueScheduledOrders } from './routes/orders';
 import { cloudSync } from './services/cloud-sync';
 import { API_JSON_BODY_LIMIT } from './http-limits';
 import { buildCspHeader } from './csp';
@@ -30,6 +31,7 @@ let wss: WebSocketServer | null = null;
 let stopPromise: Promise<void> | null = null;
 let startReject: ((error: Error) => void) | null = null;
 let stopping = false;
+let scheduledOrdersTimer: NodeJS.Timeout | null = null;
 
 /** JWT verification middleware protecting API routes from unauthenticated LAN access. Exported so tests can assert its path exemptions. */
 export function requireAuth(req: Request, res: Response, next: NextFunction): void {
@@ -363,6 +365,16 @@ export function startServer(): Promise<void> {
           console.error('[Server] WhatsApp startup initialization failed:', error);
         }
 
+        if (scheduledOrdersTimer) clearInterval(scheduledOrdersTimer);
+        scheduledOrdersTimer = setInterval(() => {
+          try {
+            releaseDueScheduledOrders();
+          } catch (error) {
+            console.error('[Server] Scheduled order release check failed:', error);
+          }
+        }, 15_000);
+        scheduledOrdersTimer.unref();
+
         resolve();
       };
 
@@ -398,6 +410,10 @@ export function stopServer(): Promise<void> {
   if (stopPromise) return stopPromise;
 
   stopping = true;
+  if (scheduledOrdersTimer) {
+    clearInterval(scheduledOrdersTimer);
+    scheduledOrdersTimer = null;
+  }
   const rejectStart = startReject;
   startReject = null;
   rejectStart?.(createShutdownCancellationError('Main server'));

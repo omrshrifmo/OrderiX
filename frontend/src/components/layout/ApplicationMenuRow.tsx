@@ -72,7 +72,7 @@ export default function ApplicationMenuRow() {
       data-testid="desktop-application-menu"
       role="menubar"
       aria-label={tCommon('appTitle')}
-      className="flo-title-bar__menu flo-title-bar__interactive pointer-events-auto flex items-center"
+      className="orderix-title-bar__menu orderix-title-bar__interactive pointer-events-auto flex items-center"
     >
       {entries.map((entry) => {
         const localizedLabel = MENU_LABELS[language]?.[entry.key] || entry.label;
@@ -82,7 +82,7 @@ export default function ApplicationMenuRow() {
             data-testid={`desktop-menu-${entry.key}`}
             type="button"
             role="menuitem"
-            className="flo-title-bar__menu-button"
+            className="orderix-title-bar__menu-button"
             onClick={(event) => {
               // Electron anchors the popup's top-left at content-bounds-relative DIPs.
               // We round the viewport rect to integer coordinates to avoid subpixel jitter

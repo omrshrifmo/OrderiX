@@ -948,7 +948,23 @@
     "billCreationFailedSafe": "Hesap güvenli bir şekilde oluşturulamadı. Hiçbir ödeme alınmadı ve sipariş değiştirilmedi. Destek Kimliği: {supportId}",
     "retrySafely": "Güvenle Yeniden Dene",
     "refreshOrder": "Siparişi Yenile",
-    "viewExistingBill": "Mevcut Hesabı Görüntüle"
+    "viewExistingBill": "Mevcut Hesabı Görüntüle",
+    "switchCashier": "Kasiyer Değiştir",
+    "switchCashierTitle": "Hızlı Kasiyer Değişimi",
+    "switchCashierHint": "Oturumu kapatmadan kasiyer değiştirmek için personel PIN kodunu girin.",
+    "switchCashierPinLabel": "Personel PIN",
+    "switchCashierSubmit": "Değiştir",
+    "switchCashierSuccess": "{name} kullanıcısına geçildi",
+    "switchCashierFailed": "Geçersiz PIN veya geçiş başarısız",
+    "paymentQueueButton": "Ödeme Sırası",
+    "paymentQueueTitle": "Ödeme Sırası",
+    "paymentQueueSearchPlaceholder": "Sipariş, fiş, masa veya müşteriye göre ara...",
+    "paymentQueueEnterHint": "Seçili siparişi ödemek için Enter tuşuna basın",
+    "paymentQueueEmpty": "Sırada ödenmemiş sipariş yok",
+    "paymentQueueLoadFailed": "Ödenmemiş siparişler yüklenemedi",
+    "paymentQueuePayFailed": "Sipariş ödemesi açılamadı",
+    "scheduleOrderLabel": "Planla",
+    "clearScheduledOrder": "Planlanan saati temizle"
   },
   "printTest": {
     "amt": "Tutar",
@@ -1280,7 +1296,8 @@
     "update": "Güncelle",
     "updateProduct": "Ürünü Güncelle",
     "updated": "Ürün güncellendi",
-    "uploadCsv": "CSV Yükle"
+    "uploadCsv": "CSV Yükle",
+    "fieldSkipKitchen": "Hazır ürün (mutfağı / KDS atla)"
   },
   "receipt": {
     "amount": "Tutar",

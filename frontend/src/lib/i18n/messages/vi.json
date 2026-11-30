@@ -948,7 +948,23 @@
     "billCreationFailedSafe": "Không thể tạo hóa đơn một cách an toàn. Không có khoản thanh toán nào bị trừ và đơn hàng không bị thay đổi. ID hỗ trợ: {supportId}",
     "retrySafely": "Thử lại an toàn",
     "refreshOrder": "Làm mới đơn hàng",
-    "viewExistingBill": "Xem hóa đơn hiện tại"
+    "viewExistingBill": "Xem hóa đơn hiện tại",
+    "switchCashier": "Đổi thu ngân",
+    "switchCashierTitle": "Đổi nhanh thu ngân",
+    "switchCashierHint": "Nhập mã PIN nhân viên để đổi thu ngân mà không cần đăng xuất.",
+    "switchCashierPinLabel": "PIN nhân viên",
+    "switchCashierSubmit": "Chuyển",
+    "switchCashierSuccess": "Đã chuyển sang {name}",
+    "switchCashierFailed": "PIN không hợp lệ hoặc chuyển thất bại",
+    "paymentQueueButton": "Hàng chờ thanh toán",
+    "paymentQueueTitle": "Hàng chờ thanh toán",
+    "paymentQueueSearchPlaceholder": "Tìm theo đơn hàng, số thứ tự, bàn hoặc khách...",
+    "paymentQueueEnterHint": "Nhấn Enter để thanh toán đơn hàng đã chọn",
+    "paymentQueueEmpty": "Không có đơn chưa thanh toán trong hàng chờ",
+    "paymentQueueLoadFailed": "Không tải được danh sách đơn chưa thanh toán",
+    "paymentQueuePayFailed": "Không mở được thanh toán cho đơn hàng",
+    "scheduleOrderLabel": "Hẹn giờ",
+    "clearScheduledOrder": "Xóa thời gian hẹn"
   },
   "printTest": {
     "amt": "Số tiền",
@@ -1280,7 +1296,8 @@
     "update": "Cập nhật",
     "updateProduct": "Cập nhật sản phẩm",
     "updated": "Đã cập nhật sản phẩm",
-    "uploadCsv": "Tải lên CSV"
+    "uploadCsv": "Tải lên CSV",
+    "fieldSkipKitchen": "Món có sẵn (bỏ qua bếp / KDS)"
   },
   "receipt": {
     "amount": "Số tiền",
