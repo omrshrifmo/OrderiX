@@ -27,32 +27,45 @@ export default function PaymentQueueDrawer({ open, onClose, onPayBill }: Props) 
   const [payingOrderId, setPayingOrderId] = useState<number | null>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
 
-  const loadUnpaidOrders = useCallback(async () => {
-    setLoading(true);
-    try {
-      const { data } = await api.get('/orders', { params: { limit: 100 } });
-      const raw: Order[] = Array.isArray(data) ? data : (data.orders || []);
-      const unpaid = raw.filter((o) => {
-        if (o.status === 'cancelled' || o.status === 'completed') return false;
-        if (o.bill?.payment_status === 'paid') return false;
-        return true;
-      });
-      setOrders(unpaid);
-    } catch {
-      toast.error(t('paymentQueueLoadFailed'));
-    } finally {
-      setLoading(false);
-    }
-  }, [t]);
+  const handleClose = useCallback(() => {
+    setSearch('');
+    setSelectedIndex(0);
+    onClose();
+  }, [onClose]);
 
   useEffect(() => {
     if (!open) return;
-    setSearch('');
-    setSelectedIndex(0);
-    loadUnpaidOrders();
-    const timer = setTimeout(() => searchInputRef.current?.focus(), 50);
-    return () => clearTimeout(timer);
-  }, [open, loadUnpaidOrders]);
+    let cancelled = false;
+    const focusTimer = setTimeout(() => {
+      searchInputRef.current?.focus();
+    }, 50);
+    const fetchTimer = setTimeout(() => {
+      if (cancelled) return;
+      setLoading(true);
+      api.get('/orders', { params: { limit: 100 } })
+        .then(({ data }) => {
+          if (cancelled) return;
+          const raw: Order[] = Array.isArray(data) ? data : (data.orders || []);
+          const unpaid = raw.filter((o) => {
+            if (o.status === 'cancelled' || o.status === 'completed') return false;
+            if (o.bill?.payment_status === 'paid') return false;
+            return true;
+          });
+          setOrders(unpaid);
+        })
+        .catch(() => {
+          if (!cancelled) toast.error(t('paymentQueueLoadFailed'));
+        })
+        .finally(() => {
+          if (!cancelled) setLoading(false);
+        });
+    }, 0);
+    return () => {
+      cancelled = true;
+      clearTimeout(focusTimer);
+      clearTimeout(fetchTimer);
+    };
+  }, [open, t]);
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -73,11 +86,7 @@ export default function PaymentQueueDrawer({ open, onClose, onPayBill }: Props) 
     });
   }, [orders, search]);
 
-  useEffect(() => {
-    if (selectedIndex >= filtered.length) {
-      setSelectedIndex(Math.max(0, filtered.length - 1));
-    }
-  }, [filtered.length, selectedIndex]);
+  const activeIndex = Math.min(selectedIndex, Math.max(0, filtered.length - 1));
 
   const handlePayOrder = async (order: Order) => {
     if (payingOrderId !== null) return;
@@ -85,7 +94,7 @@ export default function PaymentQueueDrawer({ open, onClose, onPayBill }: Props) 
     try {
       const { data } = await api.post('/bills/generate', { order_id: order.id });
       if (data?.bill) {
-        onClose();
+        handleClose();
         onPayBill(data.bill);
       }
     } catch {
@@ -98,7 +107,7 @@ export default function PaymentQueueDrawer({ open, onClose, onPayBill }: Props) 
   const handleKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === 'Escape') {
       e.preventDefault();
-      onClose();
+      handleClose();
       return;
     }
     if (e.key === 'ArrowDown') {
@@ -113,7 +122,7 @@ export default function PaymentQueueDrawer({ open, onClose, onPayBill }: Props) 
     }
     if (e.key === 'Enter' && filtered.length > 0) {
       e.preventDefault();
-      const target = filtered[selectedIndex] ?? filtered[0];
+      const target = filtered[activeIndex] ?? filtered[0];
       if (target) handlePayOrder(target);
     }
   };
@@ -124,7 +133,7 @@ export default function PaymentQueueDrawer({ open, onClose, onPayBill }: Props) 
     <div
       className="fixed inset-0 z-50 flex justify-end bg-black/50 backdrop-blur-sm"
       onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
+        if (e.target === e.currentTarget) handleClose();
       }}
       onKeyDown={handleKeyDown}
     >
@@ -139,7 +148,7 @@ export default function PaymentQueueDrawer({ open, onClose, onPayBill }: Props) 
           </div>
           <button
             type="button"
-            onClick={onClose}
+            onClick={handleClose}
             className="touch-target rounded-lg p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground"
             aria-label={tCommon('close')}
           >
@@ -178,7 +187,7 @@ export default function PaymentQueueDrawer({ open, onClose, onPayBill }: Props) 
           ) : (
             filtered.map((order, idx) => {
               const token = formatDailyToken(order.daily_token);
-              const isSelected = idx === selectedIndex;
+              const isSelected = idx === activeIndex;
               const isBusy = payingOrderId === order.id;
               return (
                 <button
