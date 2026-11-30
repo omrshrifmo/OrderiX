@@ -8,7 +8,7 @@ use axum::extract::ws::{Message, WebSocket, WebSocketUpgrade};
 use axum::extract::{ConnectInfo, Path as AxumPath, Query, State};
 use axum::http::{HeaderValue, Method, StatusCode};
 use axum::response::{Html, IntoResponse, Json};
-use axum::routing::{get, post};
+use axum::routing::{any, get, post};
 use axum::Router;
 use qrcode::QrCode;
 use qrcode::render::svg;
@@ -134,11 +134,41 @@ pub fn build_kds_router(state: AppState) -> Router {
 }
 
 pub fn build_pwa_router(state: AppState) -> Router {
+    build_pwa_router_with_worker_port(state, None)
+}
+
+pub fn build_pwa_router_with_worker_port(state: AppState, worker_port: Option<u16>) -> Router {
     Router::new()
         .route("/health", get(health_handler))
         .route("/waiter", get(|| async { Html("<!doctype html><html><body><h1>OrderiX Waiter PWA</h1></body></html>") }))
         .route("/menu", get(|| async { Html("<!doctype html><html><body><h1>OrderiX QR Dine-In Menu</h1></body></html>") }))
-        .route("/customer", get(|| async { Html("<!doctype html><html><body><h1>OrderiX Customer Loyalty PWA</h1></body></html>") }))
+        .route("/customer", any(move |req| async move {
+            crate::frontend_parity::proxy_to_api_worker_with_options(req, Some("/customer-app"), worker_port).await
+        }))
+        .route("/customer/manifest.json", any(move |req| async move {
+            crate::frontend_parity::proxy_to_api_worker_with_options(req, Some("/customer-app/manifest.json"), worker_port).await
+        }))
+        .route("/customer/sw.js", any(move |req| async move {
+            crate::frontend_parity::proxy_to_api_worker_with_options(req, Some("/customer-app/sw.js"), worker_port).await
+        }))
+        .route("/customer-app", any(move |req| async move {
+            crate::frontend_parity::proxy_to_api_worker_with_options(req, None, worker_port).await
+        }))
+        .route("/customer-app/manifest.json", any(move |req| async move {
+            crate::frontend_parity::proxy_to_api_worker_with_options(req, None, worker_port).await
+        }))
+        .route("/customer-app/sw.js", any(move |req| async move {
+            crate::frontend_parity::proxy_to_api_worker_with_options(req, None, worker_port).await
+        }))
+        .route("/qr-menu", any(move |req| async move {
+            crate::frontend_parity::proxy_to_api_worker_with_options(req, None, worker_port).await
+        }))
+        .route("/api/{*rest}", any(move |req| async move {
+            crate::frontend_parity::proxy_to_api_worker_with_options(req, None, worker_port).await
+        }))
+        .route("/assets/{*rest}", any(move |req| async move {
+            crate::frontend_parity::proxy_to_api_worker_with_options(req, None, worker_port).await
+        }))
         .route("/shift-manager", get(|| async { Html("<!doctype html><html><body><h1>OrderiX Shift Manager PWA</h1></body></html>") }))
         .with_state(state)
 }

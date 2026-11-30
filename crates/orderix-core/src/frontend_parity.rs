@@ -272,7 +272,15 @@ pub fn build_parity_router() -> Router<AppState> {
         .route("/api/whatsapp/winback/vouchers", any(proxy_to_api_worker_handler))
 }
 
-async fn proxy_to_api_worker_handler(req: axum::extract::Request) -> impl IntoResponse {
+pub(crate) async fn proxy_to_api_worker_handler(req: axum::extract::Request) -> impl IntoResponse {
+    proxy_to_api_worker_with_options(req, None, None).await
+}
+
+pub(crate) async fn proxy_to_api_worker_with_options(
+    req: axum::extract::Request,
+    override_path: Option<&str>,
+    override_port: Option<u16>,
+) -> axum::response::Response {
     use std::sync::OnceLock;
     static CLIENT: OnceLock<reqwest::Client> = OnceLock::new();
     let client = CLIENT.get_or_init(|| {
@@ -282,12 +290,22 @@ async fn proxy_to_api_worker_handler(req: axum::extract::Request) -> impl IntoRe
             .expect("failed creating reqwest proxy client")
     });
 
-    let port = std::env::var("ORDERIX_INTERNAL_API_PORT").unwrap_or_else(|_| "3011".to_string());
-    let path_and_query = req
-        .uri()
-        .path_and_query()
-        .map(|pq| pq.as_str())
-        .unwrap_or("/");
+    let port = match override_port {
+        Some(p) => p.to_string(),
+        None => std::env::var("ORDERIX_INTERNAL_API_PORT").unwrap_or_else(|_| "3011".to_string()),
+    };
+    let path_and_query = match override_path {
+        Some(p) => match req.uri().query() {
+            Some(q) => format!("{p}?{q}"),
+            None => p.to_string(),
+        },
+        None => req
+            .uri()
+            .path_and_query()
+            .map(|pq| pq.as_str())
+            .unwrap_or("/")
+            .to_string(),
+    };
     let target_url = format!("http://127.0.0.1:{port}{path_and_query}");
 
     let method = reqwest::Method::from_bytes(req.method().as_str().as_bytes())

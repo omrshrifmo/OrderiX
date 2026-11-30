@@ -305,3 +305,129 @@ async fn frontend_parity_zero_404_and_valid_json() {
         );
     }
 }
+
+#[tokio::test]
+async fn pwa_customer_proxies_real_html_and_manifest() {
+    use axum::Router;
+    use axum::response::Html;
+    use axum::routing::get;
+    use orderix_core::server::build_pwa_router_with_worker_port;
+
+    // Spin up an in-process mock of orderix-api-worker serving customer-pwa.ts routes.
+    let worker = Router::new()
+        .route(
+            "/customer-app",
+            get(|| async {
+                Html(
+                    "<!DOCTYPE html><html><head><link rel=\"manifest\" href=\"/customer-app/manifest.json\" /><title>OrderiX — Menu & Loyalty</title></head><body><script>navigator.serviceWorker.register('/customer-app/sw.js')</script></body></html>",
+                )
+            }),
+        )
+        .route(
+            "/customer-app/manifest.json",
+            get(|| async {
+                axum::Json(serde_json::json!({
+                    "name": "OrderiX Menu & Loyalty",
+                    "short_name": "OrderiX",
+                    "start_url": "/customer-app",
+                    "display": "standalone"
+                }))
+            }),
+        )
+        .route(
+            "/customer-app/sw.js",
+            get(|| async { "const CACHE_NAME = 'orderix-customer-pwa-v5.0.0';" }),
+        );
+
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
+        .await
+        .expect("bind mock api worker");
+    let port = listener.local_addr().expect("local addr").port();
+    let server_handle = tokio::spawn(async move {
+        axum::serve(listener, worker).await.expect("serve mock worker");
+    });
+
+    let dir = tempdir().expect("tempdir");
+    let db = OrderixDb::open(dir.path().join("pwa.db"), 4).expect("open db");
+    let state = AppState::new(db, dir.path().to_path_buf(), NodeTopologyRole::PrimaryHub)
+        .expect("app state");
+    let pwa_app = build_pwa_router_with_worker_port(state, Some(port));
+
+    // 1. /customer must proxy the real PWA HTML (not the 1-line placeholder).
+    let resp = pwa_app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("GET")
+                .uri("/customer")
+                .body(Body::empty())
+                .expect("build /customer request"),
+        )
+        .await
+        .expect("oneshot /customer");
+    assert_eq!(resp.status(), StatusCode::OK);
+    let html_bytes = axum::body::to_bytes(resp.into_body(), 1024 * 1024)
+        .await
+        .expect("read /customer body");
+    let html = String::from_utf8_lossy(&html_bytes);
+    assert!(
+        !html.contains("<h1>OrderiX Customer Loyalty PWA</h1>"),
+        "/customer still returned the placeholder HTML: {html}"
+    );
+    assert!(
+        html.contains("OrderiX — Menu & Loyalty")
+            && html.contains("/customer-app/manifest.json")
+            && html.contains("/customer-app/sw.js"),
+        "/customer did not return real Customer PWA HTML: {html}"
+    );
+
+    // 2. /customer-app/manifest.json and /customer/manifest.json must return the real manifest JSON.
+    for manifest_uri in ["/customer-app/manifest.json", "/customer/manifest.json"] {
+        let m_resp = pwa_app
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .method("GET")
+                    .uri(manifest_uri)
+                    .body(Body::empty())
+                    .expect("build manifest request"),
+            )
+            .await
+            .expect("oneshot manifest");
+        assert_eq!(m_resp.status(), StatusCode::OK);
+        let m_bytes = axum::body::to_bytes(m_resp.into_body(), 1024 * 1024)
+            .await
+            .expect("read manifest body");
+        let manifest_json: Value = serde_json::from_slice(&m_bytes).expect("parse manifest JSON");
+        assert_eq!(
+            manifest_json.get("name").and_then(|v| v.as_str()),
+            Some("OrderiX Menu & Loyalty")
+        );
+        assert_eq!(
+            manifest_json.get("start_url").and_then(|v| v.as_str()),
+            Some("/customer-app")
+        );
+    }
+
+    // 3. /customer-app/sw.js must return the real service worker script.
+    let sw_resp = pwa_app
+        .oneshot(
+            Request::builder()
+                .method("GET")
+                .uri("/customer-app/sw.js")
+                .body(Body::empty())
+                .expect("build sw.js request"),
+        )
+        .await
+        .expect("oneshot sw.js");
+    assert_eq!(sw_resp.status(), StatusCode::OK);
+    let sw_bytes = axum::body::to_bytes(sw_resp.into_body(), 1024 * 1024)
+        .await
+        .expect("read sw.js body");
+    assert!(
+        String::from_utf8_lossy(&sw_bytes).contains("orderix-customer-pwa-v5.0.0"),
+        "/customer-app/sw.js did not return real service worker"
+    );
+
+    server_handle.abort();
+}

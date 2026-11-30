@@ -145,7 +145,12 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           TAG="${GITHUB_REF_NAME:-${{ inputs.release_tag }}}"
+          if [ -z "$TAG" ]; then
+            echo "ERROR: release TAG is empty"
+            exit 1
+          fi
           VERSION="${TAG#v}"
+          export TAG VERSION
           mkdir -p release-upload
           find dist-release -type f \( -name '*.exe' -o -name '*.AppImage' -o -name '*.sig' \) -exec cp {} release-upload/ \;
           node -e '
@@ -154,6 +159,9 @@ jobs:
             const dir = "release-upload";
             const tag = process.env.TAG;
             const version = process.env.VERSION;
+            if (!tag || !version || tag === "undefined" || version === "undefined") {
+              throw new Error(`Invalid TAG=${tag} or VERSION=${version}`);
+            }
             const files = fs.readdirSync(dir);
             const platforms = {};
             const winExe = files.find(f => f.startsWith("OrderiX_") && f.endsWith("_x64-setup.exe"));
@@ -178,8 +186,18 @@ jobs:
               pub_date: new Date().toISOString(),
               platforms
             };
-            fs.writeFileSync(path.join(dir, "latest.json"), JSON.stringify(latest, null, 2) + "\n");
-          ' TAG="$TAG" VERSION="$VERSION"
+            const outPath = path.join(dir, "latest.json");
+            const serialized = JSON.stringify(latest, null, 2) + "\n";
+            if (serialized.includes("undefined")) {
+              throw new Error(`latest.json contains undefined:\n${serialized}`);
+            }
+            fs.writeFileSync(outPath, serialized);
+          '
+          if grep -q "undefined" release-upload/latest.json; then
+            echo "ERROR: latest.json contains undefined"
+            cat release-upload/latest.json
+            exit 1
+          fi
           (cd release-upload && sha256sum * > SHA256SUMS.txt)
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" release-upload/* --clobber

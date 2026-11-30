@@ -183,6 +183,62 @@ export const LANGUAGES = {
     selectable: true,
     load: () => import('./messages/ne.json'),
   },
+  pl: {
+    locale: 'pl-PL',
+    nativeName: 'Polski',
+    direction: 'ltr',
+    selectable: true,
+    load: () => import('./messages/pl.json'),
+  },
+  uk: {
+    locale: 'uk-UA',
+    nativeName: 'Українська',
+    direction: 'ltr',
+    selectable: true,
+    load: () => import('./messages/uk.json'),
+  },
+  ro: {
+    locale: 'ro-RO',
+    nativeName: 'Română',
+    direction: 'ltr',
+    selectable: true,
+    load: () => import('./messages/ro.json'),
+  },
+  el: {
+    locale: 'el-GR',
+    nativeName: 'Ελληνικά',
+    direction: 'ltr',
+    selectable: true,
+    load: () => import('./messages/el.json'),
+  },
+  sv: {
+    locale: 'sv-SE',
+    nativeName: 'Svenska',
+    direction: 'ltr',
+    selectable: true,
+    load: () => import('./messages/sv.json'),
+  },
+  ms: {
+    locale: 'ms-MY',
+    nativeName: 'Bahasa Melayu',
+    direction: 'ltr',
+    selectable: true,
+    load: () => import('./messages/ms.json'),
+  },
+  he: {
+    locale: 'he-IL',
+    nativeName: 'עברית',
+    direction: 'rtl',
+    selectable: true,
+    load: () => import('./messages/he.json'),
+  },
+  sw: {
+    locale: 'sw-KE',
+    nativeName: 'Kiswahili',
+    direction: 'ltr',
+    selectable: true,
+    load: () => import('./messages/sw.json'),
+  },
 } as const satisfies Record<string, LanguageConfig>;
 
 export type Language = keyof typeof LANGUAGES;

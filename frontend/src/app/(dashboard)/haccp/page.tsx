@@ -90,7 +90,7 @@ interface HaccpBatch {
 
 export default function HaccpPage() {
   const t = useTranslations('haccp');
-  const { tr, dir } = useAppLanguage();
+  const { dir } = useAppLanguage();
   const { formatDate } = useFormatDate();
 
   const [activeTab, setActiveTab] = useState<'checklists' | 'ccp' | 'batches' | 'execute' | 'runs'>('checklists');
@@ -197,11 +197,11 @@ export default function HaccpPage() {
         );
       }
     } catch {
-      toast.error(tr('Failed to load CCP temperature logs', 'تعذر تحميل سجلات درجات الحرارة'));
+      toast.error(t('loadCcpError'));
     } finally {
       setLoadingCcp(false);
     }
-  }, [ccpStatusFilter, tr]);
+  }, [ccpStatusFilter, t]);
 
   // 4. Load Perishable Batches
   const loadBatches = useCallback(async () => {
@@ -212,11 +212,11 @@ export default function HaccpPage() {
       const res = await api.get('/haccp/batches', { params });
       setBatches(res.data?.batches || []);
     } catch {
-      toast.error(tr('Failed to load perishable batches', 'تعذر تحميل تشغيلات المواد القابلة للتلف'));
+      toast.error(t('loadBatchesError'));
     } finally {
       setLoadingBatches(false);
     }
-  }, [batchStatusFilter, tr]);
+  }, [batchStatusFilter, t]);
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -270,7 +270,7 @@ export default function HaccpPage() {
         unit: ccpForm.unit,
         corrective_action: ccpForm.corrective_action.trim() || undefined,
       });
-      toast.success(tr('CCP Temperature logged', 'تم تسجيل درجة الحرارة بنجاح'));
+      toast.success(t('ccpLoggedSuccess'));
       setShowCcpModal(false);
       setCcpForm({
         station_name: equipmentProfiles[0]?.name || '',
@@ -423,10 +423,10 @@ export default function HaccpPage() {
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-foreground flex items-center gap-2">
             <ClipboardCheck className="h-7 w-7 text-brand" />
-            {tr('HACCP Food Safety & Hygiene Control', 'نظام سلامة الغذاء والنظافة والرقابة الصحية (HACCP)')}
+            {t('pageTitle')}
           </h1>
           <p className="text-sm text-muted-foreground mt-1">
-            {tr('Food Safety & Hygiene Quality Assurance (HACCP / ISO 22000)', 'ضمان جودة سلامة الغذاء والنظافة القياسية (HACCP / ISO 22000)')}
+            {t('pageSubtitle')}
           </p>
         </div>
 
@@ -434,13 +434,13 @@ export default function HaccpPage() {
           {activeTab === 'ccp' && (
             <Button onClick={() => setShowCcpModal(true)} className="gap-1.5">
               <Plus className="h-4 w-4" />
-              {tr('Log CCP Temperature', 'تسجيل درجة حرارة نقطة حرجة (CCP)')}
+              {t('btnLogCcp')}
             </Button>
           )}
           {activeTab === 'batches' && (
             <Button onClick={() => setShowBatchModal(true)} className="gap-1.5">
               <Plus className="h-4 w-4" />
-              {tr('Register Batch', 'تسجيل تشغيلة / دفعة جديدة')}
+              {t('btnRegisterBatch')}
             </Button>
           )}
         </div>
@@ -455,7 +455,7 @@ export default function HaccpPage() {
           }`}
         >
           <CheckSquare className="h-4 w-4" />
-          {tr('Daily Sanitation Checklists', 'قوائم التعقيم والنظافة اليومية')}
+          {t('tabChecklists')}
         </button>
 
         <button
@@ -465,7 +465,7 @@ export default function HaccpPage() {
           }`}
         >
           <Thermometer className="h-4 w-4" />
-          {tr('CCP Temperature Logs', 'سجل درجات الحرارة والنقاط الحرجة')}
+          {t('tabCcp')}
         </button>
 
         <button
@@ -475,7 +475,7 @@ export default function HaccpPage() {
           }`}
         >
           <PackageCheck className="h-4 w-4" />
-          {tr('Perishable Batch Expiry', 'صلاحية التشغيلات السريعة التلف')}
+          {t('tabBatches')}
         </button>
 
         <button
@@ -485,7 +485,7 @@ export default function HaccpPage() {
           }`}
         >
           <Play className="h-4 w-4" />
-          {tr('Audit Templates', 'نماذج التفتيش')}
+          {t('tabAuditTemplates')}
         </button>
 
         <button
@@ -495,7 +495,7 @@ export default function HaccpPage() {
           }`}
         >
           <UserCheck className="h-4 w-4" />
-          {tr('Audit Runs', 'عمليات التفتيش السابقة')} ({runs.length})
+          {t('tabAuditRuns')} ({runs.length})
         </button>
       </div>
 
@@ -505,7 +505,7 @@ export default function HaccpPage() {
           <div className="flex flex-wrap items-center justify-between gap-4 bg-card p-4 rounded-xl border border-border">
             <div className="flex items-center gap-3">
               <div>
-                <label className="block text-xs text-muted-foreground mb-1">{tr('Inspection Date', 'تاريخ التفتيش')}</label>
+                <label className="block text-xs text-muted-foreground mb-1">{t('inspectionDate')}</label>
                 <input
                   type="date"
                   value={sanitationDate}
@@ -515,38 +515,38 @@ export default function HaccpPage() {
               </div>
 
               <div>
-                <label className="block text-xs text-muted-foreground mb-1">{tr('Shift Type', 'نوع الوردية')}</label>
+                <label className="block text-xs text-muted-foreground mb-1">{t('shiftType')}</label>
                 <select
                   value={shiftFilter}
                   onChange={(e) => setShiftFilter(e.target.value)}
                   className="px-3 py-1.5 bg-background border border-border rounded-lg text-xs"
                 >
-                  <option value="all">{tr('All Shifts', 'جميع الورديات')}</option>
-                  <option value="opening">{tr('Opening Shift', 'وردية الافتتاح')}</option>
-                  <option value="mid_shift">{tr('Mid-Shift', 'منتصف الوردية')}</option>
-                  <option value="closing">{tr('Closing Shift', 'وردية الإغلاق')}</option>
+                  <option value="all">{t('allShifts')}</option>
+                  <option value="opening">{t('openingShift')}</option>
+                  <option value="mid_shift">{t('midShift')}</option>
+                  <option value="closing">{t('closingShift')}</option>
                 </select>
               </div>
             </div>
 
             <Button size="sm" onClick={() => void loadChecklists()} disabled={loadingChecklists}>
-              {tr('Refresh Tasks', 'تحديث المهام')}
+              {t('refreshTasks')}
             </Button>
           </div>
 
           <div className="bg-card rounded-2xl border border-border overflow-hidden">
             <div className="p-4 border-b border-border flex items-center justify-between">
-              <h2 className="text-base font-semibold text-foreground">{tr('Sanitation & Hygiene Tasks', 'مهام التعقيم والنظافة')}</h2>
+              <h2 className="text-base font-semibold text-foreground">{t('sanitationTasksTitle')}</h2>
               <span className="text-xs text-muted-foreground">
-                {checklists.filter((c) => c.is_completed === 1).length} / {checklists.length} {tr('completed', 'مكتملة')}
+                {checklists.filter((c) => c.is_completed === 1).length} / {checklists.length} {t('completedCount')}
               </span>
             </div>
 
             <div className="divide-y divide-border">
               {loadingChecklists ? (
-                <div className="py-12 text-center text-muted-foreground">{tr('Loading tasks...', 'جاري تحميل المهام...')}</div>
+                <div className="py-12 text-center text-muted-foreground">{t('loadingTasks')}</div>
               ) : checklists.length === 0 ? (
-                <div className="py-12 text-center text-muted-foreground">{tr('No tasks scheduled for this shift.', 'لا توجد مهام مجدولة لهذه الوردية.')}</div>
+                <div className="py-12 text-center text-muted-foreground">{t('noTasksScheduled')}</div>
               ) : (
                 checklists.map((c) => (
                   <div
@@ -573,7 +573,7 @@ export default function HaccpPage() {
                           <span className="text-xs text-muted-foreground">{c.area}</span>
                           {c.verified_by && (
                             <span className="text-xs text-emerald-600 dark:text-emerald-400">
-                              · {tr('Verified by', 'تم التحقق بواسطة')} {c.verified_by} ({formatDate(c.completed_at || '')})
+                              · {t('verifiedBy')} {c.verified_by} ({formatDate(c.completed_at || '')})
                             </span>
                           )}
                         </div>
@@ -593,49 +593,49 @@ export default function HaccpPage() {
           <div className="flex flex-wrap items-center justify-between gap-4 bg-card p-4 rounded-xl border border-border">
             <div className="flex items-center gap-3">
               <div>
-                <label className="block text-xs text-muted-foreground mb-1">{tr('Status Filter', 'تصفية الحالة')}</label>
+                <label className="block text-xs text-muted-foreground mb-1">{t('statusFilter')}</label>
                 <select
                   value={ccpStatusFilter}
                   onChange={(e) => setCcpStatusFilter(e.target.value)}
                   className="px-3 py-1.5 bg-background border border-border rounded-lg text-xs"
                 >
-                  <option value="all">{tr('All Readings', 'جميع القراءات')}</option>
-                  <option value="pass">{tr('Pass', 'مطابق')}</option>
-                  <option value="warning">{tr('Warning', 'تحذير')}</option>
-                  <option value="critical_breach">{tr('Critical Breach', 'مخالفة حرجة')}</option>
+                  <option value="all">{t('allReadings')}</option>
+                  <option value="pass">{t('statusPass')}</option>
+                  <option value="warning">{t('statusWarning')}</option>
+                  <option value="critical_breach">{t('statusCriticalBreach')}</option>
                 </select>
               </div>
             </div>
 
             <Button size="sm" onClick={() => void loadCcpLogs()} disabled={loadingCcp}>
-              {tr('Refresh Logs', 'تحديث السجل')}
+              {t('refreshLogs')}
             </Button>
           </div>
 
           <div className="bg-card rounded-2xl border border-border overflow-hidden">
             <div className="p-4 border-b border-border flex items-center justify-between">
-              <h2 className="text-base font-semibold text-foreground">{tr('Critical Control Point Readings', 'قراءات النقاط الحرجة')}</h2>
-              <span className="text-xs text-muted-foreground">{ccpLogs.length} {tr('logs', 'سجل')}</span>
+              <h2 className="text-base font-semibold text-foreground">{t('ccpReadingsTitle')}</h2>
+              <span className="text-xs text-muted-foreground">{ccpLogs.length} {t('logsCount')}</span>
             </div>
 
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
                 <thead className="bg-muted/50 text-xs text-muted-foreground uppercase border-b border-border">
                   <tr>
-                    <th className="py-3 px-4 text-start font-medium">{tr('Timestamp', 'الوقت والتاريخ')}</th>
-                    <th className="py-3 px-4 text-start font-medium">{tr('Station & Category', 'المحطة ونوع النقطة الحرجة')}</th>
-                    <th className="py-3 px-4 text-start font-medium">{tr('Target Range', 'النطاق المستهدف')}</th>
-                    <th className="py-3 px-4 text-start font-medium">{tr('Recorded Value', 'القيمة المقاسة')}</th>
-                    <th className="py-3 px-4 text-start font-medium">{tr('Status', 'الحالة')}</th>
-                    <th className="py-3 px-4 text-start font-medium">{tr('Corrective Action', 'الإجراء التصحيحي')}</th>
-                    <th className="py-3 px-4 text-start font-medium">{tr('Responsible Staff', 'الموظف المسؤول')}</th>
+                    <th className="py-3 px-4 text-start font-medium">{t('colTimestamp')}</th>
+                    <th className="py-3 px-4 text-start font-medium">{t('colStationCategory')}</th>
+                    <th className="py-3 px-4 text-start font-medium">{t('colTargetRange')}</th>
+                    <th className="py-3 px-4 text-start font-medium">{t('colRecordedValue')}</th>
+                    <th className="py-3 px-4 text-start font-medium">{t('colStatus')}</th>
+                    <th className="py-3 px-4 text-start font-medium">{t('colCorrectiveAction')}</th>
+                    <th className="py-3 px-4 text-start font-medium">{t('colResponsibleStaff')}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border">
                   {loadingCcp ? (
-                    <tr><td colSpan={7} className="py-12 text-center text-muted-foreground">{tr('Loading CCP logs...', 'جاري تحميل سجل درجات الحرارة...')}</td></tr>
+                    <tr><td colSpan={7} className="py-12 text-center text-muted-foreground">{t('loadingCcpLogs')}</td></tr>
                   ) : ccpLogs.length === 0 ? (
-                    <tr><td colSpan={7} className="py-12 text-center text-muted-foreground">{tr('No CCP readings recorded.', 'لا توجد قراءات نقاط حرجة مسجلة.')}</td></tr>
+                    <tr><td colSpan={7} className="py-12 text-center text-muted-foreground">{t('noCcpReadings')}</td></tr>
                   ) : (
                     ccpLogs.map((log) => (
                       <tr key={log.id} className="hover:bg-muted/30 transition-colors">
@@ -658,10 +658,10 @@ export default function HaccpPage() {
                             className="capitalize"
                           >
                             {log.status === 'pass'
-                              ? tr('Pass', 'مطابق')
+                              ? t('statusPass')
                               : log.status === 'warning'
-                              ? tr('Warning', 'تحذير')
-                              : tr('Critical Breach', 'مخالفة حرجة')}
+                              ? t('statusWarning')
+                              : t('statusCriticalBreach')}
                           </Badge>
                         </td>
                         <td className="py-3.5 px-4 text-xs">
@@ -686,50 +686,50 @@ export default function HaccpPage() {
           <div className="flex flex-wrap items-center justify-between gap-4 bg-card p-4 rounded-xl border border-border">
             <div className="flex items-center gap-3">
               <div>
-                <label className="block text-xs text-muted-foreground mb-1">{tr('Batch Status', 'حالة التشغيلة')}</label>
+                <label className="block text-xs text-muted-foreground mb-1">{t('batchStatus')}</label>
                 <select
                   value={batchStatusFilter}
                   onChange={(e) => setBatchStatusFilter(e.target.value)}
                   className="px-3 py-1.5 bg-background border border-border rounded-lg text-xs"
                 >
-                  <option value="all">{tr('All Batches', 'جميع التشغيلات')}</option>
-                  <option value="active">{tr('Active', 'صالحة للاستخدام')}</option>
-                  <option value="expiring_soon">{tr('Expiring Soon', 'توشك على الانتهاء')}</option>
-                  <option value="expired">{tr('Expired', 'منتهية الصلاحية')}</option>
-                  <option value="discarded">{tr('Discarded', 'تم التخلص منها')}</option>
+                  <option value="all">{t('allBatches')}</option>
+                  <option value="active">{t('batchActive')}</option>
+                  <option value="expiring_soon">{t('batchExpiringSoon')}</option>
+                  <option value="expired">{t('batchExpired')}</option>
+                  <option value="discarded">{t('batchDiscarded')}</option>
                 </select>
               </div>
             </div>
 
             <Button size="sm" onClick={() => void loadBatches()} disabled={loadingBatches}>
-              {tr('Refresh Batches', 'تحديث التشغيلات')}
+              {t('refreshBatches')}
             </Button>
           </div>
 
           <div className="bg-card rounded-2xl border border-border overflow-hidden">
             <div className="p-4 border-b border-border flex items-center justify-between">
-              <h2 className="text-base font-semibold text-foreground">{tr('Perishable Inventory Batches', 'تشغيلات المواد سريعة التلف')}</h2>
-              <span className="text-xs text-muted-foreground">{batches.length} {tr('batches', 'تشغيلة')}</span>
+              <h2 className="text-base font-semibold text-foreground">{t('perishableBatchesTitle')}</h2>
+              <span className="text-xs text-muted-foreground">{batches.length} {t('batchesCount')}</span>
             </div>
 
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
                 <thead className="bg-muted/50 text-xs text-muted-foreground uppercase border-b border-border">
                   <tr>
-                    <th className="py-3 px-4 text-start font-medium">{tr('Batch #', 'رقم التشغيلة')}</th>
-                    <th className="py-3 px-4 text-start font-medium">{tr('Item Name', 'اسم المادة')}</th>
-                    <th className="py-3 px-4 text-start font-medium">{tr('Quantity', 'الكمية')}</th>
-                    <th className="py-3 px-4 text-start font-medium">{tr('Received Date', 'تاريخ الاستلام')}</th>
-                    <th className="py-3 px-4 text-start font-medium">{tr('Expiry Date', 'تاريخ الصلاحية')}</th>
-                    <th className="py-3 px-4 text-start font-medium">{tr('Status', 'الحالة')}</th>
-                    <th className="py-3 px-4 text-center font-medium">{tr('Action', 'الإجراء')}</th>
+                    <th className="py-3 px-4 text-start font-medium">{t('colBatchNumber')}</th>
+                    <th className="py-3 px-4 text-start font-medium">{t('colItemName')}</th>
+                    <th className="py-3 px-4 text-start font-medium">{t('colQuantity')}</th>
+                    <th className="py-3 px-4 text-start font-medium">{t('colReceivedDate')}</th>
+                    <th className="py-3 px-4 text-start font-medium">{t('colExpiryDate')}</th>
+                    <th className="py-3 px-4 text-start font-medium">{t('colStatus')}</th>
+                    <th className="py-3 px-4 text-center font-medium">{t('colAction')}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border">
                   {loadingBatches ? (
-                    <tr><td colSpan={7} className="py-12 text-center text-muted-foreground">{tr('Loading batches...', 'جاري تحميل التشغيلات...')}</td></tr>
+                    <tr><td colSpan={7} className="py-12 text-center text-muted-foreground">{t('loadingBatches')}</td></tr>
                   ) : batches.length === 0 ? (
-                    <tr><td colSpan={7} className="py-12 text-center text-muted-foreground">{tr('No perishable batches registered.', 'لا توجد تشغيلات سريعة التلف مسجلة.')}</td></tr>
+                    <tr><td colSpan={7} className="py-12 text-center text-muted-foreground">{t('noBatchesRegistered')}</td></tr>
                   ) : (
                     batches.map((b) => (
                       <tr key={b.id} className="hover:bg-muted/30 transition-colors">
@@ -773,10 +773,10 @@ export default function HaccpPage() {
                               onClick={() => void handleDiscardBatch(b.id)}
                               className="text-rose-600 hover:text-rose-700 hover:bg-rose-500/10 p-1.5 h-auto text-xs"
                             >
-                              {tr('Discard Batch', 'إتلاف وتخلص')}
+                              {t('btnDiscardBatch')}
                             </Button>
                           ) : (
-                            <span className="text-xs text-muted-foreground">{tr('Discarded', 'تم التخلص منها')}</span>
+                            <span className="text-xs text-muted-foreground">{t('batchDiscarded')}</span>
                           )}
                         </td>
                       </tr>
@@ -794,7 +794,7 @@ export default function HaccpPage() {
         <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
           <div className="bg-card p-4 rounded-2xl border border-border space-y-2">
             <h2 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-2">
-              {tr('Inspection Templates', 'نماذج التفتيش')}
+              {t('inspectionTemplatesTitle')}
             </h2>
             {templates.map((tpl) => (
               <button
@@ -824,7 +824,7 @@ export default function HaccpPage() {
                   <div>
                     <h2 className="text-xl font-bold text-foreground">{selectedTemplate.title}</h2>
                     <p className="text-xs text-muted-foreground mt-0.5">
-                      {tr('Checklist Items', 'بنود قائمة الفحص والتدقيق')}
+                      {t('checklistItemsTitle')}
                     </p>
                   </div>
                   <Badge variant="secondary" className="capitalize">
@@ -853,7 +853,7 @@ export default function HaccpPage() {
                                 {item.label}
                               </div>
                               <span className="text-xs text-muted-foreground block mt-0.5">
-                                {tr('Allowed Range', 'النطاق المسموح')}: {item.min_temp ?? 0}°C - {item.max_temp ?? 0}°C
+                                {t('allowedRangeLabel')}: {item.min_temp ?? 0}°C - {item.max_temp ?? 0}°C
                               </span>
                             </div>
 
@@ -868,7 +868,7 @@ export default function HaccpPage() {
                               />
                               {ans && (
                                 <Badge variant={ans.passed ? 'default' : 'destructive'}>
-                                  {ans.passed ? tr('Pass', 'مطابق') : tr('Critical Breach', 'مخالفة حرجة')}
+                                  {ans.passed ? t('statusPass') : t('statusCriticalBreach')}
                                 </Badge>
                               )}
                             </div>
@@ -896,12 +896,12 @@ export default function HaccpPage() {
 
                 <div className="flex items-center justify-end pt-4 border-t border-border">
                   <Button onClick={handleSubmitRun} disabled={submittingRun}>
-                    {submittingRun ? tr('Submitting Run...', 'جاري الحفظ...') : tr('Submit Inspection Run', 'اعتماد وحفظ التفتيش')}
+                    {submittingRun ? t('submittingRun') : t('btnSubmitInspectionRun')}
                   </Button>
                 </div>
               </>
             ) : (
-              <div className="py-16 text-center text-muted-foreground">{tr('Select an audit template to begin inspection.', 'اختر نموذج تفتيش للبدء.')}</div>
+              <div className="py-16 text-center text-muted-foreground">{t('selectAuditTemplatePrompt')}</div>
             )}
           </div>
         </div>
@@ -911,25 +911,25 @@ export default function HaccpPage() {
       {activeTab === 'runs' && (
         <div className="bg-card rounded-2xl border border-border overflow-hidden">
           <div className="p-4 border-b border-border flex items-center justify-between">
-            <h2 className="text-base font-semibold text-foreground">{tr('Completed Inspection Runs', 'عمليات التفتيش المكتملة')}</h2>
-            <span className="text-xs text-muted-foreground">{runs.length} {tr('runs', 'عملية')}</span>
+            <h2 className="text-base font-semibold text-foreground">{t('completedRunsTitle')}</h2>
+            <span className="text-xs text-muted-foreground">{runs.length} {t('runsCount')}</span>
           </div>
 
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead className="bg-muted/50 text-xs text-muted-foreground uppercase border-b border-border">
                 <tr>
-                  <th className="py-3 px-4 text-start font-medium">{tr('Date', 'التاريخ')}</th>
-                  <th className="py-3 px-4 text-start font-medium">{tr('Template', 'النموذج')}</th>
-                  <th className="py-3 px-4 text-start font-medium">{tr('Auditor', 'المفتش')}</th>
-                  <th className="py-3 px-4 text-start font-medium">{tr('Score', 'الدرجة')}</th>
-                  <th className="py-3 px-4 text-start font-medium">{tr('Status', 'الحالة')}</th>
-                  <th className="py-3 px-4 text-center font-medium">{tr('Review', 'المراجعة')}</th>
+                  <th className="py-3 px-4 text-start font-medium">{t('colDate')}</th>
+                  <th className="py-3 px-4 text-start font-medium">{t('colTemplate')}</th>
+                  <th className="py-3 px-4 text-start font-medium">{t('colAuditor')}</th>
+                  <th className="py-3 px-4 text-start font-medium">{t('colScore')}</th>
+                  <th className="py-3 px-4 text-start font-medium">{t('colStatus')}</th>
+                  <th className="py-3 px-4 text-center font-medium">{t('colReview')}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
                 {runs.length === 0 ? (
-                  <tr><td colSpan={6} className="py-12 text-center text-muted-foreground">{tr('No inspection runs recorded.', 'لا توجد عمليات تفتيش مسجلة.')}</td></tr>
+                  <tr><td colSpan={6} className="py-12 text-center text-muted-foreground">{t('noInspectionRuns')}</td></tr>
                 ) : (
                   runs.map((r) => (
                     <tr key={r.id} className="hover:bg-muted/30 transition-colors">
@@ -940,12 +940,12 @@ export default function HaccpPage() {
                         {r.template_title || `Template #${r.template_id}`}
                       </td>
                       <td className="py-3.5 px-4 text-xs text-muted-foreground">
-                        {r.submitted_by_name || tr('Staff', 'فريق العمل')}
+                        {r.submitted_by_name || t('staffFallback')}
                       </td>
                       <td className="py-3.5 px-4 font-bold">
                         {r.score_percent}%
                         {r.has_critical_failure === 1 && (
-                          <span className="text-xs text-rose-600 block">{tr('Critical Fail', 'رسوب حرج')}</span>
+                          <span className="text-xs text-rose-600 block">{t('criticalFail')}</span>
                         )}
                       </td>
                       <td className="py-3.5 px-4 whitespace-nowrap">
@@ -953,7 +953,7 @@ export default function HaccpPage() {
                           variant={r.status === 'approved' ? 'default' : r.status === 'rejected' ? 'destructive' : 'secondary'}
                           className="capitalize"
                         >
-                          {r.status === 'approved' ? tr('Approved', 'معتمد') : r.status === 'rejected' ? tr('Rejected', 'مرفوض') : tr('Submitted', 'مقدم')}
+                          {r.status === 'approved' ? t('statusApproved') : r.status === 'rejected' ? t('statusRejected') : t('statusSubmitted')}
                         </Badge>
                       </td>
                       <td className="py-3.5 px-4 text-center">
@@ -965,7 +965,7 @@ export default function HaccpPage() {
                               onClick={() => void handleReviewRun(r.id, 'approved')}
                               className="text-emerald-600 hover:text-emerald-700 h-7 text-xs"
                             >
-                              {tr('Approve', 'موافقة')}
+                              {t('btnApprove')}
                             </Button>
                             <Button
                               size="sm"
@@ -973,12 +973,12 @@ export default function HaccpPage() {
                               onClick={() => void handleReviewRun(r.id, 'rejected')}
                               className="text-rose-600 hover:text-rose-700 h-7 text-xs"
                             >
-                              {tr('Reject', 'رفض')}
+                              {t('btnReject')}
                             </Button>
                           </div>
                         ) : (
                           <span className="text-xs text-muted-foreground capitalize">
-                            {r.reviewed_by_name ? `${tr('By', 'بواسطة')} ${r.reviewed_by_name}` : tr('Completed', 'مكتملة ومسواة')}
+                            {r.reviewed_by_name ? `${t('reviewedByPrefix')} ${r.reviewed_by_name}` : t('statusCompleted')}
                           </span>
                         )}
                       </td>
@@ -996,7 +996,7 @@ export default function HaccpPage() {
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4">
           <div className="bg-card rounded-2xl border border-border shadow-2xl w-full max-w-lg overflow-hidden animate-in fade-in zoom-in-95 duration-150">
             <div className="px-6 py-4 border-b border-border flex items-center justify-between">
-              <h3 className="text-lg font-bold text-foreground">{tr('Log CCP Temperature Check', 'تسجيل فحص درجة حرارة النقطة الحرجة')}</h3>
+              <h3 className="text-lg font-bold text-foreground">{t('modalLogCcpTitle')}</h3>
               <button
                 type="button"
                 onClick={() => setShowCcpModal(false)}
@@ -1009,7 +1009,7 @@ export default function HaccpPage() {
             <form onSubmit={handleCreateCcpLog} className="p-6 space-y-4">
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-medium text-muted-foreground mb-1">{tr('Station Name', 'اسم المحطة')} *</label>
+                  <label className="block text-xs font-medium text-muted-foreground mb-1">{t('formStationName')} *</label>
                   <input
                     type="text"
                     value={ccpForm.station_name}
@@ -1020,7 +1020,7 @@ export default function HaccpPage() {
                 </div>
 
                 <div>
-                  <label className="block text-xs font-medium text-muted-foreground mb-1">{tr('CCP Category', 'نوع النقطة الحرجة')} *</label>
+                  <label className="block text-xs font-medium text-muted-foreground mb-1">{t('formCcpCategory')} *</label>
                   <input
                     type="text"
                     value={ccpForm.ccp_category}
@@ -1033,7 +1033,7 @@ export default function HaccpPage() {
 
               <div className="grid grid-cols-3 gap-3">
                 <div>
-                  <label className="block text-xs font-medium text-muted-foreground mb-1">{tr('Target Min', 'الحد الأدنى')} (°C)</label>
+                  <label className="block text-xs font-medium text-muted-foreground mb-1">{t('formTargetMin')} (°C)</label>
                   <input
                     type="number"
                     step="0.1"
@@ -1044,7 +1044,7 @@ export default function HaccpPage() {
                 </div>
 
                 <div>
-                  <label className="block text-xs font-medium text-muted-foreground mb-1">{tr('Target Max', 'الحد الأقصى')} (°C)</label>
+                  <label className="block text-xs font-medium text-muted-foreground mb-1">{t('formTargetMax')} (°C)</label>
                   <input
                     type="number"
                     step="0.1"
@@ -1055,7 +1055,7 @@ export default function HaccpPage() {
                 </div>
 
                 <div>
-                  <label className="block text-xs font-medium text-muted-foreground mb-1">{tr('Recorded Value', 'القيمة المقاسة')} *</label>
+                  <label className="block text-xs font-medium text-muted-foreground mb-1">{t('colRecordedValue')} *</label>
                   <input
                     type="number"
                     step="0.1"
@@ -1070,12 +1070,12 @@ export default function HaccpPage() {
 
               <div>
                 <label className="block text-xs font-medium text-muted-foreground mb-1">
-                  {tr('Corrective Action', 'الإجراء التصحيحي')}
+                  {t('colCorrectiveAction')}
                 </label>
                 <textarea
                   value={ccpForm.corrective_action}
                   onChange={(e) => setCcpForm({ ...ccpForm, corrective_action: e.target.value })}
-                  placeholder={tr('e.g. Adjusted thermostat or discarded spoiled item', 'مثال: تم ضبط الترموستات أو إتلاف المواد التالفة')}
+                  placeholder={t('placeholderCorrectiveAction')}
                   rows={2}
                   className="w-full px-3 py-2 bg-background border border-border rounded-lg text-sm"
                 />
@@ -1083,10 +1083,10 @@ export default function HaccpPage() {
 
               <div className="pt-2 flex items-center justify-end gap-3 border-t border-border">
                 <Button type="button" variant="outline" onClick={() => setShowCcpModal(false)}>
-                  {tr('Cancel', 'إلغاء')}
+                  {t('btnCancel')}
                 </Button>
                 <Button type="submit">
-                  {tr('Log Reading', 'تسجيل القراءة')}
+                  {t('btnLogReading')}
                 </Button>
               </div>
             </form>
@@ -1099,7 +1099,7 @@ export default function HaccpPage() {
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4">
           <div className="bg-card rounded-2xl border border-border shadow-2xl w-full max-w-lg overflow-hidden animate-in fade-in zoom-in-95 duration-150">
             <div className="px-6 py-4 border-b border-border flex items-center justify-between">
-              <h3 className="text-lg font-bold text-foreground">{tr('Register Perishable Batch', 'تسجيل تشغيلة مواد سريعة التلف')}</h3>
+              <h3 className="text-lg font-bold text-foreground">{t('modalRegisterBatchTitle')}</h3>
               <button
                 type="button"
                 onClick={() => setShowBatchModal(false)}
@@ -1112,7 +1112,7 @@ export default function HaccpPage() {
             <form onSubmit={handleCreateBatch} className="p-6 space-y-4">
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-medium text-muted-foreground mb-1">{tr('Batch / Lot #', 'رقم التشغيلة / الدفعة')} *</label>
+                  <label className="block text-xs font-medium text-muted-foreground mb-1">{t('formBatchNumber')} *</label>
                   <input
                     type="text"
                     value={batchForm.batch_number}
@@ -1124,7 +1124,7 @@ export default function HaccpPage() {
                 </div>
 
                 <div>
-                  <label className="block text-xs font-medium text-muted-foreground mb-1">{tr('Item Name', 'اسم المادة')} *</label>
+                  <label className="block text-xs font-medium text-muted-foreground mb-1">{t('colItemName')} *</label>
                   <input
                     type="text"
                     value={batchForm.item_name}
@@ -1138,7 +1138,7 @@ export default function HaccpPage() {
 
               <div className="grid grid-cols-3 gap-3">
                 <div>
-                  <label className="block text-xs font-medium text-muted-foreground mb-1">{tr('Quantity', 'الكمية')}</label>
+                  <label className="block text-xs font-medium text-muted-foreground mb-1">{t('colQuantity')}</label>
                   <input
                     type="number"
                     step="any"
@@ -1150,7 +1150,7 @@ export default function HaccpPage() {
                 </div>
 
                 <div>
-                  <label className="block text-xs font-medium text-muted-foreground mb-1">{tr('Unit', 'الوحدة')}</label>
+                  <label className="block text-xs font-medium text-muted-foreground mb-1">{t('formUnit')}</label>
                   <input
                     type="text"
                     value={batchForm.unit}
@@ -1161,7 +1161,7 @@ export default function HaccpPage() {
                 </div>
 
                 <div>
-                  <label className="block text-xs font-medium text-muted-foreground mb-1">{tr('Expiry Date', 'تاريخ الصلاحية')} *</label>
+                  <label className="block text-xs font-medium text-muted-foreground mb-1">{t('colExpiryDate')} *</label>
                   <input
                     type="date"
                     value={batchForm.expires_at}
@@ -1173,11 +1173,11 @@ export default function HaccpPage() {
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-muted-foreground mb-1">{tr('Notes', 'الملاحظات')}</label>
+                <label className="block text-xs font-medium text-muted-foreground mb-1">{t('formNotes')}</label>
                 <textarea
                   value={batchForm.notes}
                   onChange={(e) => setBatchForm({ ...batchForm, notes: e.target.value })}
-                  placeholder={tr('Storage instructions or supplier notes', 'تعليمات الحفظ أو ملاحظات المورد')}
+                  placeholder={t('placeholderBatchNotes')}
                   rows={2}
                   className="w-full px-3 py-2 bg-background border border-border rounded-lg text-sm"
                 />
@@ -1185,10 +1185,10 @@ export default function HaccpPage() {
 
               <div className="pt-2 flex items-center justify-end gap-3 border-t border-border">
                 <Button type="button" variant="outline" onClick={() => setShowBatchModal(false)}>
-                  {tr('Cancel', 'إلغاء')}
+                  {t('btnCancel')}
                 </Button>
                 <Button type="submit">
-                  {tr('Register Batch', 'تسجيل تشغيلة / دفعة جديدة')}
+                  {t('btnRegisterBatch')}
                 </Button>
               </div>
             </form>
