@@ -6,7 +6,7 @@ before the upgrade is intact afterwards. This page describes that harness and wh
 can honestly claim.
 
 The harness is
-[`.github/workflows/upgrade-matrix.yml`](../../.github/workflows/upgrade-matrix.yml), which is
+`.github/workflows/`, which is
 dispatched per release gate with the candidate tag, the candidate commit, the candidate manifest
 asset ID and SHA-256, the version to install as N, and a dispatch correlation ID. The driver is
 [`scripts/upgrade-matrix/run-upgrade.cjs`](../../scripts/upgrade-matrix/run-upgrade.cjs) with shared
@@ -40,7 +40,7 @@ The matrix has four jobs, and they do not all claim the same thing.
 ### Self-updating rows: Windows NSIS and Linux AppImage
 
 `windows-nsis-x64` and `linux-appimage` (x64 and arm64) install a real released artifact, upgrade it
-through `electron-updater`, and verify version and data. These are the rows that prove a genuine
+through `tauri-updater`, and verify version and data. These are the rows that prove a genuine
 installed-artifact N to N+1 upgrade. `older-cohort-windows` repeats the Windows row from a much
 older N to catch upgrade paths that a single-step test would miss.
 

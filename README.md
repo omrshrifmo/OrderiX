@@ -1,11 +1,89 @@
-# OrderiX v5.0.0
+<p align="center">
+  <img src="logo/OrderiX.svg" alt="OrderiX Logo" width="120" />
+</p>
 
-**OrderiX** is an offline-first, local-sovereign POS, Kitchen Display System (KDS), automated BOM inventory & costing ERP, and multi-terminal cafe/restaurant operations suite powered by **Tauri 2 + Rust Core**.
+<h1 align="center">OrderiX v5.0.0</h1>
+
+<p align="center">
+  <strong>Offline-First Restaurant &amp; Cafe POS, Unified BOM/ERP, and Multi-Device Operations Platform</strong><br />
+  Powered by Tauri 2, Rust (<code>orderix-core</code>), and bundled standalone Node SEA sidecars — zero Tauri 2, zero Node.js prerequisite on Windows.
+</p>
+
+<p align="center">
+  <a href="https://github.com/omrshrifmo/OrderiX/releases/tag/v5.0.0">Release v5.0.0</a> •
+  <a href="docs/README.md">Documentation</a> •
+  <a href="CHANGELOG.md">Changelog</a> •
+  <a href="SECURITY.md">Security</a> •
+  <a href="CONTRIBUTING.md">Contributing</a>
+</p>
+
+---
+
+## Architecture Overview
+
+OrderiX v5.0.0 replaces legacy Tauri 2/Node runtime dependencies with a native **Tauri 2 + Rust (`orderix-core`)** desktop core and bundled standalone **Node SEA** (Single Executable Application) sidecars:
+
+- **`orderix-core` (Rust / Tauri 2):** Native desktop shell, SQLite WAL engine, thermal rasterizer, and local HTTP/WebSocket orchestration on ports `:3001` (API), `:3002` (KDS), `:3003` (Server App), and `:3009` (Control/Health).
+- **`orderix-api-worker` (Node SEA Sidecar):** Bundled standalone backend worker — zero external Node.js installation required on Windows or Linux.
+- **`orderix-wa-worker` (Lazy-Loaded Node SEA Sidecar):** On-demand WhatsApp integration worker, spawned only when configured.
+- **Static Frontend (`frontend/`):** Next.js 16 + React 19 statically exported for desktop and served locally with zero runtime Next.js server overhead.
+
+---
 
 ## Key Capabilities
-- **Rust Core & Tauri 2 Shell:** Native WebView2 (Windows) / WebKitGTK (Linux) backed by Axum HTTP/WebSocket servers (`:3001`, `:3002`, `:3003`, `:3009`), SQLite WAL single write-actor + N-reader pool, and sub-2ms in-memory 40,000-item catalog search.
-- **6 Role-Gated Workspaces:** POS & Floor, Cash & Shifts, Inventory & BOM, Finance & P&L, Team & Safety, and Owner Pulse & System.
-- **POS-First Unified BOM ERP:** Automatic ingredient depletion, size/modifier/swap deductions, 1-tap refund restock vs. spoiled waste, weighted-average PO costing, and 1-click low-stock Draft PO generation.
-- **Thermal ESC/POS Raster Engine:** High-DPI monochrome raster (`GS v 0`) with bundled offline Arabic font shaping across full 58mm, 76mm, and 80mm thermal paper widths.
-- **Local-First Suite:** CoreAdmin fleet manager, Owner Pulse + OrderiX Owner Desktop & Android APK (`com.orderix.owner` with embedded `liborderix_iroh.so`), LocalOrderHub QR/WhatsApp/delivery webhooks, Conditional Loyalty + Customer Android APK (`com.orderix.customer`), Cloudflare Protected Quick Tunnel, and Iroh 1.x P2P sync.
-- **Zero-Downtime Migration & Encrypted Backups:** Read-only auto-migration from legacy `flocafe.db` into `orderix.db`, dual Ed25519 licensing (`.flolic` + `.orxlic`), AES-256-GCM USB backup mirroring, and 365-day permanent order history.
+
+- **6 Role-Gated Workspaces:** Cashier / POS, Kitchen Display System (KDS), Server App, Manager / Back-Office, Owner Dashboard, and Customer PWA — enforced by backend-authoritative RBAC and audit attribution.
+- **Automated POS-First Unified BOM &amp; ERP:** Real-time ingredient depletion on sale, configurable refund BOM restoration toggle, Weighted Average Cost (WAC) → COGS tracking, and 1-click Draft Purchase Orders on low-stock thresholds.
+- **Arabic `GS v 0` Monochrome Thermal Raster Printing:** Pixel-accurate ESC/POS raster printing for 58mm, 76mm, and 80mm thermal printers with `ESC p` cash drawer kick and auto-cut.
+- **Global Localization &amp; Compliance:** 32 UI locales (including full RTL Arabic), 245 countries, 162 currencies, data-only tax packs, and Egyptian Tax Authority (ETA) e-Receipt hooks.
+- **High-Capacity Permanent History:** Tested for 365,000+ orders and 40,000+ menu/inventory items in local SQLite WAL storage.
+- **Warm Standby Failover:** Automatic local network standby replication for uninterrupted floor operations.
+- **Dual Ed25519 Licensing:** Offline cryptographic license verification supporting both `.flolic` and `.orxlic` license formats.
+- **Zero-Cost Remote Access:** Built-in **Iroh 1.x** peer-to-peer tunneling and **Cloudflare Quick Tunnel** support for remote owner monitoring without port forwarding or VPS costs.
+- **Multi-Surface Ecosystem:**
+  - **OrderiX Desktop** (Windows x64 NSIS installer &amp; Linux amd64 AppImage)
+  - **OrderiX Owner Desktop** (Windows x64)
+  - **OrderiX Owner &amp; Customer Android APKs**
+  - **Conditional Loyalty + Customer PWA**
+  - **`orderix-owner-mcp`** (`orderix-owner-mcp.cjs` MCP server for AI-assisted owner operations)
+- **Zero-Downtime Live-Cafe Migration &amp; Backups:** Seamless upgrade path from legacy installations, CMD/PowerShell rollback scripts, and **AES-256-GCM** encrypted USB backups.
+
+---
+
+## Download &amp; Installation
+
+Pre-built binaries and checksums for **v5.0.0** are available on the [v5.0.0 Release Page](https://github.com/omrshrifmo/OrderiX/releases/tag/v5.0.0), including:
+
+- `OrderiX_5.0.0_x64-setup.exe` (+ `.sig`) — Windows Desktop POS
+- `OrderiX_5.0.0_amd64.AppImage` (+ `.sig`) — Linux Desktop POS
+- `OrderiX.Owner_5.0.0_x64-setup.exe` — Windows Owner Desktop
+- `OrderiX-Owner-5.0.0.apk` &amp; `OrderiX-Customer-5.0.0.apk` — Android APKs
+- `orderix-owner-mcp.cjs` — Owner MCP Server
+- `SHA256SUMS.txt` &amp; `latest.json` — Checksums and updater manifest
+
+Verify downloads against `SHA256SUMS.txt` before deployment.
+
+---
+
+## Development Quick Start
+
+Requires **Node.js 22+** and **Rust** toolchain for Tauri/native builds.
+
+```sh
+npm run clean            # Free ports 3001, 3002, 3003
+npm run build            # Compile TypeScript backend
+npm run build:frontend   # Export static Next.js frontend
+npm run lint             # Lint backend and frontend
+npm test                 # Run test suite
+```
+
+---
+
+## Documentation
+
+- [Documentation Index](docs/README.md) — Architecture, ADRs, guides, and API/schema references
+- [Documentation Policy](DOCUMENTATION.md) — Rules for maintaining `docs/`
+- [Agent Guide](AGENTS.md) — Repository invariants, sharp edges, and verification commands
+- [Changelog](CHANGELOG.md) — Release history
+- [Security Policy](SECURITY.md) — Vulnerability reporting and security boundaries
+- [Contributing](CONTRIBUTING.md) &amp; [Code of Conduct](CODE_OF_CONDUCT.md)

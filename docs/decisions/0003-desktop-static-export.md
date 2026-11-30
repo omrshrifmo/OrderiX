@@ -10,11 +10,11 @@ considered and rejected, or what a re-introduction would cost.
 ## Context
 
 `frontend/` is a Next.js application. The obvious assumption is that a Next.js application has a
-server runtime, route handlers, server components fetching data, and server actions. FloCafe's
+server runtime, route handlers, server components fetching data, and server actions. OrderiX's
 desktop build has none of them.
 
 When `NEXT_BUILD_MODE=desktop`, `frontend/next.config.ts` sets `output: 'export'`. The build
-emits static HTML, CSS, and JavaScript, and the Electron main process serves them over HTTP from
+emits static HTML, CSS, and JavaScript, and the Tauri 2 main process serves them over HTTP from
 the Express API on port 3001. Every window loads over `http://localhost:<port>`, never `file://`.
 
 ## Decision
@@ -25,7 +25,7 @@ In the desktop build there is no Next.js server runtime. Therefore:
   exists anywhere in `frontend/src`).
 - No server actions (no `'use server'` directive).
 - No server-only data access (no `next/headers`), and therefore no server cookies.
-- All dynamic behaviour belongs in Express on port 3001 or in Electron IPC.
+- All dynamic behaviour belongs in Express on port 3001 or in Tauri 2 IPC.
 
 The renderer is a client application talking to a backend over HTTP, plus a narrow native surface
 exposed through the preload bridge.

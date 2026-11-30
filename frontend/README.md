@@ -1,8 +1,8 @@
-# FloCafe Frontend
+# OrderiX Frontend
 
-Frontend for FloCafe POS - a Next.js 16 + React 19 application with Tailwind CSS v4 and shadcn/ui components.
+Frontend for OrderiX POS - a Next.js 16 + React 19 application with Tailwind CSS v4 and shadcn/ui components.
 
-It runs as a static HTML/CSS/JS export (`output: 'export'`) when embedded inside the Electron desktop application, served by the local Express backend (`:3001`), standalone KDS server (`:3002`), and Server App (`:3003`). When `NEXT_BUILD_MODE` is unset, it can also run in standard Next.js server runtime mode.
+It runs as a static HTML/CSS/JS export (`output: 'export'`) when embedded inside the Tauri 2 desktop application, served by the local Express backend (`:3001`), standalone KDS server (`:3002`), and Server App (`:3003`). When `NEXT_BUILD_MODE` is unset, it can also run in standard Next.js server runtime mode.
 
 ## Features
 
@@ -56,7 +56,7 @@ It runs as a static HTML/CSS/JS export (`output: 'export'`) when embedded inside
 From the repository root:
 
 ```bash
-# Full development environment (Electron app + backend + frontend)
+# Full development environment (Tauri 2 app + backend + frontend)
 npm run dev
 
 # Or run frontend in browser dev server

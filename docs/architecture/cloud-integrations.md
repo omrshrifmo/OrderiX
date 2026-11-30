@@ -1,6 +1,6 @@
 # Cloud integrations
 
-Every network feature FloCafe has, what it talks to, what enables it, and what happens when the
+Every network feature OrderiX has, what it talks to, what enables it, and what happens when the
 network is absent. The principle that keeps all of them optional is
 [0001: offline-first core](../decisions/0001-offline-first-core.md); this page is the current
 inventory, not the rationale.
@@ -22,7 +22,7 @@ widened: `drive.file` is what keeps a compromised token from being able to enume
 whole Drive. Authorization URLs are additionally checked by `isSafeGoogleAuthorizationUrl()` before
 the browser is opened.
 
-**Credential storage.** Tokens are encrypted with Electron's `safeStorage` before being written, and
+**Credential storage.** Tokens are encrypted with Tauri 2's `safeStorage` before being written, and
 decrypted on read. Backup directories, including the staging area, are created with mode `0o700`.
 
 **Warning gate.** Before a backup runs, the merchant must acknowledge a warning, recorded under the
@@ -76,7 +76,7 @@ shutdown state, or when the request signal is aborted. Work already in flight is
 shutdown rather than left to fail late.
 
 **Credential handling.** The session directory is created with mode `0o700`. The session credential
-is not encrypted at rest, which is a deliberate consequence of the library FloCafe uses for the
+is not encrypted at rest, which is a deliberate consequence of the library OrderiX uses for the
 WhatsApp protocol and is a reason the containing filesystem matters.
 
 ## CoreAdmin cloud sync
@@ -120,9 +120,9 @@ it does, `start()` returns without starting and queueing refuses with `queued: f
 clears `cloud_sync_outbox`, `support_ticket_outbox`, and `store_diagnostics_outbox` together, so a
 store that has asked for deletion is not holding queued payload for it.
 
-## RevFlo pairing
+## OrderiX Analytics pairing
 
-RevFlo is the mobile companion app, and pairing happens through a pairing code the store issues and
+OrderiX Analytics is the mobile companion app, and pairing happens through a pairing code the store issues and
 the phone redeems.
 
 `getCachedPairingCode()` and `setCachedPairingCode()` in

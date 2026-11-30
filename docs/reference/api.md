@@ -1,6 +1,6 @@
 # API reference
 
-This page is the endpoint and WebSocket contract for the three HTTP servers FloCafe runs. It
+This page is the endpoint and WebSocket contract for the three HTTP servers OrderiX runs. It
 describes what each server exposes, which role each endpoint requires, and the parameters each
 handler reads. It is the API surface only. Behaviour that belongs to another subject is linked
 rather than restated, at the end of each section.
@@ -709,7 +709,7 @@ Router: declared inline in `main/routes/index.ts`.
 | `POST` | `/api/tax/preview` | `pos.use`, `orders.create`, or `kitchen.use` | body: `items`, `customer_id`, `packaging_charge`, `delivery_charge`, `service_charge`, `discount_type`, `discount_value` | `400` when `items` is missing or empty. Returns the tax rollup for a hypothetical basket without persisting anything. Any one of those three permissions admits the caller, so by default every role prices a basket exactly as it did before the permission migration; the POS checkout modal calls this on every cart change. |
 | `GET` | `/api/tax/categories` | `ROLE_ACCESS.ownerManager` | none | `{ pack_id, country, categories, default_category_id, configuration_ready, unclassified_category_id }`. `categories` is empty until the pack's configuration is complete. |
 | `GET` | `/api/mobile/pairing-code` | `ROLE_ACCESS.owner` | none | `{ pairing_code, expires_at, qr_data_url }`. Returns the cached code when one is live, otherwise generates one. `409` when the store is not yet claimed in CoreAdmin; `502` for any other cloud failure. |
-| `POST` | `/api/mobile/rotate-code` | `ROLE_ACCESS.owner` | none | Same shape as the read, and every already paired RevFlo device is disconnected. |
+| `POST` | `/api/mobile/rotate-code` | `ROLE_ACCESS.owner` | none | Same shape as the read, and every already paired OrderiX Analytics device is disconnected. |
 | `GET` | `/api/mobile/devices` | `ROLE_ACCESS.owner` | none | `{ devices: [ ... ] }`. `502` when CoreAdmin is unreachable. |
 | `GET` | `/api/customers-search` | `ROLE_ACCESS.sales` | query: `q` | Flat array of at most 20 active customers, each with a `wallet_balance`. `q` shorter than 2 characters returns `[]`. A query with no letters is treated as phone-like and matched against stored phone digits. |
 | `GET` | `/api/crm/lookup` | `ROLE_ACCESS.sales` | query: `phone`, `country_code` | `{ found, customer }`. `400` when `phone` is missing. The number is normalized to E.164 against the tenant country before lookup. |

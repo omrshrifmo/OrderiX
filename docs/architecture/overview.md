@@ -1,6 +1,6 @@
 # System overview
 
-FloCafe is an offline-first Electron desktop point-of-sale application. One Electron main process
+OrderiX is an offline-first Tauri 2 desktop point-of-sale application. One Tauri 2 main process
 hosts a SQLite database, three HTTP servers, and a set of native window surfaces. There is no
 separate backend host: the API server, the kitchen display server, and the server app server all
 run inside the same process as the UI.
@@ -21,13 +21,13 @@ KDS client behaves identically whichever port it connects to.
 
 ```mermaid
 flowchart TB
-  subgraph main["Electron main process"]
+  subgraph main["Tauri 2 main process"]
     DB[(SQLite<br/>flo.db)]
     API["Express API :3001<br/>/api + static export"]
     KDS["KDS server :3002<br/>/api/kds + /kds-standalone"]
     APP["Server App :3003<br/>/api (proxy)"]
     WS["KDS WebSocket /kds<br/>shared handler"]
-    IPC["Electron IPC<br/>narrow native surface"]
+    IPC["Tauri 2 IPC<br/>narrow native surface"]
   end
 
   API --> DB
@@ -111,8 +111,8 @@ revealing that the surface exists.
 
 Whether the main window uses native caption controls or HTML fallback buttons is decided by probing
 the platform and the runtime, never by inspecting a user-agent string. `resolveTitleBarMode` in
-[`main/window-options.ts`](../../main/window-options.ts) returns `native-overlay` for macOS, and for
-Windows and Linux only when the Electron major version is at least 33 **and**
+`src-tauri/tauri.conf.json` returns `native-overlay` for macOS, and for
+Windows and Linux only when the Tauri 2 major version is at least 33 **and**
 `BrowserWindow.prototype.setTitleBarOverlay` is actually a function; otherwise it returns
 `html-fallback`. The resolved mode is reported to the renderer through the `get-status` IPC handler.
 

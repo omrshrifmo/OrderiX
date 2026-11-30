@@ -1,9 +1,9 @@
 # Desktop releases
 
-FloCafe desktop releases use one electron-builder pipeline and publish to GitHub Releases for
+OrderiX desktop releases use one Tauri Bundler pipeline and publish to GitHub Releases for
 Windows (NSIS), macOS (DMG and ZIP), and Linux (AppImage, deb, rpm, Snap). AppX and Mac App Store
 packages are produced by the same tag build and uploaded as GitHub release assets; they are not
-consumed by `electron-updater` and are not submitted to their stores by this pipeline. Snap Store
+consumed by `tauri-updater` and are not submitted to their stores by this pipeline. Snap Store
 uploads are separate from the GitHub release.
 
 ## Channels
@@ -20,7 +20,7 @@ The default install is the stable channel. There are exactly two channels, `stab
 | Snap Store channel | `stable` | `edge` |
 
 The manifest prefix is computed once in the release metadata step and passed to every
-electron-builder invocation, so a build emits exactly one channel's manifest set. A beta build
+Tauri Bundler invocation, so a build emits exactly one channel's manifest set. A beta build
 cannot emit a `latest*.yml` manifest and a stable build cannot emit a `beta*.yml` manifest: the two
 feeds are structurally isolated rather than separated by a runtime check.
 
@@ -74,19 +74,19 @@ names and no substitutes.
 
 | Platform | Artifact names, where `<version>` is the release version |
 | --- | --- |
-| Windows | `flocafe-<version>-win-x64.exe`, `flocafe-<version>-win-x64.exe.blockmap`, `flocafe-<version>-win-x64.appx`, `flocafe-<version>-win-arm64.appx` |
-| macOS | `flocafe-<version>-mac-x64.dmg`, `flocafe-<version>-mac-arm64.dmg`, `flocafe-<version>-mac-x64.zip`, `flocafe-<version>-mac-arm64.zip`, `flocafe-<version>-mac-x64.zip.blockmap`, `flocafe-<version>-mac-arm64.zip.blockmap` |
-| Linux | `flocafe-<version>-linux-x64.appimage`, `flocafe-<version>-linux-arm64.appimage`, `flocafe-<version>-linux-x64.deb`, `flocafe-<version>-linux-arm64.deb`, `flocafe-<version>-linux-x64.rpm`, `flocafe-<version>-linux-arm64.rpm`, `flocafe-<version>-linux-x64.snap`, `flocafe-<version>-linux-arm64.snap` |
+| Windows | `orderix-<version>-win-x64.exe`, `orderix-<version>-win-x64.exe.blockmap`, `orderix-<version>-win-x64.appx`, `orderix-<version>-win-arm64.appx` |
+| macOS | `orderix-<version>-mac-x64.dmg`, `orderix-<version>-mac-arm64.dmg`, `orderix-<version>-mac-x64.zip`, `orderix-<version>-mac-arm64.zip`, `orderix-<version>-mac-x64.zip.blockmap`, `orderix-<version>-mac-arm64.zip.blockmap` |
+| Linux | `orderix-<version>-linux-x64.appimage`, `orderix-<version>-linux-arm64.appimage`, `orderix-<version>-linux-x64.deb`, `orderix-<version>-linux-arm64.deb`, `orderix-<version>-linux-x64.rpm`, `orderix-<version>-linux-arm64.rpm`, `orderix-<version>-linux-x64.snap`, `orderix-<version>-linux-arm64.snap` |
 
 Plus the two uninstaller scripts `uninstall-macos.sh` and `uninstall-windows.ps1`.
 
-The architecture token is `x64` or `arm64`. electron-builder's own target spellings
+The architecture token is `x64` or `arm64`. Tauri Bundler's own target spellings
 (`x86_64`, `amd64`, `aarch64`) are not used in release asset names, and a release using them fails
 verification. [`scripts/assert-release-artifact-names.cjs`](../../scripts/assert-release-artifact-names.cjs) additionally requires every
 filename in `release/` to match `[a-z0-9.-]+`.
 
-Older releases, before the naming contract was enforced, used the electron-builder spellings, such
-as `flocafe-3.3.0-x86_64.AppImage`. The upgrade matrix falls back to those names when fetching a
+Older releases, before the naming contract was enforced, used the Tauri Bundler spellings, such
+as `orderix-3.3.0-x86_64.AppImage`. The upgrade matrix falls back to those names when fetching a
 release N, but nothing produces them today.
 
 ## Promotion to GitHub Latest
@@ -141,8 +141,8 @@ observe.
 
 ## Manual pre-release QA
 
-CI covers Chromium in Electron and the packaged desktop app. The standalone server app on port
-`3003` is the one surface FloCafe does not control the runtime for: staff reach it from whatever
+CI covers Chromium in Tauri 2 and the packaged desktop app. The standalone server app on port
+`3003` is the one surface OrderiX does not control the runtime for: staff reach it from whatever
 browser their device has. Before promoting a stable release, check it on:
 
 - **Safari on iOS**, current major version.

@@ -1,25 +1,25 @@
 # Linux installation and support
 
-FloCafe runs on current Linux distributions through AppImage, deb, rpm, and Snap packages. Choose
+OrderiX runs on current Linux distributions through AppImage, deb, rpm, and Snap packages. Choose
 the format your distribution supports best.
 
 ## Packages
 
 | Format | For |
 | --- | --- |
-| **AppImage** (`flocafe-*.appimage`) | Any distribution, with no install step |
-| **deb** (`flocafe-*.deb`) | Debian, Ubuntu, and derivatives |
-| **rpm** (`flocafe-*.rpm`) | Fedora, the RHEL family, and compatible distributions |
-| **Snap** (`flocafe-*.snap`) | Snap-enabled distributions |
+| **AppImage** (`orderix-*.appimage`) | Any distribution, with no install step |
+| **deb** (`orderix-*.deb`) | Debian, Ubuntu, and derivatives |
+| **rpm** (`orderix-*.rpm`) | Fedora, the RHEL family, and compatible distributions |
+| **Snap** (`orderix-*.snap`) | Snap-enabled distributions |
 
 Every format is built for both `x64` and `arm64`.
 
 ```bash
 # deb
-sudo dpkg -i flocafe-*.deb && sudo apt-get install -f
+sudo dpkg -i orderix-*.deb && sudo apt-get install -f
 
 # AppImage
-chmod +x flocafe-*.appimage && ./flocafe-*.appimage
+chmod +x orderix-*.appimage && ./orderix-*.appimage
 ```
 
 ## AppImage and FUSE
@@ -38,14 +38,14 @@ sudo apt install libfuse2t64
 If FUSE is unavailable or the AppImage will not mount, run it extracted:
 
 ```bash
-./flocafe-*.appimage --appimage-extract
+./orderix-*.appimage --appimage-extract
 ./squashfs-root/AppRun
 ```
 
 ## Updates
 
 The in-app updater is available only when the app is launched from a downloaded AppImage, because
-that is the only case where FloCafe can see `APPIMAGE` in its environment. It is not used for an
+that is the only case where OrderiX can see `APPIMAGE` in its environment. It is not used for an
 extracted AppImage, a deb, or an rpm installation.
 
 Update deb and rpm installations with your distribution's package manager. Snap installations are
@@ -99,6 +99,6 @@ as `trayer` or `stalonetray`. Alternatively use **File > Exit** inside the app.
 
 ## Get help
 
-Include your FloCafe version, Linux distribution and version, package format, and the relevant app
+Include your OrderiX version, Linux distribution and version, package format, and the relevant app
 logs when reporting a problem. Do not delete your local database to diagnose a startup issue. Create
 or restore a backup first.

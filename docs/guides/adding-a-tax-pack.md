@@ -17,7 +17,7 @@ Record the specific instrument, not the topic: the statute section, the rate sch
 date. A pack that cites "VAT in Europe" is unusable; a pack that cites the exact schedule with its
 publication reference is auditable.
 
-FloCafe is software, not certified legal or tax advice. The disclaimer in the contribution terms is
+OrderiX is software, not certified legal or tax advice. The disclaimer in the contribution terms is
 part of the deliverable, not a formality.
 
 ## 2. Scope the jurisdiction
@@ -122,7 +122,7 @@ The release process, driven by `.github/workflows/tax-pack-release.yml`:
 4. It computes the SHA-256 digest and the detached base64 signature, then writes a cumulative
    `catalog.json` merging this pack into the previous published catalog.
 
-FloCafe discovers the release by matching that same tag pattern when it pages the Releases API, so a
+OrderiX discovers the release by matching that same tag pattern when it pages the Releases API, so a
 release whose tag does not match is invisible to every store.
 
 ## What not to do

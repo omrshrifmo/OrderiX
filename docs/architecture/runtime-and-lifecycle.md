@@ -3,7 +3,7 @@
 The main process owns startup, shutdown, and recovery. This page describes the order each phase
 runs in and the rules that make a partially-started runtime safe to observe.
 
-The relevant code is [`main/index.ts`](../../main/index.ts) (orchestration),
+The relevant code is `src-tauri/src/lib.rs` (orchestration),
 [`main/runtime-recovery.ts`](../../main/runtime-recovery.ts) (the pure decision functions), and
 [`main/shutdown.ts`](../../main/shutdown.ts) (drain and timeout primitives).
 
@@ -20,7 +20,7 @@ The relevant code is [`main/index.ts`](../../main/index.ts) (orchestration),
   `relaunch`, or `ignore`.
 
 Both functions are deliberately pure and exported, and the suite in `tests/` exercises them without
-booting Electron.
+booting Tauri 2.
 
 ## Startup order
 
@@ -136,11 +136,11 @@ every platform except macOS, and even then only when no window recovery is in pr
 
 ## `node dev-server.js` diverges from the packaged app
 
-`dev-server.js` is the supported way to run the backend without Electron, and it is useful for API
+`dev-server.js` is the supported way to run the backend without Tauri 2, and it is useful for API
 work. It is **not** a faithful subset of startup: a developer debugging against it sees a
 materially different service set than a packaged install.
 
-`dev-server.js` mocks the `electron` module and then calls `startStandaloneServers` from
+`dev-server.js` mocks the `tauri` module and then calls `startStandaloneServers` from
 [`main/standalone-startup.ts`](../../main/standalone-startup.ts), which does exactly this:
 
 1. `initDatabase()`
@@ -156,7 +156,7 @@ Everything else that `initialize()` starts is absent:
 | cloud sync, telemetry, Google Drive | no |
 | mDNS advertisement | no |
 | Printer initialization | no |
-| Electron windows, tray, menu, auto-updater, power-monitor recovery | no, there is no Electron runtime |
+| Tauri 2 windows, tray, menu, auto-updater, power-monitor recovery | no, there is no Tauri 2 runtime |
 
 Its shutdown path is a hand-written sequence that mirrors the drain order but skips the tray, raster
 surface, cloud sync, telemetry, Google Drive, and mDNS steps, because those services were never

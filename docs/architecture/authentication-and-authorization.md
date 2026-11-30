@@ -1,6 +1,6 @@
 # Authentication and authorization
 
-FloCafe authorizes in the backend. The renderer renders, and never decides. This page describes the
+OrderiX authorizes in the backend. The renderer renders, and never decides. This page describes the
 authentication lifecycle, the shape of the authorization surface, the configurable permission
 layer, and the boundaries the product deliberately leaves open.
 
@@ -11,7 +11,7 @@ that constrain authorization, see
 
 ## Roles
 
-FloCafe has five fixed staff identities, declared in
+OrderiX has five fixed staff identities, declared in
 [`shared/role-permissions.ts`](../../shared/role-permissions.ts): `owner`, `manager`, `cashier`,
 `server`, and `chef`. The identity a request acts under is read from the `users.role` column at
 request time, not from the token, and there is no role editor — an install cannot add a sixth
@@ -180,7 +180,7 @@ to `authorizeMasterPin` in
 | PIN absent, not a string, or not exactly 4 digits | 403 |
 | PIN does not verify | 403, and the attempt is recorded; 429 once the limit is reached |
 
-The PIN hash is stored through Electron `safeStorage` in `master-pin.enc` under the app's
+The PIN hash is stored through Tauri 2 `safeStorage` in `master-pin.enc` under the app's
 `userData` directory, written with mode `0o600`. Rate limiting is in memory, keyed by IP and route
 path, at 5 attempts per 15 minutes.
 
@@ -252,7 +252,7 @@ depletion instead of guessing at quantities.
 ## Boundaries we do not harden
 
 These are deliberate product decisions, not gaps that were overlooked. Each one is a place where
-FloCafe relies on the deployment environment rather than on the application.
+OrderiX relies on the deployment environment rather than on the application.
 
 **LAN traffic is unencrypted.** The API server binds `0.0.0.0` and speaks HTTP and unencrypted
 WebSocket. The CORS origin check restricts which browser origins may call the API, and CORS is not
@@ -263,7 +263,7 @@ port to a guest or shared network.
 **The renderer sandbox is disabled.** The main window sets `sandbox: false`, and the Windows build
 appends Chromium's `disable-gpu-sandbox` switch as a compatibility workaround.
 `contextIsolation: true`, `nodeIntegration: false`, the CSP, and the external-window URL allowlist
-carry the isolation instead. A renderer compromise has less process isolation than Electron's
+carry the isolation instead. A renderer compromise has less process isolation than Tauri 2's
 preferred configuration.
 
 **The WhatsApp session is not encrypted at rest.** `main/services/whatsapp.ts` creates the

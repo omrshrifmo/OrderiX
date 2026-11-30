@@ -1,6 +1,6 @@
 # shared/print — print kernel
 
-Neutral, dependency-free print semantics shared by the Electron main process
+Neutral, dependency-free print semantics shared by the Tauri 2 main process
 (`main/`), the Next.js renderer (`frontend/`), and the test suite. Owned by
 issue #441 (epic #438).
 
@@ -8,7 +8,7 @@ issue #441 (epic #438).
 
 `shared/print/**` contains **types and pure functions only**:
 
-- No Electron, DOM, React, Node built-ins (`node:*`, `fs`, `path`, …),
+- No Tauri 2, DOM, React, Node built-ins (`node:*`, `fs`, `path`, …),
   database, filesystem, network, or transport IO.
 - The kernel imports nothing outside `shared/print/`; in particular, it has no
   imports from `frontend/` or `main/`.
@@ -54,4 +54,4 @@ Consumers: `main/*` imports the relative path `../../shared/print` and gets
 one compiled runtime copy under `dist/shared/print`; `frontend/*` imports
 via the `@print/*` tsconfig alias so Next bundles kernel sources directly
 into renderer bundles. There must never be a second compiled copy of this
-kernel inside the Electron main bundle.
+kernel inside the Tauri 2 main bundle.

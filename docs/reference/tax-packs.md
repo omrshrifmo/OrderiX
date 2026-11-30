@@ -25,7 +25,7 @@ A pack is a data object conforming to `schemaVersion: 1`.
 | `effectiveFrom` | `string` | A parseable date. |
 | `effectiveTo` | `string` | Optional; must be at or after `effectiveFrom`. |
 | `publishedAt` | `string` | |
-| `minFloVersion` | `string` | Minimum FloCafe version that may activate it. |
+| `minFloVersion` | `string` | Minimum OrderiX version that may activate it. |
 | `taxPoint` | `'order_created' \| 'finalized_at'` | Declared, but nothing reads it. |
 | `inclusivePricingDefault` | `boolean` | |
 | `registrationNumberLabel` | `string` | Merchant-facing label. |
@@ -93,7 +93,7 @@ interface CountryTaxPackPluginArtifact {
 ```
 
 Despite the name, the artifact carries no plugin code. `printTemplates` is a list of declarative
-`escpos-line-template-v1` templates rendered by FloCafe code; see
+`escpos-line-template-v1` templates rendered by OrderiX code; see
 [print templates compliance](print-templates-compliance.md). The templates are data, validated on
 install by `validateTemplateChargeRows()` and `validateTemplateLabelsMap()` in
 [`main/tax-packs/catalog.ts`](../../main/tax-packs/catalog.ts), and persisted to

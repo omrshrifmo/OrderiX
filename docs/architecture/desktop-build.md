@@ -43,7 +43,7 @@ without complaint and is dead code in every shipped build.
 Of the 116 `.tsx` files under `frontend/src`, 92 open with `'use client'`. The renderer is the
 norm, not the exception.
 
-**All dynamic backend logic belongs in Express on `:3001`, or in Electron IPC for native
+**All dynamic backend logic belongs in Express on `:3001`, or in Tauri 2 IPC for native
 capabilities.** If a route needs a database row, a payment calculation, or a printer, it is an
 Express route.
 
@@ -81,14 +81,14 @@ its renderer reports ready (see the readiness contract below).
 
 ### Mode resolution
 
-`resolveTitleBarMode` in [`main/window-options.ts`](../../main/window-options.ts) returns
+`resolveTitleBarMode` in `src-tauri/tauri.conf.json` returns
 `native-overlay` or `html-fallback`:
 
 | Platform | Result |
 | --- | --- |
 | Not `darwin`, `win32`, or `linux` | `html-fallback` |
 | `darwin` | `native-overlay` - macOS supplies traffic lights natively and never needs HTML buttons |
-| `win32` or `linux` | `native-overlay` only when the Electron major version is at least 33 **and** `BrowserWindow.prototype.setTitleBarOverlay` is a function; otherwise `html-fallback` |
+| `win32` or `linux` | `native-overlay` only when the Tauri 2 major version is at least 33 **and** `BrowserWindow.prototype.setTitleBarOverlay` is a function; otherwise `html-fallback` |
 
 The probe is capability-based: it asks the runtime what it can do. It does not inspect a user-agent
 string, and it must not grow one. The resolved mode is reported to the renderer through the
@@ -103,7 +103,7 @@ supplied with the theme colours and `TITLE_BAR_HEIGHT` (40).
 
 ### The top-level application menu
 
-`titleBarStyle: 'hidden'` makes the main window frameless on Windows and Linux, and Electron creates
+`titleBarStyle: 'hidden'` makes the main window frameless on Windows and Linux, and Tauri 2 creates
 no menu bar for a frameless window, so `Menu.setApplicationMenu` still registers the accelerators but
 draws nothing. [`ApplicationMenuRow`](../../frontend/src/components/layout/ApplicationMenuRow.tsx)
 renders the top-level labels inside the title bar's safe area and opens the matching submenu through

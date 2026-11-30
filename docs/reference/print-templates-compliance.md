@@ -1,8 +1,8 @@
 # Compliance print templates (`escpos-line-template-v1`)
 
-A signed country tax pack can ship a declarative receipt template that renders through FloCafe's
+A signed country tax pack can ship a declarative receipt template that renders through OrderiX's
 built-in ESC/POS line renderer, `renderEscposLineTemplateV1` in `main/printers/thermal.ts`, under
-the renderer id `flocafe-thermal-receipt-template`. The template is data: FloCafe validates it,
+the renderer id `orderix-thermal-receipt-template`. The template is data: OrderiX validates it,
 selects a width profile, and renders it with its own code. Nothing in a pack is executed. See
 [data-only tax packs](../decisions/0004-data-only-tax-packs.md) for why that boundary exists.
 
@@ -115,13 +115,13 @@ sorts them ascending. `selectTemplateWidthProfile()` then picks, in order:
 2. The largest profile narrower than the printer, so a template authored at 42 columns still
    renders on 48-column hardware without being stretched.
 3. No profile match: render with the printer's own width and an empty layout, and push a
-   `bill_template_width` warning naming the requested width. FloCafe does not squeeze a wider
+   `bill_template_width` warning naming the requested width. OrderiX does not squeeze a wider
    authored profile into a narrower printer.
 
 ## Renderer gate
 
 `renderPluginReceipt()` refuses any installed template whose `renderer.id` is not
-`flocafe-thermal-receipt-template`, whose `renderer.version` is not 1, or whose payload `format` is
+`orderix-thermal-receipt-template`, whose `renderer.version` is not 1, or whose payload `format` is
 not `escpos-line-template-v1`. Anything else throws rather than falling through to a different
 renderer, so a malformed pack fails loudly instead of printing a receipt with a layout nobody
 reviewed.
