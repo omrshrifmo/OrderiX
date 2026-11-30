@@ -2652,10 +2652,17 @@ async function main() {
         fileCode.includes('useAppLanguage') && fileCode.includes('@/lib/i18n/bilingual'),
         `${relPath} must import useAppLanguage from '@/lib/i18n/bilingual'`
       );
-      assertOrThrow(
-        fileCode.includes('tr('),
-        `${relPath} must invoke tr() for 100% Arabic localization`
-      );
+      if (relPath === 'frontend/src/app/(dashboard)/haccp/page.tsx') {
+        assertOrThrow(
+          fileCode.includes("useTranslations('haccp')") && !fileCode.includes('tr('),
+          `${relPath} must use useTranslations('haccp') with zero hardcoded tr() calls`
+        );
+      } else {
+        assertOrThrow(
+          fileCode.includes('tr('),
+          `${relPath} must invoke tr() for 100% Arabic localization`
+        );
+      }
     }
     console.log('   All 9 frontend dashboard & component files strictly verified for useAppLanguage and tr().');
 
@@ -2694,12 +2701,15 @@ async function main() {
       const targetFullPath = path.resolve(__dirname, '..', target.path);
       assertOrThrow(fs.existsSync(targetFullPath), `Localized target exists: ${target.path}`);
       const code = fs.readFileSync(targetFullPath, 'utf8');
-      const matches = code.match(/tr\([^)]*[\u0600-\u06FF]/g) || [];
+      const isUseTranslationsHaccp = target.path === 'frontend/src/app/(dashboard)/haccp/page.tsx';
+      const matches = isUseTranslationsHaccp
+        ? code.match(/\bt\(['"]/g) || []
+        : code.match(/tr\([^)]*[\u0600-\u06FF]/g) || [];
       assertOrThrow(
         matches.length >= target.min,
         `Localization threshold satisfied for ${target.path}: expected >= ${target.min}, got ${matches.length}`
       );
-      console.log(`   ✓ ${target.path}: ${matches.length} tr() Arabic occurrences (min: ${target.min})`);
+      console.log(`   ✓ ${target.path}: ${matches.length} ${isUseTranslationsHaccp ? 't()' : 'tr() Arabic'} occurrences (min: ${target.min})`);
     }
     console.log('   All 10 dashboard pages and components strictly meet deep Arabic localization thresholds.');
 
