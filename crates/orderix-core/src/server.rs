@@ -160,6 +160,12 @@ pub fn build_api_router(state: AppState) -> Router {
         )
         .route("/api/pos/blind-z-report", post(pos_blind_z_report_handler))
         .route("/api/payments/qr-intent", post(payments_qr_intent_handler))
+        .route("/api/intel/run", post(intel_run_handler))
+        .route(
+            "/api/supply/three-way-match",
+            post(supply_three_way_match_handler),
+        )
+        .route("/api/cctv/event", post(cctv_event_handler))
         .route("/lite", get(lite_pos_handler))
         .merge(crate::frontend_parity::build_parity_router())
         .layer(cors)
@@ -2096,4 +2102,74 @@ async fn payments_qr_intent_handler(
 ) -> impl IntoResponse {
     let resp = crate::card_replacement::create_cashless_intent(&req);
     (StatusCode::OK, Json(resp))
+}
+
+#[derive(Deserialize)]
+struct IntelRunReq {
+    branch_id: Option<String>,
+}
+
+async fn intel_run_handler(
+    State(st): State<AppState>,
+    Json(req): Json<IntelRunReq>,
+) -> impl IntoResponse {
+    let branch_id = req.branch_id.unwrap_or_else(|| "branch-1".to_string());
+    match st
+        .db
+        .write(move |conn| {
+            let biz = crate::intelligence::run_bizarch_snapshot(conn, &branch_id)?;
+            let recs = crate::intelligence::run_all_five_or_solvers(conn, &branch_id)?;
+            Ok(serde_json::json!({ "ok": true, "bizarch": biz, "recommendations": recs }))
+        })
+        .await
+    {
+        Ok(v) => (StatusCode::OK, Json(v)).into_response(),
+        Err(e) => (
+            StatusCode::BAD_REQUEST,
+            Json(serde_json::json!({ "error": e.to_string() })),
+        )
+            .into_response(),
+    }
+}
+
+async fn supply_three_way_match_handler(
+    State(st): State<AppState>,
+    Json(req): Json<crate::verticals_fb_retail::ThreeWayMatchReq>,
+) -> impl IntoResponse {
+    match st
+        .db
+        .write(move |conn| {
+            let res = crate::verticals_fb_retail::execute_three_way_match(conn, &req)?;
+            Ok(serde_json::to_value(res)?)
+        })
+        .await
+    {
+        Ok(v) => (StatusCode::OK, Json(v)).into_response(),
+        Err(e) => (
+            StatusCode::BAD_REQUEST,
+            Json(serde_json::json!({ "error": e.to_string() })),
+        )
+            .into_response(),
+    }
+}
+
+async fn cctv_event_handler(
+    State(st): State<AppState>,
+    Json(req): Json<crate::workforce_cctv::CctvEventIngestReq>,
+) -> impl IntoResponse {
+    match st
+        .db
+        .write(move |conn| {
+            let link_id = crate::workforce_cctv::record_cctv_event_link(conn, &req)?;
+            Ok(serde_json::json!({ "ok": true, "link_id": link_id }))
+        })
+        .await
+    {
+        Ok(v) => (StatusCode::OK, Json(v)).into_response(),
+        Err(e) => (
+            StatusCode::BAD_REQUEST,
+            Json(serde_json::json!({ "error": e.to_string() })),
+        )
+            .into_response(),
+    }
 }
