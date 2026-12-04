@@ -14,6 +14,7 @@ fn main() -> Result<()> {
     let args: Vec<String> = std::env::args().collect();
     let cmd = args.get(1).map(String::as_str).unwrap_or("help");
     match cmd {
+        "serve" => cmd_serve(&args[2..]),
         "migrate" => cmd_migrate(&args[2..]),
         "rollback" => cmd_rollback(&args[2..]),
         "keygen" => cmd_keygen(&args[2..]),
@@ -147,5 +148,77 @@ fn cmd_bench(_args: &[String]) -> Result<()> {
     println!(
         "Use `cargo test -p orderix-core --test wave0_forensic_tests` for 100k/365k benchmarks."
     );
+    Ok(())
+}
+
+fn cmd_serve(args: &[String]) -> Result<()> {
+    let db_path = PathBuf::from(flag_val(args, "--db").context("--db <path> required")?);
+    let data_dir = flag_val(args, "--data-dir")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| {
+            db_path
+                .parent()
+                .unwrap_or_else(|| std::path::Path::new("."))
+                .to_path_buf()
+        });
+    let e2e_seed = args.iter().any(|a| a == "--e2e-seed");
+    let rt = tokio::runtime::Builder::new_multi_thread()
+        .enable_all()
+        .build()?;
+    let db = orderix_core::db::OrderixDb::open(&db_path, 8)?;
+    let mut state = orderix_core::server::AppState::new(
+        db.clone(),
+        data_dir,
+        orderix_core::replication::NodeTopologyRole::PrimaryHub,
+    )?;
+
+    if e2e_seed {
+        use ed25519_dalek::Signer as _;
+        use ed25519_dalek::pkcs8::EncodePublicKey as _;
+        let mut seed = [0u8; 32];
+        rand::RngCore::fill_bytes(&mut rand::thread_rng(), &mut seed);
+        let sk = SigningKey::from_bytes(&seed);
+        let vk_pem = sk
+            .verifying_key()
+            .to_public_key_pem(ed25519_dalek::pkcs8::spki::der::pem::LineEnding::LF)?;
+        let hwid = orderix_core::license::get_hardware_fingerprint();
+        let payload = serde_json::json!({
+            "edition": "enterprise",
+            "features": orderix_core::license::ALL_V5_FEATURES,
+            "hwid": hwid,
+        })
+        .to_string();
+        let sig = sk.sign(payload.as_bytes());
+        let env = orderix_core::license::LicenseFileEnvelope {
+            format: Some("orderix_v5".to_string()),
+            tier: "forever".to_string(),
+            edition: Some("enterprise".to_string()),
+            features: None,
+            hwid: Some(hwid),
+            payload,
+            signature: hex::encode(sig.to_bytes()),
+        };
+        let pub_clone = vk_pem.clone();
+        rt.block_on(async {
+            db.write(move |conn| {
+                orderix_core::license::activate_license_record(conn, &env, Some(&pub_clone))?;
+                conn.execute(
+                    "INSERT OR IGNORE INTO users (id, name, email, password_hash, role, is_active)
+                     VALUES ('usr-mgr-1', 'E2E Manager', 'manager@flo.local', 'e2e-hash', 'manager', 1)",
+                    [],
+                )?;
+                Ok(serde_json::json!({}))
+            })
+            .await
+        })?;
+        state.custom_license_pubkey_pem = Some(vk_pem);
+    }
+
+    rt.block_on(async move {
+        orderix_core::server::start_unified_servers(state, [127, 0, 0, 1]).await?;
+        println!("OrderiX v6.0.0 pure-Rust servers listening on 127.0.0.1:3001/3002/3003/3009");
+        tokio::signal::ctrl_c().await?;
+        Ok::<(), anyhow::Error>(())
+    })?;
     Ok(())
 }

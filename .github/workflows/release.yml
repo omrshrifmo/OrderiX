@@ -124,19 +124,28 @@ jobs:
           cache: 'npm'
       - uses: dtolnay/rust-toolchain@stable
         with:
-          targets: x86_64-unknown-linux-musl
+          targets: x86_64-unknown-linux-musl,aarch64-unknown-linux-musl
       - uses: Swatinem/rust-cache@v2
       - run: |
           sudo apt-get update -qq
-          sudo apt-get install -y libwebkit2gtk-4.1-dev build-essential curl wget file libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev musl-tools zstd
+          sudo apt-get install -y libwebkit2gtk-4.1-dev build-essential curl wget file libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev musl-tools gcc-aarch64-linux-gnu zstd
       - run: npm ci && npm install -g @tauri-apps/cli
-      - name: Build static musl headless orderix-cli (< 25 MB)
+      - name: Build static musl headless orderix-cli x64 & arm64 (< 25 MB)
         run: |
           cargo build --release --target x86_64-unknown-linux-musl -p orderix-cli
           strip target/x86_64-unknown-linux-musl/release/orderix-cli
           mkdir -p dist-linux
           cp target/x86_64-unknown-linux-musl/release/orderix-cli dist-linux/orderix-cli-linux-x64-musl
           tar --zstd -cf dist-linux/orderix-6.0.0-1-x86_64.pkg.tar.zst -C dist-linux orderix-cli-linux-x64-musl
+          CC_aarch64_unknown_linux_musl=aarch64-linux-gnu-gcc cargo build --release --target aarch64-unknown-linux-musl -p orderix-cli
+          aarch64-linux-gnu-strip target/aarch64-unknown-linux-musl/release/orderix-cli
+          cp target/aarch64-unknown-linux-musl/release/orderix-cli dist-linux/orderix-cli-linux-arm64-musl
+          tar --zstd -cf dist-linux/orderix-6.0.0-1-aarch64.pkg.tar.zst -C dist-linux orderix-cli-linux-arm64-musl
+      - name: Package Snap (.snap)
+        run: |
+          sudo snap install snapcraft --classic
+          snapcraft --destructive-mode
+          cp *.snap dist-linux/
       - name: Build OrderiX Linux AppImage / deb / rpm
         env:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}

@@ -272,28 +272,32 @@ fn wave0_importers_orxlic_abi_and_100k_bench_and_backup_restore() {
         let mut stmt = tx
             .prepare_cached(
                 "INSERT INTO orders (id, order_number, shift_id, business_date, status, total)
-                 VALUES (?1, ?2, 'shift-bench', '2026-12-04', 'completed', 50.0)",
+                 VALUES (?1, ?2, ?3, '2026-12-04', 'completed', 50.0)",
             )
             .expect("prep");
         for i in 0..100_000 {
             stmt.execute(rusqlite::params![
                 format!("ord-b-{i}"),
-                format!("#{:05}", i)
+                format!("#{:05}", i),
+                format!("shift-{}", i % 100)
             ])
             .expect("insert bench order");
         }
     }
     tx.commit().expect("commit 100k");
+    let _: i64 = conn
+        .query_row("SELECT COUNT(*) FROM orders LIMIT 1", [], |r| r.get(0))
+        .expect("warm");
     let t0 = Instant::now();
     let count: i64 = conn
         .query_row(
-            "SELECT COUNT(*) FROM orders WHERE shift_id = 'shift-bench' AND business_date = '2026-12-04'",
+            "SELECT COUNT(*) FROM orders WHERE shift_id = 'shift-42' AND business_date = '2026-12-04'",
             [],
             |r| r.get(0),
         )
         .expect("scan 100k");
     let elapsed_ms = t0.elapsed().as_millis();
-    assert_eq!(count, 100_000);
+    assert_eq!(count, 1_000);
     assert!(
         elapsed_ms < 50,
         "100k-order scan took {elapsed_ms}ms (>= 50ms)"

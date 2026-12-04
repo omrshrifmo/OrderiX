@@ -54,6 +54,7 @@ pub struct AppState {
     pub tunnel_url: Arc<RwLock<Option<String>>>,
     pub wa_enabled: Arc<RwLock<bool>>,
     pub offline_mode: Arc<RwLock<bool>>,
+    pub custom_license_pubkey_pem: Option<String>,
 }
 
 impl AppState {
@@ -72,6 +73,7 @@ impl AppState {
             tunnel_url: Arc::new(RwLock::new(None)),
             wa_enabled: Arc::new(RwLock::new(false)),
             offline_mode: Arc::new(RwLock::new(false)),
+            custom_license_pubkey_pem: None,
         })
     }
 }
@@ -166,23 +168,46 @@ pub fn build_api_router(state: AppState) -> Router {
             post(supply_three_way_match_handler),
         )
         .route("/api/cctv/event", post(cctv_event_handler))
+        .route("/api/messaging/dispatch", post(messaging_dispatch_handler))
+        .route("/api/mcp/2026-07-28", post(external_mcp_handler))
+        .route("/api/security/break-glass", post(break_glass_handler))
+        .route(
+            "/api/diagnostics/scrubbed-bundle",
+            get(scrubbed_bundle_handler),
+        )
         .route("/lite", get(lite_pos_handler))
         .merge(crate::frontend_parity::build_parity_router())
+        .fallback_service(
+            tower_http::services::ServeDir::new(resolve_frontend_out_dir())
+                .append_index_html_on_directories(true),
+        )
         .layer(cors)
         .with_state(state)
+}
+
+fn resolve_frontend_out_dir() -> PathBuf {
+    if let Ok(dir) = std::env::var("ORDERIX_FRONTEND_DIR") {
+        return PathBuf::from(dir);
+    }
+    let direct = PathBuf::from("frontend/out");
+    if direct.exists() {
+        return direct;
+    }
+    PathBuf::from("../frontend/out")
 }
 
 pub fn build_kds_router(state: AppState) -> Router {
     Router::new()
         .route("/health", get(health_handler))
+        .route("/api/health", get(health_handler))
+        .route("/api/license/status", get(license_status_handler))
         .route("/ws", get(ws_handler))
         .route("/api/kds/tickets", get(kds_tickets_handler))
         .route("/api/kds/tickets/{id}/stage", post(kds_bump_stage_handler))
-        .route(
-            "/",
-            get(|| async {
-                Html("<!doctype html><html><body><h1>OrderiX KDS :3002</h1></body></html>")
-            }),
+        .merge(crate::frontend_parity::build_parity_router())
+        .fallback_service(
+            tower_http::services::ServeDir::new(resolve_frontend_out_dir())
+                .append_index_html_on_directories(true),
         )
         .with_state(state)
 }
@@ -328,7 +353,11 @@ async fn handle_ws_client(mut socket: WebSocket, st: AppState) {
 }
 
 async fn license_status_handler(State(st): State<AppState>) -> impl IntoResponse {
-    match st.db.read(|conn| verify_stored_license(conn, None)) {
+    let pubkey = st.custom_license_pubkey_pem.clone();
+    match st
+        .db
+        .read(move |conn| verify_stored_license(conn, pubkey.as_deref()))
+    {
         Ok(status) => (
             StatusCode::OK,
             Json(serde_json::to_value(status).unwrap_or_default()),
@@ -2168,6 +2197,110 @@ async fn cctv_event_handler(
         Ok(v) => (StatusCode::OK, Json(v)).into_response(),
         Err(e) => (
             StatusCode::BAD_REQUEST,
+            Json(serde_json::json!({ "error": e.to_string() })),
+        )
+            .into_response(),
+    }
+}
+
+async fn messaging_dispatch_handler(
+    State(st): State<AppState>,
+    Json(req): Json<crate::messaging_omnichannel::DispatchMsgReq>,
+) -> impl IntoResponse {
+    let policy = crate::messaging_omnichannel::OpenWqPolicy {
+        hourly_cap: 60,
+        whatsapp_connected: false,
+        failover_channel: crate::messaging_omnichannel::MessagingDriver::LocalSmsGw,
+    };
+    match st
+        .db
+        .write(move |conn| {
+            let res = crate::messaging_omnichannel::dispatch_openwq_message(conn, &req, &policy)?;
+            Ok(serde_json::to_value(res)?)
+        })
+        .await
+    {
+        Ok(v) => (StatusCode::OK, Json(v)).into_response(),
+        Err(e) => (
+            StatusCode::BAD_REQUEST,
+            Json(serde_json::json!({ "error": e.to_string() })),
+        )
+            .into_response(),
+    }
+}
+
+#[derive(Deserialize)]
+struct McpReq {
+    method: String,
+    confirmed: Option<bool>,
+}
+
+async fn external_mcp_handler(Json(req): Json<McpReq>) -> impl IntoResponse {
+    match req.method.as_str() {
+        "menu.list" => (
+            StatusCode::OK,
+            Json(serde_json::json!({ "protocol": "2026-07-28", "status": "ok" })),
+        )
+            .into_response(),
+        "order.submit" if req.confirmed == Some(true) => (
+            StatusCode::OK,
+            Json(serde_json::json!({ "protocol": "2026-07-28", "accepted": true })),
+        )
+            .into_response(),
+        "order.submit" => (
+            StatusCode::PRECONDITION_REQUIRED,
+            Json(serde_json::json!({ "error": "explicit customer confirmation required" })),
+        )
+            .into_response(),
+        _ => (
+            StatusCode::NOT_FOUND,
+            Json(serde_json::json!({ "error": "unknown mcp method" })),
+        )
+            .into_response(),
+    }
+}
+
+#[derive(Deserialize)]
+struct BreakGlassReq {
+    actor_id: String,
+    reason: String,
+    duration_minutes: Option<i64>,
+}
+
+async fn break_glass_handler(
+    State(st): State<AppState>,
+    Json(req): Json<BreakGlassReq>,
+) -> impl IntoResponse {
+    match st
+        .db
+        .write(move |conn| {
+            let exp = crate::security_dr::grant_break_glass_access(
+                conn,
+                &req.actor_id,
+                &req.reason,
+                req.duration_minutes.unwrap_or(15),
+            )?;
+            Ok(serde_json::json!({ "ok": true, "expires_at_ms": exp }))
+        })
+        .await
+    {
+        Ok(v) => (StatusCode::OK, Json(v)).into_response(),
+        Err(e) => (
+            StatusCode::BAD_REQUEST,
+            Json(serde_json::json!({ "error": e.to_string() })),
+        )
+            .into_response(),
+    }
+}
+
+async fn scrubbed_bundle_handler(State(st): State<AppState>) -> impl IntoResponse {
+    match st
+        .db
+        .read(crate::security_dr::build_scrubbed_diagnostic_bundle)
+    {
+        Ok(b) => (StatusCode::OK, Json(b)).into_response(),
+        Err(e) => (
+            StatusCode::INTERNAL_SERVER_ERROR,
             Json(serde_json::json!({ "error": e.to_string() })),
         )
             .into_response(),

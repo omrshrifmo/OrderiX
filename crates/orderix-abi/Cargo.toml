@@ -13,3 +13,4 @@ hex.workspace = true
 sha2.workspace = true
 rusqlite.workspace = true
 chrono.workspace = true
+wasmtime = { version = "51", default-features = false, features = ["runtime", "cranelift", "wat"] }

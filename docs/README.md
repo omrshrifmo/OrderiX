@@ -101,6 +101,8 @@ metadata. Do not move them without a coordinated change to those references.
 | [linux.md](linux.md) | Merchants and support: Linux packages, printing permissions, and the tray. |
 | [google-drive-setup.md](google-drive-setup.md) | Maintainers: provisioning the optional Drive backup OAuth client. |
 | [DR_RUNBOOK.md](DR_RUNBOOK.md) | Disaster recovery, pre-upgrade snapshots, AES-256-GCM restore, and failover. |
+| [3-min-setup-en-ar.md](merchant-kit/3-min-setup-en-ar.md) | Bilingual 3-minute merchant onboarding walkthrough. |
+| [hardware-compatibility.md](merchant-kit/hardware-compatibility.md) | Certified counter printers, drawers, scales, SoftPOS, and UPS hardware list. |
 
 ## Other repository assets
 

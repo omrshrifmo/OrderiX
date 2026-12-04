@@ -104,7 +104,7 @@ function LoginContent() {
       } else {
         const failure = parseLoginFailure(err);
         if (failure.code === 'DB_ERROR' || failure.status === 500) {
-          setDbError(failure.message || t('loginFailed'));
+          setDbError(t('loginFailed'));
         } else if (failure.status === 401) {
           const remaining = failure.attemptsRemaining;
           if (remaining === 0) {

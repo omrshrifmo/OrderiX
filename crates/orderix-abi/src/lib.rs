@@ -25,6 +25,9 @@ pub enum AbiError {
 
     #[error("sqlite error: {0}")]
     Sqlite(#[from] rusqlite::Error),
+
+    #[error("wasm sandbox error: {0}")]
+    WasmRuntime(String),
 }
 
 pub type AbiResult<T> = std::result::Result<T, AbiError>;
@@ -120,4 +123,36 @@ pub fn record_module_migration(
         rusqlite::params![module_id, version, checksum, now_s],
     )?;
     Ok(())
+}
+
+/// Executes a `.wasm` / `.orxmod` plugin entrypoint inside a fuel-bounded, epoch-guarded wasmtime sandbox.
+pub fn execute_wasm_plugin_i32(
+    wasm_or_wat: &[u8],
+    export_fn: &str,
+    arg: i32,
+    cpu_fuel_limit: u64,
+    epoch_deadline: u64,
+) -> AbiResult<i32> {
+    let mut config = wasmtime::Config::new();
+    config.consume_fuel(true);
+    config.epoch_interruption(true);
+
+    let engine =
+        wasmtime::Engine::new(&config).map_err(|e| AbiError::WasmRuntime(e.to_string()))?;
+    let module = wasmtime::Module::new(&engine, wasm_or_wat)
+        .map_err(|e| AbiError::WasmRuntime(e.to_string()))?;
+
+    let mut store = wasmtime::Store::new(&engine, ());
+    store
+        .set_fuel(cpu_fuel_limit)
+        .map_err(|e| AbiError::WasmRuntime(e.to_string()))?;
+    store.set_epoch_deadline(epoch_deadline);
+
+    let instance = wasmtime::Instance::new(&mut store, &module, &[])
+        .map_err(|e| AbiError::WasmRuntime(e.to_string()))?;
+    let func = instance
+        .get_typed_func::<i32, i32>(&mut store, export_fn)
+        .map_err(|e| AbiError::WasmRuntime(e.to_string()))?;
+    func.call(&mut store, arg)
+        .map_err(|e| AbiError::WasmRuntime(e.to_string()))
 }
