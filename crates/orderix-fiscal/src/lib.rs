@@ -161,3 +161,49 @@ pub fn issue_terminal_fiscal_document(
         deadline_ms,
     })
 }
+
+/// Encodes KSA ZATCA Phase 2 TLV Base64 QR (Tags 1..5: Seller, VAT Reg, Timestamp, Total, VAT).
+pub fn encode_zatca_tlv_qr_b64(
+    seller_name: &str,
+    vat_reg_no: &str,
+    timestamp_iso: &str,
+    invoice_total: &str,
+    vat_total: &str,
+) -> String {
+    use base64::Engine as _;
+    let mut tlv = Vec::new();
+    for (tag, val) in [
+        (1u8, seller_name),
+        (2u8, vat_reg_no),
+        (3u8, timestamp_iso),
+        (4u8, invoice_total),
+        (5u8, vat_total),
+    ] {
+        let bytes = val.as_bytes();
+        let len = bytes.len().min(255) as u8;
+        tlv.push(tag);
+        tlv.push(len);
+        tlv.extend_from_slice(&bytes[..len as usize]);
+    }
+    base64::engine::general_purpose::STANDARD.encode(&tlv)
+}
+
+/// Returns queued fiscal documents approaching or past their 24h statutory submission deadline.
+pub fn list_expiring_fiscal_documents(
+    conn: &Connection,
+    now_ms: i64,
+    warn_within_ms: i64,
+) -> FiscalResult<Vec<(String, String, i64)>> {
+    let cutoff = now_ms + warn_within_ms;
+    let mut stmt = conn.prepare(
+        "SELECT doc_uuid, authority, deadline_ms FROM fiscal_documents
+         WHERE submit_status = 'QUEUED' AND deadline_ms <= ?1
+         ORDER BY deadline_ms ASC",
+    )?;
+    let rows = stmt.query_map([cutoff], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?;
+    let mut out = Vec::new();
+    for row in rows {
+        out.push(row?);
+    }
+    Ok(out)
+}

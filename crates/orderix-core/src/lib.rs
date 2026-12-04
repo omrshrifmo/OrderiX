@@ -4,8 +4,10 @@ pub use orderix_fiscal;
 pub use orderix_print;
 pub use orderix_sync;
 
+pub mod accounting;
 pub mod backup;
 pub mod bom;
+pub mod card_replacement;
 pub mod db;
 pub mod discovery;
 pub mod escpos;

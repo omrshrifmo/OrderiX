@@ -66,3 +66,28 @@ pub fn list_due_print_jobs(
     }
     Ok(out)
 }
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum CashDrawerBrand {
+    Epson,
+    Star,
+    Bixolon,
+    Xprinter,
+    Rongta,
+}
+
+/// Returns brand-specific ESC/POS RJ11 cash drawer pulse command bytes.
+pub fn cash_drawer_kick_bytes(brand: CashDrawerBrand) -> &'static [u8] {
+    match brand {
+        CashDrawerBrand::Epson | CashDrawerBrand::Bixolon => &[0x1B, 0x70, 0x00, 0x19, 0xFA],
+        CashDrawerBrand::Star => &[0x07],
+        CashDrawerBrand::Xprinter | CashDrawerBrand::Rongta => &[0x1B, 0x70, 0x00, 0x3C, 0xFF],
+    }
+}
+
+pub fn apply_training_watermark(receipt_text: &str, training_mode: bool) -> String {
+    if !training_mode {
+        return receipt_text.to_string();
+    }
+    format!("*** TRAINING — NOT FISCAL ***\n{receipt_text}\n*** TRAINING — NOT FISCAL ***\n")
+}

@@ -3863,6 +3863,7 @@ dependencies = [
 name = "orderix-fiscal"
 version = "6.0.0"
 dependencies = [
+ "base64 0.22.1",
  "hex",
  "rusqlite",
  "serde",

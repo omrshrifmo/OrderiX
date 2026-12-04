@@ -149,6 +149,17 @@ pub fn build_api_router(state: AppState) -> Router {
         )
         .route("/api/iroh/verify-ticket", post(iroh_verify_ticket_handler))
         .route("/api/event-bus/recent", get(recent_events_handler))
+        .route("/api/finance/wizard", post(finance_wizard_handler))
+        .route("/api/finance/pulse", get(finance_pulse_handler))
+        .route("/api/finance/accrue-overhead", post(finance_accrue_handler))
+        .route("/api/finance/cpa-vault", get(finance_cpa_vault_handler))
+        .route("/api/pos/checkout-v6", post(pos_checkout_v6_handler))
+        .route(
+            "/api/pos/partial-refund-v6",
+            post(pos_partial_refund_v6_handler),
+        )
+        .route("/api/pos/blind-z-report", post(pos_blind_z_report_handler))
+        .route("/api/payments/qr-intent", post(payments_qr_intent_handler))
         .route("/lite", get(lite_pos_handler))
         .merge(crate::frontend_parity::build_parity_router())
         .layer(cors)
@@ -1555,4 +1566,534 @@ async fn recent_events_handler(State(st): State<AppState>) -> impl IntoResponse 
         )
             .into_response(),
     }
+}
+
+async fn finance_wizard_handler(
+    State(st): State<AppState>,
+    Json(req): Json<crate::accounting::WizardSetupReq>,
+) -> impl IntoResponse {
+    match st
+        .db
+        .write(move |conn| crate::accounting::run_onboarding_wizard(conn, &req))
+        .await
+    {
+        Ok(v) => (StatusCode::OK, Json(v)).into_response(),
+        Err(e) => (
+            StatusCode::BAD_REQUEST,
+            Json(serde_json::json!({ "error": e.to_string() })),
+        )
+            .into_response(),
+    }
+}
+
+async fn finance_pulse_handler(State(st): State<AppState>) -> impl IntoResponse {
+    let today = chrono::Utc::now().format("%Y-%m-%d").to_string();
+    match st
+        .db
+        .read(move |conn| crate::accounting::compute_human_pulse(conn, &today))
+    {
+        Ok(pulse) => (StatusCode::OK, Json(pulse)).into_response(),
+        Err(e) => (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(serde_json::json!({ "error": e.to_string() })),
+        )
+            .into_response(),
+    }
+}
+
+#[derive(Deserialize)]
+struct AccrueReq {
+    branch_id: Option<String>,
+    entry_date: Option<String>,
+}
+
+async fn finance_accrue_handler(
+    State(st): State<AppState>,
+    Json(req): Json<AccrueReq>,
+) -> impl IntoResponse {
+    let branch_id = req.branch_id.unwrap_or_else(|| "branch-1".to_string());
+    let entry_date = req
+        .entry_date
+        .unwrap_or_else(|| chrono::Utc::now().format("%Y-%m-%d").to_string());
+    match st
+        .db
+        .write(move |conn| {
+            let accrued = crate::accounting::accrue_daily_overhead(conn, &branch_id, &entry_date)?;
+            Ok(serde_json::json!({ "ok": true, "accrued_minor": accrued }))
+        })
+        .await
+    {
+        Ok(v) => (StatusCode::OK, Json(v)).into_response(),
+        Err(e) => (
+            StatusCode::BAD_REQUEST,
+            Json(serde_json::json!({ "error": e.to_string() })),
+        )
+            .into_response(),
+    }
+}
+
+async fn finance_cpa_vault_handler(State(st): State<AppState>) -> impl IntoResponse {
+    match st.db.read(crate::accounting::export_cpa_vault) {
+        Ok(vault) => (StatusCode::OK, Json(vault)).into_response(),
+        Err(e) => (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(serde_json::json!({ "error": e.to_string() })),
+        )
+            .into_response(),
+    }
+}
+
+#[derive(Deserialize)]
+struct TenderSplitInput {
+    tender_type: String,
+    amount_minor: i64,
+    mdr_fee_minor: Option<i64>,
+}
+
+#[derive(Deserialize)]
+struct BomItemInput {
+    item_id: String,
+    delta_micro: i64,
+    unit_cost_minor: i64,
+    indirect_cost_minor: Option<i64>,
+}
+
+#[derive(Deserialize)]
+struct CheckoutV6Req {
+    order_id: String,
+    branch_id: Option<String>,
+    terminal_id: Option<String>,
+    shift_id: String,
+    cashier_id: String,
+    net_subtotal_minor: i64,
+    service_bps: Option<i64>,
+    vat_bps: Option<i64>,
+    tenders: Vec<TenderSplitInput>,
+    bom_deductions: Vec<BomItemInput>,
+    printer_id: Option<String>,
+    training_mode: Option<bool>,
+}
+
+async fn pos_checkout_v6_handler(
+    State(st): State<AppState>,
+    Json(req): Json<CheckoutV6Req>,
+) -> impl IntoResponse {
+    match st
+        .db
+        .write(move |conn| {
+            let branch_id = req.branch_id.as_deref().unwrap_or("branch-1");
+            let terminal_id = req.terminal_id.as_deref().unwrap_or("term-1");
+            let entry_date = chrono::Utc::now().format("%Y-%m-%d").to_string();
+            let now_ms = chrono::Utc::now().timestamp_millis();
+
+            let (service_minor, vat_minor, grand_total_minor) =
+                crate::accounting::compute_egypt_compound_tax_minor(
+                    req.net_subtotal_minor,
+                    req.service_bps.unwrap_or(1200),
+                    req.vat_bps.unwrap_or(1400),
+                );
+            let tendered_sum: i64 = req.tenders.iter().map(|t| t.amount_minor).sum();
+            anyhow::ensure!(
+                tendered_sum == grand_total_minor,
+                "tender sum {tendered_sum} != grand_total_minor {grand_total_minor}"
+            );
+
+            crate::accounting::seed_eas_coa(conn)?;
+
+            let mut cash_debit = 0i64;
+            let mut bank_debit = 0i64;
+            let mut mdr_total = 0i64;
+            for t in &req.tenders {
+                let p_uuid = Uuid::new_v4().to_string();
+                let mdr = t.mdr_fee_minor.unwrap_or(0);
+                mdr_total += mdr;
+                conn.execute(
+                    "INSERT INTO payments (payment_uuid, order_id, shift_id, tender_type, amount_minor, mdr_fee_minor, created_at_ms)
+                     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+                    rusqlite::params![p_uuid, req.order_id, req.shift_id, t.tender_type, t.amount_minor, mdr, now_ms],
+                )?;
+                if t.tender_type == "CASH" {
+                    cash_debit += t.amount_minor;
+                } else {
+                    bank_debit += t.amount_minor - mdr;
+                }
+            }
+
+            let mut total_cogs_minor = 0i64;
+            for b in &req.bom_deductions {
+                conn.execute(
+                    "INSERT INTO inventory_ledger (item_id, branch_id, station_id, delta_micro, unit_cost_minor, reason_code, source_id, created_at_ms)
+                     VALUES (?1, ?2, 'BAR', ?3, ?4, 'POS_BOM', ?5, ?6)",
+                    rusqlite::params![b.item_id, branch_id, -b.delta_micro.abs(), b.unit_cost_minor, req.order_id, now_ms],
+                )?;
+                let mat_cost = (b.delta_micro.abs() * b.unit_cost_minor) / 1_000_000;
+                total_cogs_minor += mat_cost + b.indirect_cost_minor.unwrap_or(0);
+            }
+
+            let mut gl_lines: Vec<(&str, i64, i64, Option<&str>)> = Vec::new();
+            if cash_debit > 0 {
+                gl_lines.push(("1101", cash_debit, 0, None));
+            }
+            if bank_debit > 0 {
+                gl_lines.push(("1102", bank_debit, 0, None));
+            }
+            if mdr_total > 0 {
+                gl_lines.push(("6102", mdr_total, 0, None));
+            }
+            gl_lines.push(("4101", 0, req.net_subtotal_minor, None));
+            if service_minor > 0 {
+                gl_lines.push(("2103", 0, service_minor, None));
+            }
+            if vat_minor > 0 {
+                gl_lines.push(("2102", 0, vat_minor, None));
+            }
+            if total_cogs_minor > 0 {
+                gl_lines.push(("5101", total_cogs_minor, 0, None));
+                gl_lines.push(("1103", 0, total_cogs_minor, None));
+            }
+            let je_id = crate::accounting::post_balanced_journal(
+                conn,
+                &crate::accounting::JournalPostReq {
+                    branch_id,
+                    entry_date: &entry_date,
+                    source_type: "POS_SALE",
+                    source_id: &req.order_id,
+                    memo: "POS v6.0.0 Checkout",
+                    created_by: &req.cashier_id,
+                    lines: &gl_lines,
+                },
+            )?;
+
+            let tlv_qr = orderix_fiscal::encode_zatca_tlv_qr_b64(
+                "OrderiX Merchant",
+                "300000000000003",
+                &chrono::Utc::now().to_rfc3339(),
+                &format!("{:.2}", grand_total_minor as f64 / 100.0),
+                &format!("{:.2}", vat_minor as f64 / 100.0),
+            );
+            let fiscal_doc = orderix_fiscal::issue_terminal_fiscal_document(
+                conn,
+                &orderix_fiscal::IssueFiscalRequest {
+                    terminal_id,
+                    authority: orderix_fiscal::FiscalAuthority::EgyptEta,
+                    doc_type: "RECEIPT_V12",
+                    order_id: &req.order_id,
+                    orig_doc_uuid: None,
+                    payload_blob: &serde_json::json!({
+                        "order_id": req.order_id,
+                        "net_minor": req.net_subtotal_minor,
+                        "service_minor": service_minor,
+                        "vat_minor": vat_minor,
+                        "total_minor": grand_total_minor,
+                    })
+                    .to_string(),
+                    tlv_qr_b64: &tlv_qr,
+                    now_ms,
+                },
+            )?;
+
+            let receipt_txt = orderix_print::apply_training_watermark(
+                &format!("OrderiX فاتورة #{}\nTotal: {:.2}", req.order_id, grand_total_minor as f64 / 100.0),
+                req.training_mode.unwrap_or(false),
+            );
+            let receipt_lines: Vec<crate::escpos::ReceiptLine> = receipt_txt
+                .lines()
+                .map(|line| crate::escpos::ReceiptLine {
+                    text: line.to_string(),
+                    bold: false,
+                    double_size: false,
+                })
+                .collect();
+            let raster_bytes = crate::escpos::render_raster_escpos(
+                &receipt_lines,
+                crate::escpos::PaperWidth::Mm80,
+                false,
+            );
+            let print_job_id = orderix_print::enqueue_print_job(
+                conn,
+                req.printer_id.as_deref().unwrap_or("thermal-80mm"),
+                "RECEIPT",
+                &raster_bytes,
+            )?;
+
+            conn.execute(
+                "INSERT INTO employee_kpis_okrs (employee_id, period_key, orders_count)
+                 VALUES (?1, ?2, 1)
+                 ON CONFLICT(employee_id, period_key) DO UPDATE SET orders_count = orders_count + 1",
+                rusqlite::params![req.cashier_id, entry_date],
+            )?;
+            orderix_db::emit_event(
+                conn,
+                "order.paid",
+                "ORDER",
+                &req.order_id,
+                branch_id,
+                terminal_id,
+                &serde_json::json!({
+                    "grand_total_minor": grand_total_minor,
+                    "je_id": je_id,
+                    "doc_uuid": fiscal_doc.doc_uuid,
+                    "print_job_id": print_job_id
+                }),
+            )?;
+
+            Ok(serde_json::json!({
+                "ok": true,
+                "grand_total_minor": grand_total_minor,
+                "service_minor": service_minor,
+                "vat_minor": vat_minor,
+                "je_id": je_id,
+                "fiscal_doc_uuid": fiscal_doc.doc_uuid,
+                "fiscal_icv": fiscal_doc.icv,
+                "tlv_qr_b64": fiscal_doc.tlv_qr_b64,
+                "print_job_id": print_job_id
+            }))
+        })
+        .await
+    {
+        Ok(v) => (StatusCode::OK, Json(v)).into_response(),
+        Err(e) => (
+            StatusCode::BAD_REQUEST,
+            Json(serde_json::json!({ "error": e.to_string() })),
+        )
+            .into_response(),
+    }
+}
+
+#[derive(Deserialize)]
+struct PartialRefundV6Req {
+    order_id: String,
+    branch_id: Option<String>,
+    terminal_id: Option<String>,
+    orig_doc_uuid: String,
+    refund_amount_minor: i64,
+    reason_code: String,
+    approved_by: String,
+    bom_disposition: String,
+    allow_cash_for_non_cash: Option<bool>,
+}
+
+async fn pos_partial_refund_v6_handler(
+    State(st): State<AppState>,
+    Json(req): Json<PartialRefundV6Req>,
+) -> impl IntoResponse {
+    match st
+        .db
+        .write(move |conn| {
+            let branch_id = req.branch_id.as_deref().unwrap_or("branch-1");
+            let terminal_id = req.terminal_id.as_deref().unwrap_or("term-1");
+            let now_ms = chrono::Utc::now().timestamp_millis();
+
+            let mut stmt = conn.prepare(
+                "SELECT payment_id, tender_type, amount_minor FROM payments WHERE order_id = ?1 ORDER BY payment_id ASC",
+            )?;
+            let paid_rows: Vec<(i64, String, i64)> = stmt
+                .query_map([&req.order_id], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?
+                .collect::<std::result::Result<Vec<_>, _>>()?;
+            anyhow::ensure!(!paid_rows.is_empty(), "no payments found for order");
+
+            let pairs: Vec<(String, i64)> = paid_rows.iter().map(|r| (r.1.clone(), r.2)).collect();
+            let allocations = crate::accounting::allocate_partial_refund_tenders(
+                &pairs,
+                req.refund_amount_minor,
+                req.allow_cash_for_non_cash.unwrap_or(false),
+            )?;
+
+            let credit_note = orderix_fiscal::issue_terminal_fiscal_document(
+                conn,
+                &orderix_fiscal::IssueFiscalRequest {
+                    terminal_id,
+                    authority: orderix_fiscal::FiscalAuthority::EgyptEta,
+                    doc_type: "381_CREDIT_NOTE",
+                    order_id: &req.order_id,
+                    orig_doc_uuid: Some(&req.orig_doc_uuid),
+                    payload_blob: &serde_json::json!({
+                        "orig_doc_uuid": req.orig_doc_uuid,
+                        "refund_amount_minor": req.refund_amount_minor,
+                        "reason_code": req.reason_code
+                    })
+                    .to_string(),
+                    tlv_qr_b64: "CN381",
+                    now_ms,
+                },
+            )?;
+
+            for (tender, amt) in &allocations {
+                let payment_id = paid_rows
+                    .iter()
+                    .find(|p| &p.1 == tender)
+                    .map(|p| p.0)
+                    .unwrap_or(paid_rows[0].0);
+                conn.execute(
+                    "INSERT INTO payment_reversals
+                     (reversal_uuid, payment_id, order_id, amount_minor, refund_tender, reason_code, approved_by, bom_disposition, credit_note_uuid, created_at_ms)
+                     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
+                    rusqlite::params![
+                        Uuid::new_v4().to_string(),
+                        payment_id,
+                        req.order_id,
+                        amt,
+                        tender,
+                        req.reason_code,
+                        req.approved_by,
+                        req.bom_disposition,
+                        credit_note.doc_uuid,
+                        now_ms
+                    ],
+                )?;
+            }
+
+            let entry_date = chrono::Utc::now().format("%Y-%m-%d").to_string();
+            let mut gl_lines = vec![("4101", req.refund_amount_minor, 0, None)];
+            for (tender, amt) in &allocations {
+                let acct = if tender == "CASH" { "1101" } else { "1102" };
+                gl_lines.push((acct, 0, *amt, None));
+            }
+            crate::accounting::post_balanced_journal(
+                conn,
+                &crate::accounting::JournalPostReq {
+                    branch_id,
+                    entry_date: &entry_date,
+                    source_type: "REFUND",
+                    source_id: &req.order_id,
+                    memo: "Partial Refund & Credit Note 381",
+                    created_by: &req.approved_by,
+                    lines: &gl_lines,
+                },
+            )?;
+
+            orderix_db::emit_event(
+                conn,
+                "refund.spoiled",
+                "ORDER",
+                &req.order_id,
+                branch_id,
+                terminal_id,
+                &serde_json::json!({ "credit_note_uuid": credit_note.doc_uuid, "allocations": allocations }),
+            )?;
+
+            Ok(serde_json::json!({
+                "ok": true,
+                "credit_note_uuid": credit_note.doc_uuid,
+                "allocations": allocations
+            }))
+        })
+        .await
+    {
+        Ok(v) => (StatusCode::OK, Json(v)).into_response(),
+        Err(e) => (
+            StatusCode::BAD_REQUEST,
+            Json(serde_json::json!({ "error": e.to_string() })),
+        )
+            .into_response(),
+    }
+}
+
+#[derive(Deserialize)]
+struct BlindZReq {
+    shift_id: String,
+    cashier_id: String,
+    business_date: String,
+    declared_cash_minor: i64,
+    denominations_json: Option<serde_json::Value>,
+}
+
+async fn pos_blind_z_report_handler(
+    State(st): State<AppState>,
+    Json(req): Json<BlindZReq>,
+) -> impl IntoResponse {
+    match st
+        .db
+        .write(move |conn| {
+            let cash_paid: i64 = conn.query_row(
+                "SELECT COALESCE(SUM(amount_minor), 0) FROM payments WHERE shift_id = ?1 AND tender_type = 'CASH'",
+                [&req.shift_id],
+                |r| r.get(0),
+            )?;
+            let cash_refunded: i64 = conn.query_row(
+                "SELECT COALESCE(SUM(pr.amount_minor), 0)
+                 FROM payment_reversals pr JOIN payments p ON p.payment_id = pr.payment_id
+                 WHERE p.shift_id = ?1 AND pr.refund_tender = 'CASH'",
+                [&req.shift_id],
+                |r| r.get(0),
+            )?;
+            let expected_cash_minor = cash_paid - cash_refunded;
+            let variance_minor = req.declared_cash_minor - expected_cash_minor;
+            let now_ms = chrono::Utc::now().timestamp_millis();
+            let denom = req
+                .denominations_json
+                .unwrap_or_else(|| serde_json::json!({}))
+                .to_string();
+
+            conn.execute(
+                "INSERT INTO drawer_declarations (shift_id, cashier_id, declared_cash_minor, expected_cash_minor, variance_minor, denominations_json, created_at_ms)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+                rusqlite::params![
+                    req.shift_id,
+                    req.cashier_id,
+                    req.declared_cash_minor,
+                    expected_cash_minor,
+                    variance_minor,
+                    denom,
+                    now_ms
+                ],
+            )?;
+
+            let closure_id = Uuid::new_v4().to_string();
+            let deficit = if variance_minor < 0 { (-variance_minor) as f64 / 100.0 } else { 0.0 };
+            let surplus = if variance_minor > 0 { variance_minor as f64 / 100.0 } else { 0.0 };
+            conn.execute(
+                "INSERT INTO cash_closures
+                 (id, closure_type, scope, shift_id, business_date, period_start, period_end, expected_cash, actual_cash, deficit_amount, surplus_amount, closed_by)
+                 VALUES (?1, 'full_z', ?2, ?2, ?3, ?3, ?3, ?4, ?5, ?6, ?7, ?8)
+                 ON CONFLICT(business_date, scope, closure_type) DO UPDATE SET
+                   expected_cash = excluded.expected_cash,
+                   actual_cash = excluded.actual_cash,
+                   deficit_amount = excluded.deficit_amount,
+                   surplus_amount = excluded.surplus_amount",
+                rusqlite::params![
+                    closure_id,
+                    req.shift_id,
+                    req.business_date,
+                    expected_cash_minor as f64 / 100.0,
+                    req.declared_cash_minor as f64 / 100.0,
+                    deficit,
+                    surplus,
+                    req.cashier_id
+                ],
+            )?;
+
+            orderix_db::emit_event(
+                conn,
+                "shift.closed",
+                "SHIFT",
+                &req.shift_id,
+                "branch-1",
+                "term-1",
+                &serde_json::json!({ "variance_minor": variance_minor }),
+            )?;
+
+            Ok(serde_json::json!({
+                "ok": true,
+                "expected_cash_minor": expected_cash_minor,
+                "declared_cash_minor": req.declared_cash_minor,
+                "variance_minor": variance_minor
+            }))
+        })
+        .await
+    {
+        Ok(v) => (StatusCode::OK, Json(v)).into_response(),
+        Err(e) => (
+            StatusCode::BAD_REQUEST,
+            Json(serde_json::json!({ "error": e.to_string() })),
+        )
+            .into_response(),
+    }
+}
+
+async fn payments_qr_intent_handler(
+    Json(req): Json<crate::card_replacement::CashlessIntentRequest>,
+) -> impl IntoResponse {
+    let resp = crate::card_replacement::create_cashless_intent(&req);
+    (StatusCode::OK, Json(resp))
 }
