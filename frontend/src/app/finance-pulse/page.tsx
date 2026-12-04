@@ -41,8 +41,19 @@ export default function FinancePulsePage() {
   }, []);
 
   useEffect(() => {
-    void loadPulse();
-  }, [loadPulse]);
+    let active = true;
+    fetch('/api/finance/pulse')
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: HumanPulse | null) => {
+        if (active && data) {
+          setPulse(data);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const runWizard = async () => {
     setStatus('Configuring...');
