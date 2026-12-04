@@ -66,17 +66,42 @@ pub fn ensure_forward_compatible_columns(conn: &Connection) -> Result<()> {
     ensure_column(conn, "products", "sort_order", "INTEGER NOT NULL DEFAULT 0")?;
     ensure_column(conn, "products", "is_active", "INTEGER NOT NULL DEFAULT 1")?;
     ensure_column(conn, "products", "deleted_at", "TEXT")?;
-    ensure_column(conn, "products", "track_inventory", "INTEGER NOT NULL DEFAULT 0")?;
+    ensure_column(
+        conn,
+        "products",
+        "track_inventory",
+        "INTEGER NOT NULL DEFAULT 0",
+    )?;
     ensure_column(conn, "products", "inventory_item_id", "TEXT")?;
     ensure_column(conn, "products", "supply_id", "TEXT")?;
-    ensure_column(conn, "products", "unit_deduction_qty", "REAL NOT NULL DEFAULT 1")?;
+    ensure_column(
+        conn,
+        "products",
+        "unit_deduction_qty",
+        "REAL NOT NULL DEFAULT 1",
+    )?;
 
     // Legacy drifted columns on supplies
-    ensure_column(conn, "supplies", "stock_quantity", "REAL NOT NULL DEFAULT 0")?;
+    ensure_column(
+        conn,
+        "supplies",
+        "stock_quantity",
+        "REAL NOT NULL DEFAULT 0",
+    )?;
     ensure_column(conn, "supplies", "quantity", "REAL NOT NULL DEFAULT 0")?;
     ensure_column(conn, "supplies", "cost_cents", "INTEGER NOT NULL DEFAULT 0")?;
-    ensure_column(conn, "supplies", "low_stock_threshold", "REAL NOT NULL DEFAULT 0")?;
-    ensure_column(conn, "supplies", "critical_level", "REAL NOT NULL DEFAULT 0")?;
+    ensure_column(
+        conn,
+        "supplies",
+        "low_stock_threshold",
+        "REAL NOT NULL DEFAULT 0",
+    )?;
+    ensure_column(
+        conn,
+        "supplies",
+        "critical_level",
+        "REAL NOT NULL DEFAULT 0",
+    )?;
     ensure_column(conn, "supplies", "supplier_id", "TEXT")?;
     ensure_column(conn, "supplies", "is_active", "INTEGER NOT NULL DEFAULT 1")?;
     ensure_column(conn, "supplies", "deleted_at", "TEXT")?;
@@ -98,7 +123,12 @@ pub fn ensure_forward_compatible_columns(conn: &Connection) -> Result<()> {
     ensure_column(conn, "inventory_items", "min_par_level", "REAL DEFAULT 0")?;
     ensure_column(conn, "inventory_items", "max_par_level", "REAL DEFAULT 0")?;
     ensure_column(conn, "inventory_items", "supplier_id", "TEXT")?;
-    ensure_column(conn, "inventory_items", "is_active", "INTEGER NOT NULL DEFAULT 1")?;
+    ensure_column(
+        conn,
+        "inventory_items",
+        "is_active",
+        "INTEGER NOT NULL DEFAULT 1",
+    )?;
     ensure_column(conn, "supplies", "min_par_level", "REAL DEFAULT 0")?;
     ensure_column(conn, "supplies", "max_par_level", "REAL DEFAULT 0")?;
 
@@ -107,7 +137,12 @@ pub fn ensure_forward_compatible_columns(conn: &Connection) -> Result<()> {
     ensure_column(conn, "orders", "business_date", "TEXT")?;
     ensure_column(conn, "orders", "created_at", "TEXT")?;
     ensure_column(conn, "bills", "shift_id", "TEXT")?;
-    ensure_column(conn, "refunds", "bom_action", "TEXT DEFAULT 'return_to_stock'")?;
+    ensure_column(
+        conn,
+        "refunds",
+        "bom_action",
+        "TEXT DEFAULT 'return_to_stock'",
+    )?;
 
     // Permanent 5+ year composite indexes (ZERO auto-purge)
     conn.execute_batch(

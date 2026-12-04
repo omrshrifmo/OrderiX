@@ -37,14 +37,15 @@ pub fn build_shift_z_report(
     opening_cash: f64,
     actual_cash: f64,
 ) -> Result<ShiftZReportSummary> {
-    let (scope_sql, scope_params): (&str, Vec<String>) = if let Some(sid) = shift_id.filter(|s| !s.trim().is_empty()) {
-        ("o.shift_id = ?1", vec![sid.to_string()])
-    } else {
-        (
-            "(o.created_at >= ?1 AND o.created_at <= ?2)",
-            vec![period_start.to_string(), period_end.to_string()],
-        )
-    };
+    let (scope_sql, scope_params): (&str, Vec<String>) =
+        if let Some(sid) = shift_id.filter(|s| !s.trim().is_empty()) {
+            ("o.shift_id = ?1", vec![sid.to_string()])
+        } else {
+            (
+                "(o.created_at >= ?1 AND o.created_at <= ?2)",
+                vec![period_start.to_string(), period_end.to_string()],
+            )
+        };
 
     // 1. Sold items bulk qty & pre-tax price (explicit error propagation, zero silent fallback)
     let sold_sql = format!(
@@ -98,17 +99,21 @@ pub fn build_shift_z_report(
     }
 
     // 2. Scoped order IDs
-    let orders_sql = format!(
-        "SELECT o.id FROM orders o WHERE {scope_sql} ORDER BY o.created_at ASC"
-    );
+    let orders_sql =
+        format!("SELECT o.id FROM orders o WHERE {scope_sql} ORDER BY o.created_at ASC");
     let mut o_stmt = conn.prepare(&orders_sql)?;
     let order_ids: Vec<String> = o_stmt
-        .query_map(rusqlite::params_from_iter(scope_params.iter()), |r| r.get(0))?
+        .query_map(rusqlite::params_from_iter(scope_params.iter()), |r| {
+            r.get(0)
+        })?
         .collect::<std::result::Result<Vec<_>, _>>()?;
 
     // 3. Payment breakdown strictly scoped to same orders/shift
     let bill_scope = if let Some(sid) = shift_id.filter(|s| !s.trim().is_empty()) {
-        ("COALESCE(b.shift_id, o.shift_id) = ?1", vec![sid.to_string()])
+        (
+            "COALESCE(b.shift_id, o.shift_id) = ?1",
+            vec![sid.to_string()],
+        )
     } else {
         (
             "(b.paid_at >= ?1 AND b.paid_at <= ?2)",
@@ -125,7 +130,11 @@ pub fn build_shift_z_report(
     );
     let mut pm_stmt = conn.prepare(&pm_sql)?;
     let pm_rows = pm_stmt.query_map(rusqlite::params_from_iter(bill_scope.1.iter()), |r| {
-        Ok((r.get::<_, String>(0)?, r.get::<_, i64>(1)?, r.get::<_, f64>(2)?))
+        Ok((
+            r.get::<_, String>(0)?,
+            r.get::<_, i64>(1)?,
+            r.get::<_, f64>(2)?,
+        ))
     })?;
     let mut payment_methods = Vec::new();
     let mut cash_sales = 0.0;
@@ -158,7 +167,11 @@ pub fn build_shift_z_report(
     };
     let mut mov_stmt = conn.prepare(mov_sql.0)?;
     let mov_rows = mov_stmt.query_map(rusqlite::params_from_iter(mov_sql.1.iter()), |r| {
-        Ok((r.get::<_, String>(0)?, r.get::<_, f64>(1)?, r.get::<_, String>(2)?))
+        Ok((
+            r.get::<_, String>(0)?,
+            r.get::<_, f64>(1)?,
+            r.get::<_, String>(2)?,
+        ))
     })?;
     for row in mov_rows {
         let (kind, amount, reason) = row?;

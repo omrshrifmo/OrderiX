@@ -98,9 +98,11 @@ pub fn get_hardware_fingerprint() -> String {
     let hostname = std::env::var("COMPUTERNAME")
         .or_else(|_| std::env::var("HOSTNAME"))
         .unwrap_or_else(|_| "orderix-pos".to_string());
-    let machine_id = std::fs::read_to_string("/etc/machine-id")
-        .unwrap_or_else(|_| hostname.clone());
-    let digest = Sha256::digest(format!("orderix-hwid-v1|{}|{}", hostname.trim(), machine_id.trim()).as_bytes());
+    let machine_id =
+        std::fs::read_to_string("/etc/machine-id").unwrap_or_else(|_| hostname.clone());
+    let digest = Sha256::digest(
+        format!("orderix-hwid-v1|{}|{}", hostname.trim(), machine_id.trim()).as_bytes(),
+    );
     hex::encode(&digest[..16])
 }
 
@@ -189,7 +191,12 @@ pub fn activate_license_record(
     } else {
         env.edition
             .clone()
-            .or_else(|| payload_val.get("edition").and_then(|v| v.as_str()).map(str::to_string))
+            .or_else(|| {
+                payload_val
+                    .get("edition")
+                    .and_then(|v| v.as_str())
+                    .map(str::to_string)
+            })
             .unwrap_or_else(|| "pro".to_string())
     };
 
@@ -288,7 +295,9 @@ pub fn verify_stored_license(
         });
     };
 
-    let Some(fmt) = verify_dual_license_signature(&tier, &payload, &signature, custom_orderix_pubkey_pem) else {
+    let Some(fmt) =
+        verify_dual_license_signature(&tier, &payload, &signature, custom_orderix_pubkey_pem)
+    else {
         return Ok(HardwareLicenseStatus {
             valid: false,
             key_format: "invalid".to_string(),
@@ -361,7 +370,11 @@ pub fn verify_stored_license(
         policy
             .get("features")
             .and_then(|v| v.as_array())
-            .map(|a| a.iter().filter_map(|x| x.as_str().map(str::to_string)).collect())
+            .map(|a| {
+                a.iter()
+                    .filter_map(|x| x.as_str().map(str::to_string))
+                    .collect()
+            })
             .unwrap_or_else(|| ALL_V5_FEATURES.iter().map(|s| (*s).to_string()).collect())
     };
 
@@ -392,4 +405,74 @@ fn tier_duration_ms(tier: &str) -> Option<i64> {
         "1y" => Some(31_536_000_000),
         _ => None,
     }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct OrxLicV6Payload {
+    pub schema_version: String,
+    pub hwid: String,
+    pub edition: String,
+    pub verticals: Vec<String>,
+    pub modules: Vec<String>,
+    pub max_branches: u32,
+    pub max_terminals: u32,
+    pub expires_at_ms: Option<i64>,
+    pub offline_grace_days: u32,
+    pub issued_at_ms: i64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct SignedOrxLicV6 {
+    pub payload: OrxLicV6Payload,
+    pub ed25519_sig_b64: String,
+}
+
+pub fn sign_orxlic_v6(
+    payload: &OrxLicV6Payload,
+    signing_key: &ed25519_dalek::SigningKey,
+) -> Result<String> {
+    use ed25519_dalek::Signer as _;
+    let canonical = serde_json::to_vec(payload)?;
+    let sig = signing_key.sign(&canonical);
+    let doc = SignedOrxLicV6 {
+        payload: payload.clone(),
+        ed25519_sig_b64: STANDARD.encode(sig.to_bytes()),
+    };
+    Ok(format!(
+        "ORXLIC6:{}",
+        STANDARD.encode(serde_json::to_vec(&doc)?)
+    ))
+}
+
+pub fn verify_orxlic_v6(
+    token: &str,
+    expected_hwid: &str,
+    verifying_key: &VerifyingKey,
+    now_ms: i64,
+) -> Result<OrxLicV6Payload> {
+    let encoded = token
+        .trim()
+        .strip_prefix("ORXLIC6:")
+        .context("missing ORXLIC6: prefix")?;
+    let raw = STANDARD.decode(encoded)?;
+    let doc: SignedOrxLicV6 = serde_json::from_slice(&raw)?;
+    anyhow::ensure!(
+        doc.payload.schema_version == "6.0.0",
+        "invalid license schema_version"
+    );
+    anyhow::ensure!(
+        doc.payload.hwid == "*" || doc.payload.hwid == expected_hwid,
+        "hwid mismatch"
+    );
+    if let Some(exp) = doc.payload.expires_at_ms {
+        anyhow::ensure!(now_ms <= exp, "orxlic v6 expired");
+    }
+    let canonical = serde_json::to_vec(&doc.payload)?;
+    let sig_bytes = STANDARD.decode(&doc.ed25519_sig_b64)?;
+    let sig =
+        Signature::from_slice(&sig_bytes).map_err(|e| anyhow::anyhow!("bad signature: {e}"))?;
+    verifying_key
+        .verify(&canonical, &sig)
+        .map_err(|e| anyhow::anyhow!("signature verification failed: {e}"))?;
+    Ok(doc.payload)
 }

@@ -55,7 +55,11 @@ pub fn generate_or_load_lan_tls(cert_dir: &Path, lan_ips: &[IpAddr]) -> Result<L
     let ca_cert = ca_params.self_signed(&ca_key)?;
     let ca_issuer = Issuer::from_params(&ca_params, &ca_key);
 
-    let mut sans = vec!["localhost".to_string(), "orderix.local".to_string(), "127.0.0.1".to_string()];
+    let mut sans = vec![
+        "localhost".to_string(),
+        "orderix.local".to_string(),
+        "127.0.0.1".to_string(),
+    ];
     for ip in lan_ips {
         sans.push(ip.to_string());
     }
@@ -95,13 +99,23 @@ pub fn register_mdns_hub(instance_name: &str, port: u16, role: &str) -> Result<S
     let service_type = "_orderix._tcp.local.";
     let host_name = format!("{}.local.", instance_name.replace(' ', "-").to_lowercase());
     let props = [("role", role), ("version", "5.0.0")];
-    let info = ServiceInfo::new(service_type, instance_name, &host_name, "", port, &props[..])?
-        .enable_addr_auto();
+    let info = ServiceInfo::new(
+        service_type,
+        instance_name,
+        &host_name,
+        "",
+        port,
+        &props[..],
+    )?
+    .enable_addr_auto();
     mdns.register(info)?;
     Ok(mdns)
 }
 
-pub fn discover_mdns_services(service_type: &str, timeout: Duration) -> Result<Vec<DiscoveredPeer>> {
+pub fn discover_mdns_services(
+    service_type: &str,
+    timeout: Duration,
+) -> Result<Vec<DiscoveredPeer>> {
     let mdns = ServiceDaemon::new()?;
     let rx = mdns.browse(service_type)?;
     let deadline = std::time::Instant::now() + timeout;

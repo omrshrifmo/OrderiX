@@ -1,8 +1,14 @@
 [workspace]
 resolver = "2"
 members = [
+    "crates/orderix-db",
+    "crates/orderix-fiscal",
+    "crates/orderix-print",
+    "crates/orderix-abi",
+    "crates/orderix-sync",
     "crates/orderix-core",
     "crates/orderix-iroh",
+    "crates/orderix-cli",
     "src-tauri",
     "owner-system/src-tauri",
 ]
@@ -12,13 +18,14 @@ exclude = [
 ]
 
 [workspace.package]
-version = "5.0.0"
+version = "6.0.0"
 edition = "2024"
 authors = ["OrderiX Engineering"]
-license = "Proprietary"
+license-file = "LICENSE"
 
 [workspace.dependencies]
 anyhow = "1"
+thiserror = "2"
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["preserve_order"] }
 tokio = { version = "1", features = ["full"] }

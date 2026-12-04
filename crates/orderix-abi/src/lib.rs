@@ -1,0 +1,123 @@
+use ed25519_dalek::{Signature, Verifier, VerifyingKey};
+use rusqlite::Connection;
+use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha256};
+use thiserror::Error;
+
+pub const IX_ABI_VERSION: &str = "1.0.0";
+
+#[derive(Debug, Error)]
+pub enum AbiError {
+    #[error("unsupported ix_abi version {found}; expected 1.x")]
+    UnsupportedAbi { found: String },
+
+    #[error("invalid table prefix {prefix} for module {module_id}")]
+    InvalidTablePrefix { module_id: String, prefix: String },
+
+    #[error("write prefix {write_prefix} does not match module table_prefix {table_prefix}")]
+    WritePrefixMismatch {
+        table_prefix: String,
+        write_prefix: String,
+    },
+
+    #[error("invalid ed25519 signature: {0}")]
+    InvalidSignature(String),
+
+    #[error("sqlite error: {0}")]
+    Sqlite(#[from] rusqlite::Error),
+}
+
+pub type AbiResult<T> = std::result::Result<T, AbiError>;
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct OrxModCapabilities {
+    pub db_read_views: Vec<String>,
+    pub db_write_prefix: String,
+    pub network_outbound: bool,
+    pub fs_access: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct OrxModManifest {
+    pub schema_version: String,
+    pub ix_abi: String,
+    pub module_id: String,
+    pub vertical: String,
+    pub version: String,
+    pub runtime: String,
+    pub ram_ceiling_mb: u32,
+    pub cpu_fuel_limit: u64,
+    pub epoch_timeout_ms: u64,
+    pub table_prefix: String,
+    pub subscriptions: Vec<String>,
+    pub capabilities: OrxModCapabilities,
+    pub ed25519_signature: String,
+}
+
+impl OrxModManifest {
+    /// Validates structural ABI invariants (SemVer 1.x, namespaced table prefix, capability bounds).
+    pub fn validate_contract(&self) -> AbiResult<()> {
+        if !self.ix_abi.starts_with("1.") {
+            return Err(AbiError::UnsupportedAbi {
+                found: self.ix_abi.clone(),
+            });
+        }
+        let short_id = self
+            .module_id
+            .strip_prefix("orx-")
+            .unwrap_or(&self.module_id);
+        let expected_prefix_a = format!("mod_{}_", self.module_id.replace('-', "_"));
+        let expected_prefix_b = format!("mod_{}_", short_id.replace('-', "_"));
+        if self.table_prefix != expected_prefix_a && self.table_prefix != expected_prefix_b {
+            return Err(AbiError::InvalidTablePrefix {
+                module_id: self.module_id.clone(),
+                prefix: self.table_prefix.clone(),
+            });
+        }
+        if self.capabilities.db_write_prefix != self.table_prefix {
+            return Err(AbiError::WritePrefixMismatch {
+                table_prefix: self.table_prefix.clone(),
+                write_prefix: self.capabilities.db_write_prefix.clone(),
+            });
+        }
+        Ok(())
+    }
+
+    /// Verifies the Ed25519 signature over canonical manifest fields + wasm SHA-256 digest.
+    pub fn verify_signature(
+        &self,
+        wasm_bytes: &[u8],
+        verifying_key: &VerifyingKey,
+    ) -> AbiResult<()> {
+        self.validate_contract()?;
+        let wasm_sha = hex::encode(Sha256::digest(wasm_bytes));
+        let canonical = format!(
+            "{}|{}|{}|{}|{}",
+            self.ix_abi, self.module_id, self.version, self.table_prefix, wasm_sha
+        );
+        let sig_bytes = hex::decode(&self.ed25519_signature)
+            .map_err(|e| AbiError::InvalidSignature(e.to_string()))?;
+        let sig = Signature::from_slice(&sig_bytes)
+            .map_err(|e| AbiError::InvalidSignature(e.to_string()))?;
+        verifying_key
+            .verify(canonical.as_bytes(), &sig)
+            .map_err(|e| AbiError::InvalidSignature(e.to_string()))?;
+        Ok(())
+    }
+}
+
+pub fn record_module_migration(
+    conn: &Connection,
+    module_id: &str,
+    version: i64,
+    sql_bytes: &[u8],
+) -> AbiResult<()> {
+    let checksum = hex::encode(Sha256::digest(sql_bytes));
+    let now_s = chrono::Utc::now().timestamp();
+    conn.execute(
+        "INSERT OR IGNORE INTO module_migrations (module_id, version, checksum_md5, applied_at)
+         VALUES (?1, ?2, ?3, ?4)",
+        rusqlite::params![module_id, version, checksum, now_s],
+    )?;
+    Ok(())
+}

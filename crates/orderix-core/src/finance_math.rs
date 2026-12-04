@@ -111,7 +111,11 @@ pub fn reconcile_shift_cash(
     let expected = round2(opening_cash + cash_sales - cash_refunds + cash_in - cash_out);
     let actual = round2(actual_cash);
     let diff = round2(actual - expected);
-    let deficit = if diff < -0.009 { round2(diff.abs()) } else { 0.0 };
+    let deficit = if diff < -0.009 {
+        round2(diff.abs())
+    } else {
+        0.0
+    };
     let surplus = if diff > 0.009 { diff } else { 0.0 };
     ShiftCashReconciliation {
         expected_cash: expected,

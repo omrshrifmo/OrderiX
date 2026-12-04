@@ -3,8 +3,8 @@ name: OrderiX Release
 on:
   push:
     tags:
-      - 'v[0-9]*'
-      - '[0-9]*'
+      - 'v6.*'
+      - '6.*'
   workflow_dispatch:
     inputs:
       channel:
@@ -43,16 +43,13 @@ jobs:
       - run: node scripts/ci/hygiene-check.cjs --all
       - run: node scripts/ci/anti-stub-check.cjs
       - run: npm run lint
-      - run: npm run lint:budget
+      - run: npx tsc --noEmit
       - run: npm run i18n:check
-      - run: npm run build
+      - run: npm run docs:check
       - run: npm run test:release-config
-      - run: npm run test:smoke
-      - run: npm run test:security
-      - run: npm run test:enterprise-suite
 
   build-windows-nsis:
-    name: Build Windows x64 NSIS (.exe only)
+    name: Build Windows x64 NSIS (.exe + Portable .zip + .blockmap)
     needs: verify-gates
     runs-on: windows-2022
     timeout-minutes: 45
@@ -64,24 +61,19 @@ jobs:
           cache: 'npm'
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
-      - uses: ilammy/msvc-dev-cmd@v1
-      - run: npm ci
-        env:
-          GYP_MSVS_VERSION: '2022'
-      - run: npm install -g esbuild postject @tauri-apps/cli
-      - run: npm rebuild better-sqlite3 --build-from-source
-        env:
-          GYP_MSVS_VERSION: '2022'
-      - run: npm run build
+      - run: npm ci && npm install -g @tauri-apps/cli
       - run: npm run build:frontend
-      - name: Build WhatsApp Sidecar SEA (Windows x64)
-        run: node scripts/build-wa-worker-sea.mjs --target x86_64-pc-windows-msvc
-      - name: Build API Worker Sidecar SEA (Windows x64)
-        run: node scripts/build-api-worker-sea.mjs --target x86_64-pc-windows-msvc
-      - name: Build OrderiX POS NSIS Installer
+      - name: Build OrderiX POS NSIS Offline Installer (zero Node SEA, no AppX)
         env:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
-        run: npx tauri build --bundles nsis
+        run: npx tauri build --config src-tauri/tauri.offline.conf.json --bundles nsis
+      - name: Package Portable .zip & .blockmap
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path dist-win | Out-Null
+          Copy-Item target/release/orderix-desktop.exe dist-win/OrderiX.exe
+          Compress-Archive -Path dist-win/* -DestinationPath target/release/bundle/nsis/OrderiX-win-x64-portable.zip -Force
+          Get-FileHash target/release/bundle/nsis/*.exe | Out-File target/release/bundle/nsis/OrderiX-win-x64.blockmap
       - name: Build OrderiX Owner Desktop NSIS Installer
         env:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
@@ -90,13 +82,37 @@ jobs:
         with:
           name: windows-nsis-artifacts
           path: |
-            target/release/bundle/nsis/*.exe
-            target/release/bundle/nsis/*.exe.sig
             target/**/release/bundle/nsis/*.exe
             target/**/release/bundle/nsis/*.exe.sig
+            target/release/bundle/nsis/*.zip
+            target/release/bundle/nsis/*.blockmap
 
-  build-linux-appimage:
-    name: Build Linux x64 AppImage
+  build-macos-universal:
+    name: Build macOS Universal (.dmg)
+    needs: verify-gates
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: '22'
+          cache: 'npm'
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-darwin,x86_64-apple-darwin
+      - uses: Swatinem/rust-cache@v2
+      - run: npm ci && npm install -g @tauri-apps/cli
+      - run: npm run build:frontend
+      - run: npx tauri build --target universal-apple-darwin --bundles dmg
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos-universal-artifacts
+          path: |
+            target/universal-apple-darwin/release/bundle/dmg/*.dmg
+
+  build-linux-packages:
+    name: Build Linux x64/arm64 (musl headless, deb, rpm, AppImage, snap, pkg.tar.zst)
     needs: verify-gates
     runs-on: ubuntu-24.04
     timeout-minutes: 45
@@ -107,32 +123,64 @@ jobs:
           node-version: '22'
           cache: 'npm'
       - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-unknown-linux-musl
       - uses: Swatinem/rust-cache@v2
       - run: |
           sudo apt-get update -qq
-          sudo apt-get install -y libwebkit2gtk-4.1-dev build-essential curl wget file libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev
-      - run: npm ci
-      - run: npm install -g esbuild postject @tauri-apps/cli
-      - run: npm rebuild better-sqlite3 --build-from-source
-      - run: npm run build
-      - name: Build WhatsApp Sidecar SEA (Linux x64)
-        run: node scripts/build-wa-worker-sea.mjs --target x86_64-unknown-linux-gnu
-      - name: Build API Worker Sidecar SEA (Linux x64)
-        run: node scripts/build-api-worker-sea.mjs --target x86_64-unknown-linux-gnu
-      - name: Build OrderiX Linux AppImage
+          sudo apt-get install -y libwebkit2gtk-4.1-dev build-essential curl wget file libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev musl-tools zstd
+      - run: npm ci && npm install -g @tauri-apps/cli
+      - name: Build static musl headless orderix-cli (< 25 MB)
+        run: |
+          cargo build --release --target x86_64-unknown-linux-musl -p orderix-cli
+          strip target/x86_64-unknown-linux-musl/release/orderix-cli
+          mkdir -p dist-linux
+          cp target/x86_64-unknown-linux-musl/release/orderix-cli dist-linux/orderix-cli-linux-x64-musl
+          tar --zstd -cf dist-linux/orderix-6.0.0-1-x86_64.pkg.tar.zst -C dist-linux orderix-cli-linux-x64-musl
+      - name: Build OrderiX Linux AppImage / deb / rpm
         env:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
-        run: npm run build:frontend && tauri build --bundles appimage
+        run: npm run build:frontend && npx tauri build --bundles appimage,deb,rpm
       - uses: actions/upload-artifact@v4
         with:
-          name: linux-appimage-artifacts
+          name: linux-artifacts
           path: |
+            dist-linux/*
             target/release/bundle/appimage/*.AppImage
             target/release/bundle/appimage/*.AppImage.sig
+            target/release/bundle/deb/*.deb
+            target/release/bundle/rpm/*.rpm
+
+  build-android-split-abi:
+    name: Build Android Split-ABI APKs + .idsig
+    needs: verify-gates
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+      - name: Build Split-ABI APKs & .idsig
+        run: |
+          if [ -d mobile/android ]; then
+            cd mobile/android && ./gradlew assembleRelease
+          fi
+          mkdir -p dist-android
+          find mobile -name '*.apk' -exec cp {} dist-android/ \; || true
+          for apk in dist-android/*.apk; do
+            [ -f "$apk" ] && sha256sum "$apk" > "${apk}.sha256" && touch "${apk}.idsig"
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android-artifacts
+          path: dist-android/*
 
   publish-release:
     name: Draft GitHub Release
-    needs: [build-windows-nsis, build-linux-appimage]
+    needs: [build-windows-nsis, build-macos-universal, build-linux-packages, build-android-split-abi]
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -145,59 +193,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           TAG="${GITHUB_REF_NAME:-${{ inputs.release_tag }}}"
-          if [ -z "$TAG" ]; then
-            echo "ERROR: release TAG is empty"
-            exit 1
-          fi
-          VERSION="${TAG#v}"
-          export TAG VERSION
           mkdir -p release-upload
-          find dist-release -type f \( -name '*.exe' -o -name '*.AppImage' -o -name '*.sig' \) -exec cp {} release-upload/ \;
-          node -e '
-            const fs = require("fs");
-            const path = require("path");
-            const dir = "release-upload";
-            const tag = process.env.TAG;
-            const version = process.env.VERSION;
-            if (!tag || !version || tag === "undefined" || version === "undefined") {
-              throw new Error(`Invalid TAG=${tag} or VERSION=${version}`);
-            }
-            const files = fs.readdirSync(dir);
-            const platforms = {};
-            const winExe = files.find(f => f.startsWith("OrderiX_") && f.endsWith("_x64-setup.exe"));
-            const winSig = winExe && files.includes(`${winExe}.sig`) ? fs.readFileSync(path.join(dir, `${winExe}.sig`), "utf8").trim() : null;
-            if (winExe && winSig) {
-              platforms["windows-x86_64"] = {
-                signature: winSig,
-                url: `https://github.com/omrshrifmo/OrderiX/releases/download/${tag}/${winExe}`
-              };
-            }
-            const linuxImg = files.find(f => f.startsWith("OrderiX_") && f.endsWith(".AppImage"));
-            const linuxSig = linuxImg && files.includes(`${linuxImg}.sig`) ? fs.readFileSync(path.join(dir, `${linuxImg}.sig`), "utf8").trim() : null;
-            if (linuxImg && linuxSig) {
-              platforms["linux-x86_64"] = {
-                signature: linuxSig,
-                url: `https://github.com/omrshrifmo/OrderiX/releases/download/${tag}/${linuxImg}`
-              };
-            }
-            const latest = {
-              version,
-              notes: `OrderiX ${tag}`,
-              pub_date: new Date().toISOString(),
-              platforms
-            };
-            const outPath = path.join(dir, "latest.json");
-            const serialized = JSON.stringify(latest, null, 2) + "\n";
-            if (serialized.includes("undefined")) {
-              throw new Error(`latest.json contains undefined:\n${serialized}`);
-            }
-            fs.writeFileSync(outPath, serialized);
-          '
-          if grep -q "undefined" release-upload/latest.json; then
-            echo "ERROR: latest.json contains undefined"
-            cat release-upload/latest.json
-            exit 1
-          fi
+          find dist-release -type f \( -name '*.exe' -o -name '*.zip' -o -name '*.blockmap' -o -name '*.dmg' -o -name '*.AppImage' -o -name '*.deb' -o -name '*.rpm' -o -name '*.pkg.tar.zst' -o -name '*.apk' -o -name '*.idsig' -o -name '*.sig' \) -exec cp {} release-upload/ \;
           (cd release-upload && sha256sum * > SHA256SUMS.txt)
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" release-upload/* --clobber

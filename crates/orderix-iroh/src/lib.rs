@@ -136,7 +136,9 @@ impl OrderixIrohNode {
     pub fn decode_ticket(raw: &str) -> Result<IrohPairingTicket> {
         let trimmed = raw.trim();
         let ticket: IrohPairingTicket = if let Some(b64) = trimmed.strip_prefix("orderix://pair/") {
-            let bytes = URL_SAFE_NO_PAD.decode(b64).context("invalid base64 ticket")?;
+            let bytes = URL_SAFE_NO_PAD
+                .decode(b64)
+                .context("invalid base64 ticket")?;
             serde_json::from_slice(&bytes).context("invalid json ticket")?
         } else {
             serde_json::from_str(trimmed).context("invalid ticket json")?
@@ -236,7 +238,9 @@ mod android_jni {
             .worker_threads(2)
             .build()?;
         let _ = RUNTIME.set(rt);
-        Ok(RUNTIME.get().expect("runtime initialized"))
+        RUNTIME
+            .get()
+            .ok_or_else(|| anyhow::anyhow!("runtime initialization failed"))
     }
 
     #[unsafe(no_mangle)]
@@ -256,26 +260,29 @@ mod android_jni {
         data_dir: JString<'caller>,
     ) -> JString<'caller> {
         unowned_env
-            .with_env(|env| -> std::result::Result<JString<'caller>, jni::errors::Error> {
-                let dir_str = data_dir.to_string();
-                let res = (|| -> Result<String> {
-                    if let Some(existing) = NODE.get() {
-                        return Ok(serde_json::to_string(&existing.info())?);
-                    }
-                    let rt = get_runtime()?;
-                    let key_path = PathBuf::from(&dir_str).join("orderix_iroh.key");
-                    let node = rt.block_on(OrderixIrohNode::bind(&key_path))?;
-                    let arc = Arc::new(node);
-                    let info = serde_json::to_string(&arc.info())?;
-                    let _ = NODE.set(arc);
-                    Ok(info)
-                })();
-                let payload = match res {
-                    Ok(s) => s,
-                    Err(e) => serde_json::json!({ "online": false, "error": e.to_string() }).to_string(),
-                };
-                JString::from_str(env, payload)
-            })
+            .with_env(
+                |env| -> std::result::Result<JString<'caller>, jni::errors::Error> {
+                    let dir_str = data_dir.to_string();
+                    let res = (|| -> Result<String> {
+                        if let Some(existing) = NODE.get() {
+                            return Ok(serde_json::to_string(&existing.info())?);
+                        }
+                        let rt = get_runtime()?;
+                        let key_path = PathBuf::from(&dir_str).join("orderix_iroh.key");
+                        let node = rt.block_on(OrderixIrohNode::bind(&key_path))?;
+                        let arc = Arc::new(node);
+                        let info = serde_json::to_string(&arc.info())?;
+                        let _ = NODE.set(arc);
+                        Ok(info)
+                    })();
+                    let payload = match res {
+                        Ok(s) => s,
+                        Err(e) => serde_json::json!({ "online": false, "error": e.to_string() })
+                            .to_string(),
+                    };
+                    JString::from_str(env, payload)
+                },
+            )
             .resolve::<jni::errors::ThrowRuntimeExAndDefault>()
     }
 
@@ -286,14 +293,17 @@ mod android_jni {
         raw_ticket: JString<'caller>,
     ) -> JString<'caller> {
         unowned_env
-            .with_env(|env| -> std::result::Result<JString<'caller>, jni::errors::Error> {
-                let raw = raw_ticket.to_string();
-                let payload = match OrderixIrohNode::decode_ticket(&raw) {
-                    Ok(t) => serde_json::json!({ "valid": true, "ticket": t }).to_string(),
-                    Err(e) => serde_json::json!({ "valid": false, "error": e.to_string() }).to_string(),
-                };
-                JString::from_str(env, payload)
-            })
+            .with_env(
+                |env| -> std::result::Result<JString<'caller>, jni::errors::Error> {
+                    let raw = raw_ticket.to_string();
+                    let payload = match OrderixIrohNode::decode_ticket(&raw) {
+                        Ok(t) => serde_json::json!({ "valid": true, "ticket": t }).to_string(),
+                        Err(e) => serde_json::json!({ "valid": false, "error": e.to_string() })
+                            .to_string(),
+                    };
+                    JString::from_str(env, payload)
+                },
+            )
             .resolve::<jni::errors::ThrowRuntimeExAndDefault>()
     }
 
@@ -306,33 +316,37 @@ mod android_jni {
         payload_json: JString<'caller>,
     ) -> JString<'caller> {
         unowned_env
-            .with_env(|env| -> std::result::Result<JString<'caller>, jni::errors::Error> {
-                let ticket_str = raw_ticket.to_string();
-                let action_str = action.to_string();
-                let body_str = payload_json.to_string();
-                let out = (|| -> Result<String> {
-                    let node = NODE.get().context("iroh node not initialized")?;
-                    let rt = get_runtime()?;
-                    let ticket = OrderixIrohNode::decode_ticket(&ticket_str)?;
-                    let payload: serde_json::Value =
-                        serde_json::from_str(&body_str).unwrap_or_else(|_| serde_json::json!({}));
-                    let env_msg = IrohEnvelope {
-                        action: action_str,
-                        payload,
-                        timestamp_ms: std::time::SystemTime::now()
-                            .duration_since(std::time::UNIX_EPOCH)
-                            .map(|d| d.as_millis() as i64)
-                            .unwrap_or(0),
+            .with_env(
+                |env| -> std::result::Result<JString<'caller>, jni::errors::Error> {
+                    let ticket_str = raw_ticket.to_string();
+                    let action_str = action.to_string();
+                    let body_str = payload_json.to_string();
+                    let out = (|| -> Result<String> {
+                        let node = NODE.get().context("iroh node not initialized")?;
+                        let rt = get_runtime()?;
+                        let ticket = OrderixIrohNode::decode_ticket(&ticket_str)?;
+                        let payload: serde_json::Value = serde_json::from_str(&body_str)
+                            .unwrap_or_else(|_| serde_json::json!({}));
+                        let env_msg = IrohEnvelope {
+                            action: action_str,
+                            payload,
+                            timestamp_ms: std::time::SystemTime::now()
+                                .duration_since(std::time::UNIX_EPOCH)
+                                .map(|d| d.as_millis() as i64)
+                                .unwrap_or(0),
+                        };
+                        let resp = rt.block_on(node.send_request(&ticket, &env_msg))?;
+                        Ok(serde_json::to_string(&resp)?)
+                    })();
+                    let json_out = match out {
+                        Ok(s) => s,
+                        Err(e) => {
+                            serde_json::json!({ "ok": false, "error": e.to_string() }).to_string()
+                        }
                     };
-                    let resp = rt.block_on(node.send_request(&ticket, &env_msg))?;
-                    Ok(serde_json::to_string(&resp)?)
-                })();
-                let json_out = match out {
-                    Ok(s) => s,
-                    Err(e) => serde_json::json!({ "ok": false, "error": e.to_string() }).to_string(),
-                };
-                JString::from_str(env, json_out)
-            })
+                    JString::from_str(env, json_out)
+                },
+            )
             .resolve::<jni::errors::ThrowRuntimeExAndDefault>()
     }
 }

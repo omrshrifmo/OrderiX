@@ -1,0 +1,15 @@
+[package]
+name = "orderix-abi"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license-file.workspace = true
+
+[dependencies]
+thiserror.workspace = true
+serde.workspace = true
+ed25519-dalek.workspace = true
+hex.workspace = true
+sha2.workspace = true
+rusqlite.workspace = true
+chrono.workspace = true

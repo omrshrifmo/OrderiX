@@ -1,7 +1,9 @@
 {
   "name": "orderix",
-  "version": "5.0.0",
-  "description": "OrderiX — Offline-First Restaurant POS, KDS, Unified BOM/ERP, and Multi-Terminal Operating System.",
+  "version": "6.0.0",
+  "private": true,
+  "license": "UNLICENSED",
+  "description": "OrderiX — Self-Hosted, Offline-First POS/Sales-First ERP, Operations & Business Intelligence Platform (iX Core Kernel).",
   "engines": {
     "node": ">=22.12.0"
   },

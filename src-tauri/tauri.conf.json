@@ -1,7 +1,7 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "OrderiX",
-  "version": "5.0.0",
+  "version": "6.0.0",
   "identifier": "com.orderix.pos",
   "build": {
     "frontendDist": "../frontend/out",
@@ -28,7 +28,7 @@
     "active": true,
     "createUpdaterArtifacts": true,
     "targets": ["nsis", "appimage"],
-    "externalBin": ["binaries/orderix-wa-worker", "binaries/orderix-api-worker"],
+    "externalBin": ["binaries/orderix-wa-worker"],
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",

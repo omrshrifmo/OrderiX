@@ -185,7 +185,11 @@ impl CatalogSearchIndex {
 }
 
 fn score_item(q: &str, item: &CatalogItem) -> i32 {
-    if item.sku_lower == q || item.barcode_lower == q || item.name_lower == q || item.name_ar_lower == q {
+    if item.sku_lower == q
+        || item.barcode_lower == q
+        || item.name_lower == q
+        || item.name_ar_lower == q
+    {
         return 1000;
     }
     if item.name_lower.starts_with(q) || item.name_ar_lower.starts_with(q) {

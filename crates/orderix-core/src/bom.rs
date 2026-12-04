@@ -50,7 +50,13 @@ pub fn resolve_item_bom_lines(
         .query_row(
             "SELECT track_inventory, name, cost FROM products WHERE id = ?1",
             [product_id],
-            |r| Ok((r.get::<_, i64>(0)?, r.get::<_, String>(1)?, r.get::<_, f64>(2)?)),
+            |r| {
+                Ok((
+                    r.get::<_, i64>(0)?,
+                    r.get::<_, String>(1)?,
+                    r.get::<_, f64>(2)?,
+                ))
+            },
         )
         .optional()?;
 
@@ -373,7 +379,8 @@ pub fn receive_purchase_order(
                 [&t_id],
                 |r| Ok((r.get(0)?, r.get(1)?)),
             )?;
-            let new_avg = compute_weighted_avg_cost(old_qty, old_cents as f64 / 100.0, qty, unit_cost);
+            let new_avg =
+                compute_weighted_avg_cost(old_qty, old_cents as f64 / 100.0, qty, unit_cost);
             let new_qty = old_qty + qty;
             tx.execute(
                 "UPDATE supplies SET stock_quantity = ?1, quantity = ?1, cost_cents = ?2, updated_at = datetime('now') WHERE id = ?3",
@@ -449,7 +456,10 @@ pub fn generate_draft_pos_for_low_stock(
 
     let mut grouped: HashMap<String, Vec<LowStockAlert>> = HashMap::new();
     for a in alerts {
-        let sid = a.supplier_id.clone().unwrap_or_else(|| default_supplier.clone());
+        let sid = a
+            .supplier_id
+            .clone()
+            .unwrap_or_else(|| default_supplier.clone());
         grouped.entry(sid).or_default().push(a);
     }
 

@@ -15,6 +15,8 @@ This page is the map. Each server and lifecycle rule has its own page; see the l
 | Kitchen Display | `3002` | [`main/kds-server.ts`](../../main/kds-server.ts) | Standalone KDS page and KDS REST endpoints, for a second screen or a tablet. |
 | Server App | `3003` | [`main/server-app.ts`](../../main/server-app.ts) | A narrow ordering surface for server staff, backed by a filtered proxy to `:3001`. |
 
+In `v6.0.0`, the pure-Rust `orderix-core` workspace (`crates/orderix-*`) serves these surfaces via Axum/Tokio and `rusqlite` WAL, replacing the legacy Electron/Node runtime.
+
 The KDS WebSocket is served at path `/kds` on **both** `:3001` and `:3002`. Both servers call the
 same handler, `setupKdsWebSocket` in [`main/services/kds.ts`](../../main/services/kds.ts), so a
 KDS client behaves identically whichever port it connects to.

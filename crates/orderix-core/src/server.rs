@@ -4,12 +4,12 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use anyhow::Result;
+use axum::Router;
 use axum::extract::ws::{Message, WebSocket, WebSocketUpgrade};
 use axum::extract::{ConnectInfo, Path as AxumPath, Query, State};
 use axum::http::{HeaderValue, Method, StatusCode};
 use axum::response::{Html, IntoResponse, Json};
 use axum::routing::{any, get, post};
-use axum::Router;
 use qrcode::QrCode;
 use qrcode::render::svg;
 use serde::{Deserialize, Serialize};
@@ -21,7 +21,6 @@ use crate::backup::{
     generate_recovery_passphrase_qr_svg, start_nightly_backup_scheduler,
     verify_and_restore_encrypted_backup, write_encrypted_usb_mirror,
 };
-use crate::migration::finalize_flocafe_migration;
 use crate::bom::{
     RefundBomAction, apply_bom_stock_delta, generate_draft_pos_for_low_stock, handle_refund_bom,
     list_low_stock_alerts, receive_purchase_order, resolve_item_bom_lines,
@@ -36,6 +35,7 @@ use crate::finance_math::round2;
 use crate::license::{
     LicenseFileEnvelope, activate_license_record, get_hardware_fingerprint, verify_stored_license,
 };
+use crate::migration::finalize_flocafe_migration;
 use crate::replication::{NodeTopologyRole, TopologyCoordinator};
 use crate::schema_health::run_safe_schema_health;
 use crate::search::CatalogSearchIndex;
@@ -79,7 +79,13 @@ impl AppState {
 pub fn build_api_router(state: AppState) -> Router {
     let cors = CorsLayer::new()
         .allow_origin(Any)
-        .allow_methods([Method::GET, Method::POST, Method::PUT, Method::PATCH, Method::DELETE])
+        .allow_methods([
+            Method::GET,
+            Method::POST,
+            Method::PUT,
+            Method::PATCH,
+            Method::DELETE,
+        ])
         .allow_headers(Any);
 
     Router::new()
@@ -89,20 +95,35 @@ pub fn build_api_router(state: AppState) -> Router {
         .route("/api/license/activate", post(license_activate_handler))
         .route("/api/catalog/search", get(catalog_search_handler))
         .route("/api/catalog/reload", post(catalog_reload_handler))
-        .route("/api/orders", get(list_orders_handler).post(create_order_handler))
-        .route("/api/orders/{id}/transfer", post(transfer_order_table_handler))
+        .route(
+            "/api/orders",
+            get(list_orders_handler).post(create_order_handler),
+        )
+        .route(
+            "/api/orders/{id}/transfer",
+            post(transfer_order_table_handler),
+        )
         .route("/api/orders/{id}/split", post(split_order_handler))
         .route("/api/orders/{id}/settle", post(settle_order_handler))
         .route("/api/refunds", post(create_refund_handler))
         .route("/api/purchasing/po/{id}/receive", post(receive_po_handler))
-        .route("/api/purchasing/auto-restock-low", post(auto_restock_low_handler))
-        .route("/api/inventory/low-stock-alerts", get(low_stock_alerts_handler))
+        .route(
+            "/api/purchasing/auto-restock-low",
+            post(auto_restock_low_handler),
+        )
+        .route(
+            "/api/inventory/low-stock-alerts",
+            get(low_stock_alerts_handler),
+        )
         .route("/api/cash-closures/z-report", post(z_report_handler))
         .route("/api/printers/render-z", post(render_z_escpos_handler))
         .route("/api/printers/discover", get(discover_printers_handler))
         .route("/api/owner/pulse", get(owner_pulse_handler))
         .route("/api/local-order-hub/qr", get(local_order_hub_qr_handler))
-        .route("/api/local-order-hub/webhook/{provider}", post(aggregator_webhook_handler))
+        .route(
+            "/api/local-order-hub/webhook/{provider}",
+            post(aggregator_webhook_handler),
+        )
         .route("/api/core-admin/schema-health", post(schema_health_handler))
         .route("/api/failover/status", get(failover_status_handler))
         .route("/api/failover/promote", post(failover_promote_handler))
@@ -113,11 +134,22 @@ pub fn build_api_router(state: AppState) -> Router {
         .route("/api/lan/ca.crt", get(lan_ca_handler))
         .route("/api/lan/trust-guide", get(lan_trust_guide_handler))
         .route("/api/settings/offline-mode", post(set_offline_mode_handler))
-        .route("/api/settings/whatsapp-toggle", post(set_whatsapp_toggle_handler))
-        .route("/api/uploads/receipt-logo", post(upload_receipt_logo_handler))
+        .route(
+            "/api/settings/whatsapp-toggle",
+            post(set_whatsapp_toggle_handler),
+        )
+        .route(
+            "/api/uploads/receipt-logo",
+            post(upload_receipt_logo_handler),
+        )
         .route("/api/eta/preview", post(eta_preview_handler))
-        .route("/api/network/validate-webhook", post(validate_webhook_url_handler))
+        .route(
+            "/api/network/validate-webhook",
+            post(validate_webhook_url_handler),
+        )
         .route("/api/iroh/verify-ticket", post(iroh_verify_ticket_handler))
+        .route("/api/event-bus/recent", get(recent_events_handler))
+        .route("/lite", get(lite_pos_handler))
         .merge(crate::frontend_parity::build_parity_router())
         .layer(cors)
         .with_state(state)
@@ -129,7 +161,12 @@ pub fn build_kds_router(state: AppState) -> Router {
         .route("/ws", get(ws_handler))
         .route("/api/kds/tickets", get(kds_tickets_handler))
         .route("/api/kds/tickets/{id}/stage", post(kds_bump_stage_handler))
-        .route("/", get(|| async { Html("<!doctype html><html><body><h1>OrderiX KDS :3002</h1></body></html>") }))
+        .route(
+            "/",
+            get(|| async {
+                Html("<!doctype html><html><body><h1>OrderiX KDS :3002</h1></body></html>")
+            }),
+        )
         .with_state(state)
 }
 
@@ -140,36 +177,99 @@ pub fn build_pwa_router(state: AppState) -> Router {
 pub fn build_pwa_router_with_worker_port(state: AppState, worker_port: Option<u16>) -> Router {
     Router::new()
         .route("/health", get(health_handler))
-        .route("/waiter", get(|| async { Html("<!doctype html><html><body><h1>OrderiX Waiter PWA</h1></body></html>") }))
-        .route("/menu", get(|| async { Html("<!doctype html><html><body><h1>OrderiX QR Dine-In Menu</h1></body></html>") }))
-        .route("/customer", any(move |req| async move {
-            crate::frontend_parity::proxy_to_api_worker_with_options(req, Some("/customer-app"), worker_port).await
-        }))
-        .route("/customer/manifest.json", any(move |req| async move {
-            crate::frontend_parity::proxy_to_api_worker_with_options(req, Some("/customer-app/manifest.json"), worker_port).await
-        }))
-        .route("/customer/sw.js", any(move |req| async move {
-            crate::frontend_parity::proxy_to_api_worker_with_options(req, Some("/customer-app/sw.js"), worker_port).await
-        }))
-        .route("/customer-app", any(move |req| async move {
-            crate::frontend_parity::proxy_to_api_worker_with_options(req, None, worker_port).await
-        }))
-        .route("/customer-app/manifest.json", any(move |req| async move {
-            crate::frontend_parity::proxy_to_api_worker_with_options(req, None, worker_port).await
-        }))
-        .route("/customer-app/sw.js", any(move |req| async move {
-            crate::frontend_parity::proxy_to_api_worker_with_options(req, None, worker_port).await
-        }))
-        .route("/qr-menu", any(move |req| async move {
-            crate::frontend_parity::proxy_to_api_worker_with_options(req, None, worker_port).await
-        }))
-        .route("/api/{*rest}", any(move |req| async move {
-            crate::frontend_parity::proxy_to_api_worker_with_options(req, None, worker_port).await
-        }))
-        .route("/assets/{*rest}", any(move |req| async move {
-            crate::frontend_parity::proxy_to_api_worker_with_options(req, None, worker_port).await
-        }))
-        .route("/shift-manager", get(|| async { Html("<!doctype html><html><body><h1>OrderiX Shift Manager PWA</h1></body></html>") }))
+        .route(
+            "/waiter",
+            get(|| async {
+                Html("<!doctype html><html><body><h1>OrderiX Waiter PWA</h1></body></html>")
+            }),
+        )
+        .route(
+            "/menu",
+            get(|| async {
+                Html("<!doctype html><html><body><h1>OrderiX QR Dine-In Menu</h1></body></html>")
+            }),
+        )
+        .route(
+            "/customer",
+            any(move |req| async move {
+                crate::frontend_parity::proxy_to_api_worker_with_options(
+                    req,
+                    Some("/customer-app"),
+                    worker_port,
+                )
+                .await
+            }),
+        )
+        .route(
+            "/customer/manifest.json",
+            any(move |req| async move {
+                crate::frontend_parity::proxy_to_api_worker_with_options(
+                    req,
+                    Some("/customer-app/manifest.json"),
+                    worker_port,
+                )
+                .await
+            }),
+        )
+        .route(
+            "/customer/sw.js",
+            any(move |req| async move {
+                crate::frontend_parity::proxy_to_api_worker_with_options(
+                    req,
+                    Some("/customer-app/sw.js"),
+                    worker_port,
+                )
+                .await
+            }),
+        )
+        .route(
+            "/customer-app",
+            any(move |req| async move {
+                crate::frontend_parity::proxy_to_api_worker_with_options(req, None, worker_port)
+                    .await
+            }),
+        )
+        .route(
+            "/customer-app/manifest.json",
+            any(move |req| async move {
+                crate::frontend_parity::proxy_to_api_worker_with_options(req, None, worker_port)
+                    .await
+            }),
+        )
+        .route(
+            "/customer-app/sw.js",
+            any(move |req| async move {
+                crate::frontend_parity::proxy_to_api_worker_with_options(req, None, worker_port)
+                    .await
+            }),
+        )
+        .route(
+            "/qr-menu",
+            any(move |req| async move {
+                crate::frontend_parity::proxy_to_api_worker_with_options(req, None, worker_port)
+                    .await
+            }),
+        )
+        .route(
+            "/api/{*rest}",
+            any(move |req| async move {
+                crate::frontend_parity::proxy_to_api_worker_with_options(req, None, worker_port)
+                    .await
+            }),
+        )
+        .route(
+            "/assets/{*rest}",
+            any(move |req| async move {
+                crate::frontend_parity::proxy_to_api_worker_with_options(req, None, worker_port)
+                    .await
+            }),
+        )
+        .route(
+            "/shift-manager",
+            get(|| async {
+                Html("<!doctype html><html><body><h1>OrderiX Shift Manager PWA</h1></body></html>")
+            }),
+        )
         .with_state(state)
 }
 
@@ -177,7 +277,10 @@ pub fn build_sentinel_router(state: AppState) -> Router {
     Router::new()
         .route("/sentinel/health", get(sentinel_health_handler))
         .route("/sentinel/checkpoint", post(sentinel_checkpoint_handler))
-        .route("/sentinel/discover-peers", get(sentinel_discover_peers_handler))
+        .route(
+            "/sentinel/discover-peers",
+            get(sentinel_discover_peers_handler),
+        )
         .with_state(state)
 }
 
@@ -209,8 +312,16 @@ async fn handle_ws_client(mut socket: WebSocket, st: AppState) {
 
 async fn license_status_handler(State(st): State<AppState>) -> impl IntoResponse {
     match st.db.read(|conn| verify_stored_license(conn, None)) {
-        Ok(status) => (StatusCode::OK, Json(serde_json::to_value(status).unwrap_or_default())).into_response(),
-        Err(e) => (StatusCode::INTERNAL_SERVER_ERROR, Json(serde_json::json!({ "error": e.to_string() }))).into_response(),
+        Ok(status) => (
+            StatusCode::OK,
+            Json(serde_json::to_value(status).unwrap_or_default()),
+        )
+            .into_response(),
+        Err(e) => (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(serde_json::json!({ "error": e.to_string() })),
+        )
+            .into_response(),
     }
 }
 
@@ -220,11 +331,19 @@ async fn license_activate_handler(
 ) -> impl IntoResponse {
     match st
         .db
-        .write(move |conn| Ok(serde_json::to_value(activate_license_record(conn, &env, None)?)?))
+        .write(move |conn| {
+            Ok(serde_json::to_value(activate_license_record(
+                conn, &env, None,
+            )?)?)
+        })
         .await
     {
         Ok(v) => (StatusCode::OK, Json(v)).into_response(),
-        Err(e) => (StatusCode::BAD_REQUEST, Json(serde_json::json!({ "error": e.to_string() }))).into_response(),
+        Err(e) => (
+            StatusCode::BAD_REQUEST,
+            Json(serde_json::json!({ "error": e.to_string() })),
+        )
+            .into_response(),
     }
 }
 
@@ -251,8 +370,16 @@ async fn catalog_search_handler(
 
 async fn catalog_reload_handler(State(st): State<AppState>) -> impl IntoResponse {
     match st.db.read(|conn| st.search.reload_from_db(conn)) {
-        Ok(count) => (StatusCode::OK, Json(serde_json::json!({ "indexed": count }))).into_response(),
-        Err(e) => (StatusCode::INTERNAL_SERVER_ERROR, Json(serde_json::json!({ "error": e.to_string() }))).into_response(),
+        Ok(count) => (
+            StatusCode::OK,
+            Json(serde_json::json!({ "indexed": count })),
+        )
+            .into_response(),
+        Err(e) => (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(serde_json::json!({ "error": e.to_string() })),
+        )
+            .into_response(),
     }
 }
 
@@ -334,7 +461,11 @@ async fn list_orders_handler(
     });
     match res {
         Ok(v) => (StatusCode::OK, Json(v)).into_response(),
-        Err(e) => (StatusCode::INTERNAL_SERVER_ERROR, Json(serde_json::json!({ "error": e.to_string() }))).into_response(),
+        Err(e) => (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(serde_json::json!({ "error": e.to_string() })),
+        )
+            .into_response(),
     }
 }
 
@@ -427,7 +558,11 @@ async fn create_order_handler(
             db_clone.emit_delta("order_created", v.clone());
             (StatusCode::CREATED, Json(v)).into_response()
         }
-        Err(e) => (StatusCode::BAD_REQUEST, Json(serde_json::json!({ "error": e.to_string() }))).into_response(),
+        Err(e) => (
+            StatusCode::BAD_REQUEST,
+            Json(serde_json::json!({ "error": e.to_string() })),
+        )
+            .into_response(),
     }
 }
 
@@ -461,7 +596,11 @@ async fn transfer_order_table_handler(
         .await;
     match res {
         Ok(v) => (StatusCode::OK, Json(v)).into_response(),
-        Err(e) => (StatusCode::BAD_REQUEST, Json(serde_json::json!({ "error": e.to_string() }))).into_response(),
+        Err(e) => (
+            StatusCode::BAD_REQUEST,
+            Json(serde_json::json!({ "error": e.to_string() })),
+        )
+            .into_response(),
     }
 }
 
@@ -479,7 +618,10 @@ async fn split_order_handler(
     let res = st
         .db
         .write(move |conn| {
-            let total: f64 = conn.query_row("SELECT total FROM orders WHERE id = ?1", [&order_id], |r| r.get(0))?;
+            let total: f64 =
+                conn.query_row("SELECT total FROM orders WHERE id = ?1", [&order_id], |r| {
+                    r.get(0)
+                })?;
             let per_share = round2(total / ways as f64);
             let mut bill_ids = Vec::new();
             for i in 0..ways {
@@ -492,7 +634,12 @@ async fn split_order_handler(
                 conn.execute(
                     "INSERT INTO bills (id, bill_number, order_id, total, balance, payment_status)
                      VALUES (?1, ?2, ?3, ?4, ?4, 'unpaid')",
-                    rusqlite::params![&bid, format!("SPL-{}-{}", &order_id[..6], i + 1), &order_id, share],
+                    rusqlite::params![
+                        &bid,
+                        format!("SPL-{}-{}", &order_id[..6], i + 1),
+                        &order_id,
+                        share
+                    ],
                 )?;
                 bill_ids.push(serde_json::json!({ "bill_id": bid, "amount": share }));
             }
@@ -501,7 +648,11 @@ async fn split_order_handler(
         .await;
     match res {
         Ok(v) => (StatusCode::OK, Json(v)).into_response(),
-        Err(e) => (StatusCode::BAD_REQUEST, Json(serde_json::json!({ "error": e.to_string() }))).into_response(),
+        Err(e) => (
+            StatusCode::BAD_REQUEST,
+            Json(serde_json::json!({ "error": e.to_string() })),
+        )
+            .into_response(),
     }
 }
 
@@ -540,12 +691,25 @@ async fn settle_order_handler(
             if let Some(tid) = table_id {
                 conn.execute("UPDATE tables SET status = 'available' WHERE id = ?1", [tid])?;
             }
+            let _ = orderix_db::emit_event(
+                conn,
+                "order.paid",
+                "ORDER",
+                &order_id,
+                "branch-1",
+                "pos-1",
+                &serde_json::json!({ "bill_id": bid, "paid": paid, "method": method }),
+            );
             Ok(serde_json::json!({ "ok": true, "bill_id": bid, "status": "completed", "paid": paid }))
         })
         .await;
     match res {
         Ok(v) => (StatusCode::OK, Json(v)).into_response(),
-        Err(e) => (StatusCode::BAD_REQUEST, Json(serde_json::json!({ "error": e.to_string() }))).into_response(),
+        Err(e) => (
+            StatusCode::BAD_REQUEST,
+            Json(serde_json::json!({ "error": e.to_string() })),
+        )
+            .into_response(),
     }
 }
 
@@ -606,7 +770,11 @@ async fn create_refund_handler(
         .await;
     match res {
         Ok(v) => (StatusCode::CREATED, Json(v)).into_response(),
-        Err(e) => (StatusCode::BAD_REQUEST, Json(serde_json::json!({ "error": e.to_string() }))).into_response(),
+        Err(e) => (
+            StatusCode::BAD_REQUEST,
+            Json(serde_json::json!({ "error": e.to_string() })),
+        )
+            .into_response(),
     }
 }
 
@@ -614,9 +782,17 @@ async fn receive_po_handler(
     State(st): State<AppState>,
     AxumPath(po_id): AxumPath<String>,
 ) -> impl IntoResponse {
-    match st.db.write(move |conn| receive_purchase_order(conn, &po_id, "manager")).await {
+    match st
+        .db
+        .write(move |conn| receive_purchase_order(conn, &po_id, "manager"))
+        .await
+    {
         Ok(v) => (StatusCode::OK, Json(v)).into_response(),
-        Err(e) => (StatusCode::BAD_REQUEST, Json(serde_json::json!({ "error": e.to_string() }))).into_response(),
+        Err(e) => (
+            StatusCode::BAD_REQUEST,
+            Json(serde_json::json!({ "error": e.to_string() })),
+        )
+            .into_response(),
     }
 }
 
@@ -630,14 +806,26 @@ async fn auto_restock_low_handler(State(st): State<AppState>) -> impl IntoRespon
         .await
     {
         Ok(v) => (StatusCode::OK, Json(v)).into_response(),
-        Err(e) => (StatusCode::INTERNAL_SERVER_ERROR, Json(serde_json::json!({ "error": e.to_string() }))).into_response(),
+        Err(e) => (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(serde_json::json!({ "error": e.to_string() })),
+        )
+            .into_response(),
     }
 }
 
 async fn low_stock_alerts_handler(State(st): State<AppState>) -> impl IntoResponse {
     match st.db.read(list_low_stock_alerts) {
-        Ok(alerts) => (StatusCode::OK, Json(serde_json::json!({ "alerts": alerts }))).into_response(),
-        Err(e) => (StatusCode::INTERNAL_SERVER_ERROR, Json(serde_json::json!({ "error": e.to_string() }))).into_response(),
+        Ok(alerts) => (
+            StatusCode::OK,
+            Json(serde_json::json!({ "alerts": alerts })),
+        )
+            .into_response(),
+        Err(e) => (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(serde_json::json!({ "error": e.to_string() })),
+        )
+            .into_response(),
     }
 }
 
@@ -651,7 +839,10 @@ struct ZReportReq {
     actual_cash: Option<f64>,
 }
 
-async fn z_report_handler(State(st): State<AppState>, Json(req): Json<ZReportReq>) -> impl IntoResponse {
+async fn z_report_handler(
+    State(st): State<AppState>,
+    Json(req): Json<ZReportReq>,
+) -> impl IntoResponse {
     match st.db.read(|conn| {
         build_shift_z_report(
             conn,
@@ -663,8 +854,16 @@ async fn z_report_handler(State(st): State<AppState>, Json(req): Json<ZReportReq
             req.actual_cash.unwrap_or(0.0),
         )
     }) {
-        Ok(report) => (StatusCode::OK, Json(serde_json::to_value(report).unwrap_or_default())).into_response(),
-        Err(e) => (StatusCode::BAD_REQUEST, Json(serde_json::json!({ "error": e.to_string() }))).into_response(),
+        Ok(report) => (
+            StatusCode::OK,
+            Json(serde_json::to_value(report).unwrap_or_default()),
+        )
+            .into_response(),
+        Err(e) => (
+            StatusCode::BAD_REQUEST,
+            Json(serde_json::json!({ "error": e.to_string() })),
+        )
+            .into_response(),
     }
 }
 
@@ -682,7 +881,10 @@ struct RenderZReq {
     open_drawer: Option<bool>,
 }
 
-async fn render_z_escpos_handler(State(st): State<AppState>, Json(req): Json<RenderZReq>) -> impl IntoResponse {
+async fn render_z_escpos_handler(
+    State(st): State<AppState>,
+    Json(req): Json<RenderZReq>,
+) -> impl IntoResponse {
     let summary = match st.db.read(|conn| {
         build_shift_z_report(
             conn,
@@ -695,13 +897,23 @@ async fn render_z_escpos_handler(State(st): State<AppState>, Json(req): Json<Ren
         )
     }) {
         Ok(s) => s,
-        Err(e) => return (StatusCode::BAD_REQUEST, Json(serde_json::json!({ "error": e.to_string() }))).into_response(),
+        Err(e) => {
+            return (
+                StatusCode::BAD_REQUEST,
+                Json(serde_json::json!({ "error": e.to_string() })),
+            )
+                .into_response();
+        }
     };
     let width_mm = req.paper_width_mm.unwrap_or(80);
     let lang = req.lang.as_deref().unwrap_or("ar");
     let lines = build_center_column_z_lines(&(&summary).into(), lang, width_mm);
     let bytes = if req.raster.unwrap_or(true) {
-        render_raster_escpos(&lines, PaperWidth::from_mm(width_mm), req.open_drawer.unwrap_or(false))
+        render_raster_escpos(
+            &lines,
+            PaperWidth::from_mm(width_mm),
+            req.open_drawer.unwrap_or(false),
+        )
     } else {
         render_fast_english_text_escpos(&lines, req.open_drawer.unwrap_or(false))
     };
@@ -734,11 +946,8 @@ async fn owner_pulse_handler(State(st): State<AppState>) -> impl IntoResponse {
         )?;
         let low_stock = list_low_stock_alerts(conn)?;
         let license = verify_stored_license(conn, None)?;
-        let anomalies: i64 = conn.query_row(
-            "SELECT COUNT(*) FROM pos_anomaly_logs",
-            [],
-            |r| r.get(0),
-        )?;
+        let anomalies: i64 =
+            conn.query_row("SELECT COUNT(*) FROM pos_anomaly_logs", [], |r| r.get(0))?;
         let mut stmt = conn.prepare(
             "SELECT p.id, p.name, p.price, COALESCE(SUM(oi.quantity), 0) AS sold
              FROM products p
@@ -779,7 +988,11 @@ async fn owner_pulse_handler(State(st): State<AppState>) -> impl IntoResponse {
     });
     match res {
         Ok(v) => (StatusCode::OK, Json(v)).into_response(),
-        Err(e) => (StatusCode::INTERNAL_SERVER_ERROR, Json(serde_json::json!({ "error": e.to_string() }))).into_response(),
+        Err(e) => (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(serde_json::json!({ "error": e.to_string() })),
+        )
+            .into_response(),
     }
 }
 
@@ -798,7 +1011,11 @@ async fn local_order_hub_qr_handler(Query(q): Query<QrQuery>) -> impl IntoRespon
             }))
             .into_response()
         }
-        Err(e) => (StatusCode::BAD_REQUEST, Json(serde_json::json!({ "error": e.to_string() }))).into_response(),
+        Err(e) => (
+            StatusCode::BAD_REQUEST,
+            Json(serde_json::json!({ "error": e.to_string() })),
+        )
+            .into_response(),
     }
 }
 
@@ -807,9 +1024,16 @@ async fn aggregator_webhook_handler(
     AxumPath(provider): AxumPath<String>,
     Json(payload): Json<serde_json::Value>,
 ) -> impl IntoResponse {
-    let allowed = matches!(provider.as_str(), "talabat" | "elmenus" | "instashop" | "generic");
+    let allowed = matches!(
+        provider.as_str(),
+        "talabat" | "elmenus" | "instashop" | "generic"
+    );
     if !allowed {
-        return (StatusCode::BAD_REQUEST, Json(serde_json::json!({ "error": "unknown aggregator provider" }))).into_response();
+        return (
+            StatusCode::BAD_REQUEST,
+            Json(serde_json::json!({ "error": "unknown aggregator provider" })),
+        )
+            .into_response();
     }
     let ext_id = payload
         .get("order_id")
@@ -843,7 +1067,11 @@ async fn schema_health_handler(State(st): State<AppState>) -> impl IntoResponse 
         .await
     {
         Ok(v) => (StatusCode::OK, Json(v)).into_response(),
-        Err(e) => (StatusCode::INTERNAL_SERVER_ERROR, Json(serde_json::json!({ "error": e.to_string() }))).into_response(),
+        Err(e) => (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(serde_json::json!({ "error": e.to_string() })),
+        )
+            .into_response(),
     }
 }
 
@@ -861,18 +1089,33 @@ struct UsbMirrorReq {
     passphrase: String,
 }
 
-async fn usb_mirror_handler(State(st): State<AppState>, Json(req): Json<UsbMirrorReq>) -> impl IntoResponse {
+async fn usb_mirror_handler(
+    State(st): State<AppState>,
+    Json(req): Json<UsbMirrorReq>,
+) -> impl IntoResponse {
     let db_path = st.db.db_path().to_path_buf();
     let mirror = PathBuf::from(&req.mirror_dir);
-    match tokio::task::spawn_blocking(move || write_encrypted_usb_mirror(&db_path, &mirror, &req.passphrase)).await {
+    match tokio::task::spawn_blocking(move || {
+        write_encrypted_usb_mirror(&db_path, &mirror, &req.passphrase)
+    })
+    .await
+    {
         Ok(Ok((path, manifest))) => Json(serde_json::json!({
             "ok": true,
             "encrypted_path": path,
             "manifest": manifest,
         }))
         .into_response(),
-        Ok(Err(e)) => (StatusCode::BAD_REQUEST, Json(serde_json::json!({ "error": e.to_string() }))).into_response(),
-        Err(e) => (StatusCode::INTERNAL_SERVER_ERROR, Json(serde_json::json!({ "error": e.to_string() }))).into_response(),
+        Ok(Err(e)) => (
+            StatusCode::BAD_REQUEST,
+            Json(serde_json::json!({ "error": e.to_string() })),
+        )
+            .into_response(),
+        Err(e) => (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(serde_json::json!({ "error": e.to_string() })),
+        )
+            .into_response(),
     }
 }
 
@@ -895,9 +1138,19 @@ async fn usb_restore_handler(Json(req): Json<UsbRestoreReq>) -> impl IntoRespons
     })
     .await
     {
-        Ok(Ok(sha)) => Json(serde_json::json!({ "ok": true, "plaintext_sha256": sha })).into_response(),
-        Ok(Err(e)) => (StatusCode::BAD_REQUEST, Json(serde_json::json!({ "error": e.to_string() }))).into_response(),
-        Err(e) => (StatusCode::INTERNAL_SERVER_ERROR, Json(serde_json::json!({ "error": e.to_string() }))).into_response(),
+        Ok(Ok(sha)) => {
+            Json(serde_json::json!({ "ok": true, "plaintext_sha256": sha })).into_response()
+        }
+        Ok(Err(e)) => (
+            StatusCode::BAD_REQUEST,
+            Json(serde_json::json!({ "error": e.to_string() })),
+        )
+            .into_response(),
+        Err(e) => (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(serde_json::json!({ "error": e.to_string() })),
+        )
+            .into_response(),
     }
 }
 
@@ -913,7 +1166,11 @@ async fn backup_recovery_qr_handler(Query(q): Query<RecoveryQrQuery>) -> impl In
         .unwrap_or_default();
     match generate_recovery_passphrase_qr_svg(&passphrase) {
         Ok(svg) => Json(serde_json::json!({ "ok": true, "svg": svg })).into_response(),
-        Err(e) => (StatusCode::BAD_REQUEST, Json(serde_json::json!({ "error": e.to_string() }))).into_response(),
+        Err(e) => (
+            StatusCode::BAD_REQUEST,
+            Json(serde_json::json!({ "error": e.to_string() })),
+        )
+            .into_response(),
     }
 }
 
@@ -936,14 +1193,25 @@ async fn finalize_migration_handler(
         .unwrap_or_else(|| st.db.db_path().to_path_buf());
     match tokio::task::spawn_blocking(move || finalize_flocafe_migration(&src, &dst)).await {
         Ok(Ok(report)) => Json(report).into_response(),
-        Ok(Err(e)) => (StatusCode::BAD_REQUEST, Json(serde_json::json!({ "error": e.to_string() }))).into_response(),
-        Err(e) => (StatusCode::INTERNAL_SERVER_ERROR, Json(serde_json::json!({ "error": e.to_string() }))).into_response(),
+        Ok(Err(e)) => (
+            StatusCode::BAD_REQUEST,
+            Json(serde_json::json!({ "error": e.to_string() })),
+        )
+            .into_response(),
+        Err(e) => (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(serde_json::json!({ "error": e.to_string() })),
+        )
+            .into_response(),
     }
 }
 
 async fn lan_ca_handler(State(st): State<AppState>) -> impl IntoResponse {
     (
-        [(axum::http::header::CONTENT_TYPE, HeaderValue::from_static("application/x-x509-ca-cert"))],
+        [(
+            axum::http::header::CONTENT_TYPE,
+            HeaderValue::from_static("application/x-x509-ca-cert"),
+        )],
         st.lan_tls.ca_cert_pem.clone(),
     )
 }
@@ -960,12 +1228,18 @@ struct ToggleReq {
     enabled: bool,
 }
 
-async fn set_offline_mode_handler(State(st): State<AppState>, Json(req): Json<ToggleReq>) -> impl IntoResponse {
+async fn set_offline_mode_handler(
+    State(st): State<AppState>,
+    Json(req): Json<ToggleReq>,
+) -> impl IntoResponse {
     *st.offline_mode.write().await = req.enabled;
     Json(serde_json::json!({ "offline_mode": req.enabled }))
 }
 
-async fn set_whatsapp_toggle_handler(State(st): State<AppState>, Json(req): Json<ToggleReq>) -> impl IntoResponse {
+async fn set_whatsapp_toggle_handler(
+    State(st): State<AppState>,
+    Json(req): Json<ToggleReq>,
+) -> impl IntoResponse {
     *st.wa_enabled.write().await = req.enabled;
     crate::security::sync_whatsapp_sidecar(
         req.enabled,
@@ -978,8 +1252,16 @@ async fn set_whatsapp_toggle_handler(State(st): State<AppState>, Json(req): Json
 
 async fn upload_receipt_logo_handler(body: axum::body::Bytes) -> impl IntoResponse {
     match validate_image_magic(&body) {
-        Ok(mime) => (StatusCode::OK, Json(serde_json::json!({ "ok": true, "mime": mime, "bytes": body.len() }))).into_response(),
-        Err(e) => (StatusCode::UNSUPPORTED_MEDIA_TYPE, Json(serde_json::json!({ "error": e.to_string() }))).into_response(),
+        Ok(mime) => (
+            StatusCode::OK,
+            Json(serde_json::json!({ "ok": true, "mime": mime, "bytes": body.len() })),
+        )
+            .into_response(),
+        Err(e) => (
+            StatusCode::UNSUPPORTED_MEDIA_TYPE,
+            Json(serde_json::json!({ "error": e.to_string() })),
+        )
+            .into_response(),
     }
 }
 
@@ -1016,8 +1298,16 @@ async fn eta_preview_handler(Json(req): Json<EtaPreviewReq>) -> impl IntoRespons
         payment_method: req.payment_method.unwrap_or_else(|| "C".to_string()),
     };
     match serializer.serialize_receipt(&input) {
-        Ok(c) => (StatusCode::OK, Json(serde_json::to_value(c).unwrap_or_default())).into_response(),
-        Err(e) => (StatusCode::BAD_REQUEST, Json(serde_json::json!({ "error": e.to_string() }))).into_response(),
+        Ok(c) => (
+            StatusCode::OK,
+            Json(serde_json::to_value(c).unwrap_or_default()),
+        )
+            .into_response(),
+        Err(e) => (
+            StatusCode::BAD_REQUEST,
+            Json(serde_json::json!({ "error": e.to_string() })),
+        )
+            .into_response(),
     }
 }
 
@@ -1028,8 +1318,16 @@ struct IrohTicketReq {
 
 async fn iroh_verify_ticket_handler(Json(req): Json<IrohTicketReq>) -> impl IntoResponse {
     match orderix_iroh::OrderixIrohNode::decode_ticket(&req.ticket) {
-        Ok(decoded) => (StatusCode::OK, Json(serde_json::json!({ "valid": true, "ticket": decoded }))).into_response(),
-        Err(e) => (StatusCode::BAD_REQUEST, Json(serde_json::json!({ "valid": false, "error": e.to_string() }))).into_response(),
+        Ok(decoded) => (
+            StatusCode::OK,
+            Json(serde_json::json!({ "valid": true, "ticket": decoded })),
+        )
+            .into_response(),
+        Err(e) => (
+            StatusCode::BAD_REQUEST,
+            Json(serde_json::json!({ "valid": false, "error": e.to_string() })),
+        )
+            .into_response(),
     }
 }
 
@@ -1044,8 +1342,16 @@ async fn validate_webhook_url_handler(
 ) -> impl IntoResponse {
     let offline = *st.offline_mode.read().await;
     match validate_outbound_url(&req.url, offline) {
-        Ok(u) => (StatusCode::OK, Json(serde_json::json!({ "allowed": true, "url": u.to_string() }))).into_response(),
-        Err(e) => (StatusCode::FORBIDDEN, Json(serde_json::json!({ "allowed": false, "error": e.to_string() }))).into_response(),
+        Ok(u) => (
+            StatusCode::OK,
+            Json(serde_json::json!({ "allowed": true, "url": u.to_string() })),
+        )
+            .into_response(),
+        Err(e) => (
+            StatusCode::FORBIDDEN,
+            Json(serde_json::json!({ "allowed": false, "error": e.to_string() })),
+        )
+            .into_response(),
     }
 }
 
@@ -1072,7 +1378,11 @@ async fn kds_tickets_handler(State(st): State<AppState>) -> impl IntoResponse {
         Ok(serde_json::json!({ "tickets": rows }))
     }) {
         Ok(v) => (StatusCode::OK, Json(v)).into_response(),
-        Err(e) => (StatusCode::INTERNAL_SERVER_ERROR, Json(serde_json::json!({ "error": e.to_string() }))).into_response(),
+        Err(e) => (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(serde_json::json!({ "error": e.to_string() })),
+        )
+            .into_response(),
     }
 }
 
@@ -1087,7 +1397,11 @@ async fn kds_bump_stage_handler(
     Json(req): Json<KdsBumpReq>,
 ) -> impl IntoResponse {
     if !matches!(req.stage.as_str(), "preparing" | "ready" | "served") {
-        return (StatusCode::BAD_REQUEST, Json(serde_json::json!({ "error": "invalid KDS stage" }))).into_response();
+        return (
+            StatusCode::BAD_REQUEST,
+            Json(serde_json::json!({ "error": "invalid KDS stage" })),
+        )
+            .into_response();
     }
     let stage = req.stage;
     let db_clone = st.db.clone();
@@ -1119,7 +1433,11 @@ async fn sentinel_health_handler(
     ConnectInfo(addr): ConnectInfo<SocketAddr>,
 ) -> impl IntoResponse {
     if !st.sentinel_limiter.allow(&addr.ip().to_string()) {
-        return (StatusCode::TOO_MANY_REQUESTS, Json(serde_json::json!({ "error": "rate limit exceeded" }))).into_response();
+        return (
+            StatusCode::TOO_MANY_REQUESTS,
+            Json(serde_json::json!({ "error": "rate limit exceeded" })),
+        )
+            .into_response();
     }
     Json(serde_json::json!({
         "service": "orderix-sentinel",
@@ -1132,14 +1450,23 @@ async fn sentinel_health_handler(
 
 async fn sentinel_checkpoint_handler(State(st): State<AppState>) -> impl IntoResponse {
     match st.db.checkpoint_and_verify().await {
-        Ok(integrity) => (StatusCode::OK, Json(serde_json::json!({ "integrity": integrity }))).into_response(),
-        Err(e) => (StatusCode::INTERNAL_SERVER_ERROR, Json(serde_json::json!({ "error": e.to_string() }))).into_response(),
+        Ok(integrity) => (
+            StatusCode::OK,
+            Json(serde_json::json!({ "integrity": integrity })),
+        )
+            .into_response(),
+        Err(e) => (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(serde_json::json!({ "error": e.to_string() })),
+        )
+            .into_response(),
     }
 }
 
 async fn sentinel_discover_peers_handler() -> impl IntoResponse {
     let peers = tokio::task::spawn_blocking(|| {
-        discover_mdns_services("_orderix._tcp.local.", Duration::from_millis(500)).unwrap_or_default()
+        discover_mdns_services("_orderix._tcp.local.", Duration::from_millis(500))
+            .unwrap_or_default()
     })
     .await
     .unwrap_or_default();
@@ -1147,7 +1474,10 @@ async fn sentinel_discover_peers_handler() -> impl IntoResponse {
 }
 
 pub async fn start_unified_servers(state: AppState, bind_host: [u8; 4]) -> Result<()> {
-    start_nightly_backup_scheduler(state.db.db_path().to_path_buf(), state.data_dir.join("backups"));
+    start_nightly_backup_scheduler(
+        state.db.db_path().to_path_buf(),
+        state.data_dir.join("backups"),
+    );
     let api_addr = SocketAddr::from((bind_host, 3001));
     let kds_addr = SocketAddr::from((bind_host, 3002));
     let pwa_addr = SocketAddr::from((bind_host, 3003));
@@ -1164,7 +1494,11 @@ pub async fn start_unified_servers(state: AppState, bind_host: [u8; 4]) -> Resul
     let sentinel_listener = tokio::net::TcpListener::bind(sentinel_addr).await?;
 
     tokio::spawn(async move {
-        let _ = axum::serve(api_listener, api_router.into_make_service_with_connect_info::<SocketAddr>()).await;
+        let _ = axum::serve(
+            api_listener,
+            api_router.into_make_service_with_connect_info::<SocketAddr>(),
+        )
+        .await;
     });
     tokio::spawn(async move {
         let _ = axum::serve(kds_listener, kds_router).await;
@@ -1187,4 +1521,38 @@ pub struct CoreBootstrapConfig {
     pub db_path: PathBuf,
     pub data_dir: PathBuf,
     pub role: NodeTopologyRole,
+}
+
+const LITE_POS_HTML: &str = r#"<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>OrderiX Lite POS</title><style>body{font-family:sans-serif;background:#090A0F;color:#F0F4FF;margin:0;padding:12px}.bar{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #242A3D;padding-bottom:8px;margin-bottom:12px}input,button{padding:8px 12px;border-radius:6px;border:1px solid #3BA1E3;background:#121521;color:#F0F4FF}button{background:#00F0FF;color:#090A0F;font-weight:700;cursor:pointer}.grid{display:grid;grid-template-columns:1fr 320px;gap:12px}.card{background:#121521;padding:10px;border-radius:8px;border:1px solid #1E2438}.row{display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid #1E2438}</style></head><body><div class="bar"><b>OrderiX Lite POS (ES5)</b><div><span id="st">Checking...</span> <button onclick="toggleDir()">AR/EN</button></div></div><div class="grid"><div class="card"><input id="q" placeholder="Search SKU / Barcode..." onkeyup="search()" style="width:94%;margin-bottom:8px"><div id="items"></div></div><div class="card"><h3>Ticket</h3><div id="cart"></div><p>Total: <b id="tot">0.00</b></p><button onclick="pay()">Settle Cash</button><div id="msg"></div></div></div><script>
+var cart=[];
+function req(m,u,b,cb){var x=new XMLHttpRequest();x.open(m,u,true);if(b){x.setRequestHeader("Content-Type","application/json");}x.onreadystatechange=function(){if(x.readyState===4){cb(x.status,x.responseText);}};x.send(b?JSON.stringify(b):null);}
+function toggleDir(){var d=document.documentElement;d.dir=d.dir==="rtl"?"ltr":"rtl";}
+function search(){var q=document.getElementById("q").value||"";req("GET","/api/catalog/search?q="+encodeURIComponent(q),null,function(s,t){if(s===200){var d=JSON.parse(t);var arr=d.items||d||[];var h="";for(var i=0;i<arr.length&&i<20;i++){var it=arr[i];h+="<div class='row'><span>"+(it.name||"")+" ("+(it.price||0)+")</span><button onclick='add("+i+")'>+</button></div>";}window._items=arr;document.getElementById("items").innerHTML=h;}});}
+function add(i){var it=window._items[i];if(!it)return;cart.push(it);render();}
+function render(){var h="",tot=0;for(var i=0;i<cart.length;i++){tot+=Number(cart[i].price||0);h+="<div class='row'><span>"+cart[i].name+"</span><span>"+cart[i].price+"</span></div>";}document.getElementById("cart").innerHTML=h;document.getElementById("tot").innerHTML=tot.toFixed(2);}
+function pay(){if(!cart.length)return;document.getElementById("msg").innerHTML="Ready to settle "+cart.length+" item(s).";cart=[];render();}
+req("GET","/api/health",null,function(s){document.getElementById("st").innerHTML=s===200?"ONLINE":"OFFLINE";});
+search();
+</script></body></html>"#;
+
+async fn lite_pos_handler() -> Html<&'static str> {
+    Html(LITE_POS_HTML)
+}
+
+async fn recent_events_handler(State(st): State<AppState>) -> impl IntoResponse {
+    match st
+        .db
+        .read(|conn| orderix_db::list_recent_events(conn, 50).map_err(anyhow::Error::from))
+    {
+        Ok(events) => (
+            StatusCode::OK,
+            Json(serde_json::json!({ "events": events })),
+        )
+            .into_response(),
+        Err(e) => (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(serde_json::json!({ "error": e.to_string() })),
+        )
+            .into_response(),
+    }
 }

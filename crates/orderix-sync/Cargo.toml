@@ -1,0 +1,11 @@
+[package]
+name = "orderix-sync"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license-file.workspace = true
+
+[dependencies]
+thiserror.workspace = true
+serde.workspace = true
+orderix-iroh = { path = "../orderix-iroh" }

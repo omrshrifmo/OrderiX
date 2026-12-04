@@ -9,13 +9,11 @@ use orderix_core::bom::{
     list_low_stock_alerts, receive_purchase_order, resolve_item_bom_lines,
 };
 use orderix_core::db::OrderixDb;
-use orderix_core::escpos::{
-    PaperWidth, build_center_column_z_lines, render_raster_escpos,
+use orderix_core::escpos::{PaperWidth, build_center_column_z_lines, render_raster_escpos};
+use orderix_core::eta::{
+    EgyptianEtaV1Serializer, EtaReceiptInput, EtaReceiptSerializer, EtaTaxLine,
 };
-use orderix_core::eta::{EgyptianEtaV1Serializer, EtaReceiptInput, EtaReceiptSerializer, EtaTaxLine};
-use orderix_core::license::{
-    LicenseFileEnvelope, activate_license_record, verify_stored_license,
-};
+use orderix_core::license::{LicenseFileEnvelope, activate_license_record, verify_stored_license};
 use orderix_core::loyalty::{
     generate_voucher_signing_key, sign_offline_voucher, verify_offline_voucher,
 };
@@ -158,7 +156,8 @@ async fn test_bom_swap_refund_restock_and_low_stock_po() {
 
     // Sale 1: Oat-milk latte -> deducts 200ml oat milk (600 -> 400ml, below min_par 500), whole milk untouched (1000ml)
     db.write(|conn| {
-        let lines = resolve_item_bom_lines(conn, "prod-latte", 1.0, None, &["addon-oat".to_string()])?;
+        let lines =
+            resolve_item_bom_lines(conn, "prod-latte", 1.0, None, &["addon-oat".to_string()])?;
         assert_eq!(lines.len(), 1);
         assert_eq!(lines[0].target_id, "inv-oat");
         assert_eq!(lines[0].gross_qty, 200.0);
@@ -170,8 +169,16 @@ async fn test_bom_swap_refund_restock_and_low_stock_po() {
 
     let (whole_qty, oat_qty): (f64, f64) = db
         .read(|conn| {
-            let w: f64 = conn.query_row("SELECT quantity FROM inventory_items WHERE id='inv-whole'", [], |r| r.get(0))?;
-            let o: f64 = conn.query_row("SELECT quantity FROM inventory_items WHERE id='inv-oat'", [], |r| r.get(0))?;
+            let w: f64 = conn.query_row(
+                "SELECT quantity FROM inventory_items WHERE id='inv-whole'",
+                [],
+                |r| r.get(0),
+            )?;
+            let o: f64 = conn.query_row(
+                "SELECT quantity FROM inventory_items WHERE id='inv-oat'",
+                [],
+                |r| r.get(0),
+            )?;
             Ok((w, o))
         })
         .unwrap();
@@ -184,29 +191,53 @@ async fn test_bom_swap_refund_restock_and_low_stock_po() {
     assert_eq!(alerts[0].target_id, "inv-oat");
 
     let pos = db
-        .write(|conn| Ok(serde_json::json!(generate_draft_pos_for_low_stock(conn, "manager")?)))
+        .write(|conn| {
+            Ok(serde_json::json!(generate_draft_pos_for_low_stock(
+                conn, "manager"
+            )?))
+        })
         .await
         .unwrap();
     assert_eq!(pos.as_array().unwrap().len(), 1);
 
     // Refund Return to Stock -> restores 200ml oat milk (400 -> 600ml)
     db.write(|conn| {
-        let lines = resolve_item_bom_lines(conn, "prod-latte", 1.0, None, &["addon-oat".to_string()])?;
-        handle_refund_bom(conn, &lines, RefundBomAction::ReturnToStock, "ref-1", "mgr-1")?;
+        let lines =
+            resolve_item_bom_lines(conn, "prod-latte", 1.0, None, &["addon-oat".to_string()])?;
+        handle_refund_bom(
+            conn,
+            &lines,
+            RefundBomAction::ReturnToStock,
+            "ref-1",
+            "mgr-1",
+        )?;
         Ok(serde_json::json!({}))
     })
     .await
     .unwrap();
 
     let oat_after_restock: f64 = db
-        .read(|conn| Ok(conn.query_row("SELECT quantity FROM inventory_items WHERE id='inv-oat'", [], |r| r.get(0))?))
+        .read(|conn| {
+            Ok(conn.query_row(
+                "SELECT quantity FROM inventory_items WHERE id='inv-oat'",
+                [],
+                |r| r.get(0),
+            )?)
+        })
         .unwrap();
     assert_eq!(oat_after_restock, 600.0);
 
     // Refund Spoiled / Waste -> logs waste, stock stays 600ml
     db.write(|conn| {
-        let lines = resolve_item_bom_lines(conn, "prod-latte", 1.0, None, &["addon-oat".to_string()])?;
-        handle_refund_bom(conn, &lines, RefundBomAction::SpoiledWaste, "ref-2", "mgr-1")?;
+        let lines =
+            resolve_item_bom_lines(conn, "prod-latte", 1.0, None, &["addon-oat".to_string()])?;
+        handle_refund_bom(
+            conn,
+            &lines,
+            RefundBomAction::SpoiledWaste,
+            "ref-2",
+            "mgr-1",
+        )?;
         Ok(serde_json::json!({}))
     })
     .await
@@ -214,7 +245,11 @@ async fn test_bom_swap_refund_restock_and_low_stock_po() {
 
     let (oat_after_waste, waste_count): (f64, i64) = db
         .read(|conn| {
-            let o: f64 = conn.query_row("SELECT quantity FROM inventory_items WHERE id='inv-oat'", [], |r| r.get(0))?;
+            let o: f64 = conn.query_row(
+                "SELECT quantity FROM inventory_items WHERE id='inv-oat'",
+                [],
+                |r| r.get(0),
+            )?;
             let w: i64 = conn.query_row("SELECT COUNT(*) FROM waste_logs", [], |r| r.get(0))?;
             Ok((o, w))
         })
@@ -228,7 +263,13 @@ async fn test_bom_swap_refund_restock_and_low_stock_po() {
         .await
         .unwrap();
     let oat_after_po: f64 = db
-        .read(|conn| Ok(conn.query_row("SELECT quantity FROM inventory_items WHERE id='inv-oat'", [], |r| r.get(0))?))
+        .read(|conn| {
+            Ok(conn.query_row(
+                "SELECT quantity FROM inventory_items WHERE id='inv-oat'",
+                [],
+                |r| r.get(0),
+            )?)
+        })
         .unwrap();
     assert!(oat_after_po > 600.0);
 }
@@ -298,7 +339,9 @@ async fn test_safe_schema_health_and_dual_license_and_migration_and_backup() {
     // 1. Safe schema_health catches duplicates and rolls back
     let dup_conn = Connection::open_in_memory().unwrap();
     orderix_core::schema::init_schema(&dup_conn).unwrap();
-    dup_conn.execute_batch("DROP INDEX IF EXISTS idx_users_email_unique;").unwrap();
+    dup_conn
+        .execute_batch("DROP INDEX IF EXISTS idx_users_email_unique;")
+        .unwrap();
     // Create table without unique constraint for duplicate test
     let mut raw_conn = Connection::open_in_memory().unwrap();
     raw_conn
@@ -314,7 +357,10 @@ async fn test_safe_schema_health_and_dual_license_and_migration_and_backup() {
 
     // 2. Dual Ed25519 licensing
     let sk = SigningKey::from_bytes(&[7u8; 32]);
-    let vk_pem = sk.verifying_key().to_public_key_pem(Default::default()).unwrap();
+    let vk_pem = sk
+        .verifying_key()
+        .to_public_key_pem(Default::default())
+        .unwrap();
     let payload = serde_json::json!({ "edition": "enterprise", "tier": "forever" }).to_string();
     let sig = sk.sign(payload.as_bytes());
     let db = OrderixDb::open(tmp.path().join("lic.db"), 4).unwrap();
@@ -339,7 +385,15 @@ async fn test_safe_schema_health_and_dual_license_and_migration_and_backup() {
 
     // 3. Offline Ed25519 Loyalty Voucher
     let lsk = generate_voucher_signing_key();
-    let voucher = sign_offline_voucher(&lsk, "VCH-100", Some("cust-1"), "percent", 15.0, 50.0, "2027-01-01");
+    let voucher = sign_offline_voucher(
+        &lsk,
+        "VCH-100",
+        Some("cust-1"),
+        "percent",
+        15.0,
+        50.0,
+        "2027-01-01",
+    );
     assert!(verify_offline_voucher(&lsk.verifying_key(), &voucher, 85.0).unwrap());
     assert!(!verify_offline_voucher(&lsk.verifying_key(), &voucher, 20.0).unwrap());
 
@@ -372,7 +426,8 @@ async fn test_safe_schema_health_and_dual_license_and_migration_and_backup() {
     assert!(std::path::Path::new(&mig.rollback_ps1_path).exists());
 
     let usb_dir = tmp.path().join("usb-mirror");
-    let (enc_path, manifest) = write_encrypted_usb_mirror(&target_db, &usb_dir, "CafeStrongKey2026!").unwrap();
+    let (enc_path, manifest) =
+        write_encrypted_usb_mirror(&target_db, &usb_dir, "CafeStrongKey2026!").unwrap();
     let manifest_path = usb_dir.join(format!("{}.manifest.json", manifest.file_name));
     let restored_db = tmp.path().join("restored.db");
     let restored_sha = verify_and_restore_encrypted_backup(
@@ -389,7 +444,8 @@ async fn test_safe_schema_health_and_dual_license_and_migration_and_backup() {
     assert!(validate_outbound_url("https://hooks.talabat.com/order", true).is_err());
     assert!(validate_outbound_url("https://hooks.talabat.com/order", false).is_ok());
     assert_eq!(
-        validate_image_magic(&[0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0, 0, 0, 0]).unwrap(),
+        validate_image_magic(&[0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0, 0, 0, 0])
+            .unwrap(),
         "image/png"
     );
     assert!(validate_image_magic(b"<html><script>alert(1)</script></html>").is_err());
@@ -416,7 +472,10 @@ async fn test_safe_schema_health_and_dual_license_and_migration_and_backup() {
         .unwrap();
     assert_eq!(eta.receipt_uuid.len(), 64);
 
-    let topo = TopologyCoordinator::new(NodeTopologyRole::WarmStandby, Some("http://192.168.1.10:3001".to_string()));
+    let topo = TopologyCoordinator::new(
+        NodeTopologyRole::WarmStandby,
+        Some("http://192.168.1.10:3001".to_string()),
+    );
     let promoted = topo.promote_to_primary();
     assert_eq!(promoted.role, NodeTopologyRole::PrimaryHub);
     assert!(promoted.promoted_at_utc.is_some());

@@ -45,7 +45,10 @@ impl IpRateLimiter {
 
 /// Validates outbound webhook/relay URLs against SSRF (blocks loopback/metadata/link-local unless explicit LAN allowlist).
 pub fn validate_outbound_url(raw_url: &str, offline_mode: bool) -> Result<reqwest::Url> {
-    anyhow::ensure!(!offline_mode, "outbound connections blocked by Offline Mode");
+    anyhow::ensure!(
+        !offline_mode,
+        "outbound connections blocked by Offline Mode"
+    );
     let parsed = reqwest::Url::parse(raw_url.trim()).context("invalid URL")?;
     let scheme = parsed.scheme();
     anyhow::ensure!(
@@ -108,7 +111,11 @@ pub fn spawn_protected_quick_tunnel(local_port: u16, allowed_mail: &str) -> Resu
 }
 
 /// Dispatches the active Cloudflare Quick Tunnel URL to the configured Owner WhatsApp number via local API.
-pub async fn notify_owner_tunnel_link(api_port: u16, owner_whatsapp: &str, public_url: &str) -> Result<()> {
+pub async fn notify_owner_tunnel_link(
+    api_port: u16,
+    owner_whatsapp: &str,
+    public_url: &str,
+) -> Result<()> {
     let phone = owner_whatsapp.trim();
     if phone.is_empty() || public_url.trim().is_empty() {
         return Ok(());
@@ -244,7 +251,11 @@ pub fn start_api_worker_supervisor(db_path: &std::path::Path) {
                         let exited = api_worker_slot()
                             .lock()
                             .ok()
-                            .and_then(|mut g| g.as_mut().and_then(|c| c.try_wait().ok().flatten()).map(|_| true))
+                            .and_then(|mut g| {
+                                g.as_mut()
+                                    .and_then(|c| c.try_wait().ok().flatten())
+                                    .map(|_| true)
+                            })
                             .unwrap_or(false);
                         if exited {
                             if let Ok(mut guard) = api_worker_slot().lock() {
@@ -344,7 +355,11 @@ pub fn sync_whatsapp_sidecar(
                         let exited = slot
                             .lock()
                             .ok()
-                            .and_then(|mut g| g.as_mut().and_then(|c| c.try_wait().ok().flatten()).map(|_| true))
+                            .and_then(|mut g| {
+                                g.as_mut()
+                                    .and_then(|c| c.try_wait().ok().flatten())
+                                    .map(|_| true)
+                            })
                             .unwrap_or(false);
                         if exited {
                             if let Ok(mut guard) = slot.lock() {

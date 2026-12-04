@@ -96,7 +96,11 @@ pub struct ZCashMovementLine {
     pub reason: String,
 }
 
-pub fn build_center_column_z_lines(data: &ZReportPrintData, lang: &str, width_mm: u16) -> Vec<ReceiptLine> {
+pub fn build_center_column_z_lines(
+    data: &ZReportPrintData,
+    lang: &str,
+    width_mm: u16,
+) -> Vec<ReceiptLine> {
     let is_ar = lang.starts_with("ar");
     let cols = PaperWidth::from_mm(width_mm).columns();
     // NO 26-column clamp: scale dividers cleanly to 58mm (32), 76mm (42), or 80mm (48)
@@ -121,7 +125,15 @@ pub fn build_center_column_z_lines(data: &ZReportPrintData, lang: &str, width_mm
         && !tax_no.trim().is_empty()
     {
         lines.push(ReceiptLine {
-            text: format!("{}: {}", if is_ar { "الرقم الضريبي" } else { "Tax Reg #" }, tax_no),
+            text: format!(
+                "{}: {}",
+                if is_ar {
+                    "الرقم الضريبي"
+                } else {
+                    "Tax Reg #"
+                },
+                tax_no
+            ),
             bold: false,
             double_size: false,
         });
@@ -149,7 +161,11 @@ pub fn build_center_column_z_lines(data: &ZReportPrintData, lang: &str, width_mm
     ));
     lines.push(line(&eq, true));
     lines.push(line(
-        &format!("{}: {}", if is_ar { "من" } else { "Start" }, data.period_start),
+        &format!(
+            "{}: {}",
+            if is_ar { "من" } else { "Start" },
+            data.period_start
+        ),
         false,
     ));
     lines.push(line(
@@ -157,13 +173,21 @@ pub fn build_center_column_z_lines(data: &ZReportPrintData, lang: &str, width_mm
         false,
     ));
     lines.push(line(
-        &format!("{}: {}", if is_ar { "المسؤول" } else { "Closed By" }, data.closed_by),
+        &format!(
+            "{}: {}",
+            if is_ar { "المسؤول" } else { "Closed By" },
+            data.closed_by
+        ),
         true,
     ));
 
     lines.push(line(&dash, false));
     lines.push(line(
-        if is_ar { "الأصناف المباعة (إجمالي وبدون ضريبة)" } else { "SOLD ITEMS (BULK QTY & PRE-TAX)" },
+        if is_ar {
+            "الأصناف المباعة (إجمالي وبدون ضريبة)"
+        } else {
+            "SOLD ITEMS (BULK QTY & PRE-TAX)"
+        },
         true,
     ));
     for item in &data.sold_items {
@@ -178,9 +202,17 @@ pub fn build_center_column_z_lines(data: &ZReportPrintData, lang: &str, width_mm
     lines.push(line(
         &format!(
             "{}: {} | {}: {:.2}",
-            if is_ar { "إجمالي الكمية" } else { "Total Qty" },
+            if is_ar {
+                "إجمالي الكمية"
+            } else {
+                "Total Qty"
+            },
             data.total_sold_items_qty,
-            if is_ar { "قبل الضريبة" } else { "Excl Tax" },
+            if is_ar {
+                "قبل الضريبة"
+            } else {
+                "Excl Tax"
+            },
             data.total_sales_excl_tax
         ),
         true,
@@ -188,7 +220,11 @@ pub fn build_center_column_z_lines(data: &ZReportPrintData, lang: &str, width_mm
     lines.push(line(
         &format!(
             "{}: {} | {}: {:.2}",
-            if is_ar { "كمية الضريبة" } else { "Tax Qty" },
+            if is_ar {
+                "كمية الضريبة"
+            } else {
+                "Tax Qty"
+            },
             data.total_tax_quantity,
             if is_ar { "الضريبة" } else { "Tax" },
             data.total_tax_amount
@@ -198,7 +234,11 @@ pub fn build_center_column_z_lines(data: &ZReportPrintData, lang: &str, width_mm
 
     lines.push(line(&dash, false));
     lines.push(line(
-        if is_ar { "طرق الدفع" } else { "PAYMENTS" },
+        if is_ar {
+            "طرق الدفع"
+        } else {
+            "PAYMENTS"
+        },
         true,
     ));
     for pm in &data.payment_methods {
@@ -211,7 +251,11 @@ pub fn build_center_column_z_lines(data: &ZReportPrintData, lang: &str, width_mm
     if !data.cash_movements.is_empty() {
         lines.push(line(&dash, false));
         lines.push(line(
-            if is_ar { "حركات النقدية" } else { "CASH MOVEMENTS" },
+            if is_ar {
+                "حركات النقدية"
+            } else {
+                "CASH MOVEMENTS"
+            },
             true,
         ));
         for mov in &data.cash_movements {
@@ -234,11 +278,32 @@ pub fn build_center_column_z_lines(data: &ZReportPrintData, lang: &str, width_mm
         true,
     ));
     let status = if data.deficit_amount > 0.009 {
-        format!("{}: -{:.2}", if is_ar { "عجز نقدية" } else { "Deficit" }, data.deficit_amount)
+        format!(
+            "{}: -{:.2}",
+            if is_ar {
+                "عجز نقدية"
+            } else {
+                "Deficit"
+            },
+            data.deficit_amount
+        )
     } else if data.surplus_amount > 0.009 {
-        format!("{}: +{:.2}", if is_ar { "فائض نقدية" } else { "Surplus" }, data.surplus_amount)
+        format!(
+            "{}: +{:.2}",
+            if is_ar {
+                "فائض نقدية"
+            } else {
+                "Surplus"
+            },
+            data.surplus_amount
+        )
     } else {
-        if is_ar { "مطابق (0.00)" } else { "Exact Match (0.00)" }.to_string()
+        if is_ar {
+            "مطابق (0.00)"
+        } else {
+            "Exact Match (0.00)"
+        }
+        .to_string()
     };
     lines.push(ReceiptLine {
         text: status,
@@ -259,7 +324,11 @@ fn line(text: &str, bold: bool) -> ReceiptLine {
 
 /// Renders centered receipt lines into an ESC/POS GS v 0 monochrome raster byte stream
 /// using offline bundled Cairo Arabic font + cosmic-text shaping.
-pub fn render_raster_escpos(lines: &[ReceiptLine], paper_width: PaperWidth, open_drawer: bool) -> Vec<u8> {
+pub fn render_raster_escpos(
+    lines: &[ReceiptLine],
+    paper_width: PaperWidth,
+    open_drawer: bool,
+) -> Vec<u8> {
     let width_px = paper_width.dot_width();
     let mut font_system = FontSystem::new();
     font_system.db_mut().load_font_data(CAIRO_REGULAR.to_vec());
@@ -279,9 +348,18 @@ pub fn render_raster_escpos(lines: &[ReceiptLine], paper_width: PaperWidth, open
         let line_height = if item.double_size { 36.0 } else { 26.0 };
         let mut buf = Buffer::new(&mut font_system, Metrics::new(font_size, line_height));
         buf.set_size(Some((width_px - 16) as f32), None);
-        let weight = if item.bold { Weight::BOLD } else { Weight::NORMAL };
+        let weight = if item.bold {
+            Weight::BOLD
+        } else {
+            Weight::NORMAL
+        };
         let attrs = Attrs::new().family(Family::Name("Cairo")).weight(weight);
-        buf.set_text(&item.text, &attrs, Shaping::Advanced, Some(cosmic_text::Align::Center));
+        buf.set_text(
+            &item.text,
+            &attrs,
+            Shaping::Advanced,
+            Some(cosmic_text::Align::Center),
+        );
         buf.shape_until_scroll(&mut font_system, false);
 
         let run_lines = buf.layout_runs().count().max(1);

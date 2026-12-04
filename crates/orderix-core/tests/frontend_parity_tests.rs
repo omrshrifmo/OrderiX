@@ -279,7 +279,7 @@ async fn frontend_parity_zero_404_and_valid_json() {
         "/api/whatsapp/winback/candidates",
         "/api/whatsapp/winback/run",
         "/api/whatsapp/winback/settings",
-        "/api/whatsapp/winback/vouchers"
+        "/api/whatsapp/winback/vouchers",
     ];
 
     for path in endpoints {
@@ -344,7 +344,9 @@ async fn pwa_customer_proxies_real_html_and_manifest() {
         .expect("bind mock api worker");
     let port = listener.local_addr().expect("local addr").port();
     let server_handle = tokio::spawn(async move {
-        axum::serve(listener, worker).await.expect("serve mock worker");
+        axum::serve(listener, worker)
+            .await
+            .expect("serve mock worker");
     });
 
     let dir = tempdir().expect("tempdir");

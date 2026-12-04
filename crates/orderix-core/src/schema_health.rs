@@ -23,9 +23,17 @@ pub struct SchemaHealthReport {
 
 const UNIQUE_CONSTRAINTS: &[(&str, &str, &str)] = &[
     ("users", "email", "idx_users_email_unique"),
-    ("bom_headers", "product_id", "idx_bom_headers_product_unique"),
+    (
+        "bom_headers",
+        "product_id",
+        "idx_bom_headers_product_unique",
+    ),
     ("purchase_orders", "po_number", "idx_po_number_unique"),
-    ("customer_winback_vouchers", "code", "idx_winback_code_unique"),
+    (
+        "customer_winback_vouchers",
+        "code",
+        "idx_winback_code_unique",
+    ),
 ];
 
 pub fn detect_duplicates_readonly(conn: &Connection) -> Result<Vec<DuplicateCollision>> {

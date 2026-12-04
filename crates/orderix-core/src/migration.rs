@@ -1,8 +1,8 @@
 use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result};
-use rusqlite::{Connection, OpenFlags};
 use rusqlite::backup::Backup;
+use rusqlite::{Connection, OpenFlags};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use uuid::Uuid;
@@ -66,12 +66,10 @@ pub fn migrate_flocafe_db_readonly(
     std::fs::create_dir_all(rollback_dir)?;
 
     // Open source strictly READ-ONLY (never mutates original flocafe.db)
-    let src_conn = Connection::open_with_flags(
-        source_flocafe_db,
-        OpenFlags::SQLITE_OPEN_READ_ONLY,
-    )
-    .with_context(|| format!("failed opening {} read-only", source_flocafe_db.display()))?;
-    let source_user_version: i32 = src_conn.pragma_query_value(None, "user_version", |r| r.get(0))?;
+    let src_conn = Connection::open_with_flags(source_flocafe_db, OpenFlags::SQLITE_OPEN_READ_ONLY)
+        .with_context(|| format!("failed opening {} read-only", source_flocafe_db.display()))?;
+    let source_user_version: i32 =
+        src_conn.pragma_query_value(None, "user_version", |r| r.get(0))?;
 
     let mut dst_conn = Connection::open(target_orderix_db)?;
     {

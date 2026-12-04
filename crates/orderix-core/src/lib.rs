@@ -1,3 +1,9 @@
+pub use orderix_abi;
+pub use orderix_db;
+pub use orderix_fiscal;
+pub use orderix_print;
+pub use orderix_sync;
+
 pub mod backup;
 pub mod bom;
 pub mod db;
@@ -6,6 +12,7 @@ pub mod escpos;
 pub mod eta;
 pub mod finance_math;
 pub mod frontend_parity;
+pub mod importers;
 pub mod license;
 pub mod loyalty;
 pub mod migration;
@@ -14,5 +21,6 @@ pub mod schema;
 pub mod schema_health;
 pub mod search;
 pub mod security;
+pub mod sentinel;
 pub mod server;
 pub mod z_report;

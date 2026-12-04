@@ -1,0 +1,21 @@
+[package]
+name = "orderix-cli"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license-file.workspace = true
+
+[[bin]]
+name = "orderix-cli"
+path = "src/main.rs"
+
+[dependencies]
+anyhow.workspace = true
+chrono.workspace = true
+ed25519-dalek.workspace = true
+hex.workspace = true
+rand.workspace = true
+rusqlite.workspace = true
+serde_json.workspace = true
+orderix-core = { path = "../orderix-core" }
+orderix-db = { path = "../orderix-db" }

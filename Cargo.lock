@@ -3766,8 +3766,36 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "04744f49eae99ab78e0d5c0b603ab218f515ea8cfe5a456d7629ad883a3b6e7d"
 
 [[package]]
+name = "orderix-abi"
+version = "6.0.0"
+dependencies = [
+ "chrono",
+ "ed25519-dalek",
+ "hex",
+ "rusqlite",
+ "serde",
+ "sha2 0.10.9",
+ "thiserror 2.0.21",
+]
+
+[[package]]
+name = "orderix-cli"
+version = "6.0.0"
+dependencies = [
+ "anyhow",
+ "chrono",
+ "ed25519-dalek",
+ "hex",
+ "orderix-core",
+ "orderix-db",
+ "rand 0.8.8",
+ "rusqlite",
+ "serde_json",
+]
+
+[[package]]
 name = "orderix-core"
-version = "5.0.0"
+version = "6.0.0"
 dependencies = [
  "aes-gcm",
  "anyhow",
@@ -3778,7 +3806,12 @@ dependencies = [
  "ed25519-dalek",
  "hex",
  "mdns-sd",
+ "orderix-abi",
+ "orderix-db",
+ "orderix-fiscal",
  "orderix-iroh",
+ "orderix-print",
+ "orderix-sync",
  "qrcode",
  "rand 0.8.8",
  "rcgen",
@@ -3788,6 +3821,7 @@ dependencies = [
  "serde_json",
  "sha2 0.10.9",
  "tempfile",
+ "thiserror 2.0.21",
  "tokio",
  "tower",
  "tower-http",
@@ -3796,8 +3830,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "orderix-db"
+version = "6.0.0"
+dependencies = [
+ "chrono",
+ "hex",
+ "rusqlite",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "tempfile",
+ "thiserror 2.0.21",
+ "uuid",
+]
+
+[[package]]
 name = "orderix-desktop"
-version = "5.0.0"
+version = "6.0.0"
 dependencies = [
  "anyhow",
  "orderix-core",
@@ -3811,8 +3860,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "orderix-fiscal"
+version = "6.0.0"
+dependencies = [
+ "hex",
+ "rusqlite",
+ "serde",
+ "sha2 0.10.9",
+ "thiserror 2.0.21",
+ "uuid",
+]
+
+[[package]]
 name = "orderix-iroh"
-version = "5.0.0"
+version = "6.0.0"
 dependencies = [
  "anyhow",
  "base64 0.22.1",
@@ -3830,7 +3891,7 @@ dependencies = [
 
 [[package]]
 name = "orderix-owner-desktop"
-version = "5.0.0"
+version = "6.0.0"
 dependencies = [
  "anyhow",
  "orderix-iroh",
@@ -3841,6 +3902,25 @@ dependencies = [
  "tokio",
  "tracing",
  "tracing-subscriber",
+]
+
+[[package]]
+name = "orderix-print"
+version = "6.0.0"
+dependencies = [
+ "chrono",
+ "rusqlite",
+ "serde",
+ "thiserror 2.0.21",
+]
+
+[[package]]
+name = "orderix-sync"
+version = "6.0.0"
+dependencies = [
+ "orderix-iroh",
+ "serde",
+ "thiserror 2.0.21",
 ]
 
 [[package]]

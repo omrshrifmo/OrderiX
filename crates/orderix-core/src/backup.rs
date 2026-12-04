@@ -69,8 +69,8 @@ pub fn write_encrypted_usb_mirror(
     rand::thread_rng().fill_bytes(&mut nonce_bytes);
 
     let key = derive_key(passphrase, &salt);
-    let cipher = Aes256Gcm::new_from_slice(&key)
-        .map_err(|e| anyhow::anyhow!("cipher init failed: {e}"))?;
+    let cipher =
+        Aes256Gcm::new_from_slice(&key).map_err(|e| anyhow::anyhow!("cipher init failed: {e}"))?;
     let nonce = Nonce::from_slice(&nonce_bytes);
     let ciphertext = cipher
         .encrypt(nonce, plaintext.as_ref())
@@ -231,8 +231,8 @@ pub fn verify_and_restore_encrypted_backup(
         .map_err(|_| anyhow::anyhow!("bad nonce length"))?;
 
     let key = derive_key(passphrase, &salt);
-    let cipher = Aes256Gcm::new_from_slice(&key)
-        .map_err(|e| anyhow::anyhow!("cipher init failed: {e}"))?;
+    let cipher =
+        Aes256Gcm::new_from_slice(&key).map_err(|e| anyhow::anyhow!("cipher init failed: {e}"))?;
     let plaintext = cipher
         .decrypt(Nonce::from_slice(&nonce_arr), ciphertext.as_ref())
         .map_err(|_| anyhow::anyhow!("invalid recovery passphrase or corrupted backup"))?;
@@ -249,7 +249,10 @@ pub fn verify_and_restore_encrypted_backup(
     std::fs::write(out_db_path, &plaintext)?;
     let conn = Connection::open(out_db_path)?;
     let integrity: String = conn.query_row("PRAGMA integrity_check;", [], |r| r.get(0))?;
-    anyhow::ensure!(integrity == "ok", "restored DB integrity check failed: {integrity}");
+    anyhow::ensure!(
+        integrity == "ok",
+        "restored DB integrity check failed: {integrity}"
+    );
     Ok(actual_plain_sha)
 }
 
@@ -283,7 +286,8 @@ pub fn start_nightly_backup_scheduler(src_db: PathBuf, backup_dir: PathBuf) {
             ticker.tick().await;
             let src = src_db.clone();
             let dir = backup_dir.clone();
-            let res = tokio::task::spawn_blocking(move || run_nightly_backup_cycle(&src, &dir)).await;
+            let res =
+                tokio::task::spawn_blocking(move || run_nightly_backup_cycle(&src, &dir)).await;
             match res {
                 Ok(Ok((path, _sha, report))) => {
                     tracing::info!(
@@ -330,7 +334,13 @@ mod tests {
         for d in 1..=30 {
             let f = dir.join(format!("orderix-backup-202611{d:02}-120000.orxbak"));
             std::fs::write(&f, b"x").unwrap();
-            std::fs::write(dir.join(format!("orderix-backup-202611{d:02}-120000.orxbak.manifest.json")), b"{}").unwrap();
+            std::fs::write(
+                dir.join(format!(
+                    "orderix-backup-202611{d:02}-120000.orxbak.manifest.json"
+                )),
+                b"{}",
+            )
+            .unwrap();
         }
         for m in 2..=12 {
             let f = dir.join(format!("orderix-backup-2025{m:02}01-120000.orxbak"));

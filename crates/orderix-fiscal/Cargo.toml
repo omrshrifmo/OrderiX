@@ -1,0 +1,14 @@
+[package]
+name = "orderix-fiscal"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license-file.workspace = true
+
+[dependencies]
+thiserror.workspace = true
+serde.workspace = true
+rusqlite.workspace = true
+sha2.workspace = true
+hex.workspace = true
+uuid.workspace = true

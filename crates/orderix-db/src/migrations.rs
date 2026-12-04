@@ -1,0 +1,241 @@
+use std::path::{Path, PathBuf};
+
+use rusqlite::{Connection, OptionalExtension};
+use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha256};
+
+use crate::error::{DbResult, OrderixDbError};
+
+pub const LATEST_SCHEMA_VERSION: i64 = 600;
+
+struct MigrationDef {
+    version: i64,
+    name: &'static str,
+    sql: &'static str,
+}
+
+const MIGRATIONS: &[MigrationDef] = &[
+    MigrationDef {
+        version: 501,
+        name: "501_event_bus_and_idempotency",
+        sql: include_str!("../migrations/501_event_bus_and_idempotency.sql"),
+    },
+    MigrationDef {
+        version: 502,
+        name: "502_immutable_ledgers",
+        sql: include_str!("../migrations/502_immutable_ledgers.sql"),
+    },
+    MigrationDef {
+        version: 503,
+        name: "503_fiscal_chains",
+        sql: include_str!("../migrations/503_fiscal_chains.sql"),
+    },
+    MigrationDef {
+        version: 504,
+        name: "504_ops_intel_privacy",
+        sql: include_str!("../migrations/504_ops_intel_privacy.sql"),
+    },
+    MigrationDef {
+        version: 600,
+        name: "600_v6_core_lock",
+        sql: include_str!("../migrations/600_v6_core_lock.sql"),
+    },
+];
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct UpgradeReport {
+    pub from_version: i64,
+    pub to_version: i64,
+    pub snapshot_path: Option<PathBuf>,
+    pub snapshot_sha256: Option<String>,
+    pub integrity_check: String,
+    pub applied_versions: Vec<i64>,
+}
+
+fn sha256_hex(bytes: &[u8]) -> String {
+    hex::encode(Sha256::digest(bytes))
+}
+
+fn now_ms() -> i64 {
+    chrono::Utc::now().timestamp_millis()
+}
+
+fn table_exists(conn: &Connection, table: &str) -> DbResult<bool> {
+    let exists: Option<i64> = conn
+        .query_row(
+            "SELECT 1 FROM sqlite_master WHERE type='table' AND name=?1",
+            [table],
+            |r| r.get(0),
+        )
+        .optional()?;
+    Ok(exists.is_some())
+}
+
+fn column_exists(conn: &Connection, table: &str, column: &str) -> DbResult<bool> {
+    let sql = format!("PRAGMA table_info({table})");
+    let mut stmt = conn.prepare(&sql)?;
+    let cols = stmt.query_map([], |r| r.get::<_, String>(1))?;
+    for c in cols {
+        if c? == column {
+            return Ok(true);
+        }
+    }
+    Ok(false)
+}
+
+fn ensure_legacy_upgrade_columns(conn: &Connection) -> DbResult<()> {
+    if table_exists(conn, "cash_closures")? && !column_exists(conn, "cash_closures", "scope")? {
+        conn.execute_batch(
+            "ALTER TABLE cash_closures ADD COLUMN scope TEXT NOT NULL DEFAULT 'day';",
+        )?;
+    }
+    if table_exists(conn, "supplies")? && !column_exists(conn, "supplies", "stock_micro")? {
+        conn.execute_batch(
+            "ALTER TABLE supplies ADD COLUMN stock_micro INTEGER NOT NULL DEFAULT 0;
+             UPDATE supplies SET stock_micro = CAST(ROUND(COALESCE(stock_quantity, 0.0) * 1000000.0) AS INTEGER);",
+        )?;
+    }
+    if table_exists(conn, "recipe_ingredients")?
+        && !column_exists(conn, "recipe_ingredients", "quantity_micro")?
+    {
+        conn.execute_batch(
+            "ALTER TABLE recipe_ingredients ADD COLUMN quantity_micro INTEGER NOT NULL DEFAULT 0;
+             UPDATE recipe_ingredients SET quantity_micro = CAST(ROUND(COALESCE(quantity, 0.0) * 1000000.0) AS INTEGER);",
+        )?;
+    }
+    Ok(())
+}
+
+/// Creates a self-contained VACUUM INTO snapshot, verifies PRAGMA integrity_check, and returns (path, sha256).
+pub fn create_pre_upgrade_snapshot(
+    conn: &Connection,
+    backup_dir: &Path,
+) -> DbResult<(PathBuf, String)> {
+    std::fs::create_dir_all(backup_dir)?;
+    let ts = chrono::Utc::now().format("%Y%m%d-%H%M%S");
+    let snap_path = backup_dir.join(format!("pre_v6_0_0_{ts}.db"));
+    if snap_path.exists() {
+        std::fs::remove_file(&snap_path)?;
+    }
+    let escaped = snap_path.to_string_lossy().replace('\'', "''");
+    conn.execute_batch(&format!("VACUUM INTO '{escaped}';"))?;
+
+    let snap_conn = Connection::open(&snap_path)?;
+    let integrity: String = snap_conn.query_row("PRAGMA integrity_check;", [], |r| r.get(0))?;
+    if integrity != "ok" {
+        return Err(OrderixDbError::IntegrityCheckFailed(integrity));
+    }
+    let bytes = std::fs::read(&snap_path)?;
+    let hash = sha256_hex(&bytes);
+    let manifest_path = backup_dir.join(format!("pre_v6_0_0_{ts}.sha256"));
+    std::fs::write(manifest_path, format!("{hash}  {}\n", snap_path.display()))?;
+    Ok((snap_path, hash))
+}
+
+/// Restores a target SQLite database from a pre-upgrade VACUUM INTO snapshot (1-click rollback).
+pub fn rollback_from_snapshot(snapshot_path: &Path, target_db_path: &Path) -> DbResult<String> {
+    if !snapshot_path.exists() {
+        return Err(OrderixDbError::SnapshotNotFound(
+            snapshot_path.display().to_string(),
+        ));
+    }
+    let snap_conn = Connection::open(snapshot_path)?;
+    let integrity: String = snap_conn.query_row("PRAGMA integrity_check;", [], |r| r.get(0))?;
+    if integrity != "ok" {
+        return Err(OrderixDbError::IntegrityCheckFailed(integrity));
+    }
+    drop(snap_conn);
+
+    for suffix in ["-wal", "-shm"] {
+        let sidecar = PathBuf::from(format!("{}{}", target_db_path.display(), suffix));
+        if sidecar.exists() {
+            std::fs::remove_file(sidecar)?;
+        }
+    }
+    std::fs::copy(snapshot_path, target_db_path)?;
+    let restored = Connection::open(target_db_path)?;
+    let check: String = restored.query_row("PRAGMA integrity_check;", [], |r| r.get(0))?;
+    if check != "ok" {
+        return Err(OrderixDbError::IntegrityCheckFailed(check));
+    }
+    Ok(check)
+}
+
+/// Migrates a database cleanly to schema version 600 with checksummed migrations and pre-upgrade snapshot.
+pub fn migrate_to_v6(conn: &mut Connection, backup_dir: Option<&Path>) -> DbResult<UpgradeReport> {
+    conn.execute_batch(
+        "CREATE TABLE IF NOT EXISTS schema_migrations (
+            version INTEGER PRIMARY KEY,
+            name TEXT NOT NULL,
+            checksum TEXT NOT NULL,
+            applied_at INTEGER NOT NULL
+        );",
+    )?;
+
+    let current_ver: i64 = conn.pragma_query_value(None, "user_version", |r| r.get(0))?;
+    if current_ver > LATEST_SCHEMA_VERSION {
+        return Err(OrderixDbError::VersionTooNew {
+            found: current_ver,
+            supported: LATEST_SCHEMA_VERSION,
+        });
+    }
+
+    let mut snapshot_path = None;
+    let mut snapshot_sha256 = None;
+    if current_ver < LATEST_SCHEMA_VERSION
+        && let Some(dir) = backup_dir
+    {
+        let (p, h) = create_pre_upgrade_snapshot(conn, dir)?;
+        snapshot_path = Some(p);
+        snapshot_sha256 = Some(h);
+    }
+
+    ensure_legacy_upgrade_columns(conn)?;
+
+    let mut applied_versions = Vec::new();
+    for m in MIGRATIONS {
+        let checksum = sha256_hex(m.sql.as_bytes());
+        let existing: Option<String> = conn
+            .query_row(
+                "SELECT checksum FROM schema_migrations WHERE version = ?1",
+                [m.version],
+                |r| r.get(0),
+            )
+            .optional()?;
+        if let Some(prev) = existing {
+            if prev != checksum {
+                return Err(OrderixDbError::ChecksumMismatch {
+                    version: m.version,
+                    name: m.name.to_string(),
+                    expected: checksum,
+                    actual: prev,
+                });
+            }
+            continue;
+        }
+
+        let tx = conn.transaction()?;
+        tx.execute_batch(m.sql)?;
+        tx.execute(
+            "INSERT INTO schema_migrations (version, name, checksum, applied_at) VALUES (?1, ?2, ?3, ?4)",
+            rusqlite::params![m.version, m.name, checksum, now_ms()],
+        )?;
+        tx.pragma_update(None, "user_version", m.version)?;
+        tx.commit()?;
+        applied_versions.push(m.version);
+    }
+
+    let integrity_check: String = conn.query_row("PRAGMA integrity_check;", [], |r| r.get(0))?;
+    if integrity_check != "ok" {
+        return Err(OrderixDbError::IntegrityCheckFailed(integrity_check));
+    }
+
+    Ok(UpgradeReport {
+        from_version: current_ver,
+        to_version: LATEST_SCHEMA_VERSION,
+        snapshot_path,
+        snapshot_sha256,
+        integrity_check,
+        applied_versions,
+    })
+}

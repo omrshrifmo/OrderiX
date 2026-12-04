@@ -38,10 +38,13 @@ impl OrderixDb {
             std::fs::create_dir_all(parent)?;
         }
 
-        // Primary writer connection initializes WAL + schema once
+        // Primary writer connection initializes WAL + schema + v6 migrations once
         let mut writer_conn = Connection::open(&db_path)
             .with_context(|| format!("failed opening {}", db_path.display()))?;
         init_schema(&writer_conn)?;
+        let tier = orderix_db::detect_ram_tier();
+        orderix_db::configure_connection_pragmas(&writer_conn, false, tier)?;
+        orderix_db::migrate_to_v6(&mut writer_conn, None)?;
 
         let count = reader_count.max(4);
         let mut readers = Vec::with_capacity(count);

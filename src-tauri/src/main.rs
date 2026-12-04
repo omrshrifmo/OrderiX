@@ -34,6 +34,37 @@ fn get_core_ports() -> serde_json::Value {
     })
 }
 
+/// Layer 1 Plan B rescue: if WebView2 / native window fails to initialize, open system browser in --app kiosk mode.
+fn launch_system_browser_kiosk(url: &str) {
+    let app_arg = format!("--app={url}");
+    #[cfg(target_os = "windows")]
+    let candidates: &[(&str, &[&str])] = &[
+        ("msedge", &[&app_arg]),
+        ("chrome", &[&app_arg]),
+        ("cmd", &["/C", "start", "", url]),
+    ];
+    #[cfg(target_os = "macos")]
+    let candidates: &[(&str, &[&str])] = &[("open", &[url])];
+    #[cfg(not(any(target_os = "windows", target_os = "macos")))]
+    let candidates: &[(&str, &[&str])] = &[
+        ("google-chrome", &[&app_arg]),
+        ("chromium", &[&app_arg]),
+        ("xdg-open", &[url]),
+    ];
+
+    for (bin, args) in candidates {
+        if std::process::Command::new(bin).args(*args).spawn().is_ok() {
+            tracing::warn!(
+                browser = bin,
+                url,
+                "launched Layer 1 system-browser kiosk rescue"
+            );
+            return;
+        }
+    }
+    tracing::error!(url, "failed launching system-browser kiosk fallback");
+}
+
 fn main() {
     tracing_subscriber::fmt()
         .with_env_filter(EnvFilter::from_default_env())
@@ -47,30 +78,42 @@ fn main() {
         _ => NodeTopologyRole::PrimaryHub,
     };
 
-    let rt = tokio::runtime::Builder::new_multi_thread()
+    let Ok(rt) = tokio::runtime::Builder::new_multi_thread()
         .enable_all()
         .build()
-        .expect("failed creating tokio runtime");
+    else {
+        tracing::error!("failed creating tokio runtime");
+        return;
+    };
 
-    let db = OrderixDb::open(&db_path, 12).expect("failed opening orderix.db");
-    let state = AppState::new(db, data_dir.clone(), role).expect("failed initializing core state");
+    let Ok(db) = OrderixDb::open(&db_path, 12) else {
+        tracing::error!(path = %db_path.display(), "failed opening orderix.db");
+        return;
+    };
+    let Ok(state) = AppState::new(db, data_dir.clone(), role) else {
+        tracing::error!("failed initializing core state");
+        return;
+    };
 
     let _mdns = register_mdns_hub("OrderiX-POS-Hub", 3001, "primary").ok();
-    let db_path_for_worker = db_path.clone();
-    rt.block_on(async move {
-        orderix_core::security::start_api_worker_supervisor(&db_path_for_worker);
-        start_unified_servers(state, [0, 0, 0, 0])
-            .await
-            .expect("failed starting OrderiX Core servers (:3001, :3002, :3003, :3009)");
-    });
+    if let Err(err) = rt.block_on(async move { start_unified_servers(state, [0, 0, 0, 0]).await }) {
+        tracing::error!(error = %err, "failed starting OrderiX Core servers");
+        return;
+    }
 
-    tauri::Builder::default()
+    match tauri::Builder::default()
         .invoke_handler(tauri::generate_handler![get_core_ports])
         .build(tauri::generate_context!())
-        .expect("error building OrderiX desktop shell")
-        .run(|_app_handle, event| {
-            if matches!(event, tauri::RunEvent::Exit | tauri::RunEvent::ExitRequested { .. }) {
-                orderix_core::security::stop_api_worker();
-            }
-        });
+    {
+        Ok(app) => {
+            app.run(|_app_handle, _event| {});
+        }
+        Err(err) => {
+            tracing::error!(error = %err, "Tauri WebView2 shell failed; activating Layer 1 browser kiosk rescue");
+            launch_system_browser_kiosk("http://127.0.0.1:3001");
+            rt.block_on(async {
+                let _ = tokio::signal::ctrl_c().await;
+            });
+        }
+    }
 }

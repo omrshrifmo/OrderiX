@@ -1,0 +1,12 @@
+[package]
+name = "orderix-print"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license-file.workspace = true
+
+[dependencies]
+thiserror.workspace = true
+serde.workspace = true
+rusqlite.workspace = true
+chrono.workspace = true

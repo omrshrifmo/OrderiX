@@ -54,6 +54,8 @@ Contracts a caller must satisfy. Looked up, not read through.
 | [print-templates-compliance.md](reference/print-templates-compliance.md) | The `escpos-line-template-v1` authoring contract used by signed tax packs. |
 | [daily-sales-export.md](reference/daily-sales-export.md) | The owner-only accounting export, its reconciliation identities, and file formats. |
 | [translation-terminology.md](reference/translation-terminology.md) | Script-level contracts a translation must not violate, and POS terminology. |
+| [ix-abi-v1.md](ix-abi-v1.md) | Frozen SemVer `1.0.0` `.orxmod` / WASI module ABI contract. |
+| [route-permission-matrix.md](route-permission-matrix.md) | 11-tier RBAC and route authorization matrix. |
 
 ## Guides
 
@@ -98,6 +100,7 @@ metadata. Do not move them without a coordinated change to those references.
 | [printers.md](printers.md) | Merchants and support: connecting a printer and diagnosing the queue. |
 | [linux.md](linux.md) | Merchants and support: Linux packages, printing permissions, and the tray. |
 | [google-drive-setup.md](google-drive-setup.md) | Maintainers: provisioning the optional Drive backup OAuth client. |
+| [DR_RUNBOOK.md](DR_RUNBOOK.md) | Disaster recovery, pre-upgrade snapshots, AES-256-GCM restore, and failover. |
 
 ## Other repository assets
 

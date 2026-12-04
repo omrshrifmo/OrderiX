@@ -3,7 +3,7 @@ name = "orderix-core"
 version.workspace = true
 edition.workspace = true
 authors.workspace = true
-license.workspace = true
+license-file.workspace = true
 
 [dependencies]
 anyhow.workspace = true
@@ -27,6 +27,12 @@ mdns-sd.workspace = true
 cosmic-text.workspace = true
 qrcode.workspace = true
 reqwest.workspace = true
+thiserror.workspace = true
+orderix-db = { path = "../orderix-db" }
+orderix-fiscal = { path = "../orderix-fiscal" }
+orderix-print = { path = "../orderix-print" }
+orderix-abi = { path = "../orderix-abi" }
+orderix-sync = { path = "../orderix-sync" }
 orderix-iroh = { path = "../orderix-iroh" }
 
 [dev-dependencies]
