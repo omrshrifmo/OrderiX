@@ -100,16 +100,19 @@ jobs:
           cache: 'npm'
       - uses: dtolnay/rust-toolchain@stable
         with:
-          targets: aarch64-apple-darwin,x86_64-apple-darwin
+          targets: aarch64-apple-darwin,x86_64-apple-darwin,aarch64-apple-ios
       - uses: Swatinem/rust-cache@v2
       - run: npm ci && npm install -g @tauri-apps/cli
       - run: npm run build:frontend
       - run: npx tauri build --target universal-apple-darwin --bundles dmg
+      - name: Build Swift iOS orderix-uniffi staticlib
+        run: cargo build --release --target aarch64-apple-ios -p orderix-uniffi
       - uses: actions/upload-artifact@v4
         with:
           name: macos-universal-artifacts
           path: |
             target/universal-apple-darwin/release/bundle/dmg/*.dmg
+            target/aarch64-apple-ios/release/liborderix_uniffi.a
 
   build-linux-packages:
     name: Build Linux x64/arm64 (musl headless, deb, rpm, AppImage, snap, pkg.tar.zst)
@@ -171,16 +174,27 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android,armv7-linux-androideabi
+      - uses: Swatinem/rust-cache@v2
       - uses: android-actions/setup-android@v3
-      - name: Build Split-ABI APKs & .idsig
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+      - name: Build Android orderix-uniffi + Flutter Split-ABI APKs + .idsig
         run: |
-          if [ -d mobile/android ]; then
-            cd mobile/android && ./gradlew assembleRelease
-          fi
+          cargo build --release --target aarch64-linux-android -p orderix-uniffi
+          cargo build --release --target armv7-linux-androideabi -p orderix-uniffi
+          mkdir -p mobile/flutter-pos/android/app/src/main/jniLibs/arm64-v8a mobile/flutter-pos/android/app/src/main/jniLibs/armeabi-v7a
+          cp target/aarch64-linux-android/release/liborderix_uniffi.so mobile/flutter-pos/android/app/src/main/jniLibs/arm64-v8a/
+          cp target/armv7-linux-androideabi/release/liborderix_uniffi.so mobile/flutter-pos/android/app/src/main/jniLibs/armeabi-v7a/
+          (cd mobile/flutter-pos && flutter pub get && flutter build apk --release --split-per-abi)
           mkdir -p dist-android
-          find mobile -name '*.apk' -exec cp {} dist-android/ \; || true
+          cp mobile/flutter-pos/build/app/outputs/flutter-apk/*.apk dist-android/
           for apk in dist-android/*.apk; do
-            [ -f "$apk" ] && sha256sum "$apk" > "${apk}.sha256" && touch "${apk}.idsig"
+            sha256sum "$apk" > "${apk}.sha256"
+            apksigner sign --v1-signing-enabled true --v2-signing-enabled true --v3-signing-enabled true --ks "${{ secrets.ANDROID_KEYSTORE_PATH }}" --ks-pass "pass:${{ secrets.ANDROID_KEYSTORE_PASS }}" "$apk"
           done
       - uses: actions/upload-artifact@v4
         with:

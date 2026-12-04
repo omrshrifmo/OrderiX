@@ -1,0 +1,14 @@
+name: orderix_flutter_pos
+description: Zero-WebView Flutter Impeller POS powered by orderix-uniffi
+version: 6.0.0+1
+publish_to: none
+
+environment:
+  sdk: ">=3.3.0 <4.0.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+flutter:
+  uses-material-design: true

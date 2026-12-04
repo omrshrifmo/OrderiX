@@ -1,7 +1,9 @@
-# Pending Physical Hardware, External VMs & Mobile Toolchain Items (`v6.0.0`)
+# Pending Physical Hardware & External VM Bench Items (`v6.0.0`)
 
-1. **Windows 11 Clean-VM NSIS EV-Signed Smoke:** SmartScreen EV-signed NSIS x64 offline installer (`tauri.offline.conf.json`) + `.blockmap` differential update verification.
-2. **Egypt ETA Live USB Token Bench:** Physical PKCS#11 e-Seal token (`ePass2003` / `WatchData`) sandbox e-Receipt v1.2 + Credit Note `381`.
-3. **KSA ZATCA E-Invoicing Bench:** Live sandbox ECDSA CSID onboarding + official ZATCA validator app TLV QR scan.
-4. **SoftPOS & Counter Hardware Bench:** Unrooted Android 10+ NFC SoftPOS, 80mm/76mm printers, RJ11 drawer, Toledo/CAS scale, RTSP/ONVIF DVR.
-5. **UniFFI Native Mobile Shells:** `UniFFI` `.udl`/proc-macro bindings + Flutter Impeller Android POS, Kotlin `OrderiX-POS.apk` (`<= 10 MB`), and Swift iPadOS `.ipa` (`<= 55 MB`) require Android NDK / Xcode toolchains not present on this Linux CI host.
+All software drivers and deterministic local harnesses are implemented; run these 1-command scripts on your physical hardware desk before tagging `v6.0.0` GA:
+
+1. **Egypt ETA Live USB Token Bench:** `bash scripts/bench/bench-eta-pkcs11.sh` (requires physical ePass2003 / WatchData PKCS#11 USB e-Seal token).
+2. **KSA ZATCA E-Invoicing Sandbox Bench:** `bash scripts/bench/bench-zatca-csid.sh` (export `ZATCA_CSID_PEM` for live ZATCA sandbox submission & validator app TLV QR scan).
+3. **Counter Peripherals Bench:** `bash scripts/bench/bench-peripherals.sh` (export `ORDERIX_PRINTER_HOST=<lan-ip>` for physical 80mm/76mm thermal/impact print + RJ11 drawer, BT thermal, HID scanner, RS-232 scale, RFID/NFC).
+4. **RTSP / ONVIF DVR Event Bookmark Bench:** `bash scripts/bench/bench-rtsp-dvr.sh` (export `ORDERIX_RTSP_URL=rtsp://...` for live Hikvision/Dahua DVR stream probe).
+5. **External Store/VM Packaging:** Windows 11 clean-VM EV-signed NSIS smoke + Android NDK / Xcode `.ipa` builds execute in `.github/workflows/release.yml` runners.

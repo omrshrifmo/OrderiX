@@ -1,0 +1,26 @@
+[package]
+name = "orderix-uniffi"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license-file.workspace = true
+
+[lib]
+crate-type = ["cdylib", "staticlib", "rlib"]
+name = "orderix_uniffi"
+
+[dependencies]
+thiserror.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+rusqlite.workspace = true
+chrono.workspace = true
+uuid.workspace = true
+uniffi = "0.33"
+orderix-core = { path = "../orderix-core" }
+orderix-db = { path = "../orderix-db" }
+orderix-fiscal = { path = "../orderix-fiscal" }
+orderix-print = { path = "../orderix-print" }
+
+[dev-dependencies]
+tempfile = "3"

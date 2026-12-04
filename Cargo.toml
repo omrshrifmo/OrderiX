@@ -8,6 +8,7 @@ members = [
     "crates/orderix-sync",
     "crates/orderix-core",
     "crates/orderix-iroh",
+    "crates/orderix-uniffi",
     "crates/orderix-cli",
     "src-tauri",
     "owner-system/src-tauri",
