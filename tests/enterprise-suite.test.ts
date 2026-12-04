@@ -1819,12 +1819,12 @@ async function main() {
     assertOrThrow(fs.existsSync(launcherPath), 'scripts/launch-owner-control.cjs exists');
 
     const rootPackageJson = JSON.parse(fs.readFileSync(path.resolve(__dirname, '../package.json'), 'utf8'));
-    assertEqualOrThrow(rootPackageJson.version, '5.0.0', 'package.json version is 5.0.0');
+    assertEqualOrThrow(rootPackageJson.version, '6.0.0', 'package.json version is 6.0.0');
     assertEqualOrThrow(rootPackageJson.scripts?.['owner:app'], 'node scripts/launch-owner-control.cjs', 'owner:app script configured in package.json');
 
     const ownerTauriConf = JSON.parse(fs.readFileSync(path.resolve(__dirname, '../owner-system/src-tauri/tauri.conf.json'), 'utf8'));
     assertEqualOrThrow(ownerTauriConf.identifier, 'com.orderix.ownerdesktop', 'owner Tauri appId is com.orderix.ownerdesktop');
-    assertEqualOrThrow(ownerTauriConf.version, '5.0.0', 'owner Tauri config version is 5.0.0');
+    assertEqualOrThrow(ownerTauriConf.version, '6.0.0', 'owner Tauri config version is 6.0.0');
 
     const buildDesktopScript = path.resolve(__dirname, '../scripts/build-owner-desktop.cjs');
     assertOrThrow(fs.existsSync(buildDesktopScript), 'scripts/build-owner-desktop.cjs exists');
@@ -2899,7 +2899,7 @@ async function main() {
     // 23.5 Windows Build Configuration & Version 5.0.0 (Tauri 2 NSIS + AppImage, zero appx)
     const pkgPath23 = path.resolve(__dirname, '..', 'package.json');
     const pkgJson23 = JSON.parse(fs.readFileSync(pkgPath23, 'utf8'));
-    assertOrThrow(pkgJson23.version === '5.0.0', 'package.json version is 5.0.0');
+    assertOrThrow(pkgJson23.version === '6.0.0', 'package.json version is 6.0.0');
     const tauriConfPath23 = path.resolve(__dirname, '..', 'src-tauri/tauri.conf.json');
     const tauriConf23 = JSON.parse(fs.readFileSync(tauriConfPath23, 'utf8'));
     const tauriTargets = tauriConf23.bundle?.targets;
@@ -3010,7 +3010,7 @@ async function main() {
 
     const pkgPath24 = path.resolve(__dirname, '..', 'package.json');
     const pkgJson24 = JSON.parse(fs.readFileSync(pkgPath24, 'utf8'));
-    assertOrThrow(pkgJson24.version === '5.0.0', 'package.json version is 5.0.0');
+    assertOrThrow(pkgJson24.version === '6.0.0', 'package.json version is 6.0.0');
 
     const winPosExe24 = path.resolve(__dirname, '..', 'release/OrderiX-5.0.0-x64-setup.exe');
     const winPosSha24 = path.resolve(__dirname, '..', 'release/SHA256SUMS.txt');
