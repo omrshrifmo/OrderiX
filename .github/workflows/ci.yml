@@ -49,8 +49,8 @@ jobs:
         with:
           components: clippy
       - uses: Swatinem/rust-cache@v2
-      - name: Check frontend dist placeholder for Tauri compile
-        run: mkdir -p frontend/out && touch frontend/out/index.html && mkdir -p owner-system/dist-ui && touch owner-system/dist-ui/index.html
+      - name: Check frontend dist & sidecar placeholders for Tauri compile
+        run: mkdir -p frontend/out src-tauri/binaries && touch frontend/out/index.html src-tauri/binaries/orderix-wa-worker-x86_64-unknown-linux-gnu && mkdir -p owner-system/dist-ui && touch owner-system/dist-ui/index.html
       - run: cargo fmt --check
       - run: NO_PROXY=127.0.0.1,localhost cargo test --workspace
       - run: cargo clippy --workspace --all-targets -- -D warnings
@@ -68,7 +68,7 @@ jobs:
           cache-dependency-path: |
             package-lock.json
             frontend/package-lock.json
-      - run: npm ci
+      - run: npm ci && npm --prefix frontend ci
       - run: npm run lint
       - run: npx tsc --noEmit
       - run: npm run lint:budget
