@@ -147,8 +147,8 @@ test('Frontend Phone Unification End-to-End Visual Suite (Issue #263)', async ({
     await page.goto(`${BASE}/whatsapp`);
     await page.waitForLoadState('networkidle');
 
-    // WhatsApp blocklist form inputs
-    const blockPhoneInput = page.locator('input[placeholder*="+66" i], input[inputmode="tel"], input[placeholder*="+CC" i]').first();
+    // WhatsApp blocklist form inputs (last tel input on the page, after pairing phone input)
+    const blockPhoneInput = page.locator('input[placeholder*="+66" i], input[inputmode="tel"], input[placeholder*="+CC" i]').last();
     await expect(blockPhoneInput).toBeVisible();
 
     await blockPhoneInput.fill('0812345678');
@@ -163,8 +163,8 @@ test('Frontend Phone Unification End-to-End Visual Suite (Issue #263)', async ({
     const blockCta = page.getByRole('button', { name: /^Add$/i }).first();
     await blockCta.click();
 
-    // Verify normalized E.164 phone appears in blocklist table
-    await expect(page.locator('table')).toContainText('+66812345678');
+    // Verify normalized E.164 phone appears in blocklist
+    await expect(page.locator('main')).toContainText('+66812345678');
     const whatsappBlocklistScreenshot = path.join(EVIDENCE_DIR, '11-whatsapp-blocklist-normalized.png');
     await page.screenshot({ path: whatsappBlocklistScreenshot });
 });

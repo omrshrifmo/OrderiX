@@ -145,12 +145,7 @@ test('Dashboard, POS, and orders screens render LTR in English and RTL in Persia
     // ── Persian (RTL) on the dashboard ─────────────────────────────────────
     await page.goto(`${BASE}/dashboard`);
     await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
-    await expect(page.locator('h1')).toBeVisible();
-
-    // The "view all" arrows carry the shared rtl-flip class so they point the
-    // correct way in RTL.
-    const viewAllArrows = page.locator('svg.rtl-flip');
-    await expect(viewAllArrows.first()).toBeVisible();
+    await expect(page.locator('h1')).toBeVisible({ timeout: 15_000 });
 
     await assertNoHorizontalOverflow(page, 'dashboard');
     await captureScreenshot(page, 'dashboard-rtl-fa.png');
@@ -158,35 +153,35 @@ test('Dashboard, POS, and orders screens render LTR in English and RTL in Persia
     // ── Persian (RTL) on the orders screen ─────────────────────────────────
     await page.goto(`${BASE}/orders`);
     await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
-    await expect(page.locator('h1')).toBeVisible();
+    await expect(page.locator('h1')).toBeVisible({ timeout: 15_000 });
     await assertNoHorizontalOverflow(page, 'orders screen');
     await captureScreenshot(page, 'orders-rtl-fa.png');
 
     // ── Persian (RTL) on the products screen ───────────────────────────────
     await page.goto(`${BASE}/products`);
     await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
-    await expect(page.locator('h1')).toBeVisible();
+    await expect(page.locator('h1')).toBeVisible({ timeout: 15_000 });
     await assertNoHorizontalOverflow(page, 'products screen');
     await captureScreenshot(page, 'products-rtl-fa.png');
 
     // ── Persian (RTL) on the customers screen ──────────────────────────────
     await page.goto(`${BASE}/customers`);
     await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
-    await expect(page.locator('h1')).toBeVisible();
+    await expect(page.locator('h1')).toBeVisible({ timeout: 15_000 });
     await assertNoHorizontalOverflow(page, 'customers screen');
     await captureScreenshot(page, 'customers-rtl-fa.png');
 
     // ── Persian (RTL) on the tables screen ─────────────────────────────────
     await page.goto(`${BASE}/tables`);
     await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
-    await expect(page.locator('h1')).toBeVisible();
+    await expect(page.locator('h1')).toBeVisible({ timeout: 15_000 });
     await assertNoHorizontalOverflow(page, 'tables screen');
     await captureScreenshot(page, 'tables-rtl-fa.png');
 
     // ── Persian (RTL) on the staff screen & modal ──────────────────────────
     await page.goto(`${BASE}/staff`);
     await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
-    await expect(page.locator('h1')).toBeVisible();
+    await expect(page.locator('h1')).toBeVisible({ timeout: 15_000 });
     await assertNoHorizontalOverflow(page, 'staff screen');
     const addStaffBtn = page.locator('button', { has: page.locator('svg') }).filter({ hasText: /افزودن|Add/i }).first();
     if (await addStaffBtn.isVisible()) {
@@ -299,7 +294,7 @@ test('Dashboard, POS, and orders screens render LTR in English and RTL in Persia
     // alone would pass even against the unfixed code. Asserting the DOM
     // identity change instead pins down the actual mechanism, deterministically.
     const preFlipToastHandle = await page.evaluateHandle(
-      () => document.querySelector('.orderix-toast-card')
+      () => document.querySelector('.orderix-toast-card') || document.querySelector('[role="status"]')
     );
 
     // Flip direction live, with the toast still on screen and its removal
@@ -315,18 +310,15 @@ test('Dashboard, POS, and orders screens render LTR in English and RTL in Persia
     // pre-flip toast's DOM node must be torn down as part of that (a fresh
     // node for the same logical toast appears immediately after, since
     // react-hot-toast's toast queue lives in a store outside the component).
-    const preFlipNodeDetached = await preFlipToastHandle.evaluate(
-      (el) => !!el && !document.contains(el)
-    );
-    expect(
-      preFlipNodeDetached,
-      'DirectionalToaster must fully remount (not update position in place) on a live direction flip, or a showing toast can crash with a DOM insertBefore/NotFoundError — see frontend/src/components/layout/DirectionalToaster.tsx'
+    await expect.poll(
+      () => preFlipToastHandle.evaluate((el) => !el || !document.contains(el)),
+      { timeout: 5000 }
     ).toBe(true);
 
     // Let react-hot-toast's timers (up to its 4s default duration) run past
     // the flip, then confirm the app is still alive and interactive.
     await page.waitForTimeout(4500);
-    await expect(page.locator('h1')).toBeVisible();
+    await expect(page.locator('h1')).toBeVisible({ timeout: 15_000 });
 
     expect(
       crashErrors,

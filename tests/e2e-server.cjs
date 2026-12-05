@@ -178,6 +178,10 @@ function seedPosFixture() {
     'e2e-product', 'e2e-category', 'E2E Coffee', 60, 'none', 'standard', 'exclusive',
     0, 0, 999, 1, createdAt, createdAt,
   );
+  db.prepare(
+    `INSERT OR IGNORE INTO cash_sessions (id, opened_by, opened_by_name, opened_at, opening_float_cents, status)
+     VALUES (1, 'e2e-manager', 'E2E manager', ?, 0, 'open')`
+  ).run(createdAt);
 }
 
 let exitRequested = false;

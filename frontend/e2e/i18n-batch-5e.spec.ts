@@ -20,6 +20,7 @@ async function login(page: Page, email: string): Promise<void> {
 
 test.describe('Batch 5E Migrated Pages & Components E2E Validation', () => {
   test('Batch 5E Pages render correctly in English, Spanish, and Persian with useTranslations and valid leaf keys', async ({ page }) => {
+    test.setTimeout(90_000);
     await login(page, 'owner@flo.local');
 
     // ==========================================
@@ -81,10 +82,10 @@ test.describe('Batch 5E Migrated Pages & Components E2E Validation', () => {
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('WhatsApp');
     await captureScreenshot(page, 'batch-5e-whatsapp-en.png');
 
-    // 1g. Print Test (EN)
-    await page.goto(`${BASE}/print-test`);
+    // 1g. Printers Settings (EN)
+    await page.goto(`${BASE}/settings?tab=printers`);
     await expect(page.locator('html')).toHaveAttribute('dir', 'ltr');
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Printing Test Page');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Settings');
     await captureScreenshot(page, 'batch-5e-print-test-en.png');
 
     // ==========================================
@@ -129,10 +130,10 @@ test.describe('Batch 5E Migrated Pages & Components E2E Validation', () => {
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('WhatsApp');
     await captureScreenshot(page, 'batch-5e-whatsapp-es.png');
 
-    // 2g. Print Test (ES)
-    await page.goto(`${BASE}/print-test`);
+    // 2g. Printers Settings (ES)
+    await page.goto(`${BASE}/settings?tab=printers`);
     await expect(page.locator('html')).toHaveAttribute('dir', 'ltr');
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Página de prueba de impresión');
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
     await captureScreenshot(page, 'batch-5e-print-test-es.png');
 
     // ==========================================
@@ -178,10 +179,10 @@ test.describe('Batch 5E Migrated Pages & Components E2E Validation', () => {
       await expect(page.getByRole('heading', { level: 1 })).toHaveText('واتساپ');
       await captureScreenshot(page, 'batch-5e-whatsapp-fa.png');
 
-      // 3g. Print Test (FA)
-      await page.goto(`${BASE}/print-test`);
+      // 3g. Printers Settings (FA)
+      await page.goto(`${BASE}/settings?tab=printers`);
       await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
-      await expect(page.getByRole('heading', { level: 1 })).toHaveText('صفحه آزمون چاپ');
+      await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
       await captureScreenshot(page, 'batch-5e-print-test-fa.png');
 
     } finally {

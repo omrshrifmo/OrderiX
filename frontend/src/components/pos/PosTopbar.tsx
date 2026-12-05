@@ -165,8 +165,8 @@ export default function PosTopbar({ tables, onShowTablePicker, onShowCashMovemen
 
   return (
     <>
-      <div className="flex items-center gap-3 border-b bg-card shrink-0 px-4 py-2.5 app-region-no-drag relative z-30 select-none">
-        <div className="flex-1 min-w-0">
+      <div className="flex flex-wrap items-center gap-2 border-b bg-card shrink-0 px-4 py-2 app-region-no-drag relative z-30 select-none">
+        <div className="flex-1 min-w-[220px]">
           <CustomerSearch variant="topbar" />
         </div>
 
