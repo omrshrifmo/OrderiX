@@ -16,7 +16,7 @@ serde_json.workspace = true
 rusqlite.workspace = true
 chrono.workspace = true
 uuid.workspace = true
-uniffi = "0.33"
+uniffi = { version = "0.33", features = ["cli"] }
 orderix-core = { path = "../orderix-core" }
 orderix-db = { path = "../orderix-db" }
 orderix-fiscal = { path = "../orderix-fiscal" }

@@ -141,9 +141,21 @@ jobs:
           cp target/x86_64-unknown-linux-musl/release/orderix-cli dist-linux/orderix-cli-linux-x64-musl
           tar --zstd -cf dist-linux/orderix-6.0.0-1-x86_64.pkg.tar.zst -C dist-linux orderix-cli-linux-x64-musl
           curl -sL https://ziglang.org/download/0.13.0/zig-linux-x86_64-0.13.0.tar.xz | tar -xJ -C /tmp
-          printf '#!/bin/sh\nexec /tmp/zig-linux-x86_64-0.13.0/zig cc -target aarch64-linux-musl "$@"\n' > /tmp/aarch64-musl-cc
-          chmod +x /tmp/aarch64-musl-cc
+          cat <<'EOF' > /tmp/aarch64-musl-cc
+          #!/usr/bin/env bash
+          args=()
+          for a in "$@"; do
+            case "$a" in
+              --target=aarch64-unknown-linux-musl) ;;
+              *) args+=("$a") ;;
+            esac
+          done
+          exec /tmp/zig-linux-x86_64-0.13.0/zig cc -target aarch64-linux-musl "${args[@]}"
+          EOF
+          printf '#!/bin/sh\nexec /tmp/zig-linux-x86_64-0.13.0/zig ar "$@"\n' > /tmp/aarch64-musl-ar
+          chmod +x /tmp/aarch64-musl-cc /tmp/aarch64-musl-ar
           CC_aarch64_unknown_linux_musl=/tmp/aarch64-musl-cc \
+          AR_aarch64_unknown_linux_musl=/tmp/aarch64-musl-ar \
           CARGO_TARGET_AARCH64_UNKNOWN_LINUX_MUSL_LINKER=/tmp/aarch64-musl-cc \
           cargo build --release --target aarch64-unknown-linux-musl -p orderix-cli
           aarch64-linux-gnu-strip target/aarch64-unknown-linux-musl/release/orderix-cli
@@ -209,9 +221,18 @@ jobs:
           if [ ! -f mobile/flutter-pos/android/gradlew ]; then
             cp -r mobile/flutter-pos/lib /tmp/flutter-pos-lib
             cp mobile/flutter-pos/pubspec.yaml /tmp/flutter-pos-pubspec.yaml
+            cp -r mobile/flutter-pos/android/app/src/main/kotlin /tmp/flutter-pos-kotlin || true
             flutter create --platforms=android --org com.orderix --project-name orderix_flutter_pos mobile/flutter-pos
             cp -r /tmp/flutter-pos-lib/* mobile/flutter-pos/lib/
             cp /tmp/flutter-pos-pubspec.yaml mobile/flutter-pos/pubspec.yaml
+            mkdir -p mobile/flutter-pos/android/app/src/main/kotlin
+            cp -r /tmp/flutter-pos-kotlin/* mobile/flutter-pos/android/app/src/main/kotlin/ || true
+          fi
+          cargo run --release -p orderix-uniffi --bin uniffi-bindgen -- generate --library target/aarch64-linux-android/release/liborderix_uniffi.so --language kotlin --out-dir mobile/flutter-pos/android/app/src/main/kotlin
+          if [ -f mobile/flutter-pos/android/app/build.gradle.kts ] && ! grep -q "net.java.dev.jna:jna" mobile/flutter-pos/android/app/build.gradle.kts; then
+            printf '\ndependencies {\n    implementation("net.java.dev.jna:jna:5.14.0@aar")\n}\n' >> mobile/flutter-pos/android/app/build.gradle.kts
+          elif [ -f mobile/flutter-pos/android/app/build.gradle ] && ! grep -q "net.java.dev.jna:jna" mobile/flutter-pos/android/app/build.gradle; then
+            printf '\ndependencies {\n    implementation "net.java.dev.jna:jna:5.14.0@aar"\n}\n' >> mobile/flutter-pos/android/app/build.gradle
           fi
           mkdir -p mobile/flutter-pos/android/app/src/main/jniLibs/arm64-v8a mobile/flutter-pos/android/app/src/main/jniLibs/armeabi-v7a
           cp target/aarch64-linux-android/release/liborderix_uniffi.so mobile/flutter-pos/android/app/src/main/jniLibs/arm64-v8a/
