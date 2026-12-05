@@ -202,9 +202,42 @@ fn cmd_serve(args: &[String]) -> Result<()> {
         rt.block_on(async {
             db.write(move |conn| {
                 orderix_core::license::activate_license_record(conn, &env, Some(&pub_clone))?;
+                for (id, name, email, role) in [
+                    ("e2e-owner", "E2E owner", "owner@flo.local", "owner"),
+                    ("e2e-manager", "E2E manager", "manager@flo.local", "manager"),
+                    ("e2e-server", "E2E server", "server@flo.local", "server"),
+                ] {
+                    conn.execute(
+                        "INSERT OR IGNORE INTO users (id, name, email, password_hash, role, is_active)
+                         VALUES (?1, ?2, ?3, 'e2e-hash', ?4, 1)",
+                        rusqlite::params![id, name, email, role],
+                    )?;
+                }
+                for (key, value) in [
+                    ("country", "TH"),
+                    ("currency", "THB"),
+                    ("timezone", "Asia/Bangkok"),
+                    ("billing_type", "prepaid"),
+                    ("business_type", "restaurant"),
+                    ("tables_required", "false"),
+                    ("whatsapp_enabled", "true"),
+                    ("taxes_enabled", "true"),
+                    ("language", "en"),
+                    ("business_name", "E2E Cafe"),
+                    ("store_name", "E2E Cafe"),
+                ] {
+                    conn.execute(
+                        "INSERT OR REPLACE INTO settings (key, value, updated_at) VALUES (?1, ?2, datetime('now'))",
+                        rusqlite::params![key, value],
+                    )?;
+                }
                 conn.execute(
-                    "INSERT OR IGNORE INTO users (id, name, email, password_hash, role, is_active)
-                     VALUES ('usr-mgr-1', 'E2E Manager', 'manager@flo.local', 'e2e-hash', 'manager', 1)",
+                    "INSERT OR IGNORE INTO categories (id, name, sort_order, is_active) VALUES ('e2e-category', 'E2E Menu', 1, 1)",
+                    [],
+                )?;
+                conn.execute(
+                    "INSERT OR IGNORE INTO products (id, category_id, name, price, track_inventory, stock_quantity, is_active, sort_order)
+                     VALUES ('e2e-product', 'e2e-category', 'E2E Coffee', 60.0, 0, 999.0, 1, 1)",
                     [],
                 )?;
                 Ok(serde_json::json!({}))

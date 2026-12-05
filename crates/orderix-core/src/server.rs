@@ -126,6 +126,39 @@ pub fn build_api_router(state: AppState) -> Router {
             "/api/local-order-hub/webhook/{provider}",
             post(aggregator_webhook_handler),
         )
+        .route(
+            "/customer-app",
+            any(|req| async move {
+                crate::frontend_parity::proxy_to_api_worker_with_options(
+                    req,
+                    Some("/customer-app"),
+                    None,
+                )
+                .await
+            }),
+        )
+        .route(
+            "/customer-app/manifest.json",
+            any(|req| async move {
+                crate::frontend_parity::proxy_to_api_worker_with_options(
+                    req,
+                    Some("/customer-app/manifest.json"),
+                    None,
+                )
+                .await
+            }),
+        )
+        .route(
+            "/customer-app/sw.js",
+            any(|req| async move {
+                crate::frontend_parity::proxy_to_api_worker_with_options(
+                    req,
+                    Some("/customer-app/sw.js"),
+                    None,
+                )
+                .await
+            }),
+        )
         .route("/api/core-admin/schema-health", post(schema_health_handler))
         .route("/api/failover/status", get(failover_status_handler))
         .route("/api/failover/promote", post(failover_promote_handler))
@@ -518,16 +551,20 @@ async fn list_orders_handler(
 #[derive(Deserialize)]
 struct CreateOrderItemReq {
     product_id: String,
+    #[serde(default)]
     product_name: String,
     variant_id: Option<String>,
     addon_ids: Option<Vec<String>>,
     quantity: f64,
+    #[serde(default)]
     unit_price: f64,
 }
 
 #[derive(Deserialize)]
 struct CreateOrderReq {
+    #[serde(alias = "type")]
     order_type: Option<String>,
+    status: Option<String>,
     table_id: Option<String>,
     shift_id: Option<String>,
     business_date: Option<String>,
@@ -554,35 +591,92 @@ async fn create_order_handler(
                     |r| r.get(0),
                 )
                 .unwrap_or(1);
-            let order_number = format!("ORD-{token:04}");
+            let order_number = format!("ORD-{}-{token:04}", bdate.replace('-', ""));
             let actor = req.actor_user_id.unwrap_or_else(|| "cashier".to_string());
             let o_type = req.order_type.unwrap_or_else(|| "dine_in".to_string());
 
+            type ResolvedOrderItem = (String, String, Option<String>, Option<Vec<String>>, f64, f64);
             let mut subtotal = 0.0;
+            let mut resolved_items: Vec<ResolvedOrderItem> =
+                Vec::with_capacity(req.items.len());
             for item in &req.items {
-                subtotal += item.quantity * item.unit_price;
+                let (db_name, db_price): (String, f64) = conn
+                    .query_row(
+                        "SELECT COALESCE(name, ''), COALESCE(price, 0) FROM products WHERE id = ?1",
+                        [&item.product_id],
+                        |r| Ok((r.get(0)?, r.get(1)?)),
+                    )
+                    .unwrap_or_else(|_| ("Item".to_string(), 0.0));
+                let name = if item.product_name.is_empty() {
+                    db_name
+                } else {
+                    item.product_name.clone()
+                };
+                let price = if item.unit_price <= 0.0 {
+                    db_price
+                } else {
+                    item.unit_price
+                };
+                subtotal += item.quantity * price;
+                resolved_items.push((
+                    item.product_id.clone(),
+                    name,
+                    item.variant_id.clone(),
+                    item.addon_ids.clone(),
+                    item.quantity,
+                    price,
+                ));
             }
-            let total = round2(subtotal);
+            let taxes_on = conn
+                .query_row(
+                    "SELECT value FROM settings WHERE key = 'taxes_enabled'",
+                    [],
+                    |r| r.get::<_, String>(0),
+                )
+                .map(|v| v == "true")
+                .unwrap_or(false);
+            let subtotal = round2(subtotal);
+            let tax_amount = if taxes_on {
+                round2(subtotal * 0.07)
+            } else {
+                0.0
+            };
+            let total = round2(subtotal + tax_amount);
 
+            let initial_status = req.status.unwrap_or_else(|| "pending".to_string());
             conn.execute(
                 "INSERT INTO orders (id, order_number, daily_token, type, status, table_id, user_id, shift_id, business_date, subtotal, tax_amount, total)
-                 VALUES (?1, ?2, ?3, ?4, 'preparing', ?5, ?6, ?7, ?8, ?9, 0, ?9)",
-                rusqlite::params![&order_id, &order_number, token, &o_type, &req.table_id, &actor, &req.shift_id, &bdate, total],
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)",
+                rusqlite::params![&order_id, &order_number, token, &o_type, &initial_status, &req.table_id, &actor, &req.shift_id, &bdate, subtotal, tax_amount, total],
             )?;
 
-            for item in &req.items {
-                let line_total = round2(item.quantity * item.unit_price);
+            let mut item_rows = Vec::with_capacity(resolved_items.len());
+            for (product_id, product_name, variant_id, addon_ids, quantity, unit_price) in &resolved_items {
+                let line_total = round2(quantity * unit_price);
                 conn.execute(
                     "INSERT INTO order_items (order_id, product_id, product_name, variant_id, quantity, unit_price, subtotal, total, status)
-                     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?7, 'preparing')",
-                    rusqlite::params![&order_id, &item.product_id, &item.product_name, &item.variant_id, item.quantity, item.unit_price, line_total],
+                     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?7, ?8)",
+                    rusqlite::params![&order_id, product_id, product_name, variant_id, quantity, unit_price, line_total, &initial_status],
                 )?;
+                let item_id = conn.last_insert_rowid();
+                item_rows.push(serde_json::json!({
+                    "id": item_id,
+                    "order_id": order_id,
+                    "product_id": product_id,
+                    "product_name": product_name,
+                    "variant_id": variant_id,
+                    "quantity": quantity,
+                    "unit_price": unit_price,
+                    "subtotal": line_total,
+                    "total": line_total,
+                    "status": initial_status,
+                }));
                 let bom_lines = resolve_item_bom_lines(
                     conn,
-                    &item.product_id,
-                    item.quantity,
-                    item.variant_id.as_deref(),
-                    item.addon_ids.as_deref().unwrap_or(&[]),
+                    product_id,
+                    *quantity,
+                    variant_id.as_deref(),
+                    addon_ids.as_deref().unwrap_or(&[]),
                 )?;
                 if !bom_lines.is_empty() {
                     apply_bom_stock_delta(conn, &bom_lines, -1.0, "pos_sale", &order_id, &actor)?;
@@ -595,7 +689,21 @@ async fn create_order_handler(
                 "id": order_id,
                 "order_number": order_number,
                 "daily_token": token,
+                "subtotal": subtotal,
+                "tax_amount": tax_amount,
+                "round_off": 0.0,
                 "total": total,
+                "order": {
+                    "id": order_id,
+                    "order_number": order_number,
+                    "daily_token": token,
+                    "status": initial_status,
+                    "subtotal": subtotal,
+                    "tax_amount": tax_amount,
+                    "round_off": 0.0,
+                    "total": total,
+                    "items": item_rows,
+                }
             }))
         })
         .await;
