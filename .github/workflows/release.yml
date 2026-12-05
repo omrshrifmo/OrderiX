@@ -157,6 +157,7 @@ jobs:
           CC_aarch64_unknown_linux_musl=/tmp/aarch64-musl-cc \
           AR_aarch64_unknown_linux_musl=/tmp/aarch64-musl-ar \
           CARGO_TARGET_AARCH64_UNKNOWN_LINUX_MUSL_LINKER=/tmp/aarch64-musl-cc \
+          RUSTFLAGS="-C link-self-contained=no" \
           cargo build --release --target aarch64-unknown-linux-musl -p orderix-cli
           aarch64-linux-gnu-strip target/aarch64-unknown-linux-musl/release/orderix-cli
           cp target/aarch64-unknown-linux-musl/release/orderix-cli dist-linux/orderix-cli-linux-arm64-musl
