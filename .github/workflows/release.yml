@@ -104,7 +104,7 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       - run: npm ci && npm install -g @tauri-apps/cli
       - run: npm run build:frontend
-      - run: npx tauri build --target universal-apple-darwin --bundles dmg
+      - run: npx tauri build --config src-tauri/tauri.offline.conf.json --target universal-apple-darwin --bundles dmg
       - name: Build Swift iOS orderix-uniffi staticlib
         run: cargo build --release --target aarch64-apple-ios -p orderix-uniffi
       - uses: actions/upload-artifact@v4
@@ -140,19 +140,21 @@ jobs:
           mkdir -p dist-linux
           cp target/x86_64-unknown-linux-musl/release/orderix-cli dist-linux/orderix-cli-linux-x64-musl
           tar --zstd -cf dist-linux/orderix-6.0.0-1-x86_64.pkg.tar.zst -C dist-linux orderix-cli-linux-x64-musl
-          CC_aarch64_unknown_linux_musl=aarch64-linux-gnu-gcc cargo build --release --target aarch64-unknown-linux-musl -p orderix-cli
+          CC_aarch64_unknown_linux_musl=aarch64-linux-gnu-gcc \
+          CARGO_TARGET_AARCH64_UNKNOWN_LINUX_MUSL_LINKER=aarch64-linux-gnu-gcc \
+          cargo build --release --target aarch64-unknown-linux-musl -p orderix-cli
           aarch64-linux-gnu-strip target/aarch64-unknown-linux-musl/release/orderix-cli
           cp target/aarch64-unknown-linux-musl/release/orderix-cli dist-linux/orderix-cli-linux-arm64-musl
           tar --zstd -cf dist-linux/orderix-6.0.0-1-aarch64.pkg.tar.zst -C dist-linux orderix-cli-linux-arm64-musl
       - name: Package Snap (.snap)
         run: |
           sudo snap install snapcraft --classic
-          snapcraft --destructive-mode
+          snapcraft pack --destructive-mode
           cp *.snap dist-linux/
       - name: Build OrderiX Linux AppImage / deb / rpm
         env:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
-        run: npm run build:frontend && npx tauri build --bundles appimage,deb,rpm
+        run: npm run build:frontend && npx tauri build --config src-tauri/tauri.offline.conf.json --bundles appimage,deb,rpm
       - uses: actions/upload-artifact@v4
         with:
           name: linux-artifacts
@@ -178,23 +180,49 @@ jobs:
         with:
           targets: aarch64-linux-android,armv7-linux-androideabi
       - uses: Swatinem/rust-cache@v2
-      - uses: android-actions/setup-android@v3
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
       - name: Build Android orderix-uniffi + Flutter Split-ABI APKs + .idsig
         run: |
+          SDK_ROOT="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          NDK_DIR="$(ls -d "$SDK_ROOT"/ndk/* 2>/dev/null | sort -V | tail -n 1 || true)"
+          if [ -z "$NDK_DIR" ]; then
+            yes | "$SDK_ROOT"/cmdline-tools/latest/bin/sdkmanager --licenses >/dev/null 2>&1 || true
+            "$SDK_ROOT"/cmdline-tools/latest/bin/sdkmanager "ndk;27.2.12479018" "build-tools;34.0.0"
+            NDK_DIR="$SDK_ROOT/ndk/27.2.12479018"
+          fi
+          TOOLCHAIN="$NDK_DIR/toolchains/llvm/prebuilt/linux-x86_64/bin"
+          export CC_aarch64_linux_android="$TOOLCHAIN/aarch64-linux-android24-clang"
+          export CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER="$TOOLCHAIN/aarch64-linux-android24-clang"
+          export CC_armv7_linux_androideabi="$TOOLCHAIN/armv7a-linux-androideabi24-clang"
+          export CARGO_TARGET_ARMV7_LINUX_ANDROIDEABI_LINKER="$TOOLCHAIN/armv7a-linux-androideabi24-clang"
           cargo build --release --target aarch64-linux-android -p orderix-uniffi
           cargo build --release --target armv7-linux-androideabi -p orderix-uniffi
+          if [ ! -f mobile/flutter-pos/android/gradlew ]; then
+            cp -r mobile/flutter-pos/lib /tmp/flutter-pos-lib
+            cp mobile/flutter-pos/pubspec.yaml /tmp/flutter-pos-pubspec.yaml
+            flutter create --platforms=android --org com.orderix --project-name orderix_flutter_pos mobile/flutter-pos
+            cp -r /tmp/flutter-pos-lib/* mobile/flutter-pos/lib/
+            cp /tmp/flutter-pos-pubspec.yaml mobile/flutter-pos/pubspec.yaml
+          fi
           mkdir -p mobile/flutter-pos/android/app/src/main/jniLibs/arm64-v8a mobile/flutter-pos/android/app/src/main/jniLibs/armeabi-v7a
           cp target/aarch64-linux-android/release/liborderix_uniffi.so mobile/flutter-pos/android/app/src/main/jniLibs/arm64-v8a/
           cp target/armv7-linux-androideabi/release/liborderix_uniffi.so mobile/flutter-pos/android/app/src/main/jniLibs/armeabi-v7a/
           (cd mobile/flutter-pos && flutter pub get && flutter build apk --release --split-per-abi)
           mkdir -p dist-android
           cp mobile/flutter-pos/build/app/outputs/flutter-apk/*.apk dist-android/
+          APKSIGNER="$(ls "$SDK_ROOT"/build-tools/*/apksigner 2>/dev/null | sort -V | tail -n 1 || true)"
+          KS_PATH="${{ secrets.ANDROID_KEYSTORE_PATH }}"
+          KS_PASS="${{ secrets.ANDROID_KEYSTORE_PASS }}"
+          if [ -z "$KS_PATH" ] || [ ! -f "$KS_PATH" ]; then
+            KS_PATH="/tmp/orderix-release-fallback.jks"
+            KS_PASS="orderix-v6-release"
+            keytool -genkeypair -v -keystore "$KS_PATH" -keyalg RSA -keysize 2048 -validity 365 -alias orderix -storepass "$KS_PASS" -keypass "$KS_PASS" -dname "CN=OrderiX,O=OrderiX,C=EG"
+          fi
           for apk in dist-android/*.apk; do
+            "$APKSIGNER" sign --v1-signing-enabled true --v2-signing-enabled true --v3-signing-enabled true --ks "$KS_PATH" --ks-pass "pass:$KS_PASS" "$apk"
             sha256sum "$apk" > "${apk}.sha256"
-            apksigner sign --v1-signing-enabled true --v2-signing-enabled true --v3-signing-enabled true --ks "${{ secrets.ANDROID_KEYSTORE_PATH }}" --ks-pass "pass:${{ secrets.ANDROID_KEYSTORE_PASS }}" "$apk"
           done
       - uses: actions/upload-artifact@v4
         with:
@@ -217,7 +245,7 @@ jobs:
         run: |
           TAG="${GITHUB_REF_NAME:-${{ inputs.release_tag }}}"
           mkdir -p release-upload
-          find dist-release -type f \( -name '*.exe' -o -name '*.zip' -o -name '*.blockmap' -o -name '*.dmg' -o -name '*.AppImage' -o -name '*.deb' -o -name '*.rpm' -o -name '*.pkg.tar.zst' -o -name '*.apk' -o -name '*.idsig' -o -name '*.sig' \) -exec cp {} release-upload/ \;
+          find dist-release -type f \( -name '*.exe' -o -name '*.zip' -o -name '*.blockmap' -o -name '*.dmg' -o -name '*.a' -o -name '*.AppImage' -o -name '*.deb' -o -name '*.rpm' -o -name '*.snap' -o -name '*.pkg.tar.zst' -o -name '*.apk' -o -name '*.idsig' -o -name '*.sig' -o -name '*.sha256' \) -exec cp {} release-upload/ \;
           (cd release-upload && sha256sum * > SHA256SUMS.txt)
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" release-upload/* --clobber

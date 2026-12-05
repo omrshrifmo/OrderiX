@@ -1,0 +1,25 @@
+name: orderix
+base: core24
+version: '6.0.0'
+summary: OrderiX v6.0.0 Offline-First POS & ERP Kernel
+description: |
+  OrderiX is a self-hosted, offline-first POS, KDS, and ERP runtime
+  with zero mandatory cloud dependencies.
+grade: stable
+confinement: strict
+license: Proprietary
+
+apps:
+  orderix:
+    command: bin/orderix-cli-linux-x64-musl
+    plugs:
+      - network
+      - network-bind
+      - home
+
+parts:
+  orderix-cli:
+    plugin: dump
+    source: dist-linux
+    organize:
+      orderix-cli-linux-x64-musl: bin/orderix-cli-linux-x64-musl
