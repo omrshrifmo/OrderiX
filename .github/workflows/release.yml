@@ -242,15 +242,23 @@ jobs:
           mkdir -p dist-android
           cp mobile/flutter-pos/build/app/outputs/flutter-apk/*.apk dist-android/
           APKSIGNER="$(ls "$SDK_ROOT"/build-tools/*/apksigner 2>/dev/null | sort -V | tail -n 1 || true)"
-          KS_PATH="${{ secrets.ANDROID_KEYSTORE_PATH }}"
-          KS_PASS="${{ secrets.ANDROID_KEYSTORE_PASS }}"
-          if [ -z "$KS_PATH" ] || [ ! -f "$KS_PATH" ]; then
-            KS_PATH="/tmp/orderix-release-fallback.jks"
+          KS_PATH="/tmp/orderix-release.jks"
+          trap 'rm -f "$KS_PATH"' EXIT
+          if [ -n "${{ secrets.ANDROID_KEYSTORE_BASE64 }}" ]; then
+            printf '%s' "${{ secrets.ANDROID_KEYSTORE_BASE64 }}" | base64 -d > "$KS_PATH"
+            chmod 600 "$KS_PATH"
+            KS_PASS="${{ secrets.ANDROID_KEYSTORE_PASSWORD }}"
+            KS_ALIAS="${{ secrets.ANDROID_KEY_ALIAS }}"
+            KEY_PASS="${{ secrets.ANDROID_KEY_PASSWORD }}"
+            echo "Signing Split-ABI APKs with permanent production Android release keystore (alias: $KS_ALIAS)."
+          else
             KS_PASS="orderix-v6-release"
-            keytool -genkeypair -v -keystore "$KS_PATH" -keyalg RSA -keysize 2048 -validity 365 -alias orderix -storepass "$KS_PASS" -keypass "$KS_PASS" -dname "CN=OrderiX,O=OrderiX,C=EG"
+            KS_ALIAS="orderix"
+            KEY_PASS="$KS_PASS"
+            keytool -genkeypair -v -keystore "$KS_PATH" -keyalg RSA -keysize 2048 -validity 365 -alias "$KS_ALIAS" -storepass "$KS_PASS" -keypass "$KEY_PASS" -dname "CN=OrderiX,O=OrderiX,C=EG"
           fi
           for apk in dist-android/*.apk; do
-            "$APKSIGNER" sign --v1-signing-enabled true --v2-signing-enabled true --v3-signing-enabled true --ks "$KS_PATH" --ks-pass "pass:$KS_PASS" "$apk"
+            "$APKSIGNER" sign --v1-signing-enabled true --v2-signing-enabled true --v3-signing-enabled true --ks "$KS_PATH" --ks-key-alias "$KS_ALIAS" --ks-pass "pass:$KS_PASS" --key-pass "pass:$KEY_PASS" "$apk"
             sha256sum "$apk" > "${apk}.sha256"
           done
       - uses: actions/upload-artifact@v4
