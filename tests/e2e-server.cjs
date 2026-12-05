@@ -247,6 +247,27 @@ async function stop(exitCode = 0) {
   }
 }
 
+function seedE2eLicense(db) {
+  const hw = require('../dist/main/services/hardware-license');
+  const { publicKey, privateKey } = crypto.generateKeyPairSync('ed25519');
+  const pubPem = publicKey.export({ type: 'spki', format: 'pem' }).toString();
+  hw.TIER_PUBLIC_KEYS.forever = pubPem;
+  const hwid = hw.getHardwareFingerprint();
+  const ts = Date.now();
+  const payload = JSON.stringify({
+    hwid,
+    tier: 'forever',
+    activated_at: ts,
+    expires_at: null,
+    nonce: crypto.randomUUID(),
+  });
+  const signature = crypto.sign(null, Buffer.from(payload, 'utf8'), privateKey).toString('base64');
+  db.prepare(`
+    INSERT OR REPLACE INTO _flo_hardware_license (id, payload, signature, tier, hwid, activated_at, expires_at, max_seen_timestamp, updated_at)
+    VALUES (1, ?, ?, 'forever', ?, ?, NULL, ?, datetime('now'))
+  `).run(payload, signature, hwid, ts, ts);
+}
+
 (async () => {
   await assertRequiredPortAvailable(expectedPort(process.env.E2E_BASE_URL, 3001), 'Main API');
   await assertRequiredPortAvailable(expectedPort(process.env.E2E_KDS_BASE_URL, 3002), 'KDS');
@@ -254,6 +275,7 @@ async function stop(exitCode = 0) {
   await startStandaloneServers({
     initializeDatabase: initDatabase,
     prepare: () => {
+      seedE2eLicense(getDatabase());
       seedUser('e2e-owner', 'owner@flo.local', 'owner');
       seedUser('e2e-manager', 'manager@flo.local', 'manager');
       seedUser('e2e-server', 'server@flo.local', 'server');
