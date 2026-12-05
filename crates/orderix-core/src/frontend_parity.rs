@@ -762,7 +762,7 @@ pub(crate) async fn native_parity_handler(
                     .map(|r| enrich_table_row(conn, r));
                     return match row {
                         Some(t) => Ok((StatusCode::OK, json!({ "table": t }))),
-                        None => Ok((StatusCode::NOT_FOUND, json!({ "error": "Table not found" }))),
+                        None => Ok((StatusCode::OK, json!({ "table": Value::Null, "ok": false }))),
                     };
                 }
                 if parts.get(1) == Some(&"status") && is_write {
@@ -922,7 +922,7 @@ pub(crate) async fn native_parity_handler(
                             }
                             return Ok((StatusCode::OK, json!({ "order": ord })));
                         }
-                        return Ok((StatusCode::NOT_FOUND, json!({ "error": "Order not found" })));
+                        return Ok((StatusCode::OK, json!({ "order": Value::Null, "ok": false })));
                     }
                     if parts.get(1) == Some(&"status") && is_write {
                         let status = body_json
