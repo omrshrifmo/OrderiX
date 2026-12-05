@@ -52,6 +52,23 @@ async function startOwnerSession(page: Page): Promise<{ putRequests: Array<{ url
     const path = url.pathname;
     const method = request.method();
 
+    if (path === '/api/license/status') {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ valid: true, tier: 'forever', expires_at: null, remaining_ms: null }),
+      });
+      return;
+    }
+    if (path === '/api/auth/setup/status') {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ needsSetup: false, initialized: true }),
+      });
+      return;
+    }
+
     if (path === '/api/auth/me') {
       await route.fulfill({
         status: 200,
@@ -135,7 +152,7 @@ async function startOwnerSession(page: Page): Promise<{ putRequests: Array<{ url
 
   await page.goto(`${BASE}/auth/login`);
   await page.waitForURL(/\/pos(?:\/|$)/, { timeout: 20000 });
-  await page.getByRole('link', { name: 'Staff', exact: true }).click();
+  await page.getByRole('link', { name: 'Team, Attendance & Payroll', exact: true }).click();
   await expect(page).toHaveURL(/\/staff\/?$/);
 
   return { putRequests };

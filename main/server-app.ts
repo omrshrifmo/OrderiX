@@ -18,6 +18,7 @@ import { resolveContainedPath } from './lib/path-containment';
 import { RegionalNotConfiguredError, resolveRegionalSnapshot } from './countries';
 import { effectivePermissionRevision, hasPermission, resolveEffectivePermissions } from './services/authorization';
 import { getResourcesPath } from './runtime-env';
+import { licenseRoutes } from './routes/license';
 
 let serverApp: http.Server | null = null;
 let stopPromise: Promise<void> | null = null;
@@ -176,6 +177,7 @@ export function startServerApp(): Promise<void> {
         timestamp: new Date().toISOString(),
       });
     });
+    app.use('/api/license', licenseRoutes);
 
     app.get('/api/server-app/info', (_req: Request, res: Response) => {
       if (!isServerAppEnabled()) return res.status(404).json({ error: 'Not found' });

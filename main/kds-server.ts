@@ -18,6 +18,7 @@ import { resolveContainedPath } from './lib/path-containment';
 import { ROLE_ACCESS, hasRole } from '../shared/role-permissions';
 import { effectivePermissionRevision, hasPermission, resolveEffectivePermissions } from './services/authorization';
 import { getResourcesPath } from './runtime-env';
+import { licenseRoutes } from './routes/license';
 
 let kdsServer: http.Server | null = null;
 let kdsWss: WebSocketServer | null = null;
@@ -155,6 +156,7 @@ export function startKdsServer(): Promise<void> {
         timestamp: new Date().toISOString(),
       });
     });
+    app.use('/api/license', licenseRoutes);
 
     // Public tenant metadata: language and KDS defaults for pre-login display.
     app.get('/api/kds/info', expressRateLimit({

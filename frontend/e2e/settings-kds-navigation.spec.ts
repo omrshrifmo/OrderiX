@@ -7,18 +7,18 @@ test('KDS sidebar link selects the KDS tab after switching Settings tabs', async
   await page.getByLabel('Password').fill('E2ePass123!');
   await page.getByRole('button', { name: 'Sign In' }).click();
 
-  await page.getByRole('link', { name: 'Settings', exact: true }).click();
+  await page.getByRole('link', { name: 'System Settings', exact: true }).click();
   await expect(page).toHaveURL(/\/settings\/?$/);
 
-  await page.getByRole('link', { name: 'KDS', exact: true }).click();
+  await page.getByRole('button', { name: 'Kitchen Display', exact: true }).click();
   await expect(page).toHaveURL(/\/settings\/?\?tab=kds$/);
-  await expect(page.getByRole('heading', { name: 'KDS', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Default view', exact: true })).toBeVisible();
 
   await page.getByRole('button', { name: 'POS Workflow', exact: true }).click();
   await expect(page).toHaveURL(/\/settings\/?\?tab=pos$/);
   await expect(page.getByRole('heading', { name: 'POS Workflow', exact: true })).toBeVisible();
 
-  await page.getByRole('link', { name: 'KDS', exact: true }).click();
+  await page.getByRole('button', { name: 'Kitchen Display', exact: true }).click();
   await expect(page).toHaveURL(/\/settings\/?\?tab=kds$/);
-  await expect(page.getByRole('heading', { name: 'KDS', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Default view', exact: true })).toBeVisible();
 });

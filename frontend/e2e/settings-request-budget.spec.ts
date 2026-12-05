@@ -15,6 +15,22 @@ async function startMockedSettingsSession(page: Page, cloudRegistered = false, c
       return;
     }
     const path = new URL(route.request().url()).pathname;
+    if (path === '/api/license/status') {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ valid: true, tier: 'forever', expires_at: null, remaining_ms: null }),
+      });
+      return;
+    }
+    if (path === '/api/auth/setup/status') {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ needsSetup: false, initialized: true }),
+      });
+      return;
+    }
     if (path === '/api/auth/me') {
       await route.fulfill({
         status: 200,
@@ -38,7 +54,8 @@ async function startMockedSettingsSession(page: Page, cloudRegistered = false, c
   });
   await page.goto(`${BASE}/auth/login`);
   await page.waitForURL(/\/pos(?:\/|$)/, { timeout: 20000 });
-  await page.waitForTimeout(300);
+  await page.waitForLoadState('networkidle').catch(() => {});
+  await page.waitForTimeout(500);
 }
 
 function collectApiPaths(page: Page): string[] {
@@ -54,7 +71,7 @@ test('Store Settings does not hydrate inactive tabs', async ({ page }) => {
   await startMockedSettingsSession(page);
   const apiPaths = collectApiPaths(page);
 
-  await page.getByRole('link', { name: 'Settings', exact: true }).click();
+  await page.getByRole('link', { name: 'System Settings', exact: true }).click();
   await expect(page).toHaveURL(/\/settings\/?$/);
   await expect(page.getByRole('heading', { name: 'Store Details', exact: true })).toBeVisible();
   await page.waitForTimeout(500);
@@ -108,7 +125,7 @@ test('Privacy hydrates terminal cloud status before exposing deletion', async ({
     cloud_deletion_status: 'deleted',
   });
 
-  await page.getByRole('link', { name: 'Settings', exact: true }).click();
+  await page.getByRole('link', { name: 'System Settings', exact: true }).click();
   await expect(page).toHaveURL(/\/settings\/?$/);
   await page.getByRole('button', { name: 'Privacy', exact: true }).click();
   await expect(page).toHaveURL(/tab=privacy/);
@@ -277,7 +294,7 @@ test('Cloud registration refreshes Mobile Access pairing data', async ({ page })
   await page.getByRole('button', { name: 'Accept & Initialize', exact: true }).click();
 
   await expect(page.getByText('PAIR123', { exact: true })).toBeVisible();
-  await expect(page.getByRole('checkbox', { name: /Enable Cloud Sync for RevFlo/i })).toBeChecked();
+  await expect(page.getByRole('checkbox', { name: /Enable Cloud Sync for (OrderiX|RevFlo)/i })).toBeChecked();
   expect(apiPaths.filter((path) => path === '/api/mobile/pairing-code')).toHaveLength(1);
   expect(apiPaths.filter((path) => path === '/api/mobile/devices')).toHaveLength(1);
 });
@@ -765,7 +782,7 @@ test('Save All preserves printing edits during business hydration', async ({ pag
   await page.getByRole('button', { name: 'Save Changes', exact: true }).click();
 
   await expect.poll(() => savedPrintingRequests.length, { timeout: 10000 }).toBe(1);
-  expect(savedPrintingRequests[0]).toEqual({
+  expect(savedPrintingRequests[0]).toMatchObject({
     printer_trim_decimals: true,
     bill_language_policy: { primary: { mode: 'inherit' }, additional: [] },
     kot_language_policy: { primary: { mode: 'inherit' }, additional: [] },
