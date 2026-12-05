@@ -121,8 +121,23 @@ pub fn encode_emvco_qr_tlv(
 
 /// Pure deterministic intent builder (also persists via `create_and_persist_cashless_intent`).
 pub fn create_cashless_intent(req: &CashlessIntentRequest) -> CashlessIntentResponse {
+    create_cashless_intent_with_merchant(
+        req,
+        req.merchant_alias.as_deref().unwrap_or("orderix@instapay"),
+        "OrderiX Merchant",
+        "Cairo",
+        "EG",
+    )
+}
+
+fn create_cashless_intent_with_merchant(
+    req: &CashlessIntentRequest,
+    alias: &str,
+    merchant_name: &str,
+    merchant_city: &str,
+    merchant_country: &str,
+) -> CashlessIntentResponse {
     let intent_id = Uuid::new_v4().to_string();
-    let alias = req.merchant_alias.as_deref().unwrap_or("orderix@instapay");
     let amount_major = format!("{:.2}", req.amount_minor as f64 / 100.0);
 
     let (offline_capable, mdr_bps, qr_payload, payment_url) = match req.layer {
@@ -132,9 +147,9 @@ pub fn create_cashless_intent(req: &CashlessIntentRequest) -> CashlessIntentResp
             encode_emvco_qr_tlv(
                 "org.orderix.softpos",
                 alias,
-                "OrderiX Merchant",
-                "Cairo",
-                "EG",
+                merchant_name,
+                merchant_city,
+                merchant_country,
                 &req.currency,
                 req.amount_minor,
                 &req.order_id,
@@ -147,9 +162,9 @@ pub fn create_cashless_intent(req: &CashlessIntentRequest) -> CashlessIntentResp
             encode_emvco_qr_tlv(
                 "eg.com.instapay",
                 alias,
-                "OrderiX Merchant",
-                "Cairo",
-                "EG",
+                merchant_name,
+                merchant_city,
+                merchant_country,
                 &req.currency,
                 req.amount_minor,
                 &req.order_id,
@@ -162,9 +177,9 @@ pub fn create_cashless_intent(req: &CashlessIntentRequest) -> CashlessIntentResp
             encode_emvco_qr_tlv(
                 "eg.com.meeza",
                 alias,
-                "OrderiX Merchant",
-                "Cairo",
-                "EG",
+                merchant_name,
+                merchant_city,
+                merchant_country,
                 &req.currency,
                 req.amount_minor,
                 &req.order_id,
@@ -177,9 +192,17 @@ pub fn create_cashless_intent(req: &CashlessIntentRequest) -> CashlessIntentResp
             encode_emvco_qr_tlv(
                 "sa.com.sarie.mada",
                 alias,
-                "OrderiX Merchant",
-                "Riyadh",
-                "SA",
+                merchant_name,
+                if merchant_city == "Cairo" {
+                    "Riyadh"
+                } else {
+                    merchant_city
+                },
+                if merchant_country == "EG" {
+                    "SA"
+                } else {
+                    merchant_country
+                },
                 "SAR",
                 req.amount_minor,
                 &req.order_id,
@@ -192,9 +215,9 @@ pub fn create_cashless_intent(req: &CashlessIntentRequest) -> CashlessIntentResp
             encode_emvco_qr_tlv(
                 "eg.com.wallet.interop",
                 alias,
-                "OrderiX Merchant",
-                "Cairo",
-                "EG",
+                merchant_name,
+                merchant_city,
+                merchant_country,
                 &req.currency,
                 req.amount_minor,
                 &req.order_id,
@@ -243,7 +266,30 @@ pub fn create_and_persist_cashless_intent(
     conn: &Connection,
     req: &CashlessIntentRequest,
 ) -> Result<CashlessIntentResponse> {
-    let resp = create_cashless_intent(req);
+    let read_setting = |k: &str, default: &str| -> String {
+        conn.query_row(
+            "SELECT value FROM app_settings WHERE key = ?1 LIMIT 1",
+            [k],
+            |r| r.get::<_, String>(0),
+        )
+        .ok()
+        .filter(|s| !s.trim().is_empty())
+        .unwrap_or_else(|| default.to_string())
+    };
+    let alias = req
+        .merchant_alias
+        .clone()
+        .unwrap_or_else(|| read_setting("instapay_alias", "orderix@instapay"));
+    let merchant_name = read_setting("merchant_name", "OrderiX Merchant");
+    let merchant_city = read_setting("merchant_city", "Cairo");
+    let merchant_country = read_setting("merchant_country", "EG");
+    let resp = create_cashless_intent_with_merchant(
+        req,
+        &alias,
+        &merchant_name,
+        &merchant_city,
+        &merchant_country,
+    );
     let now_ms = chrono::Utc::now().timestamp_millis();
     let alias = req.merchant_alias.as_deref().unwrap_or("orderix@instapay");
     conn.execute(
@@ -338,43 +384,88 @@ pub fn settle_closed_loop_wallet_or_tab(
     }
 
     let new_balance = balance - amount_minor;
-    conn.execute(
-        "INSERT INTO stored_value_accounts (account_id, account_kind, customer_id, balance_minor, credit_limit_minor, updated_at_ms)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6)
-         ON CONFLICT(account_id) DO UPDATE SET balance_minor = excluded.balance_minor, updated_at_ms = excluded.updated_at_ms",
-        rusqlite::params![acct_id, account_kind, customer_id, new_balance, limit, now_ms],
-    )?;
+    let active_shift_id: String = conn
+        .query_row(
+            "SELECT id FROM shifts WHERE status = 'open' ORDER BY opened_at DESC LIMIT 1",
+            [],
+            |r| r.get::<_, String>(0),
+        )
+        .ok()
+        .filter(|s| !s.trim().is_empty())
+        .or_else(|| {
+            conn.query_row("SELECT id FROM shifts LIMIT 1", [], |r| {
+                r.get::<_, String>(0)
+            })
+            .ok()
+        })
+        .unwrap_or_else(|| "shift-default".to_string());
+    let branch_id: String = conn
+        .query_row(
+            "SELECT value FROM app_settings WHERE key = 'branch_id' LIMIT 1",
+            [],
+            |r| r.get::<_, String>(0),
+        )
+        .ok()
+        .filter(|s| !s.trim().is_empty())
+        .or_else(|| {
+            conn.query_row("SELECT id FROM branches LIMIT 1", [], |r| {
+                r.get::<_, String>(0)
+            })
+            .ok()
+        })
+        .unwrap_or_else(|| "branch-default".to_string());
 
-    let payment_id = Uuid::new_v4().to_string();
-    conn.execute(
-        "INSERT INTO payments (payment_uuid, order_id, shift_id, tender_type, amount_minor, mdr_fee_minor, external_ref, created_at_ms)
-         VALUES (?1, ?2, 'shift-1', ?3, ?4, 0, ?5, ?6)",
-        rusqlite::params![payment_id, order_id, account_kind, amount_minor, acct_id, now_ms],
-    )?;
+    conn.execute_batch("SAVEPOINT sp_closed_loop_settle;")?;
+    let res = (|| -> Result<String> {
+        conn.execute(
+            "INSERT INTO stored_value_accounts (account_id, account_kind, customer_id, balance_minor, credit_limit_minor, updated_at_ms)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6)
+             ON CONFLICT(account_id) DO UPDATE SET balance_minor = excluded.balance_minor, updated_at_ms = excluded.updated_at_ms",
+            rusqlite::params![acct_id, account_kind, customer_id, new_balance, limit, now_ms],
+        )?;
 
-    // Post balanced double-entry journal (Dr Wallet/AR Liability, Cr POS Clearing)
-    let entry_date = chrono::Utc::now().format("%Y-%m-%d").to_string();
-    let debit_acct = if account_kind == "CORP_TAB" {
-        "1102"
-    } else {
-        "2101"
-    };
-    let _ = crate::accounting::post_balanced_journal(
-        conn,
-        &crate::accounting::JournalPostReq {
-            branch_id: "branch-1",
-            entry_date: &entry_date,
-            source_type: account_kind,
-            source_id: order_id,
-            memo: "0%-MDR Closed-Loop Settlement",
-            created_by: actor_id,
-            lines: &[
-                (debit_acct, amount_minor, 0, Some(customer_id)),
-                ("4101", 0, amount_minor, None),
-            ],
-        },
-    )?;
-    Ok(payment_id)
+        let payment_id = Uuid::new_v4().to_string();
+        conn.execute(
+            "INSERT INTO payments (payment_uuid, order_id, shift_id, tender_type, amount_minor, mdr_fee_minor, external_ref, created_at_ms)
+             VALUES (?1, ?2, ?3, ?4, ?5, 0, ?6, ?7)",
+            rusqlite::params![payment_id, order_id, active_shift_id, account_kind, amount_minor, acct_id, now_ms],
+        )?;
+
+        // Post balanced double-entry journal (Dr Wallet/AR Liability, Cr POS Clearing)
+        let entry_date = chrono::Utc::now().format("%Y-%m-%d").to_string();
+        let debit_acct = if account_kind == "CORP_TAB" {
+            "1102"
+        } else {
+            "2101"
+        };
+        crate::accounting::post_balanced_journal(
+            conn,
+            &crate::accounting::JournalPostReq {
+                branch_id: &branch_id,
+                entry_date: &entry_date,
+                source_type: account_kind,
+                source_id: order_id,
+                memo: "0%-MDR Closed-Loop Settlement",
+                created_by: actor_id,
+                lines: &[
+                    (debit_acct, amount_minor, 0, Some(customer_id)),
+                    ("4101", 0, amount_minor, None),
+                ],
+            },
+        )?;
+        Ok(payment_id)
+    })();
+
+    match res {
+        Ok(payment_id) => {
+            conn.execute_batch("RELEASE SAVEPOINT sp_closed_loop_settle;")?;
+            Ok(payment_id)
+        }
+        Err(e) => {
+            let _ = conn.execute_batch("ROLLBACK TO SAVEPOINT sp_closed_loop_settle; RELEASE SAVEPOINT sp_closed_loop_settle;");
+            Err(e)
+        }
+    }
 }
 
 /// Optional HTTP acquirer payment-link adapter (Paymob / Kashier / Fawry / Moyasar / Stripe).

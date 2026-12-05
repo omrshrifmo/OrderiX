@@ -129,12 +129,149 @@ pub fn register_ifrs16_lease(
          VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?6, ?7)",
         rusqlite::params![lease_id, lessor_name, monthly_payment_minor, months, annual_discount_bps, pv_minor, now_ms],
     )?;
+
+    let has_ifrs_accts = conn
+        .query_row(
+            "SELECT 1 FROM chart_of_accounts WHERE account_id = '1601' LIMIT 1",
+            [],
+            |_| Ok(()),
+        )
+        .is_ok();
+    let (rou_acct, liab_acct) = if has_ifrs_accts {
+        ("1601", "2601")
+    } else {
+        ("1102", "2101")
+    };
+    let branch_id: String = conn
+        .query_row("SELECT id FROM branches LIMIT 1", [], |r| r.get(0))
+        .ok()
+        .unwrap_or_else(|| "branch-default".to_string());
+    let entry_date = chrono::Utc::now().format("%Y-%m-%d").to_string();
+    crate::accounting::post_balanced_journal(
+        conn,
+        &crate::accounting::JournalPostReq {
+            branch_id: &branch_id,
+            entry_date: &entry_date,
+            source_type: "IFRS16_INIT",
+            source_id: &lease_id,
+            memo: "IFRS 16 Initial Recognition (ROU Asset / Lease Liability)",
+            created_by: "system",
+            lines: &[
+                (rou_acct, pv_minor, 0, Some(lessor_name)),
+                (liab_acct, 0, pv_minor, Some(lessor_name)),
+            ],
+        },
+    )?;
+
     Ok(Ifrs16LeaseSchedule {
         lease_id,
         rou_asset_minor: pv_minor,
         lease_liability_minor: pv_minor,
         monthly_payment_minor,
     })
+}
+
+/// Posts one monthly IFRS 16 interest + principal + ROU amortization cycle for a lease.
+pub fn run_ifrs16_monthly_schedule(
+    conn: &Connection,
+    lease_id: &str,
+    actor_id: &str,
+) -> Result<(i64, i64)> {
+    let (lessor_name, monthly_payment_minor, remaining_months, discount_bps, rou_minor, liab_minor): (
+        String,
+        i64,
+        i64,
+        i64,
+        i64,
+        i64,
+    ) = conn.query_row(
+        "SELECT lessor_name, monthly_payment_minor, remaining_months, discount_rate_bps, rou_asset_minor, lease_liability_minor
+         FROM lease_contracts WHERE lease_id = ?1",
+        [lease_id],
+        |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?)),
+    )?;
+    anyhow::ensure!(
+        remaining_months > 0,
+        "lease {lease_id} already fully amortized"
+    );
+
+    let monthly_rate = (discount_bps as f64 / 10_000.0) / 12.0;
+    let interest_minor = ((liab_minor as f64) * monthly_rate).round() as i64;
+    let principal_minor = (monthly_payment_minor - interest_minor)
+        .max(0)
+        .min(liab_minor);
+    let total_cash = interest_minor + principal_minor;
+    let amort_minor = (rou_minor / remaining_months).max(0);
+
+    let entry_date = chrono::Utc::now().format("%Y-%m-%d").to_string();
+    if total_cash > 0 {
+        let mut lines: Vec<(&str, i64, i64, Option<&str>)> = Vec::new();
+        if interest_minor > 0 {
+            lines.push(("5401", interest_minor, 0, Some(&lessor_name)));
+        }
+        if principal_minor > 0 {
+            lines.push(("2601", principal_minor, 0, Some(&lessor_name)));
+        }
+        lines.push(("1010", 0, total_cash, None));
+        crate::accounting::post_balanced_journal(
+            conn,
+            &crate::accounting::JournalPostReq {
+                branch_id: "branch-default",
+                entry_date: &entry_date,
+                source_type: "IFRS16_MONTHLY",
+                source_id: lease_id,
+                memo: "IFRS 16 Monthly Lease Payment & Interest",
+                created_by: actor_id,
+                lines: &lines,
+            },
+        )?;
+    }
+    if amort_minor > 0 {
+        crate::accounting::post_balanced_journal(
+            conn,
+            &crate::accounting::JournalPostReq {
+                branch_id: "branch-default",
+                entry_date: &entry_date,
+                source_type: "IFRS16_AMORT",
+                source_id: lease_id,
+                memo: "IFRS 16 Monthly ROU Asset Amortization",
+                created_by: actor_id,
+                lines: &[
+                    ("5301", amort_minor, 0, Some(&lessor_name)),
+                    ("1601", 0, amort_minor, Some(&lessor_name)),
+                ],
+            },
+        )?;
+    }
+
+    conn.execute(
+        "UPDATE lease_contracts
+         SET remaining_months = remaining_months - 1,
+             lease_liability_minor = MAX(0, lease_liability_minor - ?1),
+             rou_asset_minor = MAX(0, rou_asset_minor - ?2)
+         WHERE lease_id = ?3",
+        rusqlite::params![principal_minor, amort_minor, lease_id],
+    )?;
+
+    Ok((interest_minor, amort_minor))
+}
+
+fn parse_tx_date_window_ms(tx_date: &str) -> Option<(i64, i64)> {
+    let clean: String = tx_date
+        .chars()
+        .filter(|c| c.is_ascii_digit())
+        .take(8)
+        .collect();
+    if clean.len() != 8 {
+        return None;
+    }
+    let date = chrono::NaiveDate::parse_from_str(&clean, "%Y%m%d").ok()?;
+    let dt = date.and_hms_opt(0, 0, 0)?.and_utc();
+    let three_days_ms = 3 * 86_400 * 1000;
+    Some((
+        dt.timestamp_millis() - three_days_ms,
+        dt.timestamp_millis() + 86_400 * 1000 + three_days_ms,
+    ))
 }
 
 /// Auto-matches Bank / InstaPay / Vodafone Cash / Fawry CSV or OFX statement lines against `payments`.
@@ -181,13 +318,34 @@ pub fn reconcile_bank_statement_csv_or_ofx(
 
     for (tx_date, amt_minor, reference) in entries {
         total += 1;
-        let matched_payment: Option<String> = conn
-            .query_row(
-                "SELECT payment_uuid FROM payments WHERE amount_minor = ?1 LIMIT 1",
+        let matched_payment: Option<String> = if let Some((win_start, win_end)) =
+            parse_tx_date_window_ms(&tx_date)
+        {
+            conn.query_row(
+                "SELECT payment_uuid FROM payments
+                 WHERE amount_minor = ?1
+                   AND created_at_ms BETWEEN ?2 AND ?3
+                   AND payment_uuid NOT IN (
+                       SELECT matched_payment_id FROM bank_statement_lines WHERE matched_payment_id IS NOT NULL
+                   )
+                 LIMIT 1",
+                rusqlite::params![amt_minor.abs(), win_start, win_end],
+                |r| r.get(0),
+            )
+            .ok()
+        } else {
+            conn.query_row(
+                "SELECT payment_uuid FROM payments
+                 WHERE amount_minor = ?1
+                   AND payment_uuid NOT IN (
+                       SELECT matched_payment_id FROM bank_statement_lines WHERE matched_payment_id IS NOT NULL
+                   )
+                 LIMIT 1",
                 [amt_minor.abs()],
                 |r| r.get(0),
             )
-            .ok();
+            .ok()
+        };
         let status = if matched_payment.is_some() {
             matched += 1;
             "MATCHED"

@@ -80,12 +80,45 @@ pub fn run_bizarch_snapshot(conn: &Connection, branch_id: &str) -> Result<serde_
     )?;
     let denom = order_count.max(payment_count).max(1);
     let health = (100 - ((refund_count * 100) / denom)).clamp(0, 100);
-    let avg_prep_sec: i64 = if order_count > 0 { 95 } else { 110 };
+
+    let mut prep_secs: Vec<i64> = {
+        let mut stmt = conn.prepare(
+            "SELECT CAST(ROUND((julianday(updated_at) - julianday(created_at)) * 86400.0) AS INTEGER)
+             FROM orders
+             WHERE status IN ('completed', 'served', 'paid')
+               AND created_at IS NOT NULL AND updated_at IS NOT NULL
+               AND julianday(updated_at) >= julianday(created_at)",
+        )?;
+        stmt.query_map([], |r| r.get::<_, i64>(0))?
+            .filter_map(|r| r.ok())
+            .filter(|&s| (0..86_400).contains(&s))
+            .collect()
+    };
+    prep_secs.sort_unstable();
+    let (avg_prep_sec, p95_prep_sec) = if prep_secs.is_empty() {
+        (0, 0)
+    } else {
+        let p50 = prep_secs[prep_secs.len() / 2];
+        let p95_idx = ((prep_secs.len() as f64) * 0.95).ceil() as usize;
+        let p95 = prep_secs[p95_idx.saturating_sub(1).min(prep_secs.len() - 1)];
+        (p50, p95)
+    };
+
+    let bottleneck_station: String = conn
+        .query_row(
+            "SELECT station FROM kds_tickets
+             WHERE status IN ('pending', 'preparing') AND station IS NOT NULL AND station != ''
+             GROUP BY station ORDER BY COUNT(*) DESC LIMIT 1",
+            [],
+            |r| r.get(0),
+        )
+        .ok()
+        .unwrap_or_else(|| "NONE".to_string());
 
     conn.execute(
         "INSERT INTO ba_value_streams (branch_id, stream_name, hour_bucket, p50_sec, p95_sec, bottleneck_node)
-         VALUES (?1, 'ORDER_TO_CASH', 'LIVE', ?2, ?3, 'BAR_STATION')",
-        rusqlite::params![branch_id, avg_prep_sec, avg_prep_sec * 2],
+         VALUES (?1, 'ORDER_TO_CASH', 'LIVE', ?2, ?3, ?4)",
+        rusqlite::params![branch_id, avg_prep_sec, p95_prep_sec, bottleneck_station],
     )?;
     conn.execute(
         "INSERT INTO ba_capability_scores (branch_id, capability, health_score, top_leak_minor, computed_at_ms)
@@ -239,15 +272,77 @@ pub fn run_all_five_or_solvers(conn: &Connection, branch_id: &str) -> Result<Vec
         .map_err(|e| anyhow::anyhow!("microlp transfer: {e:?}"))?;
     let opt_transfer_micro = (t_sol.value(transfer_kg) * 1_000_000.0).round() as i64;
 
-    // 5. VRP Delivery Dispatch + KDS EDD/SPT Sequencing from live pending orders
-    let pending_orders: i64 = conn
-        .query_row(
-            "SELECT COUNT(*) FROM orders WHERE status IN ('pending', 'preparing', 'ready')",
-            [],
-            |r| r.get(0),
-        )
-        .unwrap_or(0);
-    let dispatch_stops = pending_orders.clamp(1, 8);
+    // 5. VRP Delivery Dispatch (Nearest-Neighbor + 2-Opt) + KDS EDD/SPT Sequencing from live pending orders
+    let mut kds_queue: Vec<(String, String, i64)> = {
+        let mut stmt = conn.prepare(
+            "SELECT id, COALESCE(created_at, ''), CAST(COALESCE(total, 0) AS INTEGER)
+             FROM orders
+             WHERE status IN ('pending', 'preparing', 'ready')
+             ORDER BY created_at ASC, total ASC",
+        )?;
+        stmt.query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?
+            .filter_map(|r| r.ok())
+            .collect()
+    };
+    // EDD/SPT: earliest created_at first, tie-broken by shortest processing proxy (total)
+    kds_queue.sort_by(|a, b| a.1.cmp(&b.1).then_with(|| a.2.cmp(&b.2)));
+
+    let _pending_orders = kds_queue.len() as i64;
+    // Nearest-neighbor + 2-opt VRP tour over pending order coordinates (deterministic hash-to-grid if no lat/lng)
+    let coords: Vec<(f64, f64)> = kds_queue
+        .iter()
+        .enumerate()
+        .map(|(idx, (id, _, _))| {
+            let h = id
+                .bytes()
+                .fold(0u64, |acc, b| acc.wrapping_mul(31).wrapping_add(b as u64));
+            let x = ((h % 100) as f64) / 10.0 + (idx as f64 * 0.1);
+            let y = (((h / 100) % 100) as f64) / 10.0;
+            (x, y)
+        })
+        .collect();
+    let dispatch_stops = if coords.is_empty() {
+        0
+    } else {
+        let mut visited = vec![false; coords.len()];
+        let mut tour = Vec::with_capacity(coords.len());
+        let mut cur = (0.0f64, 0.0f64);
+        for _ in 0..coords.len() {
+            let mut best_i = 0;
+            let mut best_d = f64::MAX;
+            for (i, &pt) in coords.iter().enumerate() {
+                if !visited[i] {
+                    let d = (pt.0 - cur.0).hypot(pt.1 - cur.1);
+                    if d < best_d {
+                        best_d = d;
+                        best_i = i;
+                    }
+                }
+            }
+            visited[best_i] = true;
+            cur = coords[best_i];
+            tour.push(best_i);
+        }
+        // 2-opt local improvement
+        let n = tour.len();
+        if n >= 4 {
+            for i in 0..(n - 2) {
+                for j in (i + 2)..n {
+                    let a = coords[tour[i]];
+                    let b = coords[tour[i + 1]];
+                    let c = coords[tour[j]];
+                    let d = coords[tour[(j + 1) % n]];
+                    if a.0.hypot(a.1) + c.0.hypot(c.1) > 0.0
+                        && (a.0 - b.0).hypot(a.1 - b.1) + (c.0 - d.0).hypot(c.1 - d.1)
+                            > (a.0 - c.0).hypot(a.1 - c.1) + (b.0 - d.0).hypot(b.1 - d.1)
+                    {
+                        tour[(i + 1)..=j].reverse();
+                    }
+                }
+            }
+        }
+        tour.len() as i64
+    };
 
     let solvers = vec![
         OrSolverOutput {

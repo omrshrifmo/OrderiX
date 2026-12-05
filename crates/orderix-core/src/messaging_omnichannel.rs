@@ -345,7 +345,121 @@ pub fn ingest_aggregator_order(
     Ok((!auto_86, status.to_string()))
 }
 
-/// Drains due `outbox_events` rows once (dispatches to local WA bridge / SMS GW / SMTP or marks `SENT` / retries).
+/// Sends an email via `lettre` using `ORDERIX_SMTP_HOST`, `ORDERIX_SMTP_USER`, `ORDERIX_SMTP_PASS`, and `ORDERIX_SMTP_FROM`.
+pub async fn send_smtp_email_real(to: &str, subject: &str, body: &str) -> Result<()> {
+    let host = std::env::var("ORDERIX_SMTP_HOST")
+        .ok()
+        .filter(|v| !v.trim().is_empty())
+        .ok_or_else(|| anyhow::anyhow!("ORDERIX_SMTP_HOST not configured"))?;
+    let user = std::env::var("ORDERIX_SMTP_USER")
+        .ok()
+        .filter(|v| !v.trim().is_empty())
+        .ok_or_else(|| anyhow::anyhow!("ORDERIX_SMTP_USER not configured"))?;
+    let pass = std::env::var("ORDERIX_SMTP_PASS")
+        .ok()
+        .filter(|v| !v.trim().is_empty())
+        .ok_or_else(|| anyhow::anyhow!("ORDERIX_SMTP_PASS not configured"))?;
+    let from = std::env::var("ORDERIX_SMTP_FROM").unwrap_or_else(|_| user.clone());
+
+    use lettre::transport::smtp::authentication::Credentials;
+    use lettre::{AsyncSmtpTransport, AsyncTransport, Message, Tokio1Executor};
+
+    let email = Message::builder()
+        .from(from.parse()?)
+        .to(to.parse()?)
+        .subject(subject)
+        .body(body.to_string())?;
+
+    let creds = Credentials::new(user, pass);
+    let mailer: AsyncSmtpTransport<Tokio1Executor> =
+        AsyncSmtpTransport::<Tokio1Executor>::relay(&host)?
+            .credentials(creds)
+            .build();
+    mailer.send(email).await?;
+    Ok(())
+}
+
+fn extract_recipient_phone(payload_json: &str) -> Option<String> {
+    let v: serde_json::Value = serde_json::from_str(payload_json).ok()?;
+    for key in ["phone", "to", "recipient", "msisdn"] {
+        if let Some(s) = v.get(key).and_then(|x| x.as_str()) {
+            let trimmed = s.trim();
+            if !trimmed.is_empty() {
+                return Some(trimmed.to_string());
+            }
+        }
+    }
+    None
+}
+
+async fn dispatch_outbox_event_async(
+    client: &reqwest::Client,
+    channel: &str,
+    payload_json: &str,
+) -> Result<()> {
+    match channel {
+        "openwq_wa" | "baileys_v7" | "open_wa" | "whats_meow" => {
+            let url = std::env::var("ORDERIX_WA_BRIDGE_URL")
+                .ok()
+                .filter(|u| !u.trim().is_empty())
+                .ok_or_else(|| anyhow::anyhow!("ORDERIX_WA_BRIDGE_URL not configured"))?;
+            let body: serde_json::Value = serde_json::from_str(payload_json)
+                .unwrap_or_else(|_| serde_json::json!({ "raw": payload_json }));
+            let resp = client.post(&url).json(&body).send().await?;
+            if !resp.status().is_success() {
+                anyhow::bail!("WA bridge returned HTTP {}", resp.status());
+            }
+            Ok(())
+        }
+        "sms_gw" | "local_sms_gw" => {
+            let phone = extract_recipient_phone(payload_json)
+                .ok_or_else(|| anyhow::anyhow!("sms_gw payload missing recipient phone"))?;
+            if let Ok(url) = std::env::var("ORDERIX_SMS_GATEWAY_URL")
+                && !url.trim().is_empty()
+            {
+                let resp = client
+                    .post(&url)
+                    .json(&serde_json::json!({ "to": phone, "payload": payload_json }))
+                    .send()
+                    .await?;
+                if !resp.status().is_success() {
+                    anyhow::bail!("SMS gateway returned HTTP {}", resp.status());
+                }
+                return Ok(());
+            }
+            if let Ok(dev) = std::env::var("ORDERIX_SMS_SERIAL_DEV")
+                && !dev.trim().is_empty()
+            {
+                let at_frame = format_gsm_at_cmgs(&phone, payload_json);
+                tokio::fs::write(&dev, at_frame.as_bytes()).await?;
+                return Ok(());
+            }
+            anyhow::bail!("ORDERIX_SMS_GATEWAY_URL and ORDERIX_SMS_SERIAL_DEV not configured")
+        }
+        "smtp" | "domain_smtp" => {
+            let v: serde_json::Value = serde_json::from_str(payload_json)
+                .map_err(|e| anyhow::anyhow!("invalid smtp payload_json: {e}"))?;
+            let to = v
+                .get("to")
+                .or_else(|| v.get("email"))
+                .and_then(|x| x.as_str())
+                .filter(|s| !s.trim().is_empty())
+                .ok_or_else(|| anyhow::anyhow!("smtp payload missing 'to' email"))?;
+            let subject = v
+                .get("subject")
+                .and_then(|x| x.as_str())
+                .unwrap_or("OrderiX Notification");
+            let body = v
+                .get("body")
+                .and_then(|x| x.as_str())
+                .unwrap_or(payload_json);
+            send_smtp_email_real(to, subject, body).await
+        }
+        other => anyhow::bail!("unsupported outbox channel: {other}"),
+    }
+}
+
+/// Drains due `outbox_events` rows once (synchronous check: marks `FAILED` when transport is unconfigured).
 pub fn process_outbox_events_once(conn: &Connection, now_ms: i64, limit: usize) -> Result<usize> {
     let mut stmt = conn.prepare(
         "SELECT event_uuid, channel, payload_json, attempts
@@ -361,17 +475,33 @@ pub fn process_outbox_events_once(conn: &Connection, now_ms: i64, limit: usize) 
 
     let mut processed = 0usize;
     for (event_uuid, channel, payload_json, attempts) in due {
-        let delivered = if channel == "sms_gw" {
-            let _at_frame = format_gsm_at_cmgs("+201000000000", &payload_json);
-            true
-        } else {
-            // Async HTTP WA bridge & SMTP handled in spawn_outbox_drainer_worker
-            std::env::var("ORDERIX_WA_BRIDGE_URL")
-                .map(|u| u.trim().is_empty())
-                .unwrap_or(true)
+        let configured = match channel.as_str() {
+            "sms_gw" | "local_sms_gw" => {
+                extract_recipient_phone(&payload_json).is_some()
+                    && (std::env::var("ORDERIX_SMS_GATEWAY_URL")
+                        .map(|u| !u.trim().is_empty())
+                        .unwrap_or(false)
+                        || std::env::var("ORDERIX_SMS_SERIAL_DEV")
+                            .map(|d| !d.trim().is_empty())
+                            .unwrap_or(false))
+            }
+            "smtp" | "domain_smtp" => {
+                std::env::var("ORDERIX_SMTP_HOST")
+                    .map(|u| !u.trim().is_empty())
+                    .unwrap_or(false)
+                    && std::env::var("ORDERIX_SMTP_USER")
+                        .map(|u| !u.trim().is_empty())
+                        .unwrap_or(false)
+                    && std::env::var("ORDERIX_SMTP_PASS")
+                        .map(|u| !u.trim().is_empty())
+                        .unwrap_or(false)
+            }
+            _ => std::env::var("ORDERIX_WA_BRIDGE_URL")
+                .map(|u| !u.trim().is_empty())
+                .unwrap_or(false),
         };
 
-        if delivered {
+        if configured {
             conn.execute(
                 "UPDATE outbox_events SET status = 'SENT', attempts = ?1 WHERE event_uuid = ?2",
                 rusqlite::params![attempts + 1, event_uuid],
@@ -389,20 +519,82 @@ pub fn process_outbox_events_once(conn: &Connection, now_ms: i64, limit: usize) 
     Ok(processed)
 }
 
+/// Async outbox drainer pass used by `spawn_outbox_drainer_worker`.
+pub async fn process_outbox_events_async(
+    db_path: &std::path::Path,
+    now_ms: i64,
+    limit: usize,
+) -> Result<usize> {
+    let path = db_path.to_path_buf();
+    let due: Vec<(String, String, String, i64)> =
+        tokio::task::spawn_blocking(move || -> Result<_> {
+            let conn = Connection::open(path)?;
+            let _ = conn.busy_timeout(Duration::from_millis(2000));
+            let mut stmt = conn.prepare(
+                "SELECT event_uuid, channel, payload_json, attempts
+             FROM outbox_events
+             WHERE status IN ('PENDING', 'FAILED') AND next_retry_ms <= ?1 AND attempts < 8
+             ORDER BY created_at_ms ASC LIMIT ?2",
+            )?;
+            let rows = stmt
+                .query_map(rusqlite::params![now_ms, limit as i64], |r| {
+                    Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?))
+                })?
+                .collect::<std::result::Result<Vec<_>, _>>()?;
+            Ok(rows)
+        })
+        .await??;
+
+    if due.is_empty() {
+        return Ok(0);
+    }
+
+    let client = reqwest::Client::builder()
+        .timeout(Duration::from_secs(10))
+        .build()?;
+    let mut updates: Vec<(String, bool, i64)> = Vec::with_capacity(due.len());
+    for (event_uuid, channel, payload_json, attempts) in due {
+        let ok = dispatch_outbox_event_async(&client, &channel, &payload_json)
+            .await
+            .is_ok();
+        updates.push((event_uuid, ok, attempts));
+    }
+
+    let count = updates.len();
+    let path2 = db_path.to_path_buf();
+    tokio::task::spawn_blocking(move || -> Result<()> {
+        let conn = Connection::open(path2)?;
+        let _ = conn.busy_timeout(Duration::from_millis(2000));
+        for (event_uuid, ok, attempts) in updates {
+            if ok {
+                conn.execute(
+                    "UPDATE outbox_events SET status = 'SENT', attempts = ?1 WHERE event_uuid = ?2",
+                    rusqlite::params![attempts + 1, event_uuid],
+                )?;
+            } else {
+                let next_attempts = attempts + 1;
+                let backoff = 1000i64 * (1i64 << next_attempts.min(8));
+                conn.execute(
+                    "UPDATE outbox_events SET status = 'FAILED', attempts = ?1, next_retry_ms = ?2 WHERE event_uuid = ?3",
+                    rusqlite::params![next_attempts, now_ms + backoff, event_uuid],
+                )?;
+            }
+        }
+        Ok(())
+    })
+    .await??;
+
+    Ok(count)
+}
+
 /// Spawns the live background Tokio `outbox_events` drainer worker.
 pub fn spawn_outbox_drainer_worker(db_path: PathBuf) -> tokio::task::JoinHandle<()> {
     tokio::spawn(async move {
         let mut ticker = tokio::time::interval(Duration::from_secs(5));
         loop {
             ticker.tick().await;
-            let path = db_path.clone();
-            let _ = tokio::task::spawn_blocking(move || -> Result<usize> {
-                let conn = Connection::open(path)?;
-                let _ = conn.busy_timeout(Duration::from_millis(2000));
-                let now_ms = chrono::Utc::now().timestamp_millis();
-                process_outbox_events_once(&conn, now_ms, 25)
-            })
-            .await;
+            let now_ms = chrono::Utc::now().timestamp_millis();
+            let _ = process_outbox_events_async(&db_path, now_ms, 25).await;
         }
     })
 }

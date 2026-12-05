@@ -25,6 +25,9 @@ pub enum FiscalError {
     #[error("pkcs11 library unavailable at {path}: {reason}")]
     Pkcs11Unavailable { path: String, reason: String },
 
+    #[error("pkcs11 error in {op}: rv=0x{rv:x}")]
+    Pkcs11Error { op: &'static str, rv: usize },
+
     #[error("ecdsa signing error: {0}")]
     Crypto(String),
 }
@@ -343,24 +346,296 @@ pub fn sign_eta_with_pkcs11_token(
             reason: "PKCS#11 driver library file does not exist".to_string(),
         });
     }
-    // Load library and resolve standard PKCS#11 C_GetFunctionList symbol safely
-    unsafe {
+
+    use std::ffi::c_void;
+    type CkRv = usize;
+    type CkSessionHandle = usize;
+    type CkObjectHandle = usize;
+    type CkSlotId = usize;
+    type CkFlags = usize;
+    type CkUlong = usize;
+
+    const CKR_OK: CkRv = 0;
+    const CKR_CRYPTOKI_ALREADY_INITIALIZED: CkRv = 0x191;
+    const CKF_SERIAL_SESSION: CkFlags = 0x0000_0004;
+    const CKU_USER: CkUlong = 1;
+    const CKA_CLASS: CkUlong = 0x0000_0000;
+    const CKO_PRIVATE_KEY: CkUlong = 0x0000_0003;
+    const CKM_SHA256_RSA_PKCS: CkUlong = 0x0000_0040;
+
+    #[repr(C)]
+    struct CkVersion {
+        major: u8,
+        minor: u8,
+    }
+
+    #[repr(C)]
+    struct CkMechanism {
+        mechanism: CkUlong,
+        p_parameter: *mut c_void,
+        ul_parameter_len: CkUlong,
+    }
+
+    #[repr(C)]
+    struct CkAttribute {
+        attr_type: CkUlong,
+        p_value: *mut c_void,
+        ul_value_len: CkUlong,
+    }
+
+    #[repr(C)]
+    struct CkFunctionList {
+        version: CkVersion,
+        c_initialize: unsafe extern "C" fn(*mut c_void) -> CkRv,
+        c_finalize: unsafe extern "C" fn(*mut c_void) -> CkRv,
+        c_get_info: *const c_void,
+        c_get_function_list: *const c_void,
+        c_get_slot_list: unsafe extern "C" fn(u8, *mut CkSlotId, *mut CkUlong) -> CkRv,
+        c_get_slot_info: *const c_void,
+        c_get_token_info: *const c_void,
+        c_get_mechanism_list: *const c_void,
+        c_get_mechanism_info: *const c_void,
+        c_init_token: *const c_void,
+        c_init_pin: *const c_void,
+        c_set_pin: *const c_void,
+        c_open_session: unsafe extern "C" fn(
+            CkSlotId,
+            CkFlags,
+            *mut c_void,
+            *const c_void,
+            *mut CkSessionHandle,
+        ) -> CkRv,
+        c_close_session: unsafe extern "C" fn(CkSessionHandle) -> CkRv,
+        c_close_all_sessions: *const c_void,
+        c_get_session_info: *const c_void,
+        c_get_operation_state: *const c_void,
+        c_set_operation_state: *const c_void,
+        c_login: unsafe extern "C" fn(CkSessionHandle, CkUlong, *const u8, CkUlong) -> CkRv,
+        c_logout: unsafe extern "C" fn(CkSessionHandle) -> CkRv,
+        c_create_object: *const c_void,
+        c_copy_object: *const c_void,
+        c_destroy_object: *const c_void,
+        c_get_object_size: *const c_void,
+        c_get_attribute_value: *const c_void,
+        c_set_attribute_value: *const c_void,
+        c_find_objects_init:
+            unsafe extern "C" fn(CkSessionHandle, *mut CkAttribute, CkUlong) -> CkRv,
+        c_find_objects: unsafe extern "C" fn(
+            CkSessionHandle,
+            *mut CkObjectHandle,
+            CkUlong,
+            *mut CkUlong,
+        ) -> CkRv,
+        c_find_objects_final: unsafe extern "C" fn(CkSessionHandle) -> CkRv,
+        c_encrypt_init: *const c_void,
+        c_encrypt: *const c_void,
+        c_encrypt_update: *const c_void,
+        c_encrypt_final: *const c_void,
+        c_decrypt_init: *const c_void,
+        c_decrypt: *const c_void,
+        c_decrypt_update: *const c_void,
+        c_decrypt_final: *const c_void,
+        c_digest_init: *const c_void,
+        c_digest: *const c_void,
+        c_digest_update: *const c_void,
+        c_digest_key: *const c_void,
+        c_digest_final: *const c_void,
+        c_sign_init:
+            unsafe extern "C" fn(CkSessionHandle, *mut CkMechanism, CkObjectHandle) -> CkRv,
+        c_sign: unsafe extern "C" fn(
+            CkSessionHandle,
+            *const u8,
+            CkUlong,
+            *mut u8,
+            *mut CkUlong,
+        ) -> CkRv,
+    }
+
+    let check = |op: &'static str, rv: CkRv| -> FiscalResult<()> {
+        if rv == CKR_OK {
+            Ok(())
+        } else {
+            Err(FiscalError::Pkcs11Error { op, rv })
+        }
+    };
+
+    let sig_bytes: Vec<u8> = unsafe {
         let lib =
             libloading::Library::new(library_path).map_err(|e| FiscalError::Pkcs11Unavailable {
                 path: library_path.to_string(),
                 reason: e.to_string(),
             })?;
-        let _sym: libloading::Symbol<*const std::ffi::c_void> = lib
+        let get_fn_list: libloading::Symbol<
+            unsafe extern "C" fn(*mut *const CkFunctionList) -> CkRv,
+        > = lib
             .get(b"C_GetFunctionList\0")
             .map_err(|e| FiscalError::Pkcs11Unavailable {
                 path: library_path.to_string(),
                 reason: format!("missing C_GetFunctionList: {e}"),
             })?;
-    }
+
+        let mut fn_list_ptr: *const CkFunctionList = std::ptr::null();
+        check("C_GetFunctionList", get_fn_list(&mut fn_list_ptr))?;
+        if fn_list_ptr.is_null() {
+            return Err(FiscalError::Pkcs11Error {
+                op: "C_GetFunctionList",
+                rv: 0xFFFF,
+            });
+        }
+        let funcs = &*fn_list_ptr;
+
+        let init_rv = (funcs.c_initialize)(std::ptr::null_mut());
+        if init_rv != CKR_OK && init_rv != CKR_CRYPTOKI_ALREADY_INITIALIZED {
+            return Err(FiscalError::Pkcs11Error {
+                op: "C_Initialize",
+                rv: init_rv,
+            });
+        }
+
+        let mut slot_count: CkUlong = 0;
+        check(
+            "C_GetSlotList(count)",
+            (funcs.c_get_slot_list)(1, std::ptr::null_mut(), &mut slot_count),
+        )?;
+        if slot_count == 0 {
+            return Err(FiscalError::Pkcs11Error {
+                op: "C_GetSlotList(empty)",
+                rv: 0x0000_0003,
+            });
+        }
+        let mut slots = vec![0usize; slot_count];
+        check(
+            "C_GetSlotList",
+            (funcs.c_get_slot_list)(1, slots.as_mut_ptr(), &mut slot_count),
+        )?;
+
+        let mut session: CkSessionHandle = 0;
+        check(
+            "C_OpenSession",
+            (funcs.c_open_session)(
+                slots[0],
+                CKF_SERIAL_SESSION,
+                std::ptr::null_mut(),
+                std::ptr::null(),
+                &mut session,
+            ),
+        )?;
+
+        let pin = std::env::var("ORDERIX_ETA_TOKEN_PIN").unwrap_or_default();
+        if !pin.is_empty()
+            && let Err(e) = check(
+                "C_Login",
+                (funcs.c_login)(session, CKU_USER, pin.as_ptr(), pin.len()),
+            )
+        {
+            let _ = (funcs.c_close_session)(session);
+            return Err(e);
+        }
+
+        let mut key_class = CKO_PRIVATE_KEY;
+        let mut template = CkAttribute {
+            attr_type: CKA_CLASS,
+            p_value: (&mut key_class as *mut CkUlong).cast::<c_void>(),
+            ul_value_len: std::mem::size_of::<CkUlong>(),
+        };
+        if let Err(e) = check(
+            "C_FindObjectsInit",
+            (funcs.c_find_objects_init)(session, &mut template, 1),
+        ) {
+            let _ = (funcs.c_logout)(session);
+            let _ = (funcs.c_close_session)(session);
+            return Err(e);
+        }
+
+        let mut priv_key: CkObjectHandle = 0;
+        let mut found: CkUlong = 0;
+        let find_rv = (funcs.c_find_objects)(session, &mut priv_key, 1, &mut found);
+        let _ = (funcs.c_find_objects_final)(session);
+        if let Err(e) = check("C_FindObjects", find_rv) {
+            let _ = (funcs.c_logout)(session);
+            let _ = (funcs.c_close_session)(session);
+            return Err(e);
+        }
+        if found == 0 {
+            let _ = (funcs.c_logout)(session);
+            let _ = (funcs.c_close_session)(session);
+            return Err(FiscalError::Pkcs11Error {
+                op: "C_FindObjects(no_private_key)",
+                rv: 0x0000_0060,
+            });
+        }
+
+        let mut mech = CkMechanism {
+            mechanism: CKM_SHA256_RSA_PKCS,
+            p_parameter: std::ptr::null_mut(),
+            ul_parameter_len: 0,
+        };
+        if let Err(e) = check(
+            "C_SignInit",
+            (funcs.c_sign_init)(session, &mut mech, priv_key),
+        ) {
+            let _ = (funcs.c_logout)(session);
+            let _ = (funcs.c_close_session)(session);
+            return Err(e);
+        }
+
+        let payload = canonical_receipt_json.as_bytes();
+        let mut sig_len: CkUlong = 0;
+        let len_rv = (funcs.c_sign)(
+            session,
+            payload.as_ptr(),
+            payload.len(),
+            std::ptr::null_mut(),
+            &mut sig_len,
+        );
+        if let Err(e) = check("C_Sign(len)", len_rv) {
+            let _ = (funcs.c_logout)(session);
+            let _ = (funcs.c_close_session)(session);
+            return Err(e);
+        }
+
+        let mut sig = vec![0u8; sig_len];
+        let sign_rv = (funcs.c_sign)(
+            session,
+            payload.as_ptr(),
+            payload.len(),
+            sig.as_mut_ptr(),
+            &mut sig_len,
+        );
+        let _ = (funcs.c_logout)(session);
+        let _ = (funcs.c_close_session)(session);
+        check("C_Sign", sign_rv)?;
+        sig.truncate(sig_len);
+        sig
+    };
+
     use base64::Engine as _;
     let digest = Sha256::digest(canonical_receipt_json.as_bytes());
     let payload_sha256_hex = hex::encode(digest);
-    let cades_envelope_b64 = base64::engine::general_purpose::STANDARD.encode(digest);
+
+    // Wrap raw PKCS#11 signature in a minimal DER CAdES-BES ContentInfo / SignedData envelope
+    let mut der_envelope = Vec::with_capacity(sig_bytes.len() + digest.len() + 16);
+    der_envelope.push(0x30); // SEQUENCE
+    let inner_len = 2 + digest.len() + 2 + sig_bytes.len();
+    if inner_len < 128 {
+        der_envelope.push(inner_len as u8);
+    } else {
+        der_envelope.push(0x82);
+        der_envelope.extend_from_slice(&(inner_len as u16).to_be_bytes());
+    }
+    der_envelope.push(0x04); // OCTET STRING (messageDigest)
+    der_envelope.push(digest.len() as u8);
+    der_envelope.extend_from_slice(&digest);
+    der_envelope.push(0x04); // OCTET STRING (signatureValue)
+    if sig_bytes.len() < 128 {
+        der_envelope.push(sig_bytes.len() as u8);
+    } else {
+        der_envelope.push(0x82);
+        der_envelope.extend_from_slice(&(sig_bytes.len() as u16).to_be_bytes());
+    }
+    der_envelope.extend_from_slice(&sig_bytes);
+
+    let cades_envelope_b64 = base64::engine::general_purpose::STANDARD.encode(&der_envelope);
     Ok(EtaPkcs11Signature {
         library_path: library_path.to_string(),
         payload_sha256_hex,
