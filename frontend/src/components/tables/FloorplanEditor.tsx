@@ -189,6 +189,7 @@ export default function FloorplanEditor({ mode, canManage = false, tables, order
   const canvasRef = useRef<HTMLDivElement>(null);
   const trayRef = useRef<HTMLDivElement>(null);
   const dragRef = useRef<DragCtx | null>(null);
+  const isOverTrayRef = useRef(false);
   const [edits, setEdits] = useState<Record<string, XY>>({});
   const [isOverTray, setIsOverTray] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -436,6 +437,7 @@ export default function FloorplanEditor({ mode, canManage = false, tables, order
         e.clientX <= tr.right &&
         e.clientY >= tr.top &&
         e.clientY <= tr.bottom;
+      isOverTrayRef.current = over;
       setIsOverTray(over);
     }
     const x = ((e.clientX - d.rect.left - d.offX) / d.rect.width) * 100 + d.halfX;
@@ -443,12 +445,22 @@ export default function FloorplanEditor({ mode, canManage = false, tables, order
     clamp(d.id, x, y, d.halfX, d.halfY);
   };
 
-  const endDrag = () => {
+  const endDrag = (e?: React.PointerEvent<HTMLElement>) => {
     const d = dragRef.current;
     dragRef.current = null;
     setDragId(null);
+    let overTray = isOverTrayRef.current;
+    if (!overTray && e && trayRef.current && d?.moved) {
+      const tr = trayRef.current.getBoundingClientRect();
+      overTray =
+        e.clientX >= tr.left &&
+        e.clientX <= tr.right &&
+        e.clientY >= tr.top &&
+        e.clientY <= tr.bottom;
+    }
+    isOverTrayRef.current = false;
     setIsOverTray(false);
-    if (isOverTray) {
+    if (overTray) {
       if (d) setEdits((p) => ({ ...p, [d.id]: null }));
       return;
     }

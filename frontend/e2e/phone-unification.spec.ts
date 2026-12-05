@@ -106,6 +106,7 @@ test('Frontend Phone Unification End-to-End Visual Suite (Issue #263)', async ({
     });
     await page.goto(`${BASE}/settings`);
     const business = await (await businessHydration).json();
+    await page.waitForLoadState('networkidle');
 
     // Locate the phone input in business information section after its store hydration.
     const phoneInput = page.locator('div:has(> label:has-text("Phone")) input').first();
@@ -114,7 +115,9 @@ test('Frontend Phone Unification End-to-End Visual Suite (Issue #263)', async ({
 
     // 1. Enter local national phone format
     await phoneInput.fill('0898765432');
+    await expect(phoneInput).toHaveValue('0898765432');
     const saveBtn = page.getByRole('button', { name: /Save Changes/i });
+    await expect(saveBtn).toBeEnabled();
     const businessSave = page.waitForResponse((response) => {
       const url = new URL(response.url());
       return url.pathname === '/api/settings/business' && response.request().method() === 'PUT';
