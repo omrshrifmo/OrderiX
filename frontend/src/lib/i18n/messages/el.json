@@ -3438,5 +3438,19 @@
     "simProjectedProfit": "Projected Gross Profit:",
     "simProjectedDelta": "Simulated Monthly Profit Impact:",
     "loadError": "Failed to load Owner Assist diagnostics"
+  },
+  "v6Suite": {
+    "financeTitle": "Οικονομικός Παλμός και Θησαυροφυλάκιο Λογιστή",
+    "financeSubtitle": "Πραγματικά μετρητά, ημερήσιο κέρδος, EMVCo QR και ZIP",
+    "runWizard": "Εφαρμογή Οδηγού 3 Λεπτών",
+    "downloadCpaZip": "Αποστολή στον Λογιστή (ZIP)",
+    "generateQr": "Δημιουργία QR EMVCo",
+    "intelTitle": "Επιχειρησιακή Αρχιτεκτονική και Επίλυση OR",
+    "intelSubtitle": "Ζωντανοί επιλυτές SQLite, Σκιώδης Λειτουργία DMN 1.5",
+    "runSolvers": "Εκτέλεση 5 Επιλυτών OR",
+    "loadGenui": "Φόρτωση Ασφαλούς BI",
+    "opsTitle": "Λειτουργίες v6.0.0, Προσωπικό και Κλάδοι",
+    "opsSubtitle": "KDS 4 Γραμμών, Χρονομετρημένες Συνεδρίες και SOP/LMS",
+    "scanAutopilot": "Έλεγχος Αυτόματου Πιλότου Κέρδους"
   }
 }

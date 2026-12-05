@@ -3438,5 +3438,19 @@
     "simProjectedProfit": "Profit:",
     "simProjectedDelta": "Delta:",
     "loadError": "ERR"
+  },
+  "v6Suite": {
+    "financeTitle": "オーナー財務パルス＆会計士ボルト",
+    "financeSubtitle": "実現金残高・日次純利益・EMVCo QR・署名済みCPA ZIP",
+    "runWizard": "3分ウィザードを適用",
+    "downloadCpaZip": "会計士へ送信 (ZIP)",
+    "generateQr": "EMVCo QRを生成",
+    "intelTitle": "業務アーキテクチャ・ORソルバー＆安全GenUI",
+    "intelSubtitle": "ライブSQLite ORソルバー・DMN 1.5シャドウモード",
+    "runSolvers": "5つのORソルバーを実行",
+    "loadGenui": "安全オーナーBIを読み込む",
+    "opsTitle": "v6.0.0 運用・スタッフ・業種機能",
+    "opsSubtitle": "4レーンKDS・時間課金・SOP/LMS・統合受信トレイ",
+    "scanAutopilot": "利益オートパイロット実行"
   }
 }

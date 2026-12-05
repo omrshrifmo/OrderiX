@@ -3438,5 +3438,19 @@
     "simProjectedProfit": "Projected Gross Profit:",
     "simProjectedDelta": "Simulated Monthly Profit Impact:",
     "loadError": "Failed to load Owner Assist diagnostics"
+  },
+  "v6Suite": {
+    "financeTitle": "Mapigo ya Fedha na Kasiki ya Mhasibu",
+    "financeSubtitle": "Fedha halisi, faida halisi ya kila siku, EMVCo QR na ZIP",
+    "runWizard": "Tumia Mwongozo wa Dakika 3",
+    "downloadCpaZip": "Tuma kwa Mhasibu (ZIP)",
+    "generateQr": "Tengeneza EMVCo QR",
+    "intelTitle": "Muundo wa Biashara, Vitatuzi vya OR na GenUI",
+    "intelSubtitle": "Vitatuzi vya SQLite moja kwa moja na Hali ya Kivuli DMN 1.5",
+    "runSolvers": "Endesha Vitatuzi 5 vya OR",
+    "loadGenui": "Pakia BI Salama ya Mmiliki",
+    "opsTitle": "Uendeshaji v6.0.0, Wafanyakazi na Sekta",
+    "opsSubtitle": "KDS Njia 4, Vipindi vya Muda, SOP/LMS na Kikasha",
+    "scanAutopilot": "Changanua Faida Kiotomatiki"
   }
 }

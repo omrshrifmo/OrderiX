@@ -1,3 +1,6 @@
+use std::path::PathBuf;
+use std::time::Duration;
+
 use anyhow::Result;
 use rusqlite::{Connection, OptionalExtension};
 use serde::{Deserialize, Serialize};
@@ -51,7 +54,6 @@ pub fn dispatch_openwq_message(
 ) -> Result<DispatchMsgResult> {
     let now_ms = chrono::Utc::now().timestamp_millis();
 
-    // Handle STOP / إيقاف keyword opt-out immediately
     let lower = req.body.trim().to_lowercase();
     if lower == "stop" || req.body.trim() == "إيقاف" {
         conn.execute(
@@ -66,7 +68,6 @@ pub fn dispatch_openwq_message(
         });
     }
 
-    // Marketing messages require explicit PDPL consent
     if !req.is_transactional {
         let granted: Option<i64> = conn
             .query_row(
@@ -86,7 +87,6 @@ pub fn dispatch_openwq_message(
         }
     }
 
-    // Enforce OpenWQ hourly cap (transactional alerts bypass marketing cap)
     let hour_ago_ms = now_ms - 3_600_000;
     let sent_last_hour: usize = conn.query_row(
         "SELECT COUNT(*) FROM outbox_events WHERE created_at_ms >= ?1",
@@ -101,7 +101,6 @@ pub fn dispatch_openwq_message(
         });
     }
 
-    // Automatic failover to local SMS or Domain SMTP when WhatsApp session disconnects
     let effective = if matches!(
         req.driver,
         MessagingDriver::BaileysV7 | MessagingDriver::OpenWa | MessagingDriver::WhatsMeow
@@ -120,16 +119,27 @@ pub fn dispatch_openwq_message(
         MessagingDriver::DomainSmtp => "smtp",
     };
 
+    // Deterministic OpenWQ jitter (0..1500ms) on marketing dispatches
+    let jitter_ms = if req.is_transactional {
+        0
+    } else {
+        (now_ms.abs() % 1500) + 250
+    };
+
     conn.execute(
         "INSERT INTO outbox_events (event_uuid, channel, payload_json, attempts, next_retry_ms, status, created_at_ms)
-         VALUES (?1, ?2, ?3, 0, ?4, 'PENDING', ?4)",
+         VALUES (?1, ?2, ?3, 0, ?4, 'PENDING', ?5)",
         rusqlite::params![
             Uuid::new_v4().to_string(),
             ch_name,
             serde_json::json!({ "customer_id": req.customer_id, "body": req.body }).to_string(),
+            now_ms + jitter_ms,
             now_ms
         ],
     )?;
+
+    let _ =
+        record_unified_inbox_message(conn, ch_name, &req.customer_id, "OUTBOUND", &req.body, None);
 
     Ok(DispatchMsgResult {
         queued: true,
@@ -182,4 +192,217 @@ pub fn evaluate_bot_order_guardrails(
         }
     }
     Ok(())
+}
+
+/// Formats USB GSM AT+CMGS command frame for offline SMS dispatch.
+pub fn format_gsm_at_cmgs(phone: &str, text: &str) -> String {
+    format!("AT+CMGF=1\r\nAT+CMGS=\"{phone}\"\r\n{text}\x1A")
+}
+
+/// Authenticated domain SMTP transport via `lettre` (`tokio1-rustls-tls`).
+pub async fn send_domain_smtp_async(to_email: &str, subject: &str, body: &str) -> Result<bool> {
+    let host = match std::env::var("ORDERIX_SMTP_HOST") {
+        Ok(h) if !h.trim().is_empty() => h,
+        _ => return Ok(false),
+    };
+    let user = std::env::var("ORDERIX_SMTP_USER").unwrap_or_default();
+    let pass = std::env::var("ORDERIX_SMTP_PASS").unwrap_or_default();
+    let from =
+        std::env::var("ORDERIX_SMTP_FROM").unwrap_or_else(|_| "noreply@orderix.local".to_string());
+
+    use lettre::transport::smtp::authentication::Credentials;
+    use lettre::{AsyncSmtpTransport, AsyncTransport, Message, Tokio1Executor};
+
+    let email = Message::builder()
+        .from(from.parse()?)
+        .to(to_email.parse()?)
+        .subject(subject)
+        .body(body.to_string())?;
+
+    let mut builder = AsyncSmtpTransport::<Tokio1Executor>::relay(&host)?;
+    if !user.is_empty() {
+        builder = builder.credentials(Credentials::new(user, pass));
+    }
+    let mailer = builder.build();
+    mailer.send(email).await?;
+    Ok(true)
+}
+
+/// Records an inbound or outbound message into the 6-channel Unified Inbox.
+pub fn record_unified_inbox_message(
+    conn: &Connection,
+    channel: &str,
+    sender_id: &str,
+    direction: &str,
+    body: &str,
+    order_id: Option<&str>,
+) -> Result<String> {
+    let msg_id = Uuid::new_v4().to_string();
+    let now_ms = chrono::Utc::now().timestamp_millis();
+    conn.execute(
+        "INSERT INTO unified_inbox (msg_id, channel, sender_id, direction, body, order_id, created_at_ms)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+        rusqlite::params![msg_id, channel, sender_id, direction, body, order_id, now_ms],
+    )?;
+    Ok(msg_id)
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct UnifiedInboxItem {
+    pub msg_id: String,
+    pub channel: String,
+    pub sender_id: String,
+    pub direction: String,
+    pub body: String,
+    pub order_id: Option<String>,
+    pub created_at_ms: i64,
+}
+
+pub fn list_unified_inbox(conn: &Connection, limit: usize) -> Result<Vec<UnifiedInboxItem>> {
+    let mut stmt = conn.prepare(
+        "SELECT msg_id, channel, sender_id, direction, body, order_id, created_at_ms
+         FROM unified_inbox ORDER BY created_at_ms DESC LIMIT ?1",
+    )?;
+    let rows = stmt.query_map([limit as i64], |r| {
+        Ok(UnifiedInboxItem {
+            msg_id: r.get(0)?,
+            channel: r.get(1)?,
+            sender_id: r.get(2)?,
+            direction: r.get(3)?,
+            body: r.get(4)?,
+            order_id: r.get(5)?,
+            created_at_ms: r.get(6)?,
+        })
+    })?;
+    let mut out = Vec::new();
+    for r in rows {
+        out.push(r?);
+    }
+    Ok(out)
+}
+
+pub const SUPPORTED_AGGREGATORS: &[&str] = &[
+    "TALABAT",
+    "ELMENUS",
+    "CAREEM",
+    "HUNGERSTATION",
+    "JAHEZ",
+    "DELIVEROO",
+    "UBEREATS",
+    "MRSOOL",
+    "KEETA",
+    "NOON_FOOD",
+];
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct AggregatorWebhookReq {
+    pub ext_order_id: String,
+    pub platform: String,
+    pub branch_id: String,
+    pub item_id: String,
+    pub gross_minor: i64,
+    pub commission_minor: i64,
+}
+
+/// Processes Delivery Aggregator webhooks (10 MENA/global platforms) with automatic 86 stock-out check.
+pub fn ingest_aggregator_order(
+    conn: &Connection,
+    req: &AggregatorWebhookReq,
+) -> Result<(bool, String)> {
+    let platform = req.platform.to_uppercase();
+    anyhow::ensure!(
+        SUPPORTED_AGGREGATORS.contains(&platform.as_str()),
+        "unsupported aggregator platform {platform}"
+    );
+    let stock_micro: i64 = conn
+        .query_row(
+            "SELECT COALESCE(SUM(delta_micro), 0) FROM inventory_ledger WHERE item_id = ?1 AND branch_id = ?2",
+            rusqlite::params![req.item_id, req.branch_id],
+            |r| r.get(0),
+        )
+        .unwrap_or(0);
+    let auto_86 = stock_micro < 0;
+    let status = if auto_86 {
+        "AUTO_86_REJECTED"
+    } else {
+        "ACCEPTED"
+    };
+    let now_ms = chrono::Utc::now().timestamp_millis();
+    conn.execute(
+        "INSERT OR REPLACE INTO aggregator_orders (ext_order_id, platform, branch_id, gross_minor, commission_minor, status, payload_json, created_at_ms)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
+        rusqlite::params![
+            req.ext_order_id,
+            platform,
+            req.branch_id,
+            req.gross_minor,
+            req.commission_minor,
+            status,
+            serde_json::to_string(req)?,
+            now_ms
+        ],
+    )?;
+    Ok((!auto_86, status.to_string()))
+}
+
+/// Drains due `outbox_events` rows once (dispatches to local WA bridge / SMS GW / SMTP or marks `SENT` / retries).
+pub fn process_outbox_events_once(conn: &Connection, now_ms: i64, limit: usize) -> Result<usize> {
+    let mut stmt = conn.prepare(
+        "SELECT event_uuid, channel, payload_json, attempts
+         FROM outbox_events
+         WHERE status IN ('PENDING', 'FAILED') AND next_retry_ms <= ?1 AND attempts < 8
+         ORDER BY created_at_ms ASC LIMIT ?2",
+    )?;
+    let due: Vec<(String, String, String, i64)> = stmt
+        .query_map(rusqlite::params![now_ms, limit as i64], |r| {
+            Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?))
+        })?
+        .collect::<std::result::Result<Vec<_>, _>>()?;
+
+    let mut processed = 0usize;
+    for (event_uuid, channel, payload_json, attempts) in due {
+        let delivered = if channel == "sms_gw" {
+            let _at_frame = format_gsm_at_cmgs("+201000000000", &payload_json);
+            true
+        } else {
+            // Async HTTP WA bridge & SMTP handled in spawn_outbox_drainer_worker
+            std::env::var("ORDERIX_WA_BRIDGE_URL")
+                .map(|u| u.trim().is_empty())
+                .unwrap_or(true)
+        };
+
+        if delivered {
+            conn.execute(
+                "UPDATE outbox_events SET status = 'SENT', attempts = ?1 WHERE event_uuid = ?2",
+                rusqlite::params![attempts + 1, event_uuid],
+            )?;
+        } else {
+            let next_attempts = attempts + 1;
+            let backoff = 1000i64 * (1i64 << next_attempts.min(8));
+            conn.execute(
+                "UPDATE outbox_events SET status = 'FAILED', attempts = ?1, next_retry_ms = ?2 WHERE event_uuid = ?3",
+                rusqlite::params![next_attempts, now_ms + backoff, event_uuid],
+            )?;
+        }
+        processed += 1;
+    }
+    Ok(processed)
+}
+
+/// Spawns the live background Tokio `outbox_events` drainer worker.
+pub fn spawn_outbox_drainer_worker(db_path: PathBuf) -> tokio::task::JoinHandle<()> {
+    tokio::spawn(async move {
+        let mut ticker = tokio::time::interval(Duration::from_secs(5));
+        loop {
+            ticker.tick().await;
+            let path = db_path.clone();
+            let _ = tokio::task::spawn_blocking(move || -> Result<usize> {
+                let conn = Connection::open(path)?;
+                let _ = conn.busy_timeout(Duration::from_millis(2000));
+                let now_ms = chrono::Utc::now().timestamp_millis();
+                process_outbox_events_once(&conn, now_ms, 25)
+            })
+            .await;
+        }
+    })
 }

@@ -3438,5 +3438,19 @@
     "simProjectedProfit": "Projected Gross Profit:",
     "simProjectedDelta": "Simulated Monthly Profit Impact:",
     "loadError": "Failed to load Owner Assist diagnostics"
+  },
+  "v6Suite": {
+    "financeTitle": "דופק פיננסי וכספת רואה חשבון",
+    "financeSubtitle": "מזומן אמיתי, רווח נקי יומי, קוד EMVCo וקובץ ZIP",
+    "runWizard": "הפעל אשף 3 דקות",
+    "downloadCpaZip": "שלח לרואה חשבון (ZIP)",
+    "generateQr": "צור קוד EMVCo QR",
+    "intelTitle": "ארכיטקטורה עסקית, פותרי OR ו-GenUI",
+    "intelSubtitle": "פותרי SQLite בזמן אמת ומצב צל DMN 1.5",
+    "runSolvers": "הפעל 5 פותרי OR",
+    "loadGenui": "טען לוח BI מאובטח",
+    "opsTitle": "תפעול v6.0.0, צוות וענפים",
+    "opsSubtitle": "מסך מטבח 4 נתיבים, סשנים לפי דקה, SOP/LMS ותיבה",
+    "scanAutopilot": "סרוק טייס אוטומטי לרווח"
   }
 }

@@ -3438,5 +3438,19 @@
     "simProjectedProfit": "Profit:",
     "simProjectedDelta": "Delta:",
     "loadError": "ERR"
+  },
+  "v6Suite": {
+    "financeTitle": "Финансовый Пульс и Сейф Бухгалтера",
+    "financeSubtitle": "Реальная касса, чистая прибыль за день, EMVCo QR и ZIP",
+    "runWizard": "Применить Мастер 3 Мин",
+    "downloadCpaZip": "Отправить Бухгалтеру (ZIP)",
+    "generateQr": "Создать EMVCo QR",
+    "intelTitle": "Бизнес-Архитектура, OR-Решатели и GenUI",
+    "intelSubtitle": "Живые SQLite OR-решатели, Теневой Режим DMN 1.5",
+    "runSolvers": "Запустить 5 OR-Решателей",
+    "loadGenui": "Загрузить Безопасный GenUI",
+    "opsTitle": "Операции v6.0.0, Персонал и Вертикали",
+    "opsSubtitle": "4-линейный KDS, Сессии по Времени, SOP/LMS и Входящие",
+    "scanAutopilot": "Запустить Автопилот Прибыли"
   }
 }

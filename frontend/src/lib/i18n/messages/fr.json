@@ -3438,5 +3438,19 @@
     "simProjectedProfit": "Profit:",
     "simProjectedDelta": "Delta:",
     "loadError": "ERR"
+  },
+  "v6Suite": {
+    "financeTitle": "Pouls Financier et Coffre CPA",
+    "financeSubtitle": "Trésorerie réelle, bénéfice net quotidien, QR EMVCo et ZIP CPA",
+    "runWizard": "Appliquer Assistant 3-Min",
+    "downloadCpaZip": "Envoyer au Comptable (ZIP)",
+    "generateQr": "Générer QR EMVCo",
+    "intelTitle": "Architecture Métier, Solveurs OR et GenUI",
+    "intelSubtitle": "Solveurs SQLite en direct, Mode Ombre DMN 1.5 et GenUI",
+    "runSolvers": "Lancer 5 Solveurs OR",
+    "loadGenui": "Charger BI Sécurisé GenUI",
+    "opsTitle": "Opérations v6.0.0, Équipes et Verticaux",
+    "opsSubtitle": "KDS 4 Voies, Sessions Minutées, SOP/LMS et Boîte Unifiée",
+    "scanAutopilot": "Lancer Pilote de Profit"
   }
 }

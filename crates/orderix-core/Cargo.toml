@@ -28,6 +28,7 @@ cosmic-text.workspace = true
 qrcode.workspace = true
 reqwest.workspace = true
 thiserror.workspace = true
+lettre.workspace = true
 orderix-db = { path = "../orderix-db" }
 orderix-fiscal = { path = "../orderix-fiscal" }
 orderix-print = { path = "../orderix-print" }

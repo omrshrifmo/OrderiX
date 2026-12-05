@@ -5,6 +5,7 @@ pub use orderix_print;
 pub use orderix_sync;
 
 pub mod accounting;
+pub mod accounting_statutory;
 pub mod backup;
 pub mod bom;
 pub mod card_replacement;
@@ -21,8 +22,10 @@ pub mod loyalty;
 pub mod messaging_omnichannel;
 pub mod migration;
 pub mod replication;
+pub mod routes_v6_ext;
 pub mod schema;
 pub mod schema_health;
+pub mod schema_v6_ext;
 pub mod search;
 pub mod security;
 pub mod security_dr;

@@ -3438,5 +3438,19 @@
     "simProjectedProfit": "Profit:",
     "simProjectedDelta": "Delta:",
     "loadError": "ERR"
+  },
+  "v6Suite": {
+    "financeTitle": "ชีพจรการเงินและตู้นิรภัยนักบัญชี",
+    "financeSubtitle": "เงินสดจริง กำไรสุทธิรายวัน EMVCo QR และไฟล์ ZIP",
+    "runWizard": "ใช้วิซาร์ด 3 นาที",
+    "downloadCpaZip": "ส่งให้นักบัญชี (ZIP)",
+    "generateQr": "สร้างรหัส EMVCo QR",
+    "intelTitle": "สถาปัตยกรรมธุรกิจ ตัวแก้ปัญหา OR และ GenUI",
+    "intelSubtitle": "ตัวแก้ปัญหา SQLite สด โหมดเงา DMN 1.5",
+    "runSolvers": "รัน 5 ตัวแก้ปัญหา OR",
+    "loadGenui": "โหลดแดชบอร์ดเจ้าของที่ปลอดภัย",
+    "opsTitle": "ปฏิบัติการ v6.0.0 พนักงานและธุรกิจเฉพาะทาง",
+    "opsSubtitle": "KDS 4 ช่อง เซสชันจับเวลา SOP/LMS และกล่องข้อความรวม",
+    "scanAutopilot": "สแกนออโต้ไพลอตกำไร"
   }
 }

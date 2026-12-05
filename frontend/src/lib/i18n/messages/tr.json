@@ -3438,5 +3438,19 @@
     "simProjectedProfit": "Profit:",
     "simProjectedDelta": "Delta:",
     "loadError": "ERR"
+  },
+  "v6Suite": {
+    "financeTitle": "Patron Nabzı ve Mali Müşavir Kasası",
+    "financeSubtitle": "Gerçek nakit, günlük net kâr, EMVCo QR ve imzalı ZIP",
+    "runWizard": "3 Dakikalık Sihirbazı Uygula",
+    "downloadCpaZip": "Muhasebeciye Gönder (ZIP)",
+    "generateQr": "EMVCo QR Oluştur",
+    "intelTitle": "İş Mimarisi, OR Çözücüler ve Güvenli GenUI",
+    "intelSubtitle": "Canlı SQLite OR çözücüler, DMN 1.5 Gölge Modu",
+    "runSolvers": "5 Canlı OR Çözücüyü Çalıştır",
+    "loadGenui": "Güvenli Patron BI Yükle",
+    "opsTitle": "v6.0.0 Operasyonlar, Ekip ve Dikeyler",
+    "opsSubtitle": "4 Şeritli KDS, Süreli Oturumlar, SOP/LMS ve Gelen Kutusu",
+    "scanAutopilot": "Kâr Otopilotunu Çalıştır"
   }
 }

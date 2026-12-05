@@ -3438,5 +3438,19 @@
     "simProjectedProfit": "Projected Gross Profit:",
     "simProjectedDelta": "Simulated Monthly Profit Impact:",
     "loadError": "Failed to load Owner Assist diagnostics"
+  },
+  "v6Suite": {
+    "financeTitle": "Nadi Kewangan dan Peti Akauntan",
+    "financeSubtitle": "Tunai sebenar, untung bersih harian, QR EMVCo dan ZIP",
+    "runWizard": "Guna Wizard 3-Minit",
+    "downloadCpaZip": "Hantar ke Akauntan (ZIP)",
+    "generateQr": "Jana QR EMVCo",
+    "intelTitle": "Seni Bina Perniagaan, Penyelesai OR dan GenUI",
+    "intelSubtitle": "Penyelesai SQLite langsung, Mod Bayang DMN 1.5",
+    "runSolvers": "Jalan 5 Penyelesai OR",
+    "loadGenui": "Muat BI Pemilik Selamat",
+    "opsTitle": "Operasi v6.0.0, Pekerja dan Vertikal",
+    "opsSubtitle": "KDS 4 Laluan, Sesi Bermasa, SOP/LMS dan Peti Masuk",
+    "scanAutopilot": "Jalan Autopilot Untung"
   }
 }

@@ -3438,5 +3438,19 @@
     "simProjectedProfit": "Profit:",
     "simProjectedDelta": "Delta:",
     "loadError": "ERR"
+  },
+  "v6Suite": {
+    "financeTitle": "অর্থ পালস ও সিএ ভল্ট",
+    "financeSubtitle": "আসল নগদ, দৈনিক নিট লাভ, EMVCo QR ও জিপ ফাইল",
+    "runWizard": "৩-মিনিটের উইজার্ড চালু করুন",
+    "downloadCpaZip": "হিসাবরক্ষককে পাঠান (ZIP)",
+    "generateQr": "EMVCo QR তৈরি করুন",
+    "intelTitle": "ব্যবসায়িক আর্কিটেকচার, OR সলভার ও GenUI",
+    "intelSubtitle": "লাইভ SQLite OR সলভার, DMN 1.5 শ্যাডো মোড",
+    "runSolvers": "৫টি OR সলভার চালান",
+    "loadGenui": "নিরাপদ ওনার BI লোড করুন",
+    "opsTitle": "v6.0.0 অপারেশন, কর্মী ও ভার্টিক্যাল",
+    "opsSubtitle": "৪-লেন KDS, সময়-সেশন, SOP/LMS ও ইনবক্স",
+    "scanAutopilot": "প্রফিট অটোপাইলট স্ক্যান করুন"
   }
 }

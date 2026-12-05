@@ -3438,5 +3438,19 @@
     "simProjectedProfit": "Projected Gross Profit:",
     "simProjectedDelta": "Simulated Monthly Profit Impact:",
     "loadError": "Failed to load Owner Assist diagnostics"
+  },
+  "v6Suite": {
+    "financeTitle": "Puls Financiar și Seif Contabil",
+    "financeSubtitle": "Numerar real, profit net zilnic, QR EMVCo și ZIP CPA",
+    "runWizard": "Aplică Asistent 3-Min",
+    "downloadCpaZip": "Trimite la Contabil (ZIP)",
+    "generateQr": "Generează QR EMVCo",
+    "intelTitle": "Arhitectură Business, Solvere OR și GenUI",
+    "intelSubtitle": "Solvere SQLite live, Mod Umbră DMN 1.5 și GenUI",
+    "runSolvers": "Rulează 5 Solvere OR",
+    "loadGenui": "Încarcă BI Sigur GenUI",
+    "opsTitle": "Operațiuni v6.0.0, Personal și Verticale",
+    "opsSubtitle": "KDS 4 Benzi, Sesiuni Cronometrate, SOP/LMS și Inbox",
+    "scanAutopilot": "Rulează Autopilot Profit"
   }
 }

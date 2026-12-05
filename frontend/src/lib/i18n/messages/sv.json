@@ -3438,5 +3438,19 @@
     "simProjectedProfit": "Projected Gross Profit:",
     "simProjectedDelta": "Simulated Monthly Profit Impact:",
     "loadError": "Failed to load Owner Assist diagnostics"
+  },
+  "v6Suite": {
+    "financeTitle": "Ekonomipuls och Revisorsvalv",
+    "financeSubtitle": "Verklig kassa, daglig nettovinst, EMVCo QR och CPA-ZIP",
+    "runWizard": "Kör 3-Minutersguiden",
+    "downloadCpaZip": "Skicka till Revisor (ZIP)",
+    "generateQr": "Skapa EMVCo QR",
+    "intelTitle": "Affärsarkitektur, OR-Lösare och GenUI",
+    "intelSubtitle": "Live SQLite OR-lösare, DMN 1.5 Skuggläge och GenUI",
+    "runSolvers": "Kör 5 Live OR-Lösare",
+    "loadGenui": "Ladda Säker Ägar-BI",
+    "opsTitle": "Drift v6.0.0, Personal och Vertikaler",
+    "opsSubtitle": "4-Spårs KDS, Tidsatta Sessioner, SOP/LMS och Inkorg",
+    "scanAutopilot": "Kör Vinst-Autopilot"
   }
 }

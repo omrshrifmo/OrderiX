@@ -3438,5 +3438,19 @@
     "simProjectedProfit": "Profit:",
     "simProjectedDelta": "Delta:",
     "loadError": "ERR"
+  },
+  "v6Suite": {
+    "financeTitle": "오너 재무 펄스 및 세무사 금고",
+    "financeSubtitle": "실제 현금, 일일 순이익, EMVCo QR 및 서명된 CPA ZIP",
+    "runWizard": "3분 마법사 적용",
+    "downloadCpaZip": "회계사에게 전송 (ZIP)",
+    "generateQr": "EMVCo QR 생성",
+    "intelTitle": "비즈니스 아키텍처, OR 솔버 및 안전 GenUI",
+    "intelSubtitle": "실시간 SQLite 솔버, DMN 1.5 섀도우 모드",
+    "runSolvers": "5개 실시간 OR 솔버 실행",
+    "loadGenui": "안전 오너 BI 불러오기",
+    "opsTitle": "v6.0.0 운영, 인력 및 업종 기능",
+    "opsSubtitle": "4레인 KDS, 시간제 세션, SOP/LMS 및 통합 수신함",
+    "scanAutopilot": "수익 오토파일럿 스캔"
   }
 }

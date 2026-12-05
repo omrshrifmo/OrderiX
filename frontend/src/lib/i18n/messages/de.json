@@ -3438,5 +3438,19 @@
     "simProjectedProfit": "Profit:",
     "simProjectedDelta": "Delta:",
     "loadError": "ERR"
+  },
+  "v6Suite": {
+    "financeTitle": "Finanzpuls und Steuerberater-Tresor",
+    "financeSubtitle": "Echter Kassenbestand, Tagesgewinn, EMVCo-QR und CPA-ZIP",
+    "runWizard": "3-Min-Assistent Starten",
+    "downloadCpaZip": "An Buchhalter Senden (ZIP)",
+    "generateQr": "EMVCo-QR Erzeugen",
+    "intelTitle": "Geschäftsarchitektur, OR-Solver und GenUI",
+    "intelSubtitle": "Live-SQLite-Solver, DMN-1.5-Schattenmodus und GenUI",
+    "runSolvers": "5 Live-OR-Solver Starten",
+    "loadGenui": "Sicheres Owner-BI Laden",
+    "opsTitle": "Betrieb v6.0.0, Personal und Branchen",
+    "opsSubtitle": "4-Spur-KDS, Zeitsitzungen, SOP/LMS und Posteingang",
+    "scanAutopilot": "Gewinn-Autopilot Prüfen"
   }
 }

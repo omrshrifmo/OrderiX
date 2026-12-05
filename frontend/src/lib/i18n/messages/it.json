@@ -3438,5 +3438,19 @@
     "simProjectedProfit": "Profit:",
     "simProjectedDelta": "Delta:",
     "loadError": "ERR"
+  },
+  "v6Suite": {
+    "financeTitle": "Polso Finanziario e Cassaforte CPA",
+    "financeSubtitle": "Cassa reale, utile netto giornaliero, QR EMVCo e ZIP CPA",
+    "runWizard": "Applica Procedura 3-Min",
+    "downloadCpaZip": "Invia al Commercialista (ZIP)",
+    "generateQr": "Genera QR EMVCo",
+    "intelTitle": "Architettura Aziendale, Risolutori OR e GenUI",
+    "intelSubtitle": "Risolutori SQLite live, Modalità Ombra DMN 1.5 e GenUI",
+    "runSolvers": "Esegui 5 Risolutori OR",
+    "loadGenui": "Carica BI Sicuro GenUI",
+    "opsTitle": "Operazioni v6.0.0, Personale e Verticali",
+    "opsSubtitle": "KDS 4 Corsie, Sessioni a Tempo, SOP/LMS e Posta Unificata",
+    "scanAutopilot": "Avvia Autopilota Profitti"
   }
 }

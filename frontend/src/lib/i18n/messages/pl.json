@@ -3438,5 +3438,19 @@
     "simProjectedProfit": "Projected Gross Profit:",
     "simProjectedDelta": "Simulated Monthly Profit Impact:",
     "loadError": "Failed to load Owner Assist diagnostics"
+  },
+  "v6Suite": {
+    "financeTitle": "Puls Finansowy i Sejf Księgowego",
+    "financeSubtitle": "Prawdziwa gotówka, zysk dzienny, kod EMVCo i ZIP CPA",
+    "runWizard": "Uruchom Kreator 3-Min",
+    "downloadCpaZip": "Wyślij do Księgowego (ZIP)",
+    "generateQr": "Generuj Kod QR EMVCo",
+    "intelTitle": "Architektura Biznesowa, Solwery OR i GenUI",
+    "intelSubtitle": "Solwery SQLite na żywo, Tryb Cienia DMN 1.5 i GenUI",
+    "runSolvers": "Uruchom 5 Solwerów OR",
+    "loadGenui": "Załaduj Bezpieczne BI",
+    "opsTitle": "Operacje v6.0.0, Zespół i Branże",
+    "opsSubtitle": "4-Torowy KDS, Sesje Czasowe, SOP/LMS i Skrzynka",
+    "scanAutopilot": "Uruchom Autopilot Zysku"
   }
 }

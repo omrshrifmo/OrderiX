@@ -3438,5 +3438,19 @@
     "simProjectedProfit": "Beneficio bruto proyectado:",
     "simProjectedDelta": "Impacto mensual simulado en ganancias:",
     "loadError": "Error al cargar diagnósticos de dirección"
+  },
+  "v6Suite": {
+    "financeTitle": "Pulso Financiero y Bóveda CPA",
+    "financeSubtitle": "Efectivo real, ganancia neta diaria, QR EMVCo y ZIP contable",
+    "runWizard": "Aplicar Asistente 3-Min",
+    "downloadCpaZip": "Enviar al Contador (ZIP)",
+    "generateQr": "Generar QR EMVCo",
+    "intelTitle": "Arquitectura de Negocio y Optimizadores OR",
+    "intelSubtitle": "Optimizadores SQLite en vivo, Modo Sombra DMN 1.5 y GenUI",
+    "runSolvers": "Ejecutar 5 Optimizadores OR",
+    "loadGenui": "Cargar BI Seguro GenUI",
+    "opsTitle": "Operaciones v6.0.0, Personal y Verticales",
+    "opsSubtitle": "KDS 4 Carriles, Sesiones con Tiempo, SOP/LMS y Bandeja",
+    "scanAutopilot": "Ejecutar Piloto Automático"
   }
 }

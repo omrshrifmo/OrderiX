@@ -3438,5 +3438,19 @@
     "simProjectedProfit": "Profit:",
     "simProjectedDelta": "Delta:",
     "loadError": "ERR"
+  },
+  "v6Suite": {
+    "financeTitle": "نبض مالک و گاوصندوق حسابرس",
+    "financeSubtitle": "نقدینگی واقعی، سود خالص روزانه، کد EMVCo و فایل حسابرس",
+    "runWizard": "اجرای جادوگر ۳ دقیقه‌ای",
+    "downloadCpaZip": "ارسال به حسابدار (ZIP)",
+    "generateQr": "تولید کد پرداخت EMVCo",
+    "intelTitle": "معماری کسب‌وکار و حل‌کننده‌های بهینه",
+    "intelSubtitle": "حل‌کننده‌های زنده، حالت سایه و داشبورد ایمن مالک",
+    "runSolvers": "اجرای ۵ حل‌کننده بهینه",
+    "loadGenui": "بارگذاری داشبورد هوشمند مالک",
+    "opsTitle": "عملیات نسخه ۶، نیروی کار و بخش‌ها",
+    "opsSubtitle": "نمایشگر آشپزخانه، جلسات زمان‌دار، چک‌لیست و صندوق پیام",
+    "scanAutopilot": "اسکن خلبان خودکار سود"
   }
 }

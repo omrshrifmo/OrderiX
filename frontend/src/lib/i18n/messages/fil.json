@@ -3438,5 +3438,19 @@
     "simProjectedProfit": "Profit:",
     "simProjectedDelta": "Delta:",
     "loadError": "ERR"
+  },
+  "v6Suite": {
+    "financeTitle": "Pulso ng Pananalapi at Vault ng CPA",
+    "financeSubtitle": "Tunay na cash, arawang netong kita, EMVCo QR at ZIP",
+    "runWizard": "Ilapat ang 3-Min Wizard",
+    "downloadCpaZip": "Ipadala sa Accountant (ZIP)",
+    "generateQr": "Gumawa ng EMVCo QR",
+    "intelTitle": "Arkitektura ng Negosyo, OR Solvers at GenUI",
+    "intelSubtitle": "Live SQLite OR solvers, DMN 1.5 Shadow Mode",
+    "runSolvers": "Patakbuhin ang 5 OR Solvers",
+    "loadGenui": "I-load ang Ligtas na GenUI",
+    "opsTitle": "Operasyon v6.0.0, Tauhan at Mga Sektor",
+    "opsSubtitle": "4-Lane KDS, Oras na Sesyon, SOP/LMS at Inbox",
+    "scanAutopilot": "Patakbuhin ang Profit Autopilot"
   }
 }

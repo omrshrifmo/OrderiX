@@ -3438,5 +3438,19 @@
     "simProjectedProfit": "Profit:",
     "simProjectedDelta": "Delta:",
     "loadError": "ERR"
+  },
+  "v6Suite": {
+    "financeTitle": "مالی نبض اور اکاؤنٹنٹ والٹ",
+    "financeSubtitle": "اصل نقدی، یومیہ خالص منافع، EMVCo QR اور زپ فائل",
+    "runWizard": "۳ منٹ کا وزرڈ چلائیں",
+    "downloadCpaZip": "اکاؤنٹنٹ کو بھیجیں (ZIP)",
+    "generateQr": "EMVCo QR بنائیں",
+    "intelTitle": "کاروباری آرکیٹیکچر، OR سالورز اور GenUI",
+    "intelSubtitle": "لائیو SQLite سالورز، DMN 1.5 شیڈو موڈ",
+    "runSolvers": "۵ لائیو OR سالورز چلائیں",
+    "loadGenui": "محفوظ اونر BI لوڈ کریں",
+    "opsTitle": "v6.0.0 آپریشنز، عملہ اور شعبے",
+    "opsSubtitle": "۴ لین KDS، ٹائم سیشنز، SOP/LMS اور ان باکس",
+    "scanAutopilot": "پرافٹ آٹو پائلٹ چلائیں"
   }
 }

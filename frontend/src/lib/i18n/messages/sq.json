@@ -3438,5 +3438,19 @@
     "simProjectedProfit": "Profit:",
     "simProjectedDelta": "Delta:",
     "loadError": "ERR"
+  },
+  "v6Suite": {
+    "financeTitle": "Pulsi Financiar dhe Kasaforta e Kontabilistit",
+    "financeSubtitle": "Para reale, fitimi neto ditor, QR EMVCo dhe ZIP CPA",
+    "runWizard": "Zbato Magjistarin 3-Min",
+    "downloadCpaZip": "Dërgo te Kontabilisti (ZIP)",
+    "generateQr": "Gjenero QR EMVCo",
+    "intelTitle": "Arkitektura e Biznesit, Zgjidhësit OR dhe GenUI",
+    "intelSubtitle": "Zgjidhësit SQLite live, Modaliteti Hije DMN 1.5",
+    "runSolvers": "Ekzekuto 5 Zgjidhës OR",
+    "loadGenui": "Ngarko BI të Sigurt",
+    "opsTitle": "Operacionet v6.0.0, Stafi dhe Vertikalet",
+    "opsSubtitle": "KDS me 4 Korsi, Sesione me Kohë, SOP/LMS dhe Kuti",
+    "scanAutopilot": "Ekzekuto Autopilotin e Fitimit"
   }
 }

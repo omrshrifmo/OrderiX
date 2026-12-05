@@ -3438,5 +3438,19 @@
     "simProjectedProfit": "Profit:",
     "simProjectedDelta": "Delta:",
     "loadError": "ERR"
+  },
+  "v6Suite": {
+    "financeTitle": "店主财务脉搏与会计师保险库",
+    "financeSubtitle": "真实库存现金、每日净利润、EMVCo二维码与CPA压缩包",
+    "runWizard": "应用3分钟向导",
+    "downloadCpaZip": "发送给会计师 (ZIP)",
+    "generateQr": "生成EMVCo二维码",
+    "intelTitle": "业务架构、OR求解器与安全GenUI",
+    "intelSubtitle": "实时SQLite求解器、DMN 1.5影子模式与安全面板",
+    "runSolvers": "运行5个实时OR求解器",
+    "loadGenui": "加载安全店主BI面板",
+    "opsTitle": "v6.0.0 运营、员工与行业模块",
+    "opsSubtitle": "4通道KDS、计时会话、SOP/LMS与统一收件箱",
+    "scanAutopilot": "运行利润自动驾驶扫描"
   }
 }

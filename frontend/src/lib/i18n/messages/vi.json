@@ -3438,5 +3438,19 @@
     "simProjectedProfit": "Profit:",
     "simProjectedDelta": "Delta:",
     "loadError": "ERR"
+  },
+  "v6Suite": {
+    "financeTitle": "Nhịp Tài Chính và Két Kế Toán",
+    "financeSubtitle": "Tiền mặt thực, lợi nhuận ròng ngày, QR EMVCo và ZIP",
+    "runWizard": "Áp Dụng Trình Hướng Dẫn 3 Phút",
+    "downloadCpaZip": "Gửi Kế Toán (ZIP)",
+    "generateQr": "Tạo Mã QR EMVCo",
+    "intelTitle": "Kiến Trúc Kinh Doanh, Bộ Giải OR và GenUI",
+    "intelSubtitle": "Bộ giải SQLite trực tiếp, Chế độ Bóng DMN 1.5",
+    "runSolvers": "Chạy 5 Bộ Giải OR",
+    "loadGenui": "Tải BI Chủ Sở Hữu An Toàn",
+    "opsTitle": "Vận Hành v6.0.0, Nhân Sự và Ngành Hàng",
+    "opsSubtitle": "KDS 4 Làn, Phiên Tính Giờ, SOP/LMS và Hộp Thư",
+    "scanAutopilot": "Quét Tự Động Tối Ưu Lợi Nhuận"
   }
 }

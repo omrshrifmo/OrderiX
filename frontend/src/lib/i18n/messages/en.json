@@ -3438,5 +3438,19 @@
     "simProjectedProfit": "Projected Gross Profit:",
     "simProjectedDelta": "Simulated Monthly Profit Impact:",
     "loadError": "Failed to load Owner Assist diagnostics"
+  },
+  "v6Suite": {
+    "financeTitle": "Zero-Entry Owner Pulse & CPA Vault",
+    "financeSubtitle": "Real cash, daily net profit, EMVCo QR & signed CPA ZIP",
+    "runWizard": "Apply 3-Min Wizard",
+    "downloadCpaZip": "Send to My Accountant (ZIP)",
+    "generateQr": "Generate EMVCo QR",
+    "intelTitle": "Business Architecture, OR Solvers & Safe GenUI",
+    "intelSubtitle": "Live SQLite OR solvers, DMN 1.5 Shadow Mode & Safe GenUI",
+    "runSolvers": "Run 5 Live OR Solvers",
+    "loadGenui": "Load Safe Owner BI GenUI",
+    "opsTitle": "OrderiX v6.0.0 Operations, Workforce & Verticals",
+    "opsSubtitle": "4-Lane KDS, Timed Sessions, SOP/LMS, KPIs & Unified Inbox",
+    "scanAutopilot": "Run Profit Autopilot"
   }
 }

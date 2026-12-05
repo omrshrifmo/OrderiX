@@ -3438,5 +3438,19 @@
     "simProjectedProfit": "Profit:",
     "simProjectedDelta": "Delta:",
     "loadError": "ERR"
+  },
+  "v6Suite": {
+    "financeTitle": "वित्त पल्स और सीए वॉल्ट",
+    "financeSubtitle": "वास्तविक नकदी, दैनिक शुद्ध लाभ, EMVCo QR और ज़िप",
+    "runWizard": "3-मिनट विज़ार्ड लागू करें",
+    "downloadCpaZip": "अकाउंटेंट को भेजें (ZIP)",
+    "generateQr": "EMVCo QR बनाएँ",
+    "intelTitle": "बिज़नेस आर्किटेक्चर, OR सॉल्वर और GenUI",
+    "intelSubtitle": "लाइव SQLite OR सॉल्वर, DMN 1.5 शैडो मोड",
+    "runSolvers": "5 लाइव OR सॉल्वर चलाएँ",
+    "loadGenui": "सुरक्षित ओनर BI लोड करें",
+    "opsTitle": "v6.0.0 संचालन, स्टाफ और वर्टिकल्स",
+    "opsSubtitle": "4-लेन KDS, समय सत्र, SOP/LMS और इनबॉक्स",
+    "scanAutopilot": "प्रॉफिट ऑटोपायलट चलाएँ"
   }
 }

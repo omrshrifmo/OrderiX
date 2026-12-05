@@ -3438,5 +3438,19 @@
     "simProjectedProfit": "Profit:",
     "simProjectedDelta": "Delta:",
     "loadError": "ERR"
+  },
+  "v6Suite": {
+    "financeTitle": "Financiële Pols en Accountantskluis",
+    "financeSubtitle": "Echte kas, dagelijkse nettowinst, EMVCo-QR en CPA-ZIP",
+    "runWizard": "3-Min Wizard Toepassen",
+    "downloadCpaZip": "Naar Accountant Sturen (ZIP)",
+    "generateQr": "EMVCo-QR Genereren",
+    "intelTitle": "Bedrijfsarchitectuur, OR-Oplossers en GenUI",
+    "intelSubtitle": "Live SQLite OR-oplossers, DMN 1.5 Schaduwmodus",
+    "runSolvers": "5 Live OR-Oplossers Starten",
+    "loadGenui": "Veilige Eigenaar-BI Laden",
+    "opsTitle": "Operaties v6.0.0, Personeel en Branches",
+    "opsSubtitle": "4-Baans KDS, Tijdsessies, SOP/LMS en Postvak",
+    "scanAutopilot": "Winst-Autopiloot Scannen"
   }
 }

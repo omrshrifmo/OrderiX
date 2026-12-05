@@ -210,6 +210,7 @@ pub fn build_api_router(state: AppState) -> Router {
         )
         .route("/lite", get(lite_pos_handler))
         .merge(crate::frontend_parity::build_parity_router())
+        .merge(crate::routes_v6_ext::v6_ext_router())
         .fallback_service(
             tower_http::services::ServeDir::new(resolve_frontend_out_dir())
                 .append_index_html_on_directories(true),
@@ -1628,10 +1629,11 @@ async fn sentinel_discover_peers_handler() -> impl IntoResponse {
 }
 
 pub async fn start_unified_servers(state: AppState, bind_host: [u8; 4]) -> Result<()> {
-    start_nightly_backup_scheduler(
-        state.db.db_path().to_path_buf(),
-        state.data_dir.join("backups"),
-    );
+    let db_path = state.db.db_path().to_path_buf();
+    start_nightly_backup_scheduler(db_path.clone(), state.data_dir.join("backups"));
+    orderix_print::spawn_print_jobs_worker(db_path.clone());
+    crate::messaging_omnichannel::spawn_outbox_drainer_worker(db_path.clone());
+    crate::workforce_cctv::spawn_cctv_pdpl_purge_worker(db_path);
     let api_addr = SocketAddr::from((bind_host, 3001));
     let kds_addr = SocketAddr::from((bind_host, 3002));
     let pwa_addr = SocketAddr::from((bind_host, 3003));
@@ -2235,10 +2237,24 @@ async fn pos_blind_z_report_handler(
 }
 
 async fn payments_qr_intent_handler(
+    State(st): State<AppState>,
     Json(req): Json<crate::card_replacement::CashlessIntentRequest>,
 ) -> impl IntoResponse {
-    let resp = crate::card_replacement::create_cashless_intent(&req);
-    (StatusCode::OK, Json(resp))
+    match st
+        .db
+        .write(move |conn| {
+            let resp = crate::card_replacement::create_and_persist_cashless_intent(conn, &req)?;
+            Ok(serde_json::to_value(resp)?)
+        })
+        .await
+    {
+        Ok(resp) => (StatusCode::OK, Json(resp)).into_response(),
+        Err(e) => (
+            StatusCode::BAD_REQUEST,
+            Json(serde_json::json!({ "error": e.to_string() })),
+        )
+            .into_response(),
+    }
 }
 
 #[derive(Deserialize)]

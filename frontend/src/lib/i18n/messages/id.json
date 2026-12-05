@@ -3438,5 +3438,19 @@
     "simProjectedProfit": "Profit:",
     "simProjectedDelta": "Delta:",
     "loadError": "ERR"
+  },
+  "v6Suite": {
+    "financeTitle": "Denyut Keuangan dan Brankas Akuntan",
+    "financeSubtitle": "Kas nyata, laba bersih harian, QR EMVCo dan ZIP CPA",
+    "runWizard": "Terapkan Wizard 3-Menit",
+    "downloadCpaZip": "Kirim ke Akuntan (ZIP)",
+    "generateQr": "Buat QR EMVCo",
+    "intelTitle": "Arsitektur Bisnis, Solver OR dan GenUI",
+    "intelSubtitle": "Solver SQLite langsung, Mode Bayangan DMN 1.5",
+    "runSolvers": "Jalankan 5 Solver OR",
+    "loadGenui": "Muat BI Pemilik Aman",
+    "opsTitle": "Operasi v6.0.0, Staf dan Vertikal",
+    "opsSubtitle": "KDS 4 Jalur, Sesi Waktu, SOP/LMS dan Kotak Masuk",
+    "scanAutopilot": "Jalankan Autopilot Laba"
   }
 }

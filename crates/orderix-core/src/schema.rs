@@ -28,6 +28,7 @@ pub fn configure_connection_pragmas(conn: &Connection, read_only: bool) -> Resul
 pub fn init_schema(conn: &Connection) -> Result<()> {
     configure_connection_pragmas(conn, false)?;
     conn.execute_batch(SCHEMA_SQL)?;
+    crate::schema_v6_ext::ensure_v6_extended_tables(conn)?;
     ensure_forward_compatible_columns(conn)?;
     conn.pragma_update(None, "user_version", LATEST_SCHEMA_VERSION)?;
     Ok(())

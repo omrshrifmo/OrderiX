@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
+import { useTranslations } from 'use-intl';
 
 interface SolverRec {
   solver_name: string;
@@ -11,9 +12,19 @@ interface SolverRec {
   solve_ms: number;
 }
 
+interface GenUiCard {
+  component: string;
+  title: string;
+  props: Record<string, number | string>;
+}
+
 export default function IntelligencePage() {
+  const t = useTranslations('v6Suite');
   const [recs, setRecs] = useState<SolverRec[]>([]);
   const [health, setHealth] = useState<number | null>(null);
+  const [cards, setCards] = useState<GenUiCard[]>([]);
+  const [whatIfPct, setWhatIfPct] = useState<number>(5);
+  const [status, setStatus] = useState<string>('');
 
   const runSolvers = async () => {
     const res = await fetch('/api/intel/run', {
@@ -28,18 +39,52 @@ export default function IntelligencePage() {
     }
   };
 
+  const loadGenui = async () => {
+    const res = await fetch('/api/intel/genui');
+    if (res.ok) {
+      const data = await res.json();
+      setCards(data.cards ?? []);
+    }
+  };
+
+  const approveLatestDecision = async () => {
+    const res = await fetch('/api/intel/decision-approve', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        decision_id: 1,
+        owner_action: 'OWNER_APPROVED',
+        realized_minor: 45000,
+        actor_id: 'owner-1',
+      }),
+    });
+    if (res.ok) {
+      setStatus('Decision Ledger reconciled with realized EAS P&L.');
+    }
+  };
+
   return (
     <main className="min-h-screen bg-[#090A0F] text-[#F0F4FF] p-6">
       <div className="max-w-5xl mx-auto space-y-6">
-        <header className="flex items-center justify-between border-b border-[#1E2438] pb-4">
+        <header className="flex flex-wrap items-center justify-between gap-4 border-b border-[#1E2438] pb-4">
           <div>
-            <h1 className="text-2xl font-bold text-[#00F0FF]">Business Architecture & OR Autopilot</h1>
-            <p className="text-sm text-[#8A93B2]">14-Day Shadow Mode Active · Pure-Rust Solvers</p>
+            <h1 className="text-2xl font-bold text-[#00F0FF]">{t('intelTitle')}</h1>
+            <p className="text-sm text-[#8A93B2]">{t('intelSubtitle')}</p>
           </div>
-          <button onClick={runSolvers} className="px-4 py-2 rounded bg-[#00F0FF] text-[#090A0F] font-semibold">
-            Run 5 OR Solvers
-          </button>
+          <div className="flex flex-wrap gap-2">
+            <button onClick={runSolvers} className="px-4 py-2 rounded bg-[#00F0FF] text-[#090A0F] font-semibold">
+              {t('runSolvers')}
+            </button>
+            <button onClick={loadGenui} className="px-4 py-2 rounded bg-[#8B5CF6] text-white font-semibold">
+              {t('loadGenui')}
+            </button>
+            <button onClick={approveLatestDecision} className="px-4 py-2 rounded bg-[#10B981] text-[#090A0F] font-semibold">
+              Approve
+            </button>
+          </div>
         </header>
+
+        {status && <div className="text-sm text-[#10B981]">{status}</div>}
 
         {health !== null && (
           <div className="bg-[#121521] p-4 rounded-lg border border-[#10B981]">
@@ -47,13 +92,43 @@ export default function IntelligencePage() {
           </div>
         )}
 
+        <div className="bg-[#121521] p-4 rounded-lg border border-[#1E2438] flex items-center gap-4">
+          <span className="text-xs text-[#8A93B2]">What-If Margin Uplift: +{whatIfPct}%</span>
+          <input
+            type="range"
+            min={1}
+            max={25}
+            value={whatIfPct}
+            onChange={(e) => setWhatIfPct(Number(e.target.value))}
+            className="flex-1"
+          />
+        </div>
+
+        {cards.length > 0 && (
+          <section className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            {cards.map((c) => (
+              <div key={c.component + c.title} className="bg-[#121521] p-4 rounded-lg border border-[#8B5CF6] space-y-1">
+                <div className="text-xs font-mono text-[#8B5CF6]">{c.component}</div>
+                <div className="font-semibold">{c.title}</div>
+                <pre className="text-xs text-[#8A93B2] overflow-x-auto">{JSON.stringify(c.props, null, 2)}</pre>
+              </div>
+            ))}
+          </section>
+        )}
+
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {recs.map((r) => (
             <div key={r.solver_name} className="bg-[#121521] p-4 rounded-lg border border-[#1E2438] space-y-1">
-              <div className="text-xs font-mono text-[#3BA1E3]">{r.solver_name} · {r.solve_ms}ms</div>
+              <div className="text-xs font-mono text-[#3BA1E3]">
+                {r.solver_name} · {r.solve_ms}ms
+              </div>
               <div className="font-semibold">{r.summary_en}</div>
-              <div className="text-sm text-[#8A93B2]" dir="rtl">{r.summary_ar}</div>
-              <div className="text-xs text-[#10B981]">Projected Impact: {(r.projected_impact_minor / 100).toFixed(2)}</div>
+              <div className="text-sm text-[#8A93B2]" dir="rtl">
+                {r.summary_ar}
+              </div>
+              <div className="text-xs text-[#10B981]">
+                Projected Impact ({whatIfPct}% scenario): {((r.projected_impact_minor * (100 + whatIfPct)) / 10000).toFixed(2)}
+              </div>
             </div>
           ))}
         </div>

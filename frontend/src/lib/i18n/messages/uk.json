@@ -3438,5 +3438,19 @@
     "simProjectedProfit": "Projected Gross Profit:",
     "simProjectedDelta": "Simulated Monthly Profit Impact:",
     "loadError": "Failed to load Owner Assist diagnostics"
+  },
+  "v6Suite": {
+    "financeTitle": "Фінансовий Пульс і Сейф Бухгалтера",
+    "financeSubtitle": "Реальна готівка, чистий прибуток за день, EMVCo QR і ZIP",
+    "runWizard": "Застосувати Майстер 3 Хв",
+    "downloadCpaZip": "Надіслати Бухгалтеру (ZIP)",
+    "generateQr": "Створити EMVCo QR",
+    "intelTitle": "Бізнес-Архітектура, OR-Вирішувачі та GenUI",
+    "intelSubtitle": "Живі SQLite OR-вирішувачі, Тіньовий Режим DMN 1.5",
+    "runSolvers": "Запустити 5 OR-Вирішувачів",
+    "loadGenui": "Завантажити Безпечний GenUI",
+    "opsTitle": "Операції v6.0.0, Персонал і Вертикалі",
+    "opsSubtitle": "4-лінійний KDS, Сесії за Часом, SOP/LMS і Вхідні",
+    "scanAutopilot": "Запустити Автопілот Прибутку"
   }
 }
