@@ -137,6 +137,7 @@ test('floorplan editor: drag table back to tray unplaces it', async ({ page, req
   await expect(chip).toBeVisible();
   const tray = page.getByTestId('floorplan-tray');
   await expect(tray).toBeVisible();
+  await tray.scrollIntoViewIfNeeded();
   await chip.scrollIntoViewIfNeeded();
   const chipBox = await chip.boundingBox();
   const trayBox = await tray.boundingBox();

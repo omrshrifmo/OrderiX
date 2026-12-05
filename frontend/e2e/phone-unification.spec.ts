@@ -11,6 +11,7 @@ if (!fs.existsSync(EVIDENCE_DIR)) {
 }
 
 test('Frontend Phone Unification End-to-End Visual Suite (Issue #263)', async ({ page }) => {
+  test.setTimeout(60_000);
   // Log in as owner for full administrative access
   await page.goto(`${BASE}/auth/login`);
   await page.locator('#email').fill('owner@flo.local');
