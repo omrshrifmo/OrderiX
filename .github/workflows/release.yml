@@ -140,8 +140,11 @@ jobs:
           mkdir -p dist-linux
           cp target/x86_64-unknown-linux-musl/release/orderix-cli dist-linux/orderix-cli-linux-x64-musl
           tar --zstd -cf dist-linux/orderix-6.0.0-1-x86_64.pkg.tar.zst -C dist-linux orderix-cli-linux-x64-musl
-          CC_aarch64_unknown_linux_musl=aarch64-linux-gnu-gcc \
-          CARGO_TARGET_AARCH64_UNKNOWN_LINUX_MUSL_LINKER=aarch64-linux-gnu-gcc \
+          curl -sL https://ziglang.org/download/0.13.0/zig-linux-x86_64-0.13.0.tar.xz | tar -xJ -C /tmp
+          printf '#!/bin/sh\nexec /tmp/zig-linux-x86_64-0.13.0/zig cc -target aarch64-linux-musl "$@"\n' > /tmp/aarch64-musl-cc
+          chmod +x /tmp/aarch64-musl-cc
+          CC_aarch64_unknown_linux_musl=/tmp/aarch64-musl-cc \
+          CARGO_TARGET_AARCH64_UNKNOWN_LINUX_MUSL_LINKER=/tmp/aarch64-musl-cc \
           cargo build --release --target aarch64-unknown-linux-musl -p orderix-cli
           aarch64-linux-gnu-strip target/aarch64-unknown-linux-musl/release/orderix-cli
           cp target/aarch64-unknown-linux-musl/release/orderix-cli dist-linux/orderix-cli-linux-arm64-musl
@@ -194,8 +197,12 @@ jobs:
           fi
           TOOLCHAIN="$NDK_DIR/toolchains/llvm/prebuilt/linux-x86_64/bin"
           export CC_aarch64_linux_android="$TOOLCHAIN/aarch64-linux-android24-clang"
+          export AR_aarch64_linux_android="$TOOLCHAIN/llvm-ar"
+          export RANLIB_aarch64_linux_android="$TOOLCHAIN/llvm-ranlib"
           export CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER="$TOOLCHAIN/aarch64-linux-android24-clang"
           export CC_armv7_linux_androideabi="$TOOLCHAIN/armv7a-linux-androideabi24-clang"
+          export AR_armv7_linux_androideabi="$TOOLCHAIN/llvm-ar"
+          export RANLIB_armv7_linux_androideabi="$TOOLCHAIN/llvm-ranlib"
           export CARGO_TARGET_ARMV7_LINUX_ANDROIDEABI_LINKER="$TOOLCHAIN/armv7a-linux-androideabi24-clang"
           cargo build --release --target aarch64-linux-android -p orderix-uniffi
           cargo build --release --target armv7-linux-androideabi -p orderix-uniffi
