@@ -109,4 +109,20 @@ fn test_zero_entry_finance_egypt_tax_equity_payroll() {
     )
     .expect("blind stocktake");
     assert_eq!(var_micro, -500_000);
+
+    // 7. Lazy Hotel PMS Connector (FIAS / Oracle OHIP)
+    let pms_off = orderix_core::hotel_pms::HotelPmsConfig {
+        enabled: false,
+        protocol: "FIAS".to_string(),
+        endpoint: "tcp://127.0.0.1:5000".to_string(),
+    };
+    assert!(orderix_core::hotel_pms::post_room_charge_folio(&pms_off, "302", 25_000).is_err());
+    let pms_on = orderix_core::hotel_pms::HotelPmsConfig {
+        enabled: true,
+        protocol: "ORACLE_OHIP".to_string(),
+        endpoint: "https://ohip.local".to_string(),
+    };
+    let folio = orderix_core::hotel_pms::post_room_charge_folio(&pms_on, "302", 25_000)
+        .expect("post room charge");
+    assert_eq!(folio.status, "POSTED_TO_FOLIO");
 }

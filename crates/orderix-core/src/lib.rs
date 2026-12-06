@@ -16,6 +16,7 @@ pub mod escpos;
 pub mod eta;
 pub mod finance_math;
 pub mod frontend_parity;
+pub mod hotel_pms;
 pub mod importers;
 pub mod intelligence;
 pub mod license;

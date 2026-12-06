@@ -265,8 +265,8 @@ pub fn reconcile_blind_stocktake(
     if variance_micro != 0 {
         let now_ms = chrono::Utc::now().timestamp_millis();
         conn.execute(
-            "INSERT INTO inventory_ledger (item_id, branch_id, delta_micro, unit_cost_minor, reason, ref_id, created_by, created_at_ms)
-             VALUES (?1, 'branch-1', ?2, 0, 'BLIND_STOCKTAKE_VARIANCE', 'STOCKTAKE', ?3, ?4)",
+            "INSERT INTO inventory_ledger (item_id, branch_id, delta_micro, unit_cost_minor, reason_code, source_id, created_at_ms)
+             VALUES (?1, 'branch-1', ?2, 0, 'BLIND_STOCKTAKE_VARIANCE', ?3, ?4)",
             rusqlite::params![item_id, variance_micro, actor_id, now_ms],
         )?;
     }
