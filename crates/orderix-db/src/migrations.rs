@@ -40,6 +40,11 @@ const MIGRATIONS: &[MigrationDef] = &[
         name: "600_v6_core_lock",
         sql: include_str!("../migrations/600_v6_core_lock.sql"),
     },
+    MigrationDef {
+        version: 601,
+        name: "601_intel_v60_hardening",
+        sql: include_str!("../migrations/601_intel_v60_hardening.sql"),
+    },
 ];
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

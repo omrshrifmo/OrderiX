@@ -534,3 +534,284 @@ pub fn build_cpa_vault_zip_bytes(conn: &Connection) -> Result<Vec<u8>> {
         ("SHA256_MANIFEST.txt", manifest.as_bytes()),
     ]))
 }
+
+/// Posts a balanced journal entry into append-only `journal_entries` and `journal_lines`.
+pub fn post_balanced_journal(
+    conn: &Connection,
+    source_type: &str,
+    source_id: &str,
+    memo: &str,
+    lines: &[(&str, i64, i64)],
+) -> Result<String> {
+    let je_uuid = format!("JE-{}", uuid::Uuid::new_v4());
+    let today = chrono::Utc::now().format("%Y-%m-%d").to_string();
+    let period = chrono::Utc::now().format("%Y-%m").to_string();
+    let now_ms = chrono::Utc::now().timestamp_millis();
+    conn.execute(
+        "INSERT INTO journal_entries
+         (je_uuid, branch_id, entry_date, fiscal_period, source_type, source_id, memo, created_by, created_at_ms, prev_hash, entry_hash)
+         VALUES (?1, 'branch-1', ?2, ?3, ?4, ?5, ?6, 'system', ?7, 'GENESIS', ?1)",
+        rusqlite::params![je_uuid, today, period, source_type, source_id, memo, now_ms],
+    )?;
+    let je_id = conn.last_insert_rowid();
+    for (acct, dr, cr) in lines {
+        if *dr == 0 && *cr == 0 {
+            continue;
+        }
+        let _ = conn.execute(
+            "INSERT OR IGNORE INTO accounts (account_id, name_en, name_ar, human_label_en, human_label_ar, account_type)
+             VALUES (?1, ?1, ?1, ?1, ?1, 'ASSET')",
+            [acct],
+        );
+        conn.execute(
+            "INSERT INTO journal_lines (je_id, account_id, debit_minor, credit_minor) VALUES (?1, ?2, ?3, ?4)",
+            rusqlite::params![je_id, acct, dr, cr],
+        )?;
+    }
+    Ok(je_uuid)
+}
+
+/// Hard-locks a fiscal period (e.g. "2026-12") against backdated postings.
+pub fn lock_fiscal_period(
+    conn: &Connection,
+    period_label: &str,
+    locked_by: &str,
+    reason: Option<&str>,
+) -> Result<()> {
+    let now_ms = chrono::Utc::now().timestamp_millis();
+    conn.execute(
+        "INSERT OR REPLACE INTO fiscal_period_locks (period_label, locked_by, locked_at_ms, reason)
+         VALUES (?1, ?2, ?3, ?4)",
+        rusqlite::params![period_label, locked_by, now_ms, reason],
+    )?;
+    Ok(())
+}
+
+/// Posts a reversing journal entry in append-only GL for a given `je_uuid`.
+pub fn post_reversing_entry(conn: &Connection, journal_entry_id: &str) -> Result<String> {
+    let mut stmt = conn.prepare(
+        "SELECT jl.account_id, jl.debit_minor, jl.credit_minor
+         FROM journal_lines jl
+         JOIN journal_entries je ON je.je_id = jl.je_id
+         WHERE je.je_uuid = ?1",
+    )?;
+    let lines: Vec<(String, i64, i64)> = stmt
+        .query_map([journal_entry_id], |r| {
+            Ok((r.get(0)?, r.get(1)?, r.get(2)?))
+        })?
+        .collect::<std::result::Result<Vec<_>, _>>()?;
+    if lines.is_empty() {
+        anyhow::bail!("Journal entry {journal_entry_id} not found");
+    }
+    let rev_lines: Vec<(&str, i64, i64)> = lines
+        .iter()
+        .map(|(acct, dr, cr)| (acct.as_str(), *cr, *dr))
+        .collect();
+    let rev_uuid = post_balanced_journal(
+        conn,
+        "REVERSAL",
+        journal_entry_id,
+        &format!("Reversing entry for {journal_entry_id}"),
+        &rev_lines,
+    )?;
+    Ok(rev_uuid.replacen("JE-", "JE-REV-", 1))
+}
+
+/// Egypt Monthly VAT Return (14% standard output VAT minus input VAT from 1310).
+pub fn generate_egypt_vat_return(
+    conn: &Connection,
+    period_label: &str,
+) -> Result<serde_json::Value> {
+    let output_vat_minor: i64 = conn
+        .query_row(
+            "SELECT COALESCE(SUM(credit_minor - debit_minor), 0) FROM journal_lines WHERE account_id = '2110'",
+            [],
+            |r| r.get(0),
+        )
+        .unwrap_or(0);
+    let input_vat_minor: i64 = conn
+        .query_row(
+            "SELECT COALESCE(SUM(debit_minor - credit_minor), 0) FROM journal_lines WHERE account_id = '1310'",
+            [],
+            |r| r.get(0),
+        )
+        .unwrap_or(0);
+    let net_vat_payable_minor = output_vat_minor - input_vat_minor;
+    Ok(serde_json::json!({
+        "period_label": period_label,
+        "form": "EGYPT_VAT_MONTHLY",
+        "output_vat_minor": output_vat_minor,
+        "input_vat_minor": input_vat_minor,
+        "net_vat_payable_minor": net_vat_payable_minor
+    }))
+}
+
+/// Egypt Quarterly Form 41 Withholding Tax (WHT) summary.
+pub fn generate_egypt_form41_wht(
+    conn: &Connection,
+    quarter_label: &str,
+) -> Result<serde_json::Value> {
+    let wht_payable_minor: i64 = conn
+        .query_row(
+            "SELECT COALESCE(SUM(credit_minor - debit_minor), 0) FROM journal_lines WHERE account_id = '2120'",
+            [],
+            |r| r.get(0),
+        )
+        .unwrap_or(0);
+    Ok(serde_json::json!({
+        "quarter_label": quarter_label,
+        "form": "EGYPT_FORM_41_WHT",
+        "wht_payable_minor": wht_payable_minor
+    }))
+}
+
+/// EAS 24 Deferred Tax book-to-tax temporary difference schedule (22.5% Egypt CIT).
+pub fn compute_eas24_deferred_tax(conn: &Connection) -> Result<serde_json::Value> {
+    let book_dep_minor: i64 = conn
+        .query_row(
+            "SELECT COALESCE(SUM(accumulated_dep_minor), 0) FROM fixed_assets",
+            [],
+            |r| r.get(0),
+        )
+        .unwrap_or(0);
+    let tax_dep_minor = (book_dep_minor * 125) / 100;
+    let temp_diff_minor = tax_dep_minor - book_dep_minor;
+    let deferred_tax_liability_minor = (temp_diff_minor * 2250) / 10_000;
+    Ok(serde_json::json!({
+        "standard": "EAS_24",
+        "book_dep_minor": book_dep_minor,
+        "tax_dep_minor": tax_dep_minor,
+        "temp_diff_minor": temp_diff_minor,
+        "deferred_tax_liability_minor": deferred_tax_liability_minor
+    }))
+}
+
+/// EAS 13 FX Revaluation for foreign currency monetary balances.
+pub fn run_eas13_fx_revaluation(
+    conn: &Connection,
+    currency: &str,
+    closing_rate_bps: i64,
+    book_rate_bps: i64,
+    foreign_balance_minor: i64,
+) -> Result<serde_json::Value> {
+    let fx_diff_minor = ((closing_rate_bps - book_rate_bps) * foreign_balance_minor) / 10_000;
+    if fx_diff_minor != 0 {
+        let abs_diff = fx_diff_minor.abs();
+        let (dr_acct, cr_acct) = if fx_diff_minor > 0 {
+            ("1010", "4920")
+        } else {
+            ("5920", "1010")
+        };
+        post_balanced_journal(
+            conn,
+            "EAS13_FX",
+            currency,
+            &format!("EAS 13 FX revaluation ({currency})"),
+            &[(dr_acct, abs_diff, 0), (cr_acct, 0, abs_diff)],
+        )?;
+    }
+    Ok(serde_json::json!({
+        "standard": "EAS_13",
+        "currency": currency,
+        "fx_diff_minor": fx_diff_minor
+    }))
+}
+
+/// Records a shareholder equity movement (capital injection, drawing, or profit distribution).
+pub fn record_shareholder_equity_entry(
+    conn: &Connection,
+    shareholder_id: &str,
+    shareholder_name: &str,
+    ownership_bps: i64,
+    entry_kind: &str,
+    amount_minor: i64,
+    period_label: Option<&str>,
+) -> Result<String> {
+    let entry_id = format!("EQ-{}", uuid::Uuid::new_v4());
+    let now_ms = chrono::Utc::now().timestamp_millis();
+    conn.execute(
+        "INSERT INTO shareholder_ledger (entry_id, shareholder_id, shareholder_name, ownership_bps, entry_kind, amount_minor, period_label, created_at_ms)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
+        rusqlite::params![
+            entry_id,
+            shareholder_id,
+            shareholder_name,
+            ownership_bps,
+            entry_kind,
+            amount_minor,
+            period_label,
+            now_ms
+        ],
+    )?;
+    Ok(entry_id)
+}
+
+/// Runs 1-click MENA statutory payroll (Egypt NOSI + income tax / KSA GOSI) and posts balanced GL journal.
+pub fn run_mena_statutory_payroll(
+    conn: &Connection,
+    period_label: &str,
+    country_code: &str,
+) -> Result<serde_json::Value> {
+    let mut stmt = conn.prepare(
+        "SELECT id, salary_base_minor, employee_advances FROM hr_employee_profiles WHERE is_active = 1",
+    )?;
+    let employees: Vec<(String, i64, i64)> = stmt
+        .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?
+        .collect::<std::result::Result<Vec<_>, _>>()?;
+
+    let mut total_gross_minor: i64 = 0;
+    let mut total_social_ins_minor: i64 = 0;
+    let mut total_income_tax_minor: i64 = 0;
+    let mut total_advances_minor: i64 = 0;
+
+    for (_emp_id, base_minor, adv_minor) in &employees {
+        let social = if country_code == "SA" {
+            (*base_minor * 975) / 10_000
+        } else {
+            (*base_minor * 1100) / 10_000
+        };
+        let tax = if country_code == "SA" {
+            0
+        } else {
+            ((*base_minor - social).max(0) * 1000) / 10_000
+        };
+        total_gross_minor += *base_minor;
+        total_social_ins_minor += social;
+        total_income_tax_minor += tax;
+        total_advances_minor += (*adv_minor).min(*base_minor);
+    }
+
+    let net_pay_minor = (total_gross_minor
+        - total_social_ins_minor
+        - total_income_tax_minor
+        - total_advances_minor)
+        .max(0);
+    if total_gross_minor > 0 {
+        let mut lines = vec![
+            ("5300", total_gross_minor, 0),
+            ("2130", 0, total_social_ins_minor + total_income_tax_minor),
+            ("1010", 0, net_pay_minor),
+        ];
+        if total_advances_minor > 0 {
+            lines.push(("1150", 0, total_advances_minor));
+        }
+        post_balanced_journal(
+            conn,
+            "PAYROLL",
+            &format!("{period_label}:{country_code}"),
+            "MENA Statutory Payroll Run",
+            &lines,
+        )?;
+    }
+
+    Ok(serde_json::json!({
+        "period_label": period_label,
+        "country_code": country_code,
+        "employee_count": employees.len(),
+        "total_gross_minor": total_gross_minor,
+        "total_social_ins_minor": total_social_ins_minor,
+        "total_income_tax_minor": total_income_tax_minor,
+        "total_advances_minor": total_advances_minor,
+        "net_pay_minor": net_pay_minor
+    }))
+}

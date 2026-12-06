@@ -13,7 +13,7 @@ const path = require('path');
 const os = require('os');
 
 const SERVER_NAME = 'orderix-owner-mcp';
-const SERVER_VERSION = '5.0.0';
+const SERVER_VERSION = '6.0.0';
 
 const knownNodes = [
   { name: 'Local OrderiX (Sentinel :3009)', url: 'http://127.0.0.1:3009' },
@@ -268,6 +268,49 @@ const TOOLS = [
       required: ['node_url', 'pin'],
     },
   },
+  {
+    name: 'orderix_intel_bottlenecks',
+    description: 'Get live hourly p50/p95 value-stream bottlenecks across ORDER_TO_CASH, PROCURE_TO_PAY, and REFUND_TO_RECOVERY (اختناقات التشغيل الحية).',
+    inputSchema: {
+      type: 'object',
+      properties: { node_url: { type: 'string' }, bearer_token: { type: 'string' } },
+      required: [],
+    },
+  },
+  {
+    name: 'orderix_intel_recommendations',
+    description: 'Run and fetch all 5 pure-Rust OR solver recommendations (توصيات الذكاء التشغيلي).',
+    inputSchema: {
+      type: 'object',
+      properties: { node_url: { type: 'string' }, bearer_token: { type: 'string' } },
+      required: [],
+    },
+  },
+  {
+    name: 'orderix_intel_decide',
+    description: 'Approve or reject a Decision Intelligence recommendation in append-only di_decision_ledger (اعتماد أو رفض توصية).',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        node_url: { type: 'string' },
+        decision_id: { type: 'number' },
+        owner_action: { type: 'string' },
+        realized_minor: { type: 'number' },
+        actor_id: { type: 'string' },
+        bearer_token: { type: 'string' },
+      },
+      required: ['decision_id', 'owner_action', 'realized_minor'],
+    },
+  },
+  {
+    name: 'orderix_intel_genui',
+    description: 'Fetch safe i64-backed Owner BI GenUI cards in Arabic & English (بطاقات ذكاء الأعمال للمالك).',
+    inputSchema: {
+      type: 'object',
+      properties: { node_url: { type: 'string' }, bearer_token: { type: 'string' } },
+      required: [],
+    },
+  },
 ];
 
 async function handleToolCall(name, args) {
@@ -367,6 +410,19 @@ async function handleToolCall(name, args) {
     }
     case 'orderix_warm_standby_failover':
       return (await httpRequest(args.node_url, '/api/core-admin/failover/promote', 'POST', { pin: args.pin }, headers)).data;
+    case 'orderix_intel_bottlenecks':
+      return (await httpRequest(args.node_url || 'http://127.0.0.1:3001', '/api/intel/bizarch/snapshot', 'GET', null, headers)).data;
+    case 'orderix_intel_recommendations':
+      return (await httpRequest(args.node_url || 'http://127.0.0.1:3001', '/api/intel/or/recommendations', 'GET', null, headers)).data;
+    case 'orderix_intel_decide':
+      return (await httpRequest(args.node_url || 'http://127.0.0.1:3001', '/api/intel/decision-approve', 'POST', {
+        decision_id: args.decision_id,
+        owner_action: args.owner_action,
+        realized_minor: args.realized_minor,
+        actor_id: args.actor_id || 'owner-mcp',
+      }, headers)).data;
+    case 'orderix_intel_genui':
+      return (await httpRequest(args.node_url || 'http://127.0.0.1:3001', '/api/intel/genui', 'GET', null, headers)).data;
     default:
       throw new Error(`Unknown tool: ${name}`);
   }

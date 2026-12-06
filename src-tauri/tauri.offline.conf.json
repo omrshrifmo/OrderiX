@@ -14,7 +14,8 @@
     "externalBin": [],
     "windows": {
       "webviewInstallMode": {
-        "type": "offlineInstaller"
+        "type": "offlineInstaller",
+        "silent": true
       },
       "nsis": {
         "displayLanguageSelector": true,

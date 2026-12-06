@@ -193,7 +193,81 @@ pub fn ensure_v6_extended_tables(conn: &Connection) -> Result<()> {
             royalty_due_minor INTEGER NOT NULL,
             created_at_ms INTEGER NOT NULL
         );
+
+        CREATE TABLE IF NOT EXISTS recurring_overheads (
+            overhead_id TEXT PRIMARY KEY,
+            name TEXT NOT NULL,
+            category TEXT NOT NULL,
+            monthly_amount_minor INTEGER NOT NULL,
+            expense_account_code TEXT NOT NULL DEFAULT '5200',
+            accrual_account_code TEXT NOT NULL DEFAULT '2150',
+            last_accrued_date TEXT,
+            active INTEGER NOT NULL DEFAULT 1,
+            created_at_ms INTEGER NOT NULL
+        );
+
+        CREATE TABLE IF NOT EXISTS supplier_receipt_inbox (
+            receipt_id TEXT PRIMARY KEY,
+            source_channel TEXT NOT NULL,
+            supplier_name TEXT NOT NULL,
+            supplier_tax_id TEXT,
+            gross_minor INTEGER NOT NULL,
+            vat_minor INTEGER NOT NULL DEFAULT 0,
+            wht_minor INTEGER NOT NULL DEFAULT 0,
+            net_payable_minor INTEGER NOT NULL,
+            raw_ocr_json TEXT NOT NULL,
+            status TEXT NOT NULL DEFAULT 'PENDING',
+            posted_journal_id TEXT,
+            created_at_ms INTEGER NOT NULL,
+            posted_at_ms INTEGER
+        );
+
+        CREATE TABLE IF NOT EXISTS fiscal_period_locks (
+            period_label TEXT PRIMARY KEY,
+            locked_by TEXT NOT NULL,
+            locked_at_ms INTEGER NOT NULL,
+            reason TEXT
+        );
+
+        CREATE TABLE IF NOT EXISTS budget_targets (
+            budget_id TEXT PRIMARY KEY,
+            period_label TEXT NOT NULL,
+            metric_key TEXT NOT NULL,
+            target_minor INTEGER NOT NULL,
+            created_at_ms INTEGER NOT NULL
+        );
+
+        CREATE TABLE IF NOT EXISTS shareholder_ledger (
+            entry_id TEXT PRIMARY KEY,
+            shareholder_id TEXT NOT NULL,
+            shareholder_name TEXT NOT NULL,
+            ownership_bps INTEGER NOT NULL,
+            entry_kind TEXT NOT NULL,
+            amount_minor INTEGER NOT NULL,
+            period_label TEXT,
+            created_at_ms INTEGER NOT NULL
+        );
+
+        CREATE TABLE IF NOT EXISTS promotions (
+            promo_id TEXT PRIMARY KEY,
+            name TEXT NOT NULL,
+            promo_type TEXT NOT NULL,
+            discount_bps INTEGER NOT NULL DEFAULT 0,
+            fixed_discount_minor INTEGER NOT NULL DEFAULT 0,
+            start_hour INTEGER,
+            end_hour INTEGER,
+            active INTEGER NOT NULL DEFAULT 1,
+            created_at_ms INTEGER NOT NULL
+        );
         ",
     )?;
+    let _ = conn.execute(
+        "ALTER TABLE hr_employee_profiles ADD COLUMN salary_base_minor INTEGER NOT NULL DEFAULT 0",
+        [],
+    );
+    let _ = conn.execute(
+        "ALTER TABLE hr_employee_profiles ADD COLUMN employee_advances INTEGER NOT NULL DEFAULT 0",
+        [],
+    );
     Ok(())
 }

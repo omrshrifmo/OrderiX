@@ -6,6 +6,7 @@ pub use orderix_sync;
 
 pub mod accounting;
 pub mod accounting_statutory;
+pub mod accounting_zero_entry;
 pub mod backup;
 pub mod bom;
 pub mod card_replacement;

@@ -37,6 +37,8 @@ orderix-sync = { path = "../orderix-sync" }
 orderix-iroh = { path = "../orderix-iroh" }
 augurs-core = "0.10"
 augurs-ets = "0.10"
+augurs-mstl = "0.10"
+augurs-changepoint = "0.10"
 good_lp = { version = "1.15", default-features = false, features = ["microlp"] }
 clarabel = "0.11"
 

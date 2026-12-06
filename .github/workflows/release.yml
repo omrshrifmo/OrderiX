@@ -63,10 +63,10 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       - run: npm ci && npm install -g @tauri-apps/cli
       - run: npm run build:frontend
-      - name: Build OrderiX POS NSIS Offline Installer (zero Node SEA, no AppX)
+      - name: Build OrderiX POS NSIS Lean Installer (< 65 MB)
         env:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
-        run: npx tauri build --config src-tauri/tauri.offline.conf.json --bundles nsis
+        run: npx tauri build --bundles nsis
       - name: Package Portable .zip & .blockmap
         shell: pwsh
         run: |
@@ -281,8 +281,39 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           TAG="${GITHUB_REF_NAME:-${{ inputs.release_tag }}}"
+          TAG="${TAG:-v6.0.0}"
           mkdir -p release-upload
           find dist-release -type f \( -name '*.exe' -o -name '*.zip' -o -name '*.blockmap' -o -name '*.dmg' -o -name '*.a' -o -name '*.AppImage' -o -name '*.deb' -o -name '*.rpm' -o -name '*.snap' -o -name '*.pkg.tar.zst' -o -name '*.apk' -o -name '*.idsig' -o -name '*.sig' -o -name '*.sha256' \) -exec cp {} release-upload/ \;
+          cp owner-system/orderix-owner-mcp.cjs release-upload/
+          node -e '
+            const fs = require("fs");
+            const path = require("path");
+            const tag = process.env.TAG || "v6.0.0";
+            const version = tag.replace(/^v/, "");
+            const dir = "release-upload";
+            const files = fs.readdirSync(dir);
+            const platforms = {};
+            const addPlatform = (key, ext) => {
+              const f = files.find((x) => x.endsWith(ext) && !x.endsWith(".sig"));
+              if (!f) return;
+              const sigFile = files.find((x) => x === f + ".sig");
+              const sig = sigFile ? fs.readFileSync(path.join(dir, sigFile), "utf8").trim() : "";
+              platforms[key] = {
+                signature: sig,
+                url: `https://github.com/omrshrifmo/OrderiX/releases/download/${tag}/${f}`,
+              };
+            };
+            addPlatform("windows-x86_64", "-setup.exe");
+            addPlatform("darwin-universal", ".dmg");
+            addPlatform("linux-x86_64", ".AppImage");
+            const manifest = {
+              version,
+              notes: `OrderiX ${tag}`,
+              pub_date: new Date().toISOString(),
+              platforms,
+            };
+            fs.writeFileSync(path.join(dir, "latest.json"), JSON.stringify(manifest, null, 2));
+          '
           (cd release-upload && sha256sum * > SHA256SUMS.txt)
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" release-upload/* --clobber

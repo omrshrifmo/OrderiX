@@ -49,6 +49,43 @@ pub fn v6_ext_router() -> Router<AppState> {
             "/api/intel/decision-approve",
             post(intel_decision_approve_handler),
         )
+        .route(
+            "/api/intel/bizarch/snapshot",
+            get(intel_bizarch_snapshot_handler),
+        )
+        .route(
+            "/api/intel/or/recommendations",
+            get(intel_or_recommendations_handler),
+        )
+        .route("/api/intel/di/ledger", get(intel_di_ledger_handler))
+        .route("/api/intel/di/policies", post(intel_di_policies_handler))
+        .route("/api/v6/finance/overheads", post(v6_overheads_handler))
+        .route(
+            "/api/v6/finance/receipt-inbox",
+            post(v6_receipt_inbox_handler),
+        )
+        .route(
+            "/api/v6/finance/shift-blind-close",
+            post(v6_shift_blind_close_handler),
+        )
+        .route("/api/v6/finance/period-lock", post(v6_period_lock_handler))
+        .route("/api/v6/finance/egypt-vat", get(v6_egypt_vat_handler))
+        .route("/api/v6/finance/egypt-form41", get(v6_egypt_form41_handler))
+        .route("/api/v6/finance/eas24-deferred-tax", get(v6_eas24_handler))
+        .route("/api/v6/finance/eas13-fx-reval", post(v6_eas13_handler))
+        .route(
+            "/api/v6/intelligence/breakeven-meter",
+            get(v6_breakeven_handler),
+        )
+        .route(
+            "/api/v6/intelligence/cost-shocks",
+            get(v6_cost_shocks_handler),
+        )
+        .route("/api/v6/intelligence/runway-whatif", get(v6_runway_handler))
+        .route(
+            "/api/v6/intelligence/flash-report",
+            get(v6_flash_report_handler),
+        )
         .route("/api/messaging/inbox", get(unified_inbox_handler))
         .route("/api/aggregators/webhook", post(aggregator_intake_handler))
         .route("/api/workforce/sop-complete", post(sop_complete_handler))
@@ -344,6 +381,323 @@ async fn intel_decision_approve_handler(
             Ok(serde_json::json!({ "updated": true }))
         })
         .await
+    {
+        Ok(val) => (StatusCode::OK, Json(val)).into_response(),
+        Err(e) => err_resp(e),
+    }
+}
+
+async fn intel_bizarch_snapshot_handler(State(st): State<AppState>) -> impl IntoResponse {
+    match st
+        .db
+        .write(|conn| crate::intelligence::run_bizarch_snapshot(conn, "branch-1"))
+        .await
+    {
+        Ok(val) => (StatusCode::OK, Json(val)).into_response(),
+        Err(e) => err_resp(e),
+    }
+}
+
+async fn intel_or_recommendations_handler(State(st): State<AppState>) -> impl IntoResponse {
+    match st
+        .db
+        .write(|conn| {
+            let solvers = crate::intelligence::run_all_five_or_solvers(conn, "branch-1")?;
+            Ok(serde_json::json!({ "recommendations": solvers }))
+        })
+        .await
+    {
+        Ok(val) => (StatusCode::OK, Json(val)).into_response(),
+        Err(e) => err_resp(e),
+    }
+}
+
+async fn intel_di_ledger_handler(State(st): State<AppState>) -> impl IntoResponse {
+    match st.db.read(|conn| {
+        let mut stmt = conn.prepare(
+            "SELECT decision_id, rec_id, policy_id, execution_tier, owner_action, actor_id,
+                    projected_minor, live_realized_7d_minor, live_realized_30d_minor, decided_at_ms
+             FROM v_di_ledger_live
+             ORDER BY decision_id DESC LIMIT 100",
+        )?;
+        let rows = stmt
+            .query_map([], |r| {
+                Ok(serde_json::json!({
+                    "decision_id": r.get::<_, i64>(0)?,
+                    "rec_id": r.get::<_, i64>(1)?,
+                    "policy_id": r.get::<_, String>(2)?,
+                    "execution_tier": r.get::<_, String>(3)?,
+                    "owner_action": r.get::<_, String>(4)?,
+                    "actor_id": r.get::<_, String>(5)?,
+                    "projected_minor": r.get::<_, i64>(6)?,
+                    "realized_7d_minor": r.get::<_, Option<i64>>(7)?,
+                    "realized_30d_minor": r.get::<_, Option<i64>>(8)?,
+                    "decided_at_ms": r.get::<_, i64>(9)?,
+                }))
+            })?
+            .collect::<std::result::Result<Vec<_>, _>>()?;
+        Ok(serde_json::json!({ "ledger": rows }))
+    }) {
+        Ok(val) => (StatusCode::OK, Json(val)).into_response(),
+        Err(e) => err_resp(e),
+    }
+}
+
+#[derive(Deserialize)]
+struct DiPolicyReq {
+    policy_id: String,
+    dmn_version: Option<String>,
+    tier: String,
+    rules_json: serde_json::Value,
+    enabled: Option<bool>,
+}
+
+async fn intel_di_policies_handler(
+    State(st): State<AppState>,
+    Json(req): Json<DiPolicyReq>,
+) -> impl IntoResponse {
+    let dmn = req.dmn_version.unwrap_or_else(|| "1.5".to_string());
+    let enabled = if req.enabled.unwrap_or(true) {
+        1i64
+    } else {
+        0i64
+    };
+    match st
+        .db
+        .write(move |conn| {
+            conn.execute(
+                "INSERT INTO di_policies (policy_id, dmn_version, tier, rules_json, enabled)
+                 VALUES (?1, ?2, ?3, ?4, ?5)
+                 ON CONFLICT(policy_id) DO UPDATE SET
+                    dmn_version = excluded.dmn_version,
+                    tier = excluded.tier,
+                    rules_json = excluded.rules_json,
+                    enabled = excluded.enabled",
+                rusqlite::params![
+                    req.policy_id,
+                    dmn,
+                    req.tier,
+                    req.rules_json.to_string(),
+                    enabled
+                ],
+            )?;
+            Ok(serde_json::json!({ "ok": true }))
+        })
+        .await
+    {
+        Ok(val) => (StatusCode::OK, Json(val)).into_response(),
+        Err(e) => err_resp(e),
+    }
+}
+
+async fn v6_overheads_handler(State(st): State<AppState>) -> impl IntoResponse {
+    let today = chrono::Utc::now().format("%Y-%m-%d").to_string();
+    match st
+        .db
+        .write(move |conn| {
+            let res = crate::accounting_zero_entry::run_daily_overhead_accrual(conn, &today)?;
+            Ok(serde_json::to_value(res)?)
+        })
+        .await
+    {
+        Ok(val) => (StatusCode::OK, Json(val)).into_response(),
+        Err(e) => err_resp(e),
+    }
+}
+
+#[derive(Deserialize)]
+struct ReceiptInboxReq {
+    source_channel: String,
+    supplier_name: String,
+    gross_minor: i64,
+    vat_minor: i64,
+    wht_minor: i64,
+}
+
+async fn v6_receipt_inbox_handler(
+    State(st): State<AppState>,
+    Json(req): Json<ReceiptInboxReq>,
+) -> impl IntoResponse {
+    match st
+        .db
+        .write(move |conn| {
+            let id = crate::accounting_zero_entry::ingest_supplier_receipt_payload(
+                conn,
+                &req.source_channel,
+                &req.supplier_name,
+                None,
+                req.gross_minor,
+                req.vat_minor,
+                req.wht_minor,
+                "{}",
+            )?;
+            Ok(serde_json::json!({ "receipt_id": id }))
+        })
+        .await
+    {
+        Ok(val) => (StatusCode::OK, Json(val)).into_response(),
+        Err(e) => err_resp(e),
+    }
+}
+
+#[derive(Deserialize)]
+struct BlindCloseReq {
+    shift_id: String,
+    cashier_id: String,
+    declared_cash_minor: i64,
+    expected_cash_minor: i64,
+}
+
+async fn v6_shift_blind_close_handler(
+    State(st): State<AppState>,
+    Json(req): Json<BlindCloseReq>,
+) -> impl IntoResponse {
+    match st
+        .db
+        .write(move |conn| {
+            let res = crate::accounting_zero_entry::close_shift_blind_cash_count(
+                conn,
+                &req.shift_id,
+                &req.cashier_id,
+                req.declared_cash_minor,
+                req.expected_cash_minor,
+                "{}",
+            )?;
+            Ok(serde_json::to_value(res)?)
+        })
+        .await
+    {
+        Ok(val) => (StatusCode::OK, Json(val)).into_response(),
+        Err(e) => err_resp(e),
+    }
+}
+
+#[derive(Deserialize)]
+struct PeriodLockReq {
+    period_label: String,
+    locked_by: String,
+    reason: Option<String>,
+}
+
+async fn v6_period_lock_handler(
+    State(st): State<AppState>,
+    Json(req): Json<PeriodLockReq>,
+) -> impl IntoResponse {
+    match st
+        .db
+        .write(move |conn| {
+            crate::accounting_statutory::lock_fiscal_period(
+                conn,
+                &req.period_label,
+                &req.locked_by,
+                req.reason.as_deref(),
+            )?;
+            Ok(serde_json::json!({ "locked": true }))
+        })
+        .await
+    {
+        Ok(val) => (StatusCode::OK, Json(val)).into_response(),
+        Err(e) => err_resp(e),
+    }
+}
+
+async fn v6_egypt_vat_handler(State(st): State<AppState>) -> impl IntoResponse {
+    let period = chrono::Utc::now().format("%Y-%m").to_string();
+    match st
+        .db
+        .read(move |conn| crate::accounting_statutory::generate_egypt_vat_return(conn, &period))
+    {
+        Ok(val) => (StatusCode::OK, Json(val)).into_response(),
+        Err(e) => err_resp(e),
+    }
+}
+
+async fn v6_egypt_form41_handler(State(st): State<AppState>) -> impl IntoResponse {
+    match st
+        .db
+        .read(|conn| crate::accounting_statutory::generate_egypt_form41_wht(conn, "2026-Q4"))
+    {
+        Ok(val) => (StatusCode::OK, Json(val)).into_response(),
+        Err(e) => err_resp(e),
+    }
+}
+
+async fn v6_eas24_handler(State(st): State<AppState>) -> impl IntoResponse {
+    match st
+        .db
+        .read(crate::accounting_statutory::compute_eas24_deferred_tax)
+    {
+        Ok(val) => (StatusCode::OK, Json(val)).into_response(),
+        Err(e) => err_resp(e),
+    }
+}
+
+#[derive(Deserialize)]
+struct Eas13Req {
+    currency: String,
+    closing_rate_bps: i64,
+    book_rate_bps: i64,
+    foreign_balance_minor: i64,
+}
+
+async fn v6_eas13_handler(
+    State(st): State<AppState>,
+    Json(req): Json<Eas13Req>,
+) -> impl IntoResponse {
+    match st
+        .db
+        .write(move |conn| {
+            crate::accounting_statutory::run_eas13_fx_revaluation(
+                conn,
+                &req.currency,
+                req.closing_rate_bps,
+                req.book_rate_bps,
+                req.foreign_balance_minor,
+            )
+        })
+        .await
+    {
+        Ok(val) => (StatusCode::OK, Json(val)).into_response(),
+        Err(e) => err_resp(e),
+    }
+}
+
+async fn v6_breakeven_handler(State(st): State<AppState>) -> impl IntoResponse {
+    let today = chrono::Utc::now().format("%Y-%m-%d").to_string();
+    match st
+        .db
+        .read(move |conn| crate::intelligence::compute_daily_breakeven_meter(conn, &today))
+    {
+        Ok(val) => (StatusCode::OK, Json(val)).into_response(),
+        Err(e) => err_resp(e),
+    }
+}
+
+async fn v6_cost_shocks_handler(State(st): State<AppState>) -> impl IntoResponse {
+    match st
+        .db
+        .read(crate::intelligence::detect_ingredient_cost_shocks)
+    {
+        Ok(val) => (StatusCode::OK, Json(val)).into_response(),
+        Err(e) => err_resp(e),
+    }
+}
+
+async fn v6_runway_handler(State(st): State<AppState>) -> impl IntoResponse {
+    match st
+        .db
+        .read(crate::intelligence::compute_cash_conversion_and_runway)
+    {
+        Ok(val) => (StatusCode::OK, Json(val)).into_response(),
+        Err(e) => err_resp(e),
+    }
+}
+
+async fn v6_flash_report_handler(State(st): State<AppState>) -> impl IntoResponse {
+    let period = chrono::Utc::now().format("%Y-%m").to_string();
+    match st
+        .db
+        .read(move |conn| crate::intelligence::compute_budget_vs_actual_and_flash(conn, &period))
     {
         Ok(val) => (StatusCode::OK, Json(val)).into_response(),
         Err(e) => err_resp(e),

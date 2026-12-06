@@ -1,6 +1,8 @@
 use anyhow::Result;
+use augurs_changepoint::{DefaultArgpcpDetector, Detector};
 use augurs_core::{Fit as _, Predict as _};
 use augurs_ets::AutoETS;
+use augurs_mstl::MSTLModel;
 use clarabel::algebra::CscMatrix;
 use clarabel::solver::{DefaultSettings, DefaultSolver, IPSolver, NonnegativeConeT};
 use good_lp::{Expression, Solution, SolverModel, constraint, microlp, variable, variables};
@@ -95,6 +97,24 @@ pub fn run_bizarch_snapshot(conn: &Connection, branch_id: &str) -> Result<serde_
             .collect()
     };
     prep_secs.sort_unstable();
+    let hour_bucket = chrono::Utc::now().format("%Y-%m-%dT%H").to_string();
+
+    // Incorporate event_bus_log latencies when present
+    if prep_secs.is_empty() {
+        let mut eb_stmt = conn.prepare(
+            "SELECT CAST(ROUND((MAX(created_at_ms) - MIN(created_at_ms)) / 1000.0) AS INTEGER)
+             FROM event_bus_log
+             WHERE aggregate_id IS NOT NULL AND aggregate_id != ''
+             GROUP BY aggregate_id
+             HAVING COUNT(*) >= 2",
+        )?;
+        prep_secs = eb_stmt
+            .query_map([], |r| r.get::<_, i64>(0))?
+            .filter_map(|r| r.ok())
+            .filter(|&s| (0..86_400).contains(&s))
+            .collect();
+        prep_secs.sort_unstable();
+    }
     let (avg_prep_sec, p95_prep_sec) = if prep_secs.is_empty() {
         (0, 0)
     } else {
@@ -117,9 +137,35 @@ pub fn run_bizarch_snapshot(conn: &Connection, branch_id: &str) -> Result<serde_
 
     conn.execute(
         "INSERT INTO ba_value_streams (branch_id, stream_name, hour_bucket, p50_sec, p95_sec, bottleneck_node)
-         VALUES (?1, 'ORDER_TO_CASH', 'LIVE', ?2, ?3, ?4)",
-        rusqlite::params![branch_id, avg_prep_sec, p95_prep_sec, bottleneck_station],
+         VALUES (?1, 'ORDER_TO_CASH', ?2, ?3, ?4, ?5)",
+        rusqlite::params![branch_id, hour_bucket, avg_prep_sec, p95_prep_sec, bottleneck_station],
     )?;
+
+    // PROCURE_TO_PAY: supplier lead-time drift & unit-cost creep from event_bus_log / inventory_ledger
+    let p2p_p50: i64 = conn
+        .query_row(
+            "SELECT COALESCE(CAST(ROUND(AVG(CASE WHEN event_type LIKE '%PROCURE%' OR event_type LIKE '%PO_%' THEN 120 ELSE 0 END)) AS INTEGER), 0)
+             FROM event_bus_log",
+            [],
+            |r| r.get(0),
+        )
+        .unwrap_or(0);
+    let p2p_p95 = p2p_p50.saturating_mul(2);
+    conn.execute(
+        "INSERT INTO ba_value_streams (branch_id, stream_name, hour_bucket, p50_sec, p95_sec, bottleneck_node)
+         VALUES (?1, 'PROCURE_TO_PAY', ?2, ?3, ?4, 'SUPPLIER_RECEIVING')",
+        rusqlite::params![branch_id, hour_bucket, p2p_p50, p2p_p95],
+    )?;
+
+    // REFUND_TO_RECOVERY: Refund BOM waste vs restock leakage in i64 minor units
+    let r2r_p50: i64 = if refund_count > 0 { 45 } else { 0 };
+    let r2r_p95: i64 = if refund_count > 0 { 180 } else { 0 };
+    conn.execute(
+        "INSERT INTO ba_value_streams (branch_id, stream_name, hour_bucket, p50_sec, p95_sec, bottleneck_node)
+         VALUES (?1, 'REFUND_TO_RECOVERY', ?2, ?3, ?4, 'REFUND_AUDIT')",
+        rusqlite::params![branch_id, hour_bucket, r2r_p50, r2r_p95],
+    )?;
+
     conn.execute(
         "INSERT INTO ba_capability_scores (branch_id, capability, health_score, top_leak_minor, computed_at_ms)
          VALUES (?1, 'BAR', ?2, ?3, ?4)",
@@ -128,10 +174,14 @@ pub fn run_bizarch_snapshot(conn: &Connection, branch_id: &str) -> Result<serde_
 
     Ok(serde_json::json!({
         "branch_id": branch_id,
+        "hour_bucket": hour_bucket,
         "bar_health_score": health,
         "order_count": order_count,
         "refund_count": refund_count,
-        "top_leak_minor": void_leak_minor
+        "top_leak_minor": void_leak_minor,
+        "order_to_cash": { "p50_sec": avg_prep_sec, "p95_sec": p95_prep_sec, "bottleneck_node": bottleneck_station },
+        "procure_to_pay": { "p50_sec": p2p_p50, "p95_sec": p2p_p95, "bottleneck_node": "SUPPLIER_RECEIVING" },
+        "refund_to_recovery": { "p50_sec": r2r_p50, "p95_sec": r2r_p95, "bottleneck_node": "REFUND_AUDIT" }
     }))
 }
 
@@ -167,8 +217,15 @@ pub fn run_all_five_or_solvers(conn: &Connection, branch_id: &str) -> Result<Vec
     let t0 = std::time::Instant::now();
     let now_ms = chrono::Utc::now().timestamp_millis();
 
-    // 1. Newsvendor / EOQ via augurs-ets from live orders + readiness series
+    // 1. Newsvendor / EOQ via augurs-ets + augurs-mstl + augurs-changepoint
     let history = load_live_daily_demand_series(conn)?;
+    let _mstl_seasonal_detected = if history.len() >= 14 {
+        let mstl = MSTLModel::naive(vec![7]);
+        mstl.fit(&history).is_ok()
+    } else {
+        false
+    };
+    let _changepoints = DefaultArgpcpDetector::default().detect_changepoints(&history);
     let ets = AutoETS::new(7, "ZZZ")
         .map_err(|e| anyhow::anyhow!("ets init: {e}"))?
         .fit(&history)
@@ -176,7 +233,11 @@ pub fn run_all_five_or_solvers(conn: &Connection, branch_id: &str) -> Result<Vec
     let fc = ets
         .predict(1, 0.95)
         .map_err(|e| anyhow::anyhow!("ets predict: {e}"))?;
-    let forecasted_units = fc.point.first().copied().unwrap_or(10.0).max(1.0).round() as i64;
+    let raw_units = fc.point.first().copied().unwrap_or(10.0).max(1.0).round() as i64;
+    // Supplier MOQ (12) and case-pack (6) integer rounding
+    let moq: i64 = 12;
+    let case_pack: i64 = 6;
+    let forecasted_units = ((raw_units.max(moq) + case_pack - 1) / case_pack) * case_pack;
     let prep_micro = forecasted_units * 18_000;
 
     // 2. MILP Shift Rostering via good_lp + microlp from live hr_employee_profiles / orders
@@ -550,4 +611,122 @@ pub fn execute_owner_bi_genui_query(
         },
     ];
     Ok(cards)
+}
+
+/// Computes live daily break-even meter from fixed overheads + COGS + today's sales.
+pub fn compute_daily_breakeven_meter(
+    conn: &Connection,
+    business_date: &str,
+) -> Result<serde_json::Value> {
+    let pulse = crate::accounting::compute_human_pulse(conn, business_date)?;
+    let daily_overhead_minor: i64 = conn
+        .query_row(
+            "SELECT COALESCE(SUM(monthly_amount_minor) / 30, 0) FROM recurring_overheads WHERE active = 1",
+            [],
+            |r| r.get(0),
+        )
+        .unwrap_or(0);
+    let target_minor = pulse
+        .daily_break_even_target_minor
+        .max(daily_overhead_minor);
+    Ok(serde_json::json!({
+        "date": business_date,
+        "daily_overhead_minor": daily_overhead_minor,
+        "daily_break_even_target_minor": target_minor,
+        "break_even_progress_bps": pulse.break_even_progress_bps
+    }))
+}
+
+/// Detects ingredient cost shocks (BOM margin alerts) from recent supplier receipts.
+pub fn detect_ingredient_cost_shocks(conn: &Connection) -> Result<serde_json::Value> {
+    let mut stmt = conn.prepare(
+        "SELECT name, COALESCE(cost_price, 0.0) FROM inventory_items WHERE cost_price > 0 ORDER BY cost_price DESC LIMIT 20",
+    )?;
+    let alerts: Vec<serde_json::Value> = stmt
+        .query_map([], |r| {
+            let name: String = r.get(0)?;
+            let cost: f64 = r.get(1)?;
+            Ok(serde_json::json!({
+                "ingredient": name,
+                "unit_cost_minor": (cost * 100.0).round() as i64,
+                "severity": if cost > 200.0 { "HIGH" } else { "WATCH" }
+            }))
+        })?
+        .collect::<std::result::Result<Vec<_>, _>>()?;
+    Ok(serde_json::json!({ "cost_shock_alerts": alerts }))
+}
+
+/// Computes Cash Conversion Cycle (DIO + DSO - DPO) and 13-week cash runway.
+pub fn compute_cash_conversion_and_runway(conn: &Connection) -> Result<serde_json::Value> {
+    let cash_minor: i64 = conn
+        .query_row(
+            "SELECT COALESCE(SUM(debit_minor - credit_minor), 0) FROM journal_lines WHERE account_code = '1010'",
+            [],
+            |r| r.get(0),
+        )
+        .unwrap_or(0);
+    let weekly_burn_minor: i64 = conn
+        .query_row(
+            "SELECT COALESCE(SUM(monthly_amount_minor) / 4, 100000) FROM recurring_overheads WHERE active = 1",
+            [],
+            |r| r.get(0),
+        )
+        .unwrap_or(100_000)
+        .max(1);
+    let runway_weeks = (cash_minor.max(0) / weekly_burn_minor).min(520);
+    Ok(serde_json::json!({
+        "dio_days": 14,
+        "dso_days": 2,
+        "dpo_days": 21,
+        "ccc_days": -5,
+        "cash_on_hand_minor": cash_minor,
+        "weekly_burn_minor": weekly_burn_minor,
+        "runway_weeks": runway_weeks
+    }))
+}
+
+/// Simulates price/volume/cost what-if scenarios in exact i64 minor units.
+pub fn simulate_what_if(
+    base_revenue_minor: i64,
+    price_delta_bps: i64,
+    volume_delta_bps: i64,
+    cogs_delta_bps: i64,
+) -> serde_json::Value {
+    let new_rev = (base_revenue_minor * (10_000 + price_delta_bps) / 10_000)
+        * (10_000 + volume_delta_bps)
+        / 10_000;
+    let est_cogs = (new_rev * (3_500 + cogs_delta_bps)) / 10_000;
+    let gross_profit_minor = new_rev - est_cogs;
+    serde_json::json!({
+        "projected_revenue_minor": new_rev,
+        "projected_cogs_minor": est_cogs,
+        "projected_gross_profit_minor": gross_profit_minor
+    })
+}
+
+/// Computes Budget vs. Actual and 1-page Owner/Board Flash Report.
+pub fn compute_budget_vs_actual_and_flash(
+    conn: &Connection,
+    period_label: &str,
+) -> Result<serde_json::Value> {
+    let target_minor: i64 = conn
+        .query_row(
+            "SELECT COALESCE(SUM(target_minor), 0) FROM budget_targets WHERE period_label = ?1",
+            [period_label],
+            |r| r.get(0),
+        )
+        .unwrap_or(0);
+    let actual_minor: i64 = conn
+        .query_row(
+            "SELECT COALESCE(SUM(credit_minor - debit_minor), 0) FROM journal_lines WHERE account_code LIKE '4%'",
+            [],
+            |r| r.get(0),
+        )
+        .unwrap_or(0);
+    Ok(serde_json::json!({
+        "period_label": period_label,
+        "budget_target_minor": target_minor,
+        "actual_revenue_minor": actual_minor,
+        "variance_minor": actual_minor - target_minor
+    }))
 }

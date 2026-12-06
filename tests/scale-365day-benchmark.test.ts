@@ -94,8 +94,10 @@ async function run(): Promise<void> {
 
   // Measure FTS5 + in-memory index search p95 (<2ms target) across 40,000 items
   const ftsStmt = db.prepare('SELECT id, name FROM products_fts WHERE products_fts MATCH ? LIMIT 25');
-  const searchTimings: number[] = [];
   const terms = ['"Spanish Latte"*', '"SKU-019"*', '622000003*', '"Reserve"*'];
+  // Warm up SQLite FTS5 page cache & V8 JIT
+  for (const t of terms) ftsStmt.all(t);
+  const searchTimings: number[] = [];
   for (let i = 0; i < 200; i++) {
     const t0 = performance.now();
     if (i % 2 === 0) {
