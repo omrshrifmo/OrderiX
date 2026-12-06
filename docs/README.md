@@ -98,6 +98,7 @@ metadata. Do not move them without a coordinated change to those references.
 | Page | Audience |
 | --- | --- |
 | [printers.md](printers.md) | Merchants and support: connecting a printer and diagnosing the queue. |
+| [lan-tls-trust-guide.md](lan-tls-trust-guide.md) | Merchants and support: LAN HTTPS/TLS local CA trust guide. |
 | [linux.md](linux.md) | Merchants and support: Linux packages, printing permissions, and the tray. |
 | [google-drive-setup.md](google-drive-setup.md) | Maintainers: provisioning the optional Drive backup OAuth client. |
 | [DR_RUNBOOK.md](DR_RUNBOOK.md) | Disaster recovery, pre-upgrade snapshots, AES-256-GCM restore, and failover. |
