@@ -992,17 +992,18 @@ pub fn verify_live_stock_and_price(
     product_id: &str,
     requested_qty: f64,
 ) -> Result<LiveCatalogQuote> {
-    let (name, price, stock_qty, track_inv): (String, f64, f64, i64) = conn.query_row(
-        "SELECT name, price, COALESCE(stock_quantity, 0.0), COALESCE(track_inventory, 0)
+    let (name, price_minor, qty_micro, track_inv): (String, i64, i64, i64) = conn.query_row(
+        "SELECT name, price_minor, quantity_micro, COALESCE(track_inventory, 0)
          FROM products WHERE id = ?1",
         [product_id],
         |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)),
     )?;
+    let stock_qty = qty_micro as f64 / 1_000_000.0;
     let in_stock = track_inv == 0 || stock_qty >= requested_qty;
     Ok(LiveCatalogQuote {
         product_id: product_id.to_string(),
         name,
-        unit_price_minor: (price * 100.0).round() as i64,
+        unit_price_minor: price_minor,
         available_qty: stock_qty,
         in_stock,
     })

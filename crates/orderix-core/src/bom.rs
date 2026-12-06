@@ -48,13 +48,13 @@ pub fn resolve_item_bom_lines(
 ) -> Result<Vec<BomDeductionLine>> {
     let prod_row = conn
         .query_row(
-            "SELECT track_inventory, name, cost FROM products WHERE id = ?1",
+            "SELECT track_inventory, name, cost_minor FROM products WHERE id = ?1",
             [product_id],
             |r| {
                 Ok((
                     r.get::<_, i64>(0)?,
                     r.get::<_, String>(1)?,
-                    r.get::<_, f64>(2)?,
+                    r.get::<_, i64>(2)? as f64 / 100.0,
                 ))
             },
         )
@@ -163,18 +163,18 @@ pub fn resolve_item_bom_lines(
 
 fn lookup_target_cost(conn: &Connection, target_type: &str, target_id: &str) -> Result<f64> {
     if target_type == "inventory" {
-        let c: Option<f64> = conn
+        let c: Option<i64> = conn
             .query_row(
-                "SELECT cost_per_unit FROM inventory_items WHERE id = ?1",
+                "SELECT price_minor FROM inventory_items WHERE id = ?1",
                 [target_id],
                 |r| r.get(0),
             )
             .optional()?;
-        Ok(c.unwrap_or(0.0))
+        Ok(c.unwrap_or(0) as f64 / 100.0)
     } else if target_type == "supply" {
         let c: Option<i64> = conn
             .query_row(
-                "SELECT cost_cents FROM supplies WHERE id = ?1",
+                "SELECT price_minor FROM supplies WHERE id = ?1",
                 [target_id],
                 |r| r.get(0),
             )
@@ -196,19 +196,20 @@ pub fn apply_bom_stock_delta(
     let tx = conn.transaction()?;
     for line in lines {
         let delta = round2(line.gross_qty * sign);
+        let delta_micro = (line.gross_qty * sign * 1_000_000.0).round() as i64;
         match line.target_type.as_str() {
             "inventory" => {
-                let prev: f64 = tx
+                let prev_micro: i64 = tx
                     .query_row(
-                        "SELECT quantity FROM inventory_items WHERE id = ?1",
+                        "SELECT quantity_micro FROM inventory_items WHERE id = ?1",
                         [&line.target_id],
                         |r| r.get(0),
                     )
-                    .unwrap_or(0.0);
-                let new_qty = (prev + delta).max(0.0);
+                    .unwrap_or(0);
+                let new_micro = (prev_micro + delta_micro).max(0);
                 tx.execute(
-                    "UPDATE inventory_items SET quantity = ?1, updated_at = datetime('now') WHERE id = ?2",
-                    rusqlite::params![new_qty, &line.target_id],
+                    "UPDATE inventory_items SET quantity_micro = ?1, updated_at = datetime('now') WHERE id = ?2",
+                    rusqlite::params![new_micro, &line.target_id],
                 )?;
                 tx.execute(
                     "INSERT INTO stock_logs (id, target_type, target_id, change_qty, previous_qty, new_qty, reason, reference_id, actor_user_id)
@@ -217,8 +218,8 @@ pub fn apply_bom_stock_delta(
                         Uuid::new_v4().to_string(),
                         &line.target_id,
                         delta,
-                        prev,
-                        new_qty,
+                        prev_micro as f64 / 1_000_000.0,
+                        new_micro as f64 / 1_000_000.0,
                         reason,
                         reference_id,
                         actor_user_id
@@ -226,17 +227,17 @@ pub fn apply_bom_stock_delta(
                 )?;
             }
             "supply" => {
-                let prev: f64 = tx
+                let prev_micro: i64 = tx
                     .query_row(
-                        "SELECT COALESCE(stock_quantity, quantity, 0) FROM supplies WHERE id = ?1",
+                        "SELECT quantity_micro FROM supplies WHERE id = ?1",
                         [&line.target_id],
                         |r| r.get(0),
                     )
-                    .unwrap_or(0.0);
-                let new_qty = (prev + delta).max(0.0);
+                    .unwrap_or(0);
+                let new_micro = (prev_micro + delta_micro).max(0);
                 tx.execute(
-                    "UPDATE supplies SET stock_quantity = ?1, quantity = ?1, updated_at = datetime('now') WHERE id = ?2",
-                    rusqlite::params![new_qty, &line.target_id],
+                    "UPDATE supplies SET quantity_micro = ?1, updated_at = datetime('now') WHERE id = ?2",
+                    rusqlite::params![new_micro, &line.target_id],
                 )?;
                 tx.execute(
                     "INSERT INTO stock_logs (id, target_type, target_id, change_qty, previous_qty, new_qty, reason, reference_id, actor_user_id)
@@ -245,8 +246,8 @@ pub fn apply_bom_stock_delta(
                         Uuid::new_v4().to_string(),
                         &line.target_id,
                         delta,
-                        prev,
-                        new_qty,
+                        prev_micro as f64 / 1_000_000.0,
+                        new_micro as f64 / 1_000_000.0,
                         reason,
                         reference_id,
                         actor_user_id
@@ -254,17 +255,17 @@ pub fn apply_bom_stock_delta(
                 )?;
             }
             "product" => {
-                let prev: f64 = tx
+                let prev_micro: i64 = tx
                     .query_row(
-                        "SELECT stock_quantity FROM products WHERE id = ?1",
+                        "SELECT quantity_micro FROM products WHERE id = ?1",
                         [&line.target_id],
                         |r| r.get(0),
                     )
-                    .unwrap_or(0.0);
-                let new_qty = (prev + delta).max(0.0);
+                    .unwrap_or(0);
+                let new_micro = (prev_micro + delta_micro).max(0);
                 tx.execute(
-                    "UPDATE products SET stock_quantity = ?1, updated_at = datetime('now') WHERE id = ?2",
-                    rusqlite::params![new_qty, &line.target_id],
+                    "UPDATE products SET quantity_micro = ?1, updated_at = datetime('now') WHERE id = ?2",
+                    rusqlite::params![new_micro, &line.target_id],
                 )?;
                 tx.execute(
                     "INSERT INTO stock_logs (id, target_type, target_id, change_qty, previous_qty, new_qty, reason, reference_id, actor_user_id)
@@ -273,8 +274,8 @@ pub fn apply_bom_stock_delta(
                         Uuid::new_v4().to_string(),
                         &line.target_id,
                         delta,
-                        prev,
-                        new_qty,
+                        prev_micro as f64 / 1_000_000.0,
+                        new_micro as f64 / 1_000_000.0,
                         reason,
                         reference_id,
                         actor_user_id
@@ -356,37 +357,42 @@ pub fn receive_purchase_order(
     let mut updated_costs = Vec::new();
     for (line_id, t_type, t_id, qty, unit_cost) in items {
         if t_type == "inventory" {
-            let (old_qty, old_cost): (f64, f64) = tx.query_row(
-                "SELECT quantity, cost_per_unit FROM inventory_items WHERE id = ?1",
+            let (old_qty_micro, old_price_minor): (i64, i64) = tx.query_row(
+                "SELECT quantity_micro, price_minor FROM inventory_items WHERE id = ?1",
                 [&t_id],
                 |r| Ok((r.get(0)?, r.get(1)?)),
             )?;
+            let old_qty = old_qty_micro as f64 / 1_000_000.0;
+            let old_cost = old_price_minor as f64 / 100.0;
             let new_avg = compute_weighted_avg_cost(old_qty, old_cost, qty, unit_cost);
-            let new_qty = old_qty + qty;
+            let new_qty_micro = old_qty_micro + (qty * 1_000_000.0).round() as i64;
+            let new_price_minor = (new_avg * 100.0).round() as i64;
             tx.execute(
-                "UPDATE inventory_items SET quantity = ?1, cost_per_unit = ?2, updated_at = datetime('now') WHERE id = ?3",
-                rusqlite::params![new_qty, new_avg, &t_id],
+                "UPDATE inventory_items SET quantity_micro = ?1, price_minor = ?2, updated_at = datetime('now') WHERE id = ?3",
+                rusqlite::params![new_qty_micro, new_price_minor, &t_id],
             )?;
             tx.execute(
                 "INSERT INTO stock_logs (id, target_type, target_id, change_qty, previous_qty, new_qty, reason, reference_id, actor_user_id)
                  VALUES (?1, 'inventory', ?2, ?3, ?4, ?5, 'po_received', ?6, ?7)",
-                rusqlite::params![Uuid::new_v4().to_string(), &t_id, qty, old_qty, new_qty, po_id, actor_user_id],
+                rusqlite::params![Uuid::new_v4().to_string(), &t_id, qty, old_qty, new_qty_micro as f64 / 1_000_000.0, po_id, actor_user_id],
             )?;
-            updated_costs.push(serde_json::json!({ "target_id": t_id, "new_weighted_cost": new_avg, "new_qty": new_qty }));
+            updated_costs.push(serde_json::json!({ "target_id": t_id, "new_weighted_cost": new_avg, "new_qty": new_qty_micro as f64 / 1_000_000.0 }));
         } else if t_type == "supply" {
-            let (old_qty, old_cents): (f64, i64) = tx.query_row(
-                "SELECT COALESCE(stock_quantity, quantity, 0), cost_cents FROM supplies WHERE id = ?1",
+            let (old_qty_micro, old_price_minor): (i64, i64) = tx.query_row(
+                "SELECT quantity_micro, price_minor FROM supplies WHERE id = ?1",
                 [&t_id],
                 |r| Ok((r.get(0)?, r.get(1)?)),
             )?;
+            let old_qty = old_qty_micro as f64 / 1_000_000.0;
             let new_avg =
-                compute_weighted_avg_cost(old_qty, old_cents as f64 / 100.0, qty, unit_cost);
-            let new_qty = old_qty + qty;
+                compute_weighted_avg_cost(old_qty, old_price_minor as f64 / 100.0, qty, unit_cost);
+            let new_qty_micro = old_qty_micro + (qty * 1_000_000.0).round() as i64;
+            let new_price_minor = (new_avg * 100.0).round() as i64;
             tx.execute(
-                "UPDATE supplies SET stock_quantity = ?1, quantity = ?1, cost_cents = ?2, updated_at = datetime('now') WHERE id = ?3",
-                rusqlite::params![new_qty, (new_avg * 100.0).round() as i64, &t_id],
+                "UPDATE supplies SET quantity_micro = ?1, price_minor = ?2, updated_at = datetime('now') WHERE id = ?3",
+                rusqlite::params![new_qty_micro, new_price_minor, &t_id],
             )?;
-            updated_costs.push(serde_json::json!({ "target_id": t_id, "new_weighted_cost": new_avg, "new_qty": new_qty }));
+            updated_costs.push(serde_json::json!({ "target_id": t_id, "new_weighted_cost": new_avg, "new_qty": new_qty_micro as f64 / 1_000_000.0 }));
         }
         tx.execute(
             "UPDATE purchase_order_items SET received_qty = ?1 WHERE id = ?2",
@@ -405,14 +411,14 @@ pub fn receive_purchase_order(
 pub fn list_low_stock_alerts(conn: &Connection) -> Result<Vec<LowStockAlert>> {
     let mut alerts = Vec::new();
     let mut inv_stmt = conn.prepare(
-        "SELECT id, name, unit, quantity,
+        "SELECT id, name, unit, CAST(quantity_micro AS REAL) / 1000000.0 AS qty,
                 CASE WHEN min_par_level > 0 THEN min_par_level ELSE reorder_level END AS min_par,
                 CASE WHEN max_par_level > 0 THEN max_par_level ELSE (CASE WHEN min_par_level > 0 THEN min_par_level * 2 ELSE reorder_level * 2 END) END AS max_par,
                 supplier_id
          FROM inventory_items
          WHERE is_active = 1
            AND (min_par_level > 0 OR reorder_level > 0)
-           AND quantity <= (CASE WHEN min_par_level > 0 THEN min_par_level ELSE reorder_level END)",
+           AND (CAST(quantity_micro AS REAL) / 1000000.0) <= (CASE WHEN min_par_level > 0 THEN min_par_level ELSE reorder_level END)",
     )?;
     let rows = inv_stmt.query_map([], |r| {
         Ok(LowStockAlert {
@@ -470,13 +476,14 @@ pub fn generate_draft_pos_for_low_stock(
         let mut subtotal = 0.0;
         for item in &items {
             let needed = (item.max_par_level - item.current_qty).max(1.0);
-            let unit_cost: f64 = tx
+            let unit_cost_minor: i64 = tx
                 .query_row(
-                    "SELECT cost_per_unit FROM inventory_items WHERE id = ?1",
+                    "SELECT price_minor FROM inventory_items WHERE id = ?1",
                     [&item.target_id],
                     |r| r.get(0),
                 )
-                .unwrap_or(10.0);
+                .unwrap_or(1000);
+            let unit_cost = unit_cost_minor as f64 / 100.0;
             let line_total = round2(needed * unit_cost);
             subtotal += line_total;
             tx.execute(

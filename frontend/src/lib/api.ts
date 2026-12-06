@@ -1,4 +1,5 @@
 import axios from 'axios';
+import { enqueueOfflineMutation, registerThinClientReconnectSync } from './thin-client-queue';
 
 let authRedirectInProgress = false;
 
@@ -44,8 +45,39 @@ api.interceptors.response.use(
     if (error.response?.status === 402 && error.response?.data?.error === 'HARDWARE_LICENSE_LOCKED' && typeof window !== 'undefined') {
       window.dispatchEvent(new CustomEvent('flo:hardware-license-locked', { detail: error.response.data.licenseStatus }));
     }
+    if (!error.response && error.config && typeof window !== 'undefined') {
+      const method = String(error.config.method || '').toUpperCase();
+      if (method === 'POST' || method === 'PUT' || method === 'PATCH' || method === 'DELETE') {
+        const existingKey =
+          (error.config.headers?.['Idempotency-Key'] as string | undefined) ||
+          (error.config.headers?.['idempotency-key'] as string | undefined);
+        void enqueueOfflineMutation({
+          idempotencyKey: existingKey,
+          method,
+          url: String(error.config.url || ''),
+          body: error.config.data ? JSON.parse(String(error.config.data)) : undefined,
+        });
+      }
+    }
     return Promise.reject(error);
   }
 );
+
+if (typeof window !== 'undefined') {
+  registerThinClientReconnectSync(async (entry, headers) => {
+    try {
+      const res = await api.request({
+        method: entry.method,
+        url: entry.url,
+        data: entry.body,
+        headers,
+      });
+      return { ok: res.status >= 200 && res.status < 300, status: res.status };
+    } catch (err: unknown) {
+      const status = (err as { response?: { status?: number } })?.response?.status ?? 0;
+      return { ok: false, status };
+    }
+  });
+}
 
 export default api;

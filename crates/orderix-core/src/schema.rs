@@ -82,15 +82,32 @@ pub fn ensure_forward_compatible_columns(conn: &Connection) -> Result<()> {
         "REAL NOT NULL DEFAULT 1",
     )?;
 
-    // Legacy drifted columns on supplies
+    // Canonical i64 micro/minor columns on products, supplies, and inventory_items
+    ensure_column(
+        conn,
+        "products",
+        "price_minor",
+        "INTEGER NOT NULL DEFAULT 0",
+    )?;
+    ensure_column(conn, "products", "cost_minor", "INTEGER NOT NULL DEFAULT 0")?;
+    ensure_column(
+        conn,
+        "products",
+        "quantity_micro",
+        "INTEGER NOT NULL DEFAULT 0",
+    )?;
     ensure_column(
         conn,
         "supplies",
-        "stock_quantity",
-        "REAL NOT NULL DEFAULT 0",
+        "quantity_micro",
+        "INTEGER NOT NULL DEFAULT 0",
     )?;
-    ensure_column(conn, "supplies", "quantity", "REAL NOT NULL DEFAULT 0")?;
-    ensure_column(conn, "supplies", "cost_cents", "INTEGER NOT NULL DEFAULT 0")?;
+    ensure_column(
+        conn,
+        "supplies",
+        "price_minor",
+        "INTEGER NOT NULL DEFAULT 0",
+    )?;
     ensure_column(
         conn,
         "supplies",
@@ -106,6 +123,18 @@ pub fn ensure_forward_compatible_columns(conn: &Connection) -> Result<()> {
     ensure_column(conn, "supplies", "supplier_id", "TEXT")?;
     ensure_column(conn, "supplies", "is_active", "INTEGER NOT NULL DEFAULT 1")?;
     ensure_column(conn, "supplies", "deleted_at", "TEXT")?;
+    ensure_column(
+        conn,
+        "inventory_items",
+        "quantity_micro",
+        "INTEGER NOT NULL DEFAULT 0",
+    )?;
+    ensure_column(
+        conn,
+        "inventory_items",
+        "price_minor",
+        "INTEGER NOT NULL DEFAULT 0",
+    )?;
 
     // Legacy drifted columns on users
     ensure_column(conn, "users", "email", "TEXT")?;
@@ -217,10 +246,10 @@ CREATE TABLE IF NOT EXISTS products (
     name_ar TEXT,
     sku TEXT,
     barcode TEXT,
-    price REAL NOT NULL DEFAULT 0,
-    cost REAL NOT NULL DEFAULT 0,
+    price_minor INTEGER NOT NULL DEFAULT 0,
+    cost_minor INTEGER NOT NULL DEFAULT 0,
     track_inventory INTEGER NOT NULL DEFAULT 0,
-    stock_quantity REAL NOT NULL DEFAULT 0,
+    quantity_micro INTEGER NOT NULL DEFAULT 0,
     ready_made INTEGER NOT NULL DEFAULT 0,
     kitchen_station_id TEXT,
     tax_type TEXT DEFAULT 'inclusive',
@@ -303,8 +332,8 @@ CREATE TABLE IF NOT EXISTS inventory_items (
     sku TEXT,
     category TEXT DEFAULT 'ingredient',
     unit TEXT NOT NULL DEFAULT 'g',
-    quantity REAL NOT NULL DEFAULT 0,
-    cost_per_unit REAL NOT NULL DEFAULT 0,
+    quantity_micro INTEGER NOT NULL DEFAULT 0,
+    price_minor INTEGER NOT NULL DEFAULT 0,
     reorder_level REAL NOT NULL DEFAULT 0,
     critical_level REAL NOT NULL DEFAULT 0,
     min_par_level REAL NOT NULL DEFAULT 0,
@@ -320,9 +349,8 @@ CREATE TABLE IF NOT EXISTS supplies (
     id TEXT PRIMARY KEY,
     name TEXT NOT NULL,
     base_unit TEXT NOT NULL DEFAULT 'g',
-    stock_quantity REAL NOT NULL DEFAULT 0,
-    quantity REAL NOT NULL DEFAULT 0,
-    cost_cents INTEGER NOT NULL DEFAULT 0,
+    quantity_micro INTEGER NOT NULL DEFAULT 0,
+    price_minor INTEGER NOT NULL DEFAULT 0,
     low_stock_threshold REAL NOT NULL DEFAULT 0,
     critical_level REAL NOT NULL DEFAULT 0,
     min_par_level REAL NOT NULL DEFAULT 0,

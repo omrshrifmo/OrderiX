@@ -6,7 +6,7 @@
 
 <p align="center">
   <strong>Offline-First Restaurant &amp; Cafe POS, Unified BOM/ERP, and Multi-Device Operations Platform</strong><br />
-  Powered by Tauri 2, Rust (<code>orderix-core</code>), and bundled standalone Node SEA sidecars — zero Tauri 2, zero Node.js prerequisite on Windows.
+  Powered by Tauri 2, Rust (<code>orderix-core</code>), and bundled standalone Node SEA sidecars — zero external Node.js prerequisite on Windows or Linux.
 </p>
 
 <p align="center">
@@ -21,7 +21,7 @@
 
 ## Architecture Overview
 
-OrderiX v5.0.0 replaces legacy Tauri 2/Node runtime dependencies with a native **Tauri 2 + Rust (`orderix-core`)** desktop core and bundled standalone **Node SEA** (Single Executable Application) sidecars:
+OrderiX v6.0.0 runs on a native **Tauri 2 + Rust (`orderix-core`)** desktop core and bundled standalone **Node SEA** (Single Executable Application) sidecars:
 
 - **`orderix-core` (Rust / Tauri 2):** Native desktop shell, SQLite WAL engine, thermal rasterizer, and local HTTP/WebSocket orchestration on ports `:3001` (API), `:3002` (KDS), `:3003` (Server App), and `:3009` (Control/Health).
 - **`orderix-api-worker` (Node SEA Sidecar):** Bundled standalone backend worker — zero external Node.js installation required on Windows or Linux.
@@ -52,14 +52,15 @@ OrderiX v5.0.0 replaces legacy Tauri 2/Node runtime dependencies with a native *
 
 ## Download &amp; Installation
 
-Pre-built binaries and checksums for **v5.0.0** are available on the [v5.0.0 Release Page](https://github.com/omrshrifmo/OrderiX/releases/tag/v5.0.0), including:
+Pre-built binaries, installers, sidecars, and checksums (all **26 release assets**) for **v6.0.0** are available on the [v6.0.0 Release Page](https://github.com/omrshrifmo/OrderiX/releases/tag/v6.0.0), including:
 
-- `OrderiX_5.0.0_x64-setup.exe` (+ `.sig`) — Windows Desktop POS
-- `OrderiX_5.0.0_amd64.AppImage` (+ `.sig`) — Linux Desktop POS
-- `OrderiX.Owner_5.0.0_x64-setup.exe` — Windows Owner Desktop
-- `OrderiX-Owner-5.0.0.apk` &amp; `OrderiX-Customer-5.0.0.apk` — Android APKs
-- `orderix-owner-mcp.cjs` — Owner MCP Server
-- `SHA256SUMS.txt` &amp; `latest.json` — Checksums and updater manifest
+- `OrderiX_6.0.0_x64-setup.exe` (+ `.sig`) — Windows Desktop POS NSIS Installer
+- `OrderiX_6.0.0_amd64.AppImage` (+ `.sig`), `.deb`, `.rpm` — Linux Desktop POS Packages
+- `OrderiX.Owner_6.0.0_x64-setup.exe` (+ `.sig`) — Windows Owner Desktop
+- `OrderiX-Owner-6.0.0.apk` &amp; `OrderiX-Customer-6.0.0.apk` — Android APKs
+- `orderix-api-worker` &amp; `orderix-wa-worker` — Standalone Node SEA Sidecars
+- `orderix-owner-mcp.cjs` — Owner MCP Server (`v6.1.0`)
+- `SHA256SUMS.txt` &amp; `latest.json` — Checksums and Ed25519-signed updater manifest
 
 Verify downloads against `SHA256SUMS.txt` before deployment.
 

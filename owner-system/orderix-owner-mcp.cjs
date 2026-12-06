@@ -13,7 +13,8 @@ const path = require('path');
 const os = require('os');
 
 const SERVER_NAME = 'orderix-owner-mcp';
-const SERVER_VERSION = '6.0.0';
+const SERVER_VERSION = '6.1.0';
+const SUPPORTED_MCP_PROTOCOLS = new Set(['2024-11-05', '2026-07-28']);
 
 const knownNodes = [
   { name: 'Local OrderiX (Sentinel :3009)', url: 'http://127.0.0.1:3009' },
@@ -311,6 +312,33 @@ const TOOLS = [
       required: [],
     },
   },
+  {
+    name: 'orderix_commerce_menu_stock',
+    description: 'Permissioned MCP 2026-07-28 read-only menu & live stock query for external agentic commerce.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        node_url: { type: 'string' },
+        bearer_token: { type: 'string' },
+      },
+      required: [],
+    },
+  },
+  {
+    name: 'orderix_commerce_order_intake',
+    description: 'Permissioned MCP 2026-07-28 direct order intake (requires explicit confirmed=true and Idempotency-Key).',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        node_url: { type: 'string' },
+        confirmed: { type: 'boolean' },
+        idempotency_key: { type: 'string' },
+        items: { type: 'array', items: { type: 'object' } },
+        bearer_token: { type: 'string' },
+      },
+      required: ['confirmed', 'items'],
+    },
+  },
 ];
 
 async function handleToolCall(name, args) {
@@ -423,9 +451,121 @@ async function handleToolCall(name, args) {
       }, headers)).data;
     case 'orderix_intel_genui':
       return (await httpRequest(args.node_url || 'http://127.0.0.1:3001', '/api/intel/genui', 'GET', null, headers)).data;
+    case 'orderix_commerce_menu_stock':
+      return (await httpRequest(args.node_url || 'http://127.0.0.1:3001', '/api/mcp/2026-07-28', 'POST', {
+        method: 'menu.list',
+      }, headers)).data;
+    case 'orderix_commerce_order_intake': {
+      if (args.confirmed !== true) {
+        throw new Error('Explicit customer confirmation (confirmed: true) is required for order intake');
+      }
+      const idemKey = args.idempotency_key || `mcp-${Date.now()}-${Math.random().toString(16).slice(2, 10)}`;
+      return (await httpRequest(args.node_url || 'http://127.0.0.1:3001', '/api/mcp/2026-07-28', 'POST', {
+        method: 'order.submit',
+        confirmed: true,
+        items: args.items || [],
+      }, { ...headers, 'Idempotency-Key': idemKey })).data;
+    }
     default:
       throw new Error(`Unknown tool: ${name}`);
   }
+}
+
+function negotiateProtocol(clientVersion) {
+  return SUPPORTED_MCP_PROTOCOLS.has(clientVersion) ? clientVersion : '2024-11-05';
+}
+
+function hasCommercePermission(scopeHeader, requiredScope) {
+  const configuredToken = process.env.ORDERIX_COMMERCE_MCP_TOKEN || '';
+  if (configuredToken && scopeHeader.bearer !== configuredToken) {
+    return false;
+  }
+  const scopes = (scopeHeader.scopes || 'commerce:read,commerce:order')
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean);
+  return scopes.includes(requiredScope);
+}
+
+function startExternalCommerceServer(port) {
+  const commerceTools = TOOLS.filter((t) =>
+    t.name === 'orderix_commerce_menu_stock' || t.name === 'orderix_commerce_order_intake',
+  );
+  const srv = http.createServer((req, res) => {
+    if (req.method !== 'POST' || req.url !== '/mcp/2026-07-28') {
+      res.writeHead(404, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ error: 'Not Found' }));
+      return;
+    }
+    let body = '';
+    req.on('data', (chunk) => { body += chunk; });
+    req.on('end', async () => {
+      let msg;
+      try {
+        msg = JSON.parse(body || '{}');
+      } catch {
+        res.writeHead(400, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ jsonrpc: '2.0', id: null, error: { code: -32700, message: 'Parse error' } }));
+        return;
+      }
+      const { id, method, params } = msg;
+      const auth = String(req.headers.authorization || '');
+      const bearer = auth.startsWith('Bearer ') ? auth.slice(7).trim() : '';
+      const scopes = String(req.headers['x-orderix-scopes'] || 'commerce:read,commerce:order');
+      if (method === 'initialize') {
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({
+          jsonrpc: '2.0',
+          id,
+          result: {
+            protocolVersion: '2026-07-28',
+            capabilities: { tools: {} },
+            serverInfo: { name: `${SERVER_NAME}-commerce`, version: SERVER_VERSION },
+          },
+        }));
+        return;
+      }
+      if (method === 'tools/list') {
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ jsonrpc: '2.0', id, result: { tools: commerceTools } }));
+        return;
+      }
+      if (method === 'tools/call') {
+        const { name, arguments: toolArgs } = params || {};
+        const reqScope = name === 'orderix_commerce_order_intake' ? 'commerce:order' : 'commerce:read';
+        if ((name !== 'orderix_commerce_menu_stock' && name !== 'orderix_commerce_order_intake')
+          || !hasCommercePermission({ bearer, scopes }, reqScope)) {
+          res.writeHead(403, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ jsonrpc: '2.0', id, error: { code: -32003, message: 'Forbidden: insufficient commerce scope' } }));
+          return;
+        }
+        try {
+          const result = await handleToolCall(name, toolArgs || {});
+          res.writeHead(200, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({
+            jsonrpc: '2.0',
+            id,
+            result: { content: [{ type: 'text', text: JSON.stringify(result, null, 2) }] },
+          }));
+        } catch (err) {
+          res.writeHead(400, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ jsonrpc: '2.0', id, error: { code: -32000, message: err.message } }));
+        }
+        return;
+      }
+      res.writeHead(404, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ jsonrpc: '2.0', id, error: { code: -32601, message: `Method not found: ${method}` } }));
+    });
+  });
+  srv.listen(port, '127.0.0.1');
+}
+
+const commercePortIdx = process.argv.indexOf('--commerce-port');
+const commercePort = commercePortIdx !== -1
+  ? Number(process.argv[commercePortIdx + 1])
+  : Number(process.env.ORDERIX_COMMERCE_MCP_PORT || 0);
+if (commercePort > 0) {
+  startExternalCommerceServer(commercePort);
 }
 
 const rl = readline.createInterface({ input: process.stdin, output: process.stdout, terminal: false });
@@ -447,7 +587,7 @@ rl.on('line', async (line) => {
       jsonrpc: '2.0',
       id,
       result: {
-        protocolVersion: '2024-11-05',
+        protocolVersion: negotiateProtocol(params && params.protocolVersion),
         capabilities: { tools: {} },
         serverInfo: { name: SERVER_NAME, version: SERVER_VERSION },
       },

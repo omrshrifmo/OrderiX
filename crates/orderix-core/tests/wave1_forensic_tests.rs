@@ -171,6 +171,25 @@ async fn wave1_zero_mock_e2e_finance_fiscal_print_refund_z_and_card_replacement(
     let guard = allocate_partial_refund_tenders(&[("INSTAPAY_QR".into(), 1000)], 1500, false);
     assert!(guard.is_err());
 
+    // 3b. Cashier cannot read expected_cash prior to submitting blind declaration
+    let (st, pre_blind) = post_json(
+        app.clone(),
+        "/api/cash-closures/z-report",
+        serde_json::json!({
+            "shift_id": "shift-w1",
+            "business_date": "2026-12-04",
+            "period_start": "2026-12-04 00:00:00",
+            "period_end": "2026-12-04 23:59:59",
+            "role": "CASHIER"
+        }),
+    )
+    .await;
+    assert_eq!(st, StatusCode::OK, "pre-blind z-report failed: {pre_blind}");
+    assert_eq!(pre_blind["blind_locked"], true);
+    assert!(pre_blind["expected_cash"].is_null());
+    assert!(pre_blind["expected_cash_minor"].is_null());
+    assert!(pre_blind["variance_minor"].is_null());
+
     // 4. Blind Cash Declaration Z-Report (5000 cash paid, 0 cash refunded -> expected 5000)
     let (st, z_res) = post_json(
         app.clone(),
@@ -187,6 +206,24 @@ async fn wave1_zero_mock_e2e_finance_fiscal_print_refund_z_and_card_replacement(
     assert_eq!(st, StatusCode::OK, "z-report failed: {z_res}");
     assert_eq!(z_res["expected_cash_minor"], 5000);
     assert_eq!(z_res["variance_minor"], -100);
+
+    // 4b. After blind declaration, cashier sees expected_cash_minor but variance remains hidden
+    let (st, post_blind_cashier) = post_json(
+        app.clone(),
+        "/api/cash-closures/z-report",
+        serde_json::json!({
+            "shift_id": "shift-w1",
+            "business_date": "2026-12-04",
+            "period_start": "2026-12-04 00:00:00",
+            "period_end": "2026-12-04 23:59:59",
+            "role": "CASHIER"
+        }),
+    )
+    .await;
+    assert_eq!(st, StatusCode::OK);
+    assert_eq!(post_blind_cashier["blind_locked"], false);
+    assert_eq!(post_blind_cashier["expected_cash_minor"], 5000);
+    assert!(post_blind_cashier["variance_minor"].is_null());
 
     // 5. Human Pulse & 1-Click CPA Vault
     let (st, pulse) = get_json(app.clone(), "/api/finance/pulse").await;
@@ -245,5 +282,76 @@ async fn wave1_zero_mock_e2e_finance_fiscal_print_refund_z_and_card_replacement(
             "15.68"
         )
         .is_empty()
+    );
+}
+
+#[tokio::test]
+async fn test_thin_client_offline_replay_zero_duplicate_orders() {
+    use tower::ServiceExt as _;
+
+    let dir = TempDir::new().unwrap();
+    let db = OrderixDb::open(dir.path().join("replay.db"), 4).unwrap();
+    let state = AppState::new(
+        db.clone(),
+        dir.path().to_path_buf(),
+        NodeTopologyRole::PrimaryHub,
+    )
+    .unwrap();
+    let app = build_api_router(state);
+
+    let idem_key = uuid::Uuid::new_v4().to_string();
+    let payload = serde_json::json!({
+        "order_type": "takeaway",
+        "items": [{ "product_id": "prod-1", "product_name": "Espresso", "quantity": 1.0, "unit_price": 45.0 }]
+    });
+
+    // 1. First POST /api/orders with UUIDv4 Idempotency-Key
+    let req1 = Request::builder()
+        .method("POST")
+        .uri("/api/orders")
+        .header("content-type", "application/json")
+        .header("Idempotency-Key", &idem_key)
+        .body(Body::from(payload.to_string()))
+        .unwrap();
+    let resp1 = app.clone().oneshot(req1).await.unwrap();
+    assert_eq!(resp1.status(), StatusCode::CREATED);
+    let b1: serde_json::Value = serde_json::from_slice(
+        &axum::body::to_bytes(resp1.into_body(), 1024 * 1024)
+            .await
+            .unwrap(),
+    )
+    .unwrap();
+
+    // 2. Exact offline replay with same Idempotency-Key must return cached response & create 0 duplicate orders
+    let req2 = Request::builder()
+        .method("POST")
+        .uri("/api/orders")
+        .header("content-type", "application/json")
+        .header("Idempotency-Key", &idem_key)
+        .body(Body::from(payload.to_string()))
+        .unwrap();
+    let resp2 = app.clone().oneshot(req2).await.unwrap();
+    assert_eq!(resp2.status(), StatusCode::CREATED);
+    assert_eq!(
+        resp2
+            .headers()
+            .get("X-Idempotent-Replay")
+            .and_then(|v| v.to_str().ok()),
+        Some("true")
+    );
+    let b2: serde_json::Value = serde_json::from_slice(
+        &axum::body::to_bytes(resp2.into_body(), 1024 * 1024)
+            .await
+            .unwrap(),
+    )
+    .unwrap();
+    assert_eq!(b1["id"], b2["id"]);
+
+    let order_count: i64 = db
+        .read(|conn| Ok(conn.query_row("SELECT COUNT(*) FROM orders", [], |r| r.get(0))?))
+        .unwrap();
+    assert_eq!(
+        order_count, 1,
+        "offline replay must never create duplicate orders"
     );
 }

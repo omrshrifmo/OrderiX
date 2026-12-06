@@ -136,8 +136,8 @@ fn test_openwq_omnichannel_and_mcp_2026_07_28() {
     )
     .unwrap();
     conn.execute(
-        "INSERT INTO products (id, category_id, name, price, track_inventory, stock_quantity)
-         VALUES ('prod-latte', 'cat-1', 'Spanish Latte', 95.0, 1, 10.0)",
+        "INSERT INTO products (id, category_id, name, price_minor, track_inventory, quantity_micro)
+         VALUES ('prod-latte', 'cat-1', 'Spanish Latte', 9500, 1, 10000000)",
         [],
     )
     .unwrap();

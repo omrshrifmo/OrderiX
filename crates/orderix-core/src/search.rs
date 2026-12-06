@@ -54,7 +54,7 @@ impl CatalogSearchIndex {
 
     pub fn reload_from_db(&self, conn: &Connection) -> Result<usize> {
         let mut stmt = conn.prepare(
-            "SELECT id, category_id, name, name_ar, COALESCE(sku, ''), COALESCE(barcode, ''), price, ready_made, is_active
+            "SELECT id, category_id, name, name_ar, COALESCE(sku, ''), COALESCE(barcode, ''), price_minor, ready_made, is_active
              FROM products
              WHERE deleted_at IS NULL AND is_active = 1
              ORDER BY sort_order ASC, name ASC",
@@ -75,7 +75,7 @@ impl CatalogSearchIndex {
                 name_ar,
                 sku,
                 barcode,
-                price: r.get(6)?,
+                price: r.get::<_, i64>(6)? as f64 / 100.0,
                 ready_made: r.get::<_, i64>(7)? != 0,
                 is_active: r.get::<_, i64>(8)? != 0,
             })

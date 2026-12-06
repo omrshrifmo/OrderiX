@@ -113,9 +113,15 @@ fn ensure_legacy_upgrade_columns(conn: &Connection) -> DbResult<()> {
     }
     if table_exists(conn, "supplies")? && !column_exists(conn, "supplies", "stock_micro")? {
         conn.execute_batch(
-            "ALTER TABLE supplies ADD COLUMN stock_micro INTEGER NOT NULL DEFAULT 0;
-             UPDATE supplies SET stock_micro = CAST(ROUND(COALESCE(stock_quantity, 0.0) * 1000000.0) AS INTEGER);",
+            "ALTER TABLE supplies ADD COLUMN stock_micro INTEGER NOT NULL DEFAULT 0;",
         )?;
+        if column_exists(conn, "supplies", "stock_quantity")? {
+            conn.execute_batch(
+                "UPDATE supplies SET stock_micro = CAST(ROUND(COALESCE(stock_quantity, 0.0) * 1000000.0) AS INTEGER);",
+            )?;
+        } else if column_exists(conn, "supplies", "quantity_micro")? {
+            conn.execute_batch("UPDATE supplies SET stock_micro = COALESCE(quantity_micro, 0);")?;
+        }
     }
     if table_exists(conn, "recipe_ingredients")?
         && !column_exists(conn, "recipe_ingredients", "quantity_micro")?

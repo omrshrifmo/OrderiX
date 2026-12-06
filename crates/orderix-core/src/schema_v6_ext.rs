@@ -269,30 +269,99 @@ pub fn ensure_v6_extended_tables(conn: &Connection) -> Result<()> {
         "ALTER TABLE hr_employee_profiles ADD COLUMN employee_advances INTEGER NOT NULL DEFAULT 0",
         [],
     );
-    // Migrate legacy REAL BOM/inventory/product columns to exact i64 micro/minor units
+    // Migrate legacy REAL BOM/inventory/product/supply columns to exact i64 micro/minor units when present
+    let has_col = |table: &str, col: &str| -> bool {
+        let mut stmt = match conn.prepare(&format!("PRAGMA table_info({table})")) {
+            Ok(s) => s,
+            Err(_) => return false,
+        };
+        stmt.query_map([], |r| r.get::<_, String>(1))
+            .map(|rows| rows.filter_map(|r| r.ok()).any(|c| c == col))
+            .unwrap_or(false)
+    };
+
     let _ = conn.execute(
         "ALTER TABLE inventory_items ADD COLUMN quantity_micro INTEGER NOT NULL DEFAULT 0",
         [],
     );
     let _ = conn.execute(
-        "UPDATE inventory_items SET quantity_micro = CAST(ROUND(COALESCE(quantity, 0.0) * 1000000.0) AS INTEGER) WHERE quantity_micro = 0 AND COALESCE(quantity, 0.0) != 0.0",
+        "ALTER TABLE inventory_items ADD COLUMN price_minor INTEGER NOT NULL DEFAULT 0",
         [],
     );
+    if has_col("inventory_items", "quantity") {
+        let _ = conn.execute(
+            "UPDATE inventory_items SET quantity_micro = CAST(ROUND(COALESCE(quantity, 0.0) * 1000000.0) AS INTEGER) WHERE quantity_micro = 0 AND COALESCE(quantity, 0.0) != 0.0",
+            [],
+        );
+    }
+    if has_col("inventory_items", "cost_per_unit") {
+        let _ = conn.execute(
+            "UPDATE inventory_items SET price_minor = CAST(ROUND(COALESCE(cost_per_unit, 0.0) * 100.0) AS INTEGER) WHERE price_minor = 0 AND COALESCE(cost_per_unit, 0.0) != 0.0",
+            [],
+        );
+    }
+
+    let _ = conn.execute(
+        "ALTER TABLE supplies ADD COLUMN quantity_micro INTEGER NOT NULL DEFAULT 0",
+        [],
+    );
+    let _ = conn.execute(
+        "ALTER TABLE supplies ADD COLUMN price_minor INTEGER NOT NULL DEFAULT 0",
+        [],
+    );
+    if has_col("supplies", "stock_quantity") {
+        let _ = conn.execute(
+            "UPDATE supplies SET quantity_micro = CAST(ROUND(COALESCE(stock_quantity, 0.0) * 1000000.0) AS INTEGER) WHERE quantity_micro = 0 AND COALESCE(stock_quantity, 0.0) != 0.0",
+            [],
+        );
+    }
+    if has_col("supplies", "cost_cents") {
+        let _ = conn.execute(
+            "UPDATE supplies SET price_minor = COALESCE(cost_cents, 0) WHERE price_minor = 0 AND COALESCE(cost_cents, 0) != 0",
+            [],
+        );
+    }
+
     let _ = conn.execute(
         "ALTER TABLE bom_components ADD COLUMN quantity_micro INTEGER NOT NULL DEFAULT 0",
         [],
     );
-    let _ = conn.execute(
-        "UPDATE bom_components SET quantity_micro = CAST(ROUND(COALESCE(quantity, 0.0) * 1000000.0) AS INTEGER) WHERE quantity_micro = 0 AND COALESCE(quantity, 0.0) != 0.0",
-        [],
-    );
+    if has_col("bom_components", "quantity") {
+        let _ = conn.execute(
+            "UPDATE bom_components SET quantity_micro = CAST(ROUND(COALESCE(quantity, 0.0) * 1000000.0) AS INTEGER) WHERE quantity_micro = 0 AND COALESCE(quantity, 0.0) != 0.0",
+            [],
+        );
+    }
+
     let _ = conn.execute(
         "ALTER TABLE products ADD COLUMN price_minor INTEGER NOT NULL DEFAULT 0",
         [],
     );
     let _ = conn.execute(
-        "UPDATE products SET price_minor = CAST(ROUND(COALESCE(price, 0.0) * 100.0) AS INTEGER) WHERE price_minor = 0 AND COALESCE(price, 0.0) != 0.0",
+        "ALTER TABLE products ADD COLUMN cost_minor INTEGER NOT NULL DEFAULT 0",
         [],
     );
+    let _ = conn.execute(
+        "ALTER TABLE products ADD COLUMN quantity_micro INTEGER NOT NULL DEFAULT 0",
+        [],
+    );
+    if has_col("products", "price") {
+        let _ = conn.execute(
+            "UPDATE products SET price_minor = CAST(ROUND(COALESCE(price, 0.0) * 100.0) AS INTEGER) WHERE price_minor = 0 AND COALESCE(price, 0.0) != 0.0",
+            [],
+        );
+    }
+    if has_col("products", "cost") {
+        let _ = conn.execute(
+            "UPDATE products SET cost_minor = CAST(ROUND(COALESCE(cost, 0.0) * 100.0) AS INTEGER) WHERE cost_minor = 0 AND COALESCE(cost, 0.0) != 0.0",
+            [],
+        );
+    }
+    if has_col("products", "stock_quantity") {
+        let _ = conn.execute(
+            "UPDATE products SET quantity_micro = CAST(ROUND(COALESCE(stock_quantity, 0.0) * 1000000.0) AS INTEGER) WHERE quantity_micro = 0 AND COALESCE(stock_quantity, 0.0) != 0.0",
+            [],
+        );
+    }
     Ok(())
 }

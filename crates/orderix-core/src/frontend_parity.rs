@@ -946,13 +946,14 @@ pub(crate) async fn native_parity_handler(
                                     it.get("product_id").and_then(|v| v.as_str()).unwrap_or("");
                                 let qty =
                                     it.get("quantity").and_then(|v| v.as_f64()).unwrap_or(1.0);
-                                let (pname, pprice): (String, f64) = conn
+                                let (pname, pprice_minor): (String, i64) = conn
                                 .query_row(
-                                    "SELECT COALESCE(name, 'Item'), COALESCE(price, 0) FROM products WHERE id = ?1",
+                                    "SELECT COALESCE(name, 'Item'), COALESCE(price_minor, 0) FROM products WHERE id = ?1",
                                     [pid],
                                     |r| Ok((r.get(0)?, r.get(1)?)),
                                 )
-                                .unwrap_or_else(|_| ("Item".to_string(), 0.0));
+                                .unwrap_or_else(|_| ("Item".to_string(), 0));
+                                let pprice = pprice_minor as f64 / 100.0;
                                 let line = (pprice * qty * 100.0).round() / 100.0;
                                 conn.execute(
                                 "INSERT INTO order_items (order_id, product_id, product_name, quantity, unit_price, subtotal, total, status)
@@ -992,13 +993,14 @@ pub(crate) async fn native_parity_handler(
                     for it in items {
                         let pid = it.get("product_id").and_then(|v| v.as_str()).unwrap_or("");
                         let qty = it.get("quantity").and_then(|v| v.as_f64()).unwrap_or(1.0);
-                        let (pname, pprice): (String, f64) = conn
+                        let (pname, pprice_minor): (String, i64) = conn
                         .query_row(
-                            "SELECT COALESCE(name, 'Item'), COALESCE(price, 0) FROM products WHERE id = ?1",
+                            "SELECT COALESCE(name, 'Item'), COALESCE(price_minor, 0) FROM products WHERE id = ?1",
                             [pid],
                             |r| Ok((r.get(0)?, r.get(1)?)),
                         )
-                        .unwrap_or_else(|_| ("Item".to_string(), 0.0));
+                        .unwrap_or_else(|_| ("Item".to_string(), 0));
+                        let pprice = pprice_minor as f64 / 100.0;
                         let line = pprice * qty;
                         subtotal += line;
                         preview_items.push(json!({

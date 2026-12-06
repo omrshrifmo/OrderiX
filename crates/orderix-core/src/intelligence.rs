@@ -116,14 +116,42 @@ pub fn run_bizarch_snapshot(conn: &Connection, branch_id: &str) -> Result<serde_
             .collect();
         prep_secs.sort_unstable();
     }
-    let (avg_prep_sec, p95_prep_sec) = if prep_secs.is_empty() {
-        (0, 0)
-    } else {
-        let p50 = prep_secs[prep_secs.len() / 2];
-        let p95_idx = ((prep_secs.len() as f64) * 0.95).ceil() as usize;
-        let p95 = prep_secs[p95_idx.saturating_sub(1).min(prep_secs.len() - 1)];
+    fn compute_p50_p95(secs: &mut [i64]) -> (i64, i64) {
+        if secs.is_empty() {
+            return (0, 0);
+        }
+        secs.sort_unstable();
+        let p50 = secs[secs.len() / 2];
+        let p95_idx = ((secs.len() as f64) * 0.95).ceil() as usize;
+        let p95 = secs[p95_idx.saturating_sub(1).min(secs.len() - 1)];
         (p50, p95)
-    };
+    }
+
+    fn query_event_stream_latencies(conn: &Connection, like_patterns: &[&str]) -> Vec<i64> {
+        let cond = like_patterns
+            .iter()
+            .map(|p| format!("event_type LIKE '{p}'"))
+            .collect::<Vec<_>>()
+            .join(" OR ");
+        let sql = format!(
+            "SELECT CAST(ROUND((MAX(created_at_ms) - MIN(created_at_ms)) / 1000.0) AS INTEGER)
+             FROM event_bus_log
+             WHERE aggregate_id IS NOT NULL AND aggregate_id != '' AND ({cond})
+             GROUP BY aggregate_id
+             HAVING COUNT(*) >= 2"
+        );
+        conn.prepare(&sql)
+            .and_then(|mut stmt| {
+                let rows = stmt.query_map([], |r| r.get::<_, i64>(0))?;
+                Ok(rows
+                    .filter_map(|r| r.ok())
+                    .filter(|&s| (0..86_400).contains(&s))
+                    .collect())
+            })
+            .unwrap_or_default()
+    }
+
+    let (avg_prep_sec, p95_prep_sec) = compute_p50_p95(&mut prep_secs);
 
     let bottleneck_station: String = conn
         .query_row(
@@ -142,29 +170,44 @@ pub fn run_bizarch_snapshot(conn: &Connection, branch_id: &str) -> Result<serde_
         rusqlite::params![branch_id, hour_bucket, avg_prep_sec, p95_prep_sec, bottleneck_station],
     )?;
 
-    // PROCURE_TO_PAY: supplier lead-time drift & unit-cost creep from event_bus_log / inventory_ledger
-    let p2p_p50: i64 = conn
+    // PROCURE_TO_PAY: real event_bus_log latencies for procurement/receiving events
+    let mut p2p_secs = query_event_stream_latencies(conn, &["%PROCURE%", "%PO_%", "%RECEIV%"]);
+    let (p2p_p50, p2p_p95) = compute_p50_p95(&mut p2p_secs);
+    let p2p_bottleneck: String = conn
         .query_row(
-            "SELECT COALESCE(CAST(ROUND(AVG(CASE WHEN event_type LIKE '%PROCURE%' OR event_type LIKE '%PO_%' THEN 120 ELSE 0 END)) AS INTEGER), 0)
-             FROM event_bus_log",
+            "SELECT COALESCE(NULLIF(aggregate_type, ''), 'SUPPLIER_RECEIVING')
+             FROM event_bus_log
+             WHERE event_type LIKE '%PROCURE%' OR event_type LIKE '%PO_%' OR event_type LIKE '%RECEIV%'
+             GROUP BY aggregate_type ORDER BY COUNT(*) DESC LIMIT 1",
             [],
             |r| r.get(0),
         )
-        .unwrap_or(0);
-    let p2p_p95 = p2p_p50.saturating_mul(2);
+        .ok()
+        .unwrap_or_else(|| "NONE".to_string());
     conn.execute(
         "INSERT INTO ba_value_streams (branch_id, stream_name, hour_bucket, p50_sec, p95_sec, bottleneck_node)
-         VALUES (?1, 'PROCURE_TO_PAY', ?2, ?3, ?4, 'SUPPLIER_RECEIVING')",
-        rusqlite::params![branch_id, hour_bucket, p2p_p50, p2p_p95],
+         VALUES (?1, 'PROCURE_TO_PAY', ?2, ?3, ?4, ?5)",
+        rusqlite::params![branch_id, hour_bucket, p2p_p50, p2p_p95, p2p_bottleneck],
     )?;
 
-    // REFUND_TO_RECOVERY: Refund BOM waste vs restock leakage in i64 minor units
-    let r2r_p50: i64 = if refund_count > 0 { 45 } else { 0 };
-    let r2r_p95: i64 = if refund_count > 0 { 180 } else { 0 };
+    // REFUND_TO_RECOVERY: real event_bus_log latencies for refund/reversal events
+    let mut r2r_secs = query_event_stream_latencies(conn, &["%REFUND%", "%REVERSAL%"]);
+    let (r2r_p50, r2r_p95) = compute_p50_p95(&mut r2r_secs);
+    let r2r_bottleneck: String = conn
+        .query_row(
+            "SELECT COALESCE(NULLIF(aggregate_type, ''), 'REFUND_AUDIT')
+             FROM event_bus_log
+             WHERE event_type LIKE '%REFUND%' OR event_type LIKE '%REVERSAL%'
+             GROUP BY aggregate_type ORDER BY COUNT(*) DESC LIMIT 1",
+            [],
+            |r| r.get(0),
+        )
+        .ok()
+        .unwrap_or_else(|| "NONE".to_string());
     conn.execute(
         "INSERT INTO ba_value_streams (branch_id, stream_name, hour_bucket, p50_sec, p95_sec, bottleneck_node)
-         VALUES (?1, 'REFUND_TO_RECOVERY', ?2, ?3, ?4, 'REFUND_AUDIT')",
-        rusqlite::params![branch_id, hour_bucket, r2r_p50, r2r_p95],
+         VALUES (?1, 'REFUND_TO_RECOVERY', ?2, ?3, ?4, ?5)",
+        rusqlite::params![branch_id, hour_bucket, r2r_p50, r2r_p95, r2r_bottleneck],
     )?;
 
     conn.execute(
@@ -181,8 +224,8 @@ pub fn run_bizarch_snapshot(conn: &Connection, branch_id: &str) -> Result<serde_
         "refund_count": refund_count,
         "top_leak_minor": void_leak_minor,
         "order_to_cash": { "p50_sec": avg_prep_sec, "p95_sec": p95_prep_sec, "bottleneck_node": bottleneck_station },
-        "procure_to_pay": { "p50_sec": p2p_p50, "p95_sec": p2p_p95, "bottleneck_node": "SUPPLIER_RECEIVING" },
-        "refund_to_recovery": { "p50_sec": r2r_p50, "p95_sec": r2r_p95, "bottleneck_node": "REFUND_AUDIT" }
+        "procure_to_pay": { "p50_sec": p2p_p50, "p95_sec": p2p_p95, "bottleneck_node": p2p_bottleneck },
+        "refund_to_recovery": { "p50_sec": r2r_p50, "p95_sec": r2r_p95, "bottleneck_node": r2r_bottleneck }
     }))
 }
 
@@ -277,8 +320,8 @@ pub fn run_all_five_or_solvers(conn: &Connection, branch_id: &str) -> Result<Vec
 
     // 3. Dynamic Pricing / Menu Mix via Clarabel QP from live products table
     let mut prod_stmt = conn.prepare(
-        "SELECT name, CAST(ROUND(COALESCE(price, 50.0) * 100.0) AS INTEGER), CAST(ROUND(COALESCE(cost, 20.0) * 100.0) AS INTEGER)
-         FROM products WHERE is_active = 1 ORDER BY price DESC LIMIT 2",
+        "SELECT name, COALESCE(price_minor, 5000), COALESCE(cost_minor, 2000)
+         FROM products WHERE is_active = 1 ORDER BY price_minor DESC LIMIT 2",
     )?;
     let top_prods: Vec<(String, i64, i64)> = prod_stmt
         .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?
@@ -666,16 +709,16 @@ pub fn compute_daily_breakeven_meter(
 /// Detects ingredient cost shocks (BOM margin alerts) from recent supplier receipts.
 pub fn detect_ingredient_cost_shocks(conn: &Connection) -> Result<serde_json::Value> {
     let mut stmt = conn.prepare(
-        "SELECT name, COALESCE(cost_price, 0.0) FROM inventory_items WHERE cost_price > 0 ORDER BY cost_price DESC LIMIT 20",
+        "SELECT name, COALESCE(price_minor, 0) FROM inventory_items WHERE price_minor > 0 ORDER BY price_minor DESC LIMIT 20",
     )?;
     let alerts: Vec<serde_json::Value> = stmt
         .query_map([], |r| {
             let name: String = r.get(0)?;
-            let cost: f64 = r.get(1)?;
+            let unit_cost_minor: i64 = r.get(1)?;
             Ok(serde_json::json!({
                 "ingredient": name,
-                "unit_cost_minor": (cost * 100.0).round() as i64,
-                "severity": if cost > 200.0 { "HIGH" } else { "WATCH" }
+                "unit_cost_minor": unit_cost_minor,
+                "severity": if unit_cost_minor > 20_000 { "HIGH" } else { "WATCH" }
             }))
         })?
         .collect::<std::result::Result<Vec<_>, _>>()?;

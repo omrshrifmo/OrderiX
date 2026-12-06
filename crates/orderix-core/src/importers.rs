@@ -262,11 +262,8 @@ pub fn execute_competitor_import(
             rusqlite::params![cat_id, item.category],
         )?;
         let prod_id = Uuid::new_v4().to_string();
-        let price_real = item.price_minor as f64 / 100.0;
-        let cost_real = item.cost_minor as f64 / 100.0;
-        let stock_real = item.stock_micro as f64 / 1_000_000.0;
         tx.execute(
-            "INSERT INTO products (id, category_id, name, name_ar, sku, barcode, price, cost, track_inventory, stock_quantity)
+            "INSERT INTO products (id, category_id, name, name_ar, sku, barcode, price_minor, cost_minor, track_inventory, quantity_micro)
              VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, 1, ?9)",
             rusqlite::params![
                 prod_id,
@@ -275,9 +272,9 @@ pub fn execute_competitor_import(
                 item.name_ar,
                 item.sku,
                 item.barcode,
-                price_real,
-                cost_real,
-                stock_real
+                item.price_minor,
+                item.cost_minor,
+                item.stock_micro
             ],
         )?;
     }
@@ -420,7 +417,7 @@ pub fn execute_competitor_import_auto(
             )?;
             let prod_id = Uuid::new_v4().to_string();
             tx.execute(
-                "INSERT INTO products (id, category_id, name, name_ar, sku, barcode, price, cost, track_inventory, stock_quantity)
+                "INSERT INTO products (id, category_id, name, name_ar, sku, barcode, price_minor, cost_minor, track_inventory, quantity_micro)
                  VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, 1, ?9)",
                 rusqlite::params![
                     prod_id,
@@ -429,9 +426,9 @@ pub fn execute_competitor_import_auto(
                     item.name_ar,
                     item.sku,
                     item.barcode,
-                    item.price_minor as f64 / 100.0,
-                    item.cost_minor as f64 / 100.0,
-                    item.stock_micro as f64 / 1_000_000.0,
+                    item.price_minor,
+                    item.cost_minor,
+                    item.stock_micro,
                 ],
             )?;
         }

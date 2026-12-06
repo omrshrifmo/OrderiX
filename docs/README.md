@@ -105,6 +105,21 @@ metadata. Do not move them without a coordinated change to those references.
 | [3-min-setup-en-ar.md](merchant-kit/3-min-setup-en-ar.md) | Bilingual 3-minute merchant onboarding walkthrough. |
 | [hardware-compatibility.md](merchant-kit/hardware-compatibility.md) | Certified counter printers, drawers, scales, SoftPOS, and UPS hardware list. |
 
+## Localized READMEs
+
+| Language | File |
+| --- | --- |
+| Arabic (`ar`) | [README.ar.md](i18n/README.ar.md) |
+| French (`fr`) | [README.fr.md](i18n/README.fr.md) |
+| Spanish (`es`) | [README.es.md](i18n/README.es.md) |
+| German (`de`) | [README.de.md](i18n/README.de.md) |
+| Italian (`it`) | [README.it.md](i18n/README.it.md) |
+| Portuguese (`pt`) | [README.pt.md](i18n/README.pt.md) |
+| Turkish (`tr`) | [README.tr.md](i18n/README.tr.md) |
+| Russian (`ru`) | [README.ru.md](i18n/README.ru.md) |
+| Japanese (`ja`) | [README.ja.md](i18n/README.ja.md) |
+| Chinese (`zh-CN`) | [README.zh-CN.md](i18n/README.zh-CN.md) |
+
 ## Other repository assets
 
   and in the Linux AppStream metadata. Do not move it.

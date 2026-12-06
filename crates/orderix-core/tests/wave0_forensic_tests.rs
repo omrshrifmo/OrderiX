@@ -37,7 +37,7 @@ fn wave0_v5_to_v6_migration_snapshot_append_only_and_rollback() {
     )
     .expect("insert category");
     conn.execute(
-        "INSERT INTO products (id, category_id, name, price, cost) VALUES ('prod-1', 'cat-1', 'Espresso', 45.0, 12.0)",
+        "INSERT INTO products (id, category_id, name, price_minor, cost_minor) VALUES ('prod-1', 'cat-1', 'Espresso', 4500, 1200)",
         [],
     )
     .expect("insert product");

@@ -7,7 +7,7 @@ use anyhow::Result;
 use axum::Router;
 use axum::extract::ws::{Message, WebSocket, WebSocketUpgrade};
 use axum::extract::{ConnectInfo, Path as AxumPath, Query, State};
-use axum::http::{HeaderValue, Method, StatusCode};
+use axum::http::{HeaderMap, HeaderValue, Method, StatusCode};
 use axum::response::{Html, IntoResponse, Json};
 use axum::routing::{any, get, post};
 use qrcode::QrCode;
@@ -215,8 +215,122 @@ pub fn build_api_router(state: AppState) -> Router {
             tower_http::services::ServeDir::new(resolve_frontend_out_dir())
                 .append_index_html_on_directories(true),
         )
+        .layer(axum::middleware::from_fn_with_state(
+            state.clone(),
+            idempotency_dedup_middleware,
+        ))
         .layer(cors)
         .with_state(state)
+}
+
+async fn idempotency_dedup_middleware(
+    State(st): State<AppState>,
+    req: axum::extract::Request,
+    next: axum::middleware::Next,
+) -> axum::response::Response {
+    use rusqlite::OptionalExtension as _;
+    use sha2::{Digest as _, Sha256};
+
+    let method = req.method().clone();
+    if method != Method::POST
+        && method != Method::PUT
+        && method != Method::PATCH
+        && method != Method::DELETE
+    {
+        return next.run(req).await;
+    }
+
+    let path = req.uri().path().to_string();
+    if path == "/api/v6/thin-client/sync" {
+        return next.run(req).await;
+    }
+
+    let Some(idem_key) = req
+        .headers()
+        .get("Idempotency-Key")
+        .and_then(|v| v.to_str().ok())
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty())
+    else {
+        return next.run(req).await;
+    };
+
+    let (parts, body) = req.into_parts();
+    let bytes = match axum::body::to_bytes(body, 2 * 1024 * 1024).await {
+        Ok(b) => b,
+        Err(_) => {
+            return (
+                StatusCode::PAYLOAD_TOO_LARGE,
+                Json(serde_json::json!({ "error": "Payload too large" })),
+            )
+                .into_response();
+        }
+    };
+    let req_hash = hex::encode(Sha256::digest(&bytes));
+
+    if let Ok(Some((prev_hash, prev_status, prev_body))) = st.db.read(|conn| {
+        Ok(conn
+            .query_row(
+                "SELECT request_hash, response_status, response_body
+                 FROM idempotency_keys
+                 WHERE idempotency_key = ?1",
+                [&idem_key],
+                |r| {
+                    Ok((
+                        r.get::<_, String>(0)?,
+                        r.get::<_, i64>(1)?,
+                        r.get::<_, String>(2)?,
+                    ))
+                },
+            )
+            .optional()?)
+    }) {
+        if prev_hash != req_hash {
+            return (
+                StatusCode::CONFLICT,
+                Json(serde_json::json!({
+                    "error": "IDEMPOTENCY_KEY_REUSE_MISMATCH",
+                    "idempotency_key": idem_key
+                })),
+            )
+                .into_response();
+        }
+        let status = StatusCode::from_u16(prev_status as u16).unwrap_or(StatusCode::OK);
+        return axum::response::Response::builder()
+            .status(status)
+            .header("Content-Type", "application/json")
+            .header("X-Idempotent-Replay", "true")
+            .body(axum::body::Body::from(prev_body))
+            .unwrap_or_else(|_| StatusCode::OK.into_response());
+    }
+
+    let rebuilt = axum::extract::Request::from_parts(parts, axum::body::Body::from(bytes));
+    let resp = next.run(rebuilt).await;
+    let status = resp.status();
+    let (resp_parts, resp_body) = resp.into_parts();
+    let resp_bytes = axum::body::to_bytes(resp_body, 4 * 1024 * 1024)
+        .await
+        .unwrap_or_default();
+
+    if status.is_success() {
+        let resp_str = String::from_utf8_lossy(&resp_bytes).to_string();
+        let status_code = status.as_u16() as i64;
+        let _ = st
+            .db
+            .write(move |conn| {
+                let now_ms = chrono::Utc::now().timestamp_millis();
+                conn.execute(
+                    "INSERT OR IGNORE INTO idempotency_keys
+                     (idempotency_key, route, request_hash, response_status, response_body, created_at_ms)
+                     VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+                    rusqlite::params![idem_key, path, req_hash, status_code, resp_str, now_ms],
+                )?;
+                Ok(serde_json::json!({}))
+            })
+            .await;
+    }
+
+    axum::response::Response::from_parts(resp_parts, axum::body::Body::from(resp_bytes))
 }
 
 fn resolve_frontend_out_dir() -> PathBuf {
@@ -601,13 +715,14 @@ async fn create_order_handler(
             let mut resolved_items: Vec<ResolvedOrderItem> =
                 Vec::with_capacity(req.items.len());
             for item in &req.items {
-                let (db_name, db_price): (String, f64) = conn
+                let (db_name, db_price_minor): (String, i64) = conn
                     .query_row(
-                        "SELECT COALESCE(name, ''), COALESCE(price, 0) FROM products WHERE id = ?1",
+                        "SELECT COALESCE(name, ''), COALESCE(price_minor, 0) FROM products WHERE id = ?1",
                         [&item.product_id],
                         |r| Ok((r.get(0)?, r.get(1)?)),
                     )
-                    .unwrap_or_else(|_| ("Item".to_string(), 0.0));
+                    .unwrap_or_else(|_| ("Item".to_string(), 0));
+                let db_price = db_price_minor as f64 / 100.0;
                 let name = if item.product_name.is_empty() {
                     db_name
                 } else {
@@ -990,14 +1105,51 @@ struct ZReportReq {
     business_date: String,
     period_start: String,
     period_end: String,
+    opening_cash_minor: Option<i64>,
+    actual_cash_minor: Option<i64>,
     opening_cash: Option<f64>,
     actual_cash: Option<f64>,
+    role: Option<String>,
 }
 
 async fn z_report_handler(
     State(st): State<AppState>,
+    headers: HeaderMap,
     Json(req): Json<ZReportReq>,
 ) -> impl IntoResponse {
+    let role = headers
+        .get("x-orderix-role")
+        .and_then(|v| v.to_str().ok())
+        .map(str::to_string)
+        .or(req.role.clone())
+        .unwrap_or_else(|| "MANAGER".to_string());
+
+    let is_manager_or_owner = matches!(
+        role.trim().to_ascii_uppercase().as_str(),
+        "MANAGER" | "OWNER" | "ADMIN"
+    );
+    if !is_manager_or_owner {
+        let sid = req.shift_id.clone().unwrap_or_default();
+        return match st
+            .db
+            .read(move |conn| crate::z_report::build_blind_shift_z_report(conn, &sid, &role))
+        {
+            Ok(val) => (StatusCode::OK, Json(val)).into_response(),
+            Err(e) => (
+                StatusCode::BAD_REQUEST,
+                Json(serde_json::json!({ "error": e.to_string() })),
+            )
+                .into_response(),
+        };
+    }
+
+    let opening_minor = req
+        .opening_cash_minor
+        .unwrap_or_else(|| (req.opening_cash.unwrap_or(0.0) * 100.0).round() as i64);
+    let actual_minor = req
+        .actual_cash_minor
+        .unwrap_or_else(|| (req.actual_cash.unwrap_or(0.0) * 100.0).round() as i64);
+
     match st.db.read(|conn| {
         build_shift_z_report(
             conn,
@@ -1005,8 +1157,8 @@ async fn z_report_handler(
             &req.business_date,
             &req.period_start,
             &req.period_end,
-            req.opening_cash.unwrap_or(0.0),
-            req.actual_cash.unwrap_or(0.0),
+            opening_minor,
+            actual_minor,
         )
     }) {
         Ok(report) => (
@@ -1028,6 +1180,8 @@ struct RenderZReq {
     business_date: String,
     period_start: String,
     period_end: String,
+    opening_cash_minor: Option<i64>,
+    actual_cash_minor: Option<i64>,
     opening_cash: Option<f64>,
     actual_cash: Option<f64>,
     lang: Option<String>,
@@ -1040,6 +1194,13 @@ async fn render_z_escpos_handler(
     State(st): State<AppState>,
     Json(req): Json<RenderZReq>,
 ) -> impl IntoResponse {
+    let opening_minor = req
+        .opening_cash_minor
+        .unwrap_or_else(|| (req.opening_cash.unwrap_or(0.0) * 100.0).round() as i64);
+    let actual_minor = req
+        .actual_cash_minor
+        .unwrap_or_else(|| (req.actual_cash.unwrap_or(0.0) * 100.0).round() as i64);
+
     let summary = match st.db.read(|conn| {
         build_shift_z_report(
             conn,
@@ -1047,8 +1208,8 @@ async fn render_z_escpos_handler(
             &req.business_date,
             &req.period_start,
             &req.period_end,
-            req.opening_cash.unwrap_or(0.0),
-            req.actual_cash.unwrap_or(0.0),
+            opening_minor,
+            actual_minor,
         )
     }) {
         Ok(s) => s,
@@ -2141,12 +2302,24 @@ struct BlindZReq {
     business_date: String,
     declared_cash_minor: i64,
     denominations_json: Option<serde_json::Value>,
+    role: Option<String>,
 }
 
 async fn pos_blind_z_report_handler(
     State(st): State<AppState>,
+    headers: HeaderMap,
     Json(req): Json<BlindZReq>,
 ) -> impl IntoResponse {
+    let role = headers
+        .get("x-orderix-role")
+        .and_then(|v| v.to_str().ok())
+        .map(str::to_string)
+        .or(req.role.clone())
+        .unwrap_or_else(|| "MANAGER".to_string());
+    let expose_variance = matches!(
+        role.trim().to_ascii_uppercase().as_str(),
+        "MANAGER" | "OWNER" | "ADMIN"
+    );
     match st
         .db
         .write(move |conn| {
@@ -2222,7 +2395,7 @@ async fn pos_blind_z_report_handler(
                 "ok": true,
                 "expected_cash_minor": expected_cash_minor,
                 "declared_cash_minor": req.declared_cash_minor,
-                "variance_minor": variance_minor
+                "variance_minor": if expose_variance { serde_json::json!(variance_minor) } else { serde_json::Value::Null }
             }))
         })
         .await

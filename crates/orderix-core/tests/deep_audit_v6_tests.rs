@@ -60,9 +60,9 @@ fn deep_audit_all_v6_production_engines_end_to_end() -> anyhow::Result<()> {
     orderix_core::accounting::seed_eas_coa(&conn)?;
     // Seed realistic orders/products/staff so OR solvers query real SQLite data
     conn.execute_batch(
-        "INSERT INTO products (id, name, price, cost, is_active) VALUES
-           ('p1', 'Spanish Latte', 85.0, 28.0, 1),
-           ('p2', 'Butter Croissant', 55.0, 18.0, 1);
+        "INSERT INTO products (id, name, price_minor, cost_minor, is_active) VALUES
+           ('p1', 'Spanish Latte', 8500, 2800, 1),
+           ('p2', 'Butter Croissant', 5500, 1800, 1);
          INSERT INTO hr_employee_profiles (id, name, hourly_rate, is_active) VALUES
            ('emp-1', 'Karim', 190.0, 1);
          INSERT INTO orders (id, order_number, user_id, status, total, created_at) VALUES

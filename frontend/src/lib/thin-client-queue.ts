@@ -18,9 +18,12 @@ const memoryFallback = new Map<string, QueuedMutation>();
 
 function createIdempotencyKey(): string {
   if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
-    return `tc-${crypto.randomUUID()}`;
+    return crypto.randomUUID();
   }
-  return `tc-${Date.now()}-${Math.random().toString(16).slice(2, 10)}`;
+  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
+    const r = (Math.random() * 16) | 0;
+    return (c === 'x' ? r : (r & 0x3) | 0x8).toString(16);
+  });
 }
 
 function openQueueDb(): Promise<IDBDatabase | null> {

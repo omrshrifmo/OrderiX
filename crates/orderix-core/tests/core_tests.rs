@@ -122,17 +122,17 @@ async fn test_bom_swap_refund_restock_and_low_stock_po() {
             [],
         )?;
         conn.execute(
-            "INSERT INTO inventory_items (id, name, unit, quantity, cost_per_unit, min_par_level, max_par_level, supplier_id)
-             VALUES ('inv-whole', 'Whole Milk', 'ml', 1000, 0.05, 500, 2000, 'sup-1')",
+            "INSERT INTO inventory_items (id, name, unit, quantity_micro, price_minor, min_par_level, max_par_level, supplier_id)
+             VALUES ('inv-whole', 'Whole Milk', 'ml', 1000000000, 5, 500, 2000, 'sup-1')",
             [],
         )?;
         conn.execute(
-            "INSERT INTO inventory_items (id, name, unit, quantity, cost_per_unit, min_par_level, max_par_level, supplier_id)
-             VALUES ('inv-oat', 'Oat Milk', 'ml', 600, 0.12, 500, 2000, 'sup-1')",
+            "INSERT INTO inventory_items (id, name, unit, quantity_micro, price_minor, min_par_level, max_par_level, supplier_id)
+             VALUES ('inv-oat', 'Oat Milk', 'ml', 600000000, 12, 500, 2000, 'sup-1')",
             [],
         )?;
         conn.execute(
-            "INSERT INTO products (id, name, price, track_inventory) VALUES ('prod-latte', 'Latte', 85, 0)",
+            "INSERT INTO products (id, name, price_minor, track_inventory) VALUES ('prod-latte', 'Latte', 8500, 0)",
             [],
         )?;
         conn.execute(
@@ -169,17 +169,17 @@ async fn test_bom_swap_refund_restock_and_low_stock_po() {
 
     let (whole_qty, oat_qty): (f64, f64) = db
         .read(|conn| {
-            let w: f64 = conn.query_row(
-                "SELECT quantity FROM inventory_items WHERE id='inv-whole'",
+            let w: i64 = conn.query_row(
+                "SELECT quantity_micro FROM inventory_items WHERE id='inv-whole'",
                 [],
                 |r| r.get(0),
             )?;
-            let o: f64 = conn.query_row(
-                "SELECT quantity FROM inventory_items WHERE id='inv-oat'",
+            let o: i64 = conn.query_row(
+                "SELECT quantity_micro FROM inventory_items WHERE id='inv-oat'",
                 [],
                 |r| r.get(0),
             )?;
-            Ok((w, o))
+            Ok((w as f64 / 1_000_000.0, o as f64 / 1_000_000.0))
         })
         .unwrap();
     assert_eq!(whole_qty, 1000.0);
@@ -218,11 +218,12 @@ async fn test_bom_swap_refund_restock_and_low_stock_po() {
 
     let oat_after_restock: f64 = db
         .read(|conn| {
-            Ok(conn.query_row(
-                "SELECT quantity FROM inventory_items WHERE id='inv-oat'",
+            let q: i64 = conn.query_row(
+                "SELECT quantity_micro FROM inventory_items WHERE id='inv-oat'",
                 [],
                 |r| r.get(0),
-            )?)
+            )?;
+            Ok(q as f64 / 1_000_000.0)
         })
         .unwrap();
     assert_eq!(oat_after_restock, 600.0);
@@ -245,13 +246,13 @@ async fn test_bom_swap_refund_restock_and_low_stock_po() {
 
     let (oat_after_waste, waste_count): (f64, i64) = db
         .read(|conn| {
-            let o: f64 = conn.query_row(
-                "SELECT quantity FROM inventory_items WHERE id='inv-oat'",
+            let o: i64 = conn.query_row(
+                "SELECT quantity_micro FROM inventory_items WHERE id='inv-oat'",
                 [],
                 |r| r.get(0),
             )?;
             let w: i64 = conn.query_row("SELECT COUNT(*) FROM waste_logs", [], |r| r.get(0))?;
-            Ok((o, w))
+            Ok((o as f64 / 1_000_000.0, w))
         })
         .unwrap();
     assert_eq!(oat_after_waste, 600.0);
@@ -264,11 +265,12 @@ async fn test_bom_swap_refund_restock_and_low_stock_po() {
         .unwrap();
     let oat_after_po: f64 = db
         .read(|conn| {
-            Ok(conn.query_row(
-                "SELECT quantity FROM inventory_items WHERE id='inv-oat'",
+            let q: i64 = conn.query_row(
+                "SELECT quantity_micro FROM inventory_items WHERE id='inv-oat'",
                 [],
                 |r| r.get(0),
-            )?)
+            )?;
+            Ok(q as f64 / 1_000_000.0)
         })
         .unwrap();
     assert!(oat_after_po > 600.0);
@@ -313,16 +315,16 @@ async fn test_shift_z_report_isolation_and_raster_escpos() {
                 "2026-11-28",
                 "2026-11-28 08:00:00",
                 "2026-11-28 14:00:00",
-                500.0,
-                500.0,
+                50_000,
+                50_000,
             )
         })
         .unwrap();
 
     // Must contain ONLY shift-1 order (zero leak from shift-2 on the same business_date!)
     assert_eq!(z1.order_ids, vec!["o-s1".to_string()]);
-    assert_eq!(z1.total_sold_items_qty, 2.0);
-    assert_eq!(z1.total_sales_excl_tax, 100.0);
+    assert_eq!(z1.total_sold_items_qty_micro, 2_000_000);
+    assert_eq!(z1.total_sales_excl_tax_minor, 10_000);
 
     // Full 80mm width (48 cols, NOT clamped to 26!) + GS v 0 monochrome raster Arabic shaping
     let lines = build_center_column_z_lines(&(&z1).into(), "ar", 80);

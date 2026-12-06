@@ -244,8 +244,8 @@ fn cmd_serve(args: &[String]) -> Result<()> {
                     [],
                 )?;
                 conn.execute(
-                    "INSERT OR IGNORE INTO products (id, category_id, name, price, track_inventory, stock_quantity, is_active, sort_order)
-                     VALUES ('e2e-product', 'e2e-category', 'E2E Coffee', 60.0, 0, 999.0, 1, 1)",
+                    "INSERT OR IGNORE INTO products (id, category_id, name, price_minor, track_inventory, quantity_micro, is_active, sort_order)
+                     VALUES ('e2e-product', 'e2e-category', 'E2E Coffee', 6000, 0, 999000000, 1, 1)",
                     [],
                 )?;
                 Ok(serde_json::json!({}))
