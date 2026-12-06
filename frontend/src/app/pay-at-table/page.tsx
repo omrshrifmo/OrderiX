@@ -21,7 +21,10 @@ interface TableBill {
 }
 
 export default function PayAtTablePage() {
-  const [tableRef, setTableRef] = useState('T1');
+  const [tableRef, setTableRef] = useState(() => {
+    if (typeof window === 'undefined') return 'T1';
+    return new URLSearchParams(window.location.search).get('table') || 'T1';
+  });
   const [bill, setBill] = useState<TableBill | null>(null);
   const [items, setItems] = useState<TableBillItem[]>([]);
   const [splitWays, setSplitWays] = useState<number>(1);
@@ -45,10 +48,22 @@ export default function PayAtTablePage() {
   };
 
   useEffect(() => {
-    const params = typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : null;
-    const initial = params?.get('table') || 'T1';
-    setTableRef(initial);
-    void loadBill(initial);
+    let active = true;
+    const initial =
+      typeof window !== 'undefined'
+        ? new URLSearchParams(window.location.search).get('table') || 'T1'
+        : 'T1';
+    fetch(`/api/public/pay-at-table/bill?table=${encodeURIComponent(initial)}`)
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (!active || !data) return;
+        setBill(data.bill || null);
+        setItems(Array.isArray(data.items) ? data.items : []);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
   }, []);
 
   const remainingDue = useMemo(() => {

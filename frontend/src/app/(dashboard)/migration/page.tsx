@@ -102,7 +102,18 @@ export default function MigrationWizardPage() {
   };
 
   useEffect(() => {
-    loadBatches();
+    let active = true;
+    api
+      .get('/v6/migration/batches')
+      .then(({ data }) => {
+        if (active) setBatches(Array.isArray(data?.batches) ? data.batches : []);
+      })
+      .catch(() => {
+        // Ignore initial load error when unauthenticated or offline
+      });
+    return () => {
+      active = false;
+    };
   }, []);
 
   const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {

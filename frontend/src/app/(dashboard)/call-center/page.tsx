@@ -59,9 +59,27 @@ export default function CallCenterAndHospitalityPage() {
   };
 
   useEffect(() => {
-    if (tab === 'drive_thru') void loadDriveThru();
-    if (tab === 'fine_dining') void loadCourses();
-  }, [tab]);
+    let active = true;
+    if (tab === 'drive_thru') {
+      api
+        .get('/hospitality/drive-thru/lanes')
+        .then(({ data }) => {
+          if (active) setTickets(data.tickets || []);
+        })
+        .catch(() => {});
+    }
+    if (tab === 'fine_dining') {
+      api
+        .get('/hospitality/fine-dining/seat-course', { params: { table_id: tableId } })
+        .then(({ data }) => {
+          if (active) setCourses(data.courses || []);
+        })
+        .catch(() => {});
+    }
+    return () => {
+      active = false;
+    };
+  }, [tab, tableId]);
 
   const handleDispatch = async () => {
     if (!phone.trim()) {

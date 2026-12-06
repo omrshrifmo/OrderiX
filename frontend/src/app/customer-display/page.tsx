@@ -31,17 +31,13 @@ export default function CustomerDisplayPage() {
   const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
   const [typeFilter, setTypeFilter] = useState<'all' | 'dine_in' | 'takeaway' | 'delivery'>('all');
-  const [tvMode, setTvMode] = useState<boolean>(false);
+  const [tvMode, setTvMode] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return false;
+    return new URLSearchParams(window.location.search).get('mode') === 'tv';
+  });
   const [chimeEnabled, setChimeEnabled] = useState<boolean>(false);
   const [pageTimerSec, setPageTimerSec] = useState<number>(REFRESH_INTERVAL_SEC);
   const prevReadyCountRef = useRef<number>(0);
-
-  useEffect(() => {
-    if (typeof window !== 'undefined') {
-      const params = new URLSearchParams(window.location.search);
-      if (params.get('mode') === 'tv') setTvMode(true);
-    }
-  }, []);
 
   useEffect(() => {
     const t = setInterval(() => {
