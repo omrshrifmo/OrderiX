@@ -277,3 +277,27 @@ pub fn sync_whatsapp_sidecar(
         }
     });
 }
+
+/// Ultimate Void Rule: enforces manager PIN + non-empty audit reason + cancellation handshake.
+pub fn verify_ultimate_void_handshake(
+    manager_pin: &str,
+    expected_pin: &str,
+    audit_reason: &str,
+    cancellation_ack: bool,
+) -> anyhow::Result<()> {
+    if manager_pin.is_empty() || manager_pin != expected_pin {
+        anyhow::bail!("ULTIMATE_VOID_DENIED: invalid manager PIN");
+    }
+    if audit_reason.trim().len() < 3 {
+        anyhow::bail!("ULTIMATE_VOID_DENIED: audit reason required");
+    }
+    if !cancellation_ack {
+        anyhow::bail!("ULTIMATE_VOID_DENIED: cancellation handshake not acknowledged");
+    }
+    Ok(())
+}
+
+/// Enforces 11-tier Cafe RBAC (including BOM_MANAGER, SHIASH, JOKER) for Axum routes.
+pub fn enforce_cafe_rbac(role: &str, route_prefix: &str) -> bool {
+    crate::workforce_cctv::is_role_authorized_for_route(role, route_prefix)
+}

@@ -217,3 +217,58 @@ pub fn confirm_and_post_supplier_receipt(
     )?;
     Ok(je_id)
 }
+
+/// Evaluates active `promotions` (HAPPY_HOUR, BOGO, COMBO, FIXED) and returns total discount in `i64` minor units.
+pub fn evaluate_checkout_promotions(
+    conn: &Connection,
+    subtotal_minor: i64,
+    item_qty: i64,
+    current_hour: i64,
+) -> Result<i64> {
+    let mut stmt = conn.prepare(
+        "SELECT promo_type, discount_bps, fixed_discount_minor, start_hour, end_hour
+         FROM promotions WHERE active = 1",
+    )?;
+    type PromoRow = (String, i64, i64, Option<i64>, Option<i64>);
+    let promos: Vec<PromoRow> = stmt
+        .query_map([], |r| {
+            Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?))
+        })?
+        .collect::<std::result::Result<Vec<_>, _>>()?;
+
+    let mut total_discount_minor: i64 = 0;
+    for (ptype, bps, fixed_minor, start_h, end_h) in promos {
+        if let (Some(sh), Some(eh)) = (start_h, end_h)
+            && (current_hour < sh || current_hour > eh)
+        {
+            continue;
+        }
+        let disc = match ptype.as_str() {
+            "BOGO" if item_qty >= 2 => (subtotal_minor / item_qty.max(1)) * (item_qty / 2),
+            "HAPPY_HOUR" | "COMBO" => (subtotal_minor * bps) / 10_000,
+            _ => fixed_minor,
+        };
+        total_discount_minor += disc.max(0);
+    }
+    Ok(total_discount_minor.min(subtotal_minor.max(0)))
+}
+
+/// Blind cycle-count stocktake reconciliation posting variance into append-only `inventory_ledger`.
+pub fn reconcile_blind_stocktake(
+    conn: &Connection,
+    item_id: &str,
+    counted_micro: i64,
+    expected_micro: i64,
+    actor_id: &str,
+) -> Result<i64> {
+    let variance_micro = counted_micro - expected_micro;
+    if variance_micro != 0 {
+        let now_ms = chrono::Utc::now().timestamp_millis();
+        conn.execute(
+            "INSERT INTO inventory_ledger (item_id, branch_id, delta_micro, unit_cost_minor, reason, ref_id, created_by, created_at_ms)
+             VALUES (?1, 'branch-1', ?2, 0, 'BLIND_STOCKTAKE_VARIANCE', 'STOCKTAKE', ?3, ?4)",
+            rusqlite::params![item_id, variance_micro, actor_id, now_ms],
+        )?;
+    }
+    Ok(variance_micro)
+}

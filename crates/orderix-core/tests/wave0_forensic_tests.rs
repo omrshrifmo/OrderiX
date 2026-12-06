@@ -340,7 +340,7 @@ async fn wave0_runtime_startup_lite_pos_and_event_bus_wiring() {
     let uv: i64 = db
         .read(|conn| Ok(conn.pragma_query_value(None, "user_version", |r| r.get(0))?))
         .expect("read user_version");
-    assert_eq!(uv, 600);
+    assert_eq!(uv, 601);
 
     // Seed an open order
     db.write(|conn| {

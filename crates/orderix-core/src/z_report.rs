@@ -255,3 +255,28 @@ impl From<&ShiftZReportSummary> for ZReportPrintData {
         }
     }
 }
+
+/// Blind Z-report gate: hides `expected_cash` from CASHIER until `drawer_declarations` is submitted.
+pub fn build_blind_shift_z_report(
+    conn: &Connection,
+    shift_id: &str,
+    role: &str,
+) -> anyhow::Result<serde_json::Value> {
+    let decl_count: i64 = conn
+        .query_row(
+            "SELECT COUNT(*) FROM drawer_declarations WHERE shift_id = ?1",
+            [shift_id],
+            |r| r.get(0),
+        )
+        .unwrap_or(0);
+    let report = build_shift_z_report(conn, Some(shift_id), "", "", "", 0.0, 0.0)?;
+    let blind_locked = role.eq_ignore_ascii_case("CASHIER") && decl_count == 0;
+    Ok(serde_json::json!({
+        "shift_id": shift_id,
+        "blind_locked": blind_locked,
+        "expected_cash": if blind_locked { serde_json::Value::Null } else { serde_json::json!(report.expected_cash) },
+        "actual_cash": report.actual_cash,
+        "deficit_amount": if blind_locked { serde_json::Value::Null } else { serde_json::json!(report.deficit_amount) },
+        "surplus_amount": if blind_locked { serde_json::Value::Null } else { serde_json::json!(report.surplus_amount) },
+    }))
+}

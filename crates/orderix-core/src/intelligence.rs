@@ -100,22 +100,21 @@ pub fn run_bizarch_snapshot(conn: &Connection, branch_id: &str) -> Result<serde_
     let hour_bucket = chrono::Utc::now().format("%Y-%m-%dT%H").to_string();
 
     // Incorporate event_bus_log latencies when present
-    if prep_secs.is_empty() {
-        if let Ok(mut eb_stmt) = conn.prepare(
+    if prep_secs.is_empty()
+        && let Ok(mut eb_stmt) = conn.prepare(
             "SELECT CAST(ROUND((MAX(created_at_ms) - MIN(created_at_ms)) / 1000.0) AS INTEGER)
              FROM event_bus_log
              WHERE aggregate_id IS NOT NULL AND aggregate_id != ''
              GROUP BY aggregate_id
              HAVING COUNT(*) >= 2",
-        ) {
-            if let Ok(rows) = eb_stmt.query_map([], |r| r.get::<_, i64>(0)) {
-                prep_secs = rows
-                    .filter_map(|r| r.ok())
-                    .filter(|&s| (0..86_400).contains(&s))
-                    .collect();
-                prep_secs.sort_unstable();
-            }
-        }
+        )
+        && let Ok(rows) = eb_stmt.query_map([], |r| r.get::<_, i64>(0))
+    {
+        prep_secs = rows
+            .filter_map(|r| r.ok())
+            .filter(|&s| (0..86_400).contains(&s))
+            .collect();
+        prep_secs.sort_unstable();
     }
     let (avg_prep_sec, p95_prep_sec) = if prep_secs.is_empty() {
         (0, 0)

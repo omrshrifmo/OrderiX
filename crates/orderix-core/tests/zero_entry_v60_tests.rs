@@ -87,4 +87,26 @@ fn test_zero_entry_finance_egypt_tax_equity_payroll() {
     let pay = run_mena_statutory_payroll(&conn, "2026-12", "EG").expect("payroll");
     assert_eq!(pay["total_gross_minor"], 1_000_000);
     assert_eq!(pay["total_social_ins_minor"], 110_000);
+
+    // 6. Promotions checkout evaluator & blind stocktake
+    conn.execute(
+        "INSERT INTO promotions (promo_id, name, promo_type, discount_bps, start_hour, end_hour, active, created_at_ms)
+         VALUES ('PROMO-HH', 'Happy Hour', 'HAPPY_HOUR', 2000, 14, 17, 1, 1700000000000)",
+        [],
+    )
+    .expect("insert promo");
+    let disc =
+        orderix_core::accounting_zero_entry::evaluate_checkout_promotions(&conn, 10_000, 2, 15)
+            .expect("eval promo");
+    assert_eq!(disc, 2_000);
+
+    let var_micro = orderix_core::accounting_zero_entry::reconcile_blind_stocktake(
+        &conn,
+        "ITEM-BEANS",
+        9_500_000,
+        10_000_000,
+        "bom-mgr-1",
+    )
+    .expect("blind stocktake");
+    assert_eq!(var_micro, -500_000);
 }

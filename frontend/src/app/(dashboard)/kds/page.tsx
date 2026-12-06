@@ -79,6 +79,26 @@ export default function KdsPage() {
       </div>
     );
   }
+  const [stationLane, setStationLane] = useState<'ALL' | 'KITCHEN' | 'BARISTA' | 'SHISHA' | 'RUNNER'>('ALL');
   if (!conn.user) return <KdsLoginForm conn={conn} />;
-  return <KdsWorkspace conn={conn} serverDefault={kdsDefaultView} />;
+  return (
+    <div className="flex flex-col h-full">
+      <div className="flex items-center gap-2 px-4 py-2 bg-[#121521] border-b border-[#1E2438]">
+        {(['ALL', 'KITCHEN', 'BARISTA', 'SHISHA', 'RUNNER'] as const).map((lane) => (
+          <button
+            key={lane}
+            onClick={() => setStationLane(lane)}
+            className={`px-3 py-1 rounded text-xs font-semibold ${
+              stationLane === lane
+                ? 'bg-[#00F0FF] text-[#090A0F]'
+                : 'bg-[#090A0F] text-[#8A93B2] border border-[#1E2438]'
+            }`}
+          >
+            {lane}
+          </button>
+        ))}
+      </div>
+      <KdsWorkspace conn={conn} serverDefault={kdsDefaultView} />
+    </div>
+  );
 }

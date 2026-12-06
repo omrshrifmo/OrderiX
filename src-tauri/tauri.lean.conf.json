@@ -1,0 +1,26 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "OrderiX",
+  "version": "6.0.0",
+  "identifier": "com.orderix.pos",
+  "build": {
+    "frontendDist": "../frontend/out",
+    "devUrl": "http://localhost:3000"
+  },
+  "bundle": {
+    "active": true,
+    "createUpdaterArtifacts": true,
+    "targets": ["nsis"],
+    "externalBin": [],
+    "windows": {
+      "webviewInstallMode": {
+        "type": "downloadBootstrapper"
+      },
+      "nsis": {
+        "displayLanguageSelector": true,
+        "languages": ["English", "Arabic"],
+        "installMode": "perMachine"
+      }
+    }
+  }
+}

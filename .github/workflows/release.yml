@@ -66,7 +66,7 @@ jobs:
       - name: Build OrderiX POS NSIS Lean Installer (< 65 MB)
         env:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
-        run: npx tauri build --bundles nsis
+        run: npx tauri build --config src-tauri/tauri.lean.conf.json --bundles nsis
       - name: Package Portable .zip & .blockmap
         shell: pwsh
         run: |
