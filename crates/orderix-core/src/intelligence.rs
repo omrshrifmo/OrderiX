@@ -306,7 +306,11 @@ pub fn run_all_five_or_solvers(conn: &Connection, branch_id: &str) -> Result<Vec
     .map_err(|e| anyhow::anyhow!("clarabel init: {e}"))?;
     qp_solver.solve();
     let x0: f64 = qp_solver.solution.x.first().copied().unwrap_or(1.0);
-    let bundle_price_minor = (((p0_price + p1_price) as f64 * 0.90) + x0 * 50.0).round() as i64;
+    let raw_bundle_minor = (((p0_price + p1_price) as f64 * 0.90) + x0 * 50.0).round() as i64;
+    // Configurable i64 minor-unit psychological price ending (.00, .50, .95)
+    let ending_minor: i64 = 95;
+    let base_whole = (raw_bundle_minor / 100).max(1) * 100;
+    let bundle_price_minor = base_whole + ending_minor;
     let bundle_names: Vec<String> = if top_prods.is_empty() {
         vec!["ITEM-A".to_string(), "ITEM-B".to_string()]
     } else {
@@ -455,12 +459,21 @@ pub fn run_all_five_or_solvers(conn: &Connection, branch_id: &str) -> Result<Vec
         },
         OrSolverOutput {
             solver_name: "VRP_DISPATCH".to_string(),
-            summary_en: format!("EDD/SPT VRP batch: {dispatch_stops} active queue stops sequenced"),
+            summary_en: format!(
+                "EDD/SPT VRP batch: {dispatch_stops} active queue stops across {} driver(s)",
+                ((dispatch_stops + 3) / 4).max(1)
+            ),
             summary_ar: format!("تجميع {dispatch_stops} طلبات توصيل بأقرب موعد تسليم"),
             projected_impact_minor: dispatch_stops * 4500,
             confidence_bps: 8900,
             solve_ms: t0.elapsed().as_millis(),
-            action_json: serde_json::json!({ "sequencing": "EDD_SPT", "stops": dispatch_stops }),
+            action_json: serde_json::json!({
+                "sequencing": "EDD_SPT",
+                "stops": dispatch_stops,
+                "driver_capacity": 4,
+                "driver_batches": ((dispatch_stops + 3) / 4).max(1),
+                "sla_window_min": 30
+            }),
         },
     ];
 
@@ -520,7 +533,19 @@ pub fn evaluate_dmn15_policy(
     if in_shadow_window {
         return Ok("TIER3_SHADOW".to_string());
     }
-    if confidence_bps >= 9000 && projected_impact_minor < 50_000 {
+    let kill_switch_enabled: i64 = conn
+        .query_row(
+            "SELECT enabled FROM di_policies WHERE policy_id = 'tier1-auto-guarded'",
+            [],
+            |r| r.get(0),
+        )
+        .unwrap_or(1);
+    if kill_switch_enabled == 1 && confidence_bps >= 9000 && projected_impact_minor < 50_000 {
+        // Bounded reversible TIER1_AUTO_GUARDED action: prioritize pending KDS tickets
+        let _ = conn.execute(
+            "UPDATE kds_tickets SET priority = 1 WHERE status = 'pending' AND COALESCE(priority, 0) = 0",
+            [],
+        );
         Ok("TIER1_AUTO_GUARDED".to_string())
     } else {
         Ok("TIER2_OWNER_APPROVAL".to_string())

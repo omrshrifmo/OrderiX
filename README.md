@@ -2,7 +2,7 @@
   <img src="logo/OrderiX.svg" alt="OrderiX Logo" width="120" />
 </p>
 
-<h1 align="center">OrderiX v5.0.0</h1>
+<h1 align="center">OrderiX v6.0.0</h1>
 
 <p align="center">
   <strong>Offline-First Restaurant &amp; Cafe POS, Unified BOM/ERP, and Multi-Device Operations Platform</strong><br />
@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/omrshrifmo/OrderiX/releases/tag/v5.0.0">Release v5.0.0</a> •
+  <a href="https://github.com/omrshrifmo/OrderiX/releases/tag/v6.0.0">Release v6.0.0</a> •
   <a href="docs/README.md">Documentation</a> •
   <a href="CHANGELOG.md">Changelog</a> •
   <a href="SECURITY.md">Security</a> •

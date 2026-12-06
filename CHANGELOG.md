@@ -2,6 +2,14 @@
 
 All notable changes to **OrderiX** are documented in this file.
 
+## [6.0.0] - 2026-12-05
+
+### Added
+- **Pure-Rust 11-Crate Kernel & `ix-abi v1`:** Offline-first Tauri 2 + `orderix-core` Axum runtime, UniFFI Flutter/iOS bridge (`MethodChannel`), and `.orxmod` WASI plugin ABI.
+- **Zero-Entry Finance, Egypt Tax Pack & MENA Payroll:** Automated 1/30th daily overhead accruals, blind cash Z-report Over/Short GL posting, WhatsApp/Camera supplier receipt OCR inbox, Egypt Monthly VAT, Quarterly Form 41 WHT, EAS 24 Deferred Tax, EAS 13 FX Revaluation, Shareholder Equity Ledger, and 1-click Egypt NOSI / KSA GOSI payroll.
+- **Decision Intelligence & 5 Pure-Rust OR Solvers:** `augurs-ets` + `augurs-mstl` + `augurs-changepoint` forecasting, Clarabel QP psychological pricing, MILP rostering, Transfer LP, VRP multi-driver dispatch, and append-only `di_decision_ledger` + `di_decision_outcomes`.
+- **OpenWQ Omnichannel & External MCP 2026-07-28:** Meta IG/FB comment-to-DM, WhatsApp Cloud API, unified inbox, and bilingual Owner MCP `6.0.0`.
+
 ## [5.0.0] - 2026-11-30
 
 ### Added

@@ -26,7 +26,7 @@ pub fn run_daily_overhead_accrual(
         })?
         .collect::<std::result::Result<Vec<_>, _>>()?;
 
-    let now_ms = chrono::Utc::now().timestamp_millis();
+    let _now_ms = chrono::Utc::now().timestamp_millis();
     let mut total_accrued_minor: i64 = 0;
     let mut accrued_count = 0usize;
 
