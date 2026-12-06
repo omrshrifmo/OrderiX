@@ -78,7 +78,7 @@ jobs:
         env:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
         run: node scripts/build-owner-desktop.cjs --win
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: windows-nsis-artifacts
           path: |
@@ -111,7 +111,7 @@ jobs:
         run: cargo build --release --target aarch64-apple-ios -p orderix-uniffi
       - name: Build & Package Runnable iOS .ipa
         run: bash scripts/package-ios-ipa.sh
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: macos-universal-artifacts
           path: |
@@ -178,7 +178,7 @@ jobs:
         env:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
         run: npm run build:frontend && npx tauri build --config src-tauri/tauri.offline.conf.json --bundles appimage,deb,rpm
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: linux-artifacts
           path: |
@@ -268,7 +268,7 @@ jobs:
             "$APKSIGNER" sign --v1-signing-enabled true --v2-signing-enabled true --v3-signing-enabled true --ks "$KS_PATH" --ks-key-alias "$KS_ALIAS" --ks-pass "pass:$KS_PASS" --key-pass "pass:$KEY_PASS" "$apk"
             sha256sum "$apk" > "${apk}.sha256"
           done
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: android-artifacts
           path: dist-android/*
