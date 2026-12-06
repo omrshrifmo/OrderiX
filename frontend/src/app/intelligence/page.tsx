@@ -132,6 +132,49 @@ export default function IntelligencePage() {
             </div>
           ))}
         </div>
+
+        <section className="bg-[#121521] p-4 rounded-lg border border-[#1E2438] space-y-2">
+          <div className="font-semibold text-[#00F0FF]">CFO BI &amp; Runway (v6.0.0)</div>
+          <div className="flex flex-wrap gap-2">
+            <button
+              onClick={async () => {
+                const r = await fetch('/api/v6/intelligence/breakeven-meter');
+                if (r.ok) setStatus(await r.text());
+              }}
+              className="px-3 py-1 rounded bg-[#3BA1E3] text-[#090A0F] text-sm font-semibold"
+            >
+              Break-Even Meter
+            </button>
+            <button
+              onClick={async () => {
+                const r = await fetch('/api/v6/intelligence/cost-shocks');
+                if (r.ok) setStatus(await r.text());
+              }}
+              className="px-3 py-1 rounded bg-[#F59E0B] text-[#090A0F] text-sm font-semibold"
+            >
+              Cost Shocks
+            </button>
+            <button
+              onClick={async () => {
+                const r = await fetch('/api/v6/intelligence/runway-whatif');
+                if (r.ok) setStatus(await r.text());
+              }}
+              className="px-3 py-1 rounded bg-[#10B981] text-[#090A0F] text-sm font-semibold"
+            >
+              13-Week Runway
+            </button>
+            <button
+              onClick={async () => {
+                const r = await fetch('/api/v6/intelligence/flash-report');
+                if (r.ok) setStatus(await r.text());
+              }}
+              className="px-3 py-1 rounded bg-[#8B5CF6] text-[#F0F4FF] text-sm font-semibold"
+            >
+              Board Flash Report
+            </button>
+          </div>
+          {status && <div className="text-xs text-[#8A93B2] break-all">{status}</div>}
+        </section>
       </div>
     </main>
   );

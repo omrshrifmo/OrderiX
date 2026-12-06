@@ -1331,7 +1331,7 @@ async function main() {
     const initOutput = execSync(`echo '${initJson}' | node "${mcpScriptPath}"`, { encoding: 'utf8' });
     const parsedInit = JSON.parse(initOutput.trim());
     assertEqualOrThrow(parsedInit.result?.serverInfo?.name, 'orderix-owner-mcp', 'MCP server name is orderix-owner-mcp');
-    assertEqualOrThrow(parsedInit.result?.serverInfo?.version, '5.0.0', 'MCP server version is 5.0.0');
+    assertEqualOrThrow(parsedInit.result?.serverInfo?.version, '6.0.0', 'MCP server version is 6.0.0');
 
     const toolsJson = JSON.stringify({ jsonrpc: '2.0', id: 2, method: 'tools/list', params: {} });
     const toolsOutput = execSync(`echo '${toolsJson}' | node "${mcpScriptPath}"`, { encoding: 'utf8' });

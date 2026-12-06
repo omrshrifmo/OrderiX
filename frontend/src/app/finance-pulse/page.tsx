@@ -291,6 +291,48 @@ export default function FinancePulsePage() {
             <div className="text-xs text-[#8A93B2] break-all">SHA-256: {vault.sha256_integrity_hash}</div>
           </section>
         )}
+
+        <section className="bg-[#121521] p-4 rounded-lg border border-[#1E2438] space-y-3">
+          <div className="font-semibold text-[#00F0FF]">Zero-Entry Finance &amp; Egypt Tax Pack (v6.0.0)</div>
+          <div className="flex flex-wrap gap-2">
+            <button
+              onClick={async () => {
+                const r = await fetch('/api/v6/finance/overheads', { method: 'POST' });
+                if (r.ok) setStatus('Daily 1/30th overheads accrued');
+              }}
+              className="px-3 py-1 rounded bg-[#3BA1E3] text-[#090A0F] text-sm font-semibold"
+            >
+              Accrue Daily Overheads
+            </button>
+            <button
+              onClick={async () => {
+                const r = await fetch('/api/v6/finance/egypt-vat');
+                if (r.ok) setStatus(`Egypt VAT: ${await r.text()}`);
+              }}
+              className="px-3 py-1 rounded bg-[#10B981] text-[#090A0F] text-sm font-semibold"
+            >
+              Egypt Monthly VAT
+            </button>
+            <button
+              onClick={async () => {
+                const r = await fetch('/api/v6/finance/egypt-form41');
+                if (r.ok) setStatus(`Form 41 WHT: ${await r.text()}`);
+              }}
+              className="px-3 py-1 rounded bg-[#8B5CF6] text-[#F0F4FF] text-sm font-semibold"
+            >
+              Form 41 WHT
+            </button>
+            <button
+              onClick={async () => {
+                const r = await fetch('/api/v6/finance/eas24-deferred-tax');
+                if (r.ok) setStatus(`EAS 24 Deferred Tax: ${await r.text()}`);
+              }}
+              className="px-3 py-1 rounded bg-[#F59E0B] text-[#090A0F] text-sm font-semibold"
+            >
+              EAS 24 Deferred Tax
+            </button>
+          </div>
+        </section>
       </div>
     </main>
   );
