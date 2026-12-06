@@ -49,6 +49,7 @@ export default function KdsPage() {
   const conn = useKdsConnection({ api });
   const kdsDefaultView = useDashboardKdsDefault();
   const kdsEnabled = useKdsEnabledCheck();
+  const [stationLane, setStationLane] = useState<'ALL' | 'KITCHEN' | 'BARISTA' | 'SHISHA' | 'RUNNER'>('ALL');
 
   if (kdsEnabled === null) {
     return (
@@ -79,7 +80,6 @@ export default function KdsPage() {
       </div>
     );
   }
-  const [stationLane, setStationLane] = useState<'ALL' | 'KITCHEN' | 'BARISTA' | 'SHISHA' | 'RUNNER'>('ALL');
   if (!conn.user) return <KdsLoginForm conn={conn} />;
   return (
     <div className="flex flex-col h-full">
