@@ -1,0 +1,26 @@
+{
+  "schema_version": "1.0.0",
+  "ix_abi": "1.0.0",
+  "module_id": "orx-industrial-mrp",
+  "vertical": "manufacturing-mrp",
+  "version": "1.0.0",
+  "runtime": "wasm32-wasip2",
+  "ram_ceiling_mb": 4,
+  "cpu_fuel_limit": 25000000,
+  "epoch_timeout_ms": 500,
+  "table_prefix": "mod_industrial_mrp_",
+  "subscriptions": [
+    "order.paid",
+    "stock.depleted"
+  ],
+  "capabilities": {
+    "db_read_views": [
+      "v_orders_summary",
+      "v_bom_variance"
+    ],
+    "db_write_prefix": "mod_industrial_mrp_",
+    "network_outbound": false,
+    "fs_access": "none"
+  },
+  "ed25519_signature": ""
+}

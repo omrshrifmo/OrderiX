@@ -455,6 +455,130 @@ async fn dispatch_outbox_event_async(
                 .unwrap_or(payload_json);
             send_smtp_email_real(to, subject, body).await
         }
+        "meta_dm" => {
+            let token = std::env::var("ORDERIX_META_ACCESS_TOKEN")
+                .ok()
+                .filter(|t| !t.trim().is_empty())
+                .ok_or_else(|| anyhow::anyhow!("ORDERIX_META_ACCESS_TOKEN not configured"))?;
+            let base = std::env::var("ORDERIX_META_GRAPH_URL")
+                .unwrap_or_else(|_| "https://graph.facebook.com/v21.0".to_string());
+            let page_id =
+                std::env::var("ORDERIX_META_PAGE_ID").unwrap_or_else(|_| "me".to_string());
+            let v: serde_json::Value = serde_json::from_str(payload_json)?;
+            let url = format!("{}/{}/messages", base.trim_end_matches('/'), page_id);
+            let body = serde_json::json!({
+                "recipient": { "comment_id": v.get("comment_id"), "id": v.get("user_id") },
+                "message": { "text": v.get("reply").and_then(|r| r.as_str()).unwrap_or("Thanks for reaching out!") },
+            });
+            let resp = client
+                .post(&url)
+                .bearer_auth(&token)
+                .json(&body)
+                .send()
+                .await?;
+            if !resp.status().is_success() {
+                anyhow::bail!("Meta Graph API returned HTTP {}", resp.status());
+            }
+            Ok(())
+        }
+        "wa_cloud" => {
+            let token = std::env::var("ORDERIX_WA_CLOUD_TOKEN")
+                .ok()
+                .filter(|t| !t.trim().is_empty())
+                .ok_or_else(|| anyhow::anyhow!("ORDERIX_WA_CLOUD_TOKEN not configured"))?;
+            let base = std::env::var("ORDERIX_WA_CLOUD_URL")
+                .unwrap_or_else(|_| "https://graph.facebook.com/v21.0".to_string());
+            let phone_id = std::env::var("ORDERIX_WA_PHONE_NUMBER_ID")
+                .unwrap_or_else(|_| "default".to_string());
+            let v: serde_json::Value = serde_json::from_str(payload_json)?;
+            let action = v.get("action").and_then(|a| a.as_str()).unwrap_or("");
+            let suffix = if action == "start_call" {
+                "calls"
+            } else {
+                "messages"
+            };
+            let url = format!("{}/{}/{}", base.trim_end_matches('/'), phone_id, suffix);
+            let resp = client
+                .post(&url)
+                .bearer_auth(&token)
+                .json(&v)
+                .send()
+                .await?;
+            if !resp.status().is_success() {
+                anyhow::bail!("WhatsApp Cloud API returned HTTP {}", resp.status());
+            }
+            Ok(())
+        }
+        "tiktok" => {
+            let token = std::env::var("ORDERIX_TIKTOK_ACCESS_TOKEN")
+                .ok()
+                .filter(|t| !t.trim().is_empty())
+                .ok_or_else(|| anyhow::anyhow!("ORDERIX_TIKTOK_ACCESS_TOKEN not configured"))?;
+            let base = std::env::var("ORDERIX_TIKTOK_API_URL")
+                .unwrap_or_else(|_| "https://open.tiktokapis.com/v2".to_string());
+            let v: serde_json::Value = serde_json::from_str(payload_json)?;
+            let action = v.get("action").and_then(|a| a.as_str()).unwrap_or("");
+            let path = if action == "direct_post" {
+                "post/publish/video/init/"
+            } else {
+                "business/message/send/"
+            };
+            let url = format!("{}/{}", base.trim_end_matches('/'), path);
+            let resp = client
+                .post(&url)
+                .bearer_auth(&token)
+                .json(&v)
+                .send()
+                .await?;
+            if !resp.status().is_success() {
+                anyhow::bail!("TikTok API returned HTTP {}", resp.status());
+            }
+            Ok(())
+        }
+        "google_local_post" => {
+            let token = std::env::var("ORDERIX_GBP_ACCESS_TOKEN")
+                .ok()
+                .filter(|t| !t.trim().is_empty())
+                .ok_or_else(|| anyhow::anyhow!("ORDERIX_GBP_ACCESS_TOKEN not configured"))?;
+            let base = std::env::var("ORDERIX_GBP_API_URL")
+                .unwrap_or_else(|_| "https://mybusiness.googleapis.com/v4".to_string());
+            let v: serde_json::Value = serde_json::from_str(payload_json)?;
+            let loc = v
+                .get("location_id")
+                .and_then(|l| l.as_str())
+                .unwrap_or("loc-1");
+            let url = format!(
+                "{}/locations/{}/localPosts",
+                base.trim_end_matches('/'),
+                loc
+            );
+            let resp = client
+                .post(&url)
+                .bearer_auth(&token)
+                .json(&v)
+                .send()
+                .await?;
+            if !resp.status().is_success() {
+                anyhow::bail!(
+                    "Google Business Profile API returned HTTP {}",
+                    resp.status()
+                );
+            }
+            Ok(())
+        }
+        "manager_escalation" => {
+            let url = std::env::var("ORDERIX_MANAGER_WEBHOOK_URL")
+                .ok()
+                .filter(|u| !u.trim().is_empty())
+                .ok_or_else(|| anyhow::anyhow!("ORDERIX_MANAGER_WEBHOOK_URL not configured"))?;
+            let v: serde_json::Value = serde_json::from_str(payload_json)
+                .unwrap_or_else(|_| serde_json::json!({ "raw": payload_json }));
+            let resp = client.post(&url).json(&v).send().await?;
+            if !resp.status().is_success() {
+                anyhow::bail!("Manager escalation webhook returned HTTP {}", resp.status());
+            }
+            Ok(())
+        }
         other => anyhow::bail!("unsupported outbox channel: {other}"),
     }
 }
@@ -549,9 +673,24 @@ pub async fn process_outbox_events_async(
         return Ok(0);
     }
 
-    let client = reqwest::Client::builder()
-        .timeout(Duration::from_secs(10))
-        .build()?;
+    let mut client_builder = reqwest::Client::builder().timeout(Duration::from_secs(10));
+    let is_local_override = [
+        "ORDERIX_META_GRAPH_URL",
+        "ORDERIX_WA_CLOUD_URL",
+        "ORDERIX_TIKTOK_API_URL",
+        "ORDERIX_GBP_API_URL",
+        "ORDERIX_WA_BRIDGE_URL",
+    ]
+    .iter()
+    .any(|k| {
+        std::env::var(k)
+            .map(|v| v.contains("127.0.0.1") || v.contains("localhost"))
+            .unwrap_or(false)
+    });
+    if is_local_override {
+        client_builder = client_builder.no_proxy();
+    }
+    let client = client_builder.build()?;
     let mut updates: Vec<(String, bool, i64)> = Vec::with_capacity(due.len());
     for (event_uuid, channel, payload_json, attempts) in due {
         let ok = dispatch_outbox_event_async(&client, &channel, &payload_json)

@@ -207,4 +207,45 @@ router.get('/', requirePermission('refunds.view'), (req: Request, res: Response)
   }
 });
 
+const DEFAULT_REFUND_POLICY = {
+  always_require_pin: true,
+  pin_threshold_cents: 0,
+  allow_same_shift_cashier_refund: false,
+  max_cashier_refund_cents: 0,
+};
+
+router.get('/policy', requirePermission('refunds.view'), (_req: Request, res: Response) => {
+  try {
+    const db = getDatabase();
+    const row = db.prepare("SELECT value FROM settings WHERE key = 'manager_refund_policy'").get() as { value?: string } | undefined;
+    let policy = { ...DEFAULT_REFUND_POLICY };
+    if (row?.value) {
+      try { policy = { ...policy, ...JSON.parse(row.value) }; } catch {}
+    }
+    res.json({ policy });
+  } catch (error: any) {
+    res.status(500).json({ error: error.message || 'Failed to load refund policy' });
+  }
+});
+
+router.put('/policy', requirePermission('settings.manage'), (req: Request, res: Response) => {
+  try {
+    const db = getDatabase();
+    const body = req.body || {};
+    const policy = {
+      always_require_pin: body.always_require_pin !== undefined ? Boolean(body.always_require_pin) : true,
+      pin_threshold_cents: Math.max(0, Math.round(Number(body.pin_threshold_cents || 0))),
+      allow_same_shift_cashier_refund: Boolean(body.allow_same_shift_cashier_refund),
+      max_cashier_refund_cents: Math.max(0, Math.round(Number(body.max_cashier_refund_cents || 0))),
+    };
+    db.prepare(`
+      INSERT INTO settings (key, value, updated_at) VALUES ('manager_refund_policy', ?, ?)
+      ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at
+    `).run(JSON.stringify(policy), now());
+    res.json({ success: true, policy });
+  } catch (error: any) {
+    res.status(500).json({ error: error.message || 'Failed to update refund policy' });
+  }
+});
+
 export { router as refundRoutes };

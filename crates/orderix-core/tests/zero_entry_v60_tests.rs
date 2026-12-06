@@ -1,12 +1,13 @@
 use orderix_core::accounting_statutory::{
-    compute_eas24_deferred_tax, generate_egypt_form41_wht, generate_egypt_vat_return,
-    lock_fiscal_period, post_reversing_entry, record_shareholder_equity_entry,
-    run_eas13_fx_revaluation, run_mena_statutory_payroll,
+    compute_eas24_deferred_tax, export_ksa_wps_sif, generate_egypt_form41_wht,
+    generate_egypt_vat_return, lock_fiscal_period, post_balanced_journal, post_reversing_entry,
+    record_shareholder_equity_entry, run_eas13_fx_revaluation, run_mena_statutory_payroll,
 };
 use orderix_core::accounting_zero_entry::{
     close_shift_blind_cash_count, confirm_and_post_supplier_receipt,
     ingest_supplier_receipt_payload, run_daily_overhead_accrual,
 };
+use orderix_core::intelligence::{compute_budget_vs_actual_and_flash, compute_runway_whatif};
 use rusqlite::Connection;
 
 fn setup_db() -> Connection {
@@ -125,4 +126,90 @@ fn test_zero_entry_finance_egypt_tax_equity_payroll() {
     let folio = orderix_core::hotel_pms::post_room_charge_folio(&pms_on, "302", 25_000)
         .expect("post room charge");
     assert_eq!(folio.status, "POSTED_TO_FOLIO");
+}
+
+#[test]
+fn test_sprint_b_statutory_payroll_wps_period_lock_budget_and_runway() {
+    let conn = setup_db();
+
+    // 1. Seed cash & budget target & overhead
+    post_balanced_journal(
+        &conn,
+        "OPENING",
+        "INIT-1",
+        "Opening Cash",
+        &[("1010", 5_000_000, 0), ("3100", 0, 5_000_000)],
+    )
+    .expect("opening cash");
+    conn.execute(
+        "INSERT INTO recurring_overheads (overhead_id, name, category, monthly_amount_minor, created_at_ms)
+         VALUES ('OVH-1', 'Store Rent', 'RENT', 1_200_000, 1700000000000)",
+        [],
+    )
+    .expect("insert overhead");
+    let current_period = chrono::Utc::now().format("%Y-%m").to_string();
+    conn.execute(
+        "INSERT INTO budget_targets (budget_id, period_label, metric_key, target_minor, created_at_ms)
+         VALUES ('BDG-1', ?1, 'REVENUE', 2_000_000, 1700000000000)",
+        [&current_period],
+    )
+    .expect("insert budget");
+
+    // 2. Statutory Payroll (Egypt NOSI + progressive tax & KSA GOSI + WPS SIF/CSV)
+    conn.execute(
+        "INSERT INTO hr_employee_profiles (id, name, role, salary_base_minor, employee_advances, is_active)
+         VALUES ('EMP-SA-1', 'Fahad', 'MANAGER', 1_000_000, 0, 1)",
+        [],
+    )
+    .expect("insert sa emp");
+    let sa_pay = run_mena_statutory_payroll(&conn, &current_period, "SA").expect("sa payroll");
+    assert_eq!(sa_pay["total_gross_minor"], 1_000_000);
+    assert_eq!(sa_pay["total_social_ins_minor"], 97_500);
+    assert_eq!(sa_pay["total_employer_social_ins_minor"], 117_500);
+    assert_eq!(sa_pay["total_income_tax_minor"], 0);
+    assert!(sa_pay["journal_entry_id"].as_str().is_some());
+
+    let wps = export_ksa_wps_sif(&conn, &current_period, "RJHI", true).expect("wps export");
+    assert_eq!(wps["format"], "SIF_CSV");
+    assert_eq!(wps["employee_count"], 1);
+    assert!(
+        wps["sif_csv"]
+            .as_str()
+            .unwrap()
+            .contains("Employee_ID,Employee_Name")
+    );
+    assert!(wps["sif_csv"].as_str().unwrap().contains("Fahad"));
+    assert!(wps["journal_entry_id"].as_str().is_some());
+
+    // Verify GL is strictly balanced across all entries
+    let (dr_sum, cr_sum): (i64, i64) = conn
+        .query_row(
+            "SELECT COALESCE(SUM(debit_minor), 0), COALESCE(SUM(credit_minor), 0) FROM journal_lines",
+            [],
+            |r| Ok((r.get(0)?, r.get(1)?)),
+        )
+        .expect("gl sums");
+    assert_eq!(dr_sum, cr_sum);
+    assert!(dr_sum > 0);
+
+    // 3. Budget vs Actual & 13-week Cash Runway What-If
+    let flash = compute_budget_vs_actual_and_flash(&conn, &current_period).expect("flash");
+    assert_eq!(flash["budget_target_minor"], 2_000_000);
+    assert!(flash["rows"].as_array().unwrap().len() >= 4);
+
+    let runway = compute_runway_whatif(&conn, -2000, 1000).expect("runway");
+    assert_eq!(runway["projection_13_weeks"].as_array().unwrap().len(), 13);
+    assert!(runway["runway_weeks"].as_i64().unwrap() > 0);
+
+    // 4. Hard fiscal period lock rejects subsequent postings in the locked period
+    lock_fiscal_period(&conn, &current_period, "owner-1", Some("Month-end closed"))
+        .expect("lock current period");
+    let locked_err = post_balanced_journal(
+        &conn,
+        "MANUAL",
+        "TEST-LOCK",
+        "Should fail",
+        &[("1010", 1000, 0), ("4101", 0, 1000)],
+    );
+    assert!(locked_err.is_err(), "posting into locked period must fail");
 }

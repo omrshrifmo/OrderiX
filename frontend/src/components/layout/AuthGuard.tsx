@@ -29,7 +29,7 @@ export function getLandingPage(tenant?: Tenant | null): string {
   return role === 'chef' ? '/kds' : (tenant ? '/pos' : '/auth/login');
 }
 
-const PUBLIC_PATHS = ['/kds', '/kds-standalone', '/server-standalone', '/customer-display', '/auth/login', '/auth/register', '/auth/recover', '/auth/recovery', '/setup'];
+const PUBLIC_PATHS = ['/kds', '/kds-standalone', '/server-standalone', '/customer-display', '/kiosk', '/pay-at-table', '/auth/login', '/auth/register', '/auth/recover', '/auth/recovery', '/setup'];
 
 const PAGE_PERMISSIONS = [
   ['/pos', 'pos.use'],
@@ -59,7 +59,7 @@ export default function AuthGuard({ children }: { children: React.ReactNode }) {
 
   const isPublicPath = PUBLIC_PATHS.some(p => pathname === p || pathname?.startsWith(p + '/'));
   const isSetupPath = pathname === '/setup' || pathname?.startsWith('/setup/');
-  const isStandalonePath = pathname?.startsWith('/kds') || pathname?.startsWith('/server-standalone');
+  const isStandalonePath = pathname?.startsWith('/kds') || pathname?.startsWith('/server-standalone') || pathname?.startsWith('/kiosk') || pathname?.startsWith('/pay-at-table');
 
   useEffect(() => {
     // Standalone KDS and Server App pages manage their own auth sessions;

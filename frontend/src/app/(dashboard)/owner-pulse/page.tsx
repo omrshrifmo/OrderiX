@@ -35,6 +35,8 @@ export default function OwnerPulsePage() {
   const [pulse, setPulse] = useState<OwnerPulseResponse | null>(null);
   const [hub, setHub] = useState<LocalOrderHubStatusResponse | null>(null);
   const [topology, setTopology] = useState<CoreAdminTopologyState['topology'] | null>(null);
+  const [priceExceptions, setPriceExceptions] = useState<Array<Record<string, unknown>>>([]);
+  const [totalPriceDelta, setTotalPriceDelta] = useState<number>(0);
   const [loading, setLoading] = useState(true);
   const [failoverPin, setFailoverPin] = useState('');
   const [promoting, setPromoting] = useState(false);
@@ -42,14 +44,17 @@ export default function OwnerPulsePage() {
   const loadAll = useCallback(async () => {
     setLoading(true);
     try {
-      const [pulseRes, hubRes, coreRes] = await Promise.all([
+      const [pulseRes, hubRes, coreRes, excRes] = await Promise.all([
         api.get<OwnerPulseResponse>('/owner-pulse/live'),
         api.get<LocalOrderHubStatusResponse>('/local-order-hub/status'),
         api.get<CoreAdminTopologyState>('/core-admin/overview'),
+        api.get('/reports/price-exceptions').catch(() => ({ data: { price_exceptions: [], total_price_delta: 0 } })),
       ]);
       setPulse(pulseRes.data);
       setHub(hubRes.data);
       setTopology(coreRes.data?.topology ?? null);
+      setPriceExceptions(excRes.data?.price_exceptions ?? []);
+      setTotalPriceDelta(Number(excRes.data?.total_price_delta ?? 0));
     } catch {
       toast.error(tr('Failed to load Owner Pulse metrics', 'تعذر تحميل بيانات نبض المالك'));
     } finally {
@@ -325,6 +330,49 @@ export default function OwnerPulsePage() {
             </div>
           ))}
         </div>
+      </div>
+
+      {/* Owner Price-Override Exceptions Report */}
+      <div className="rounded-xl border bg-card p-4 space-y-3" data-testid="price-override-exceptions-section">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="font-semibold flex items-center gap-2">
+            <AlertTriangle className="h-4 w-4 text-amber-600" />
+            {tr('Price-Override Exceptions Report', 'تقرير استثناءات تعديل الأسعار')}
+          </h2>
+          <Badge variant="outline">
+            {tr('Total Delta', 'إجمالي الفرق')}: {fmt(totalPriceDelta)}
+          </Badge>
+        </div>
+        {priceExceptions.length === 0 ? (
+          <div className="text-xs text-muted-foreground">
+            {tr('No price overrides recorded.', 'لا توجد تعديلات أسعار مسجلة.')}
+          </div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-xs">
+              <thead>
+                <tr className="border-b text-muted-foreground text-start">
+                  <th className="py-1.5 pe-3 text-start">{tr('Product', 'المنتج')}</th>
+                  <th className="py-1.5 pe-3 text-start">{tr('Original', 'الأصلي')}</th>
+                  <th className="py-1.5 pe-3 text-start">{tr('Override', 'المعدل')}</th>
+                  <th className="py-1.5 pe-3 text-start">{tr('Delta', 'الفرق')}</th>
+                  <th className="py-1.5 text-start">{tr('Reason', 'السبب')}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {priceExceptions.slice(0, 10).map((ex, i) => (
+                  <tr key={String(ex.id ?? i)} className="border-b last:border-0">
+                    <td className="py-1.5 pe-3 font-medium">{String(ex.product_name ?? ex.product_id ?? '-')}</td>
+                    <td className="py-1.5 pe-3">{fmt(Number(ex.original_unit_price ?? 0))}</td>
+                    <td className="py-1.5 pe-3">{fmt(Number(ex.overridden_unit_price ?? 0))}</td>
+                    <td className="py-1.5 pe-3 text-destructive font-semibold">{fmt(Number(ex.price_delta_total ?? 0))}</td>
+                    <td className="py-1.5 text-muted-foreground">{String(ex.reason ?? '-')}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </div>
     </div>
   );

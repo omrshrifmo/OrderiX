@@ -66,6 +66,7 @@ Recurring procedures with an outcome.
 | [adding-a-language.md](guides/adding-a-language.md) | Adding a locale, from scaffolding to the verification commands. |
 | [adding-a-tax-pack.md](guides/adding-a-tax-pack.md) | Authoring and shipping a country tax pack. |
 | [testing-printers.md](guides/testing-printers.md) | Validating a physical printer against the print pipeline. |
+| [orxmod-partner-sdk.md](guides/orxmod-partner-sdk.md) | Building, capability-scoping, and Ed25519-signing `.orxmod` extensions (`ix-abi v1`). |
 
 ## Maintainers
 

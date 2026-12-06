@@ -24,5 +24,7 @@ class OrderixUniffiBridge(dbPath: String) {
     fun enqueueReceiptPrint(printerId: String, receiptText: String): Long =
         kernel.enqueueReceiptPrint(printerId, receiptText)
 
+    fun listCatalogJson(): String = kernel.listCatalogJson()
+
     fun pendingFiscalCount(): Long = kernel.pendingFiscalCount()
 }

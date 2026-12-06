@@ -1,4 +1,4 @@
-use ed25519_dalek::{Signature, Verifier, VerifyingKey};
+use ed25519_dalek::{Signature, Signer, SigningKey, Verifier, VerifyingKey};
 use rusqlite::Connection;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
@@ -86,6 +86,24 @@ impl OrxModManifest {
         Ok(())
     }
 
+    /// Computes the canonical signing string over manifest fields + wasm SHA-256 digest.
+    pub fn canonical_signing_payload(&self, wasm_bytes: &[u8]) -> String {
+        let wasm_sha = hex::encode(Sha256::digest(wasm_bytes));
+        format!(
+            "{}|{}|{}|{}|{}",
+            self.ix_abi, self.module_id, self.version, self.table_prefix, wasm_sha
+        )
+    }
+
+    /// Signs the manifest + wasm digest using an Ed25519 signing key.
+    pub fn sign_with_key(&mut self, wasm_bytes: &[u8], signing_key: &SigningKey) -> AbiResult<()> {
+        self.validate_contract()?;
+        let canonical = self.canonical_signing_payload(wasm_bytes);
+        let sig = signing_key.sign(canonical.as_bytes());
+        self.ed25519_signature = hex::encode(sig.to_bytes());
+        Ok(())
+    }
+
     /// Verifies the Ed25519 signature over canonical manifest fields + wasm SHA-256 digest.
     pub fn verify_signature(
         &self,
@@ -93,11 +111,7 @@ impl OrxModManifest {
         verifying_key: &VerifyingKey,
     ) -> AbiResult<()> {
         self.validate_contract()?;
-        let wasm_sha = hex::encode(Sha256::digest(wasm_bytes));
-        let canonical = format!(
-            "{}|{}|{}|{}|{}",
-            self.ix_abi, self.module_id, self.version, self.table_prefix, wasm_sha
-        );
+        let canonical = self.canonical_signing_payload(wasm_bytes);
         let sig_bytes = hex::decode(&self.ed25519_signature)
             .map_err(|e| AbiError::InvalidSignature(e.to_string()))?;
         let sig = Signature::from_slice(&sig_bytes)

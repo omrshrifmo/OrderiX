@@ -24,6 +24,63 @@ interface CpaVault {
   sha256_integrity_hash: string;
 }
 
+interface OverheadRow {
+  overhead_id: string;
+  name: string;
+  category: string;
+  monthly_amount_minor: number;
+  last_accrued_date: string | null;
+}
+
+interface PeriodLockRow {
+  period_label: string;
+  locked_by: string;
+  locked_at_ms: number;
+  reason: string | null;
+}
+
+interface ReceiptInboxRow {
+  receipt_id: string;
+  source_channel: string;
+  supplier_name: string;
+  gross_minor: number;
+  vat_minor: number;
+  wht_minor: number;
+  net_payable_minor: number;
+  status: string;
+  posted_journal_id: string | null;
+}
+
+interface BudgetRow {
+  category: string;
+  budget_minor: number;
+  actual_minor: number;
+  variance_minor: number;
+}
+
+interface FlashReport {
+  period_label: string;
+  budget_target_minor: number;
+  actual_revenue_minor: number;
+  variance_minor: number;
+  rows?: BudgetRow[];
+}
+
+interface RunwayWeek {
+  week: number;
+  projected_cash_minor: number;
+  weekly_inflow_minor: number;
+  weekly_burn_minor: number;
+}
+
+interface RunwaySim {
+  cash_on_hand_minor: number;
+  weekly_burn_minor: number;
+  adjusted_weekly_burn_minor: number;
+  runway_weeks: number;
+  projection_13_weeks?: RunwayWeek[];
+}
+
 function fmtMinor(v: number): string {
   return (v / 100).toFixed(2);
 }
@@ -43,6 +100,22 @@ export default function FinancePulsePage() {
   const [assetName, setAssetName] = useState<string>('Espresso Machine');
   const [assetCostMinor, setAssetCostMinor] = useState<number>(12000000);
 
+  // Zero-Entry Finance states
+  const [overheads, setOverheads] = useState<OverheadRow[]>([]);
+  const [periodLocks, setPeriodLocks] = useState<PeriodLockRow[]>([]);
+  const [lockPeriodLabel, setLockPeriodLabel] = useState<string>(new Date().toISOString().slice(0, 7));
+  const [lockReason, setLockReason] = useState<string>('Month-end close');
+  const [receipts, setReceipts] = useState<ReceiptInboxRow[]>([]);
+  const [rcptChannel, setRcptChannel] = useState<string>('WHATSAPP_OCR');
+  const [rcptSupplier, setRcptSupplier] = useState<string>('Cairo Roasters');
+  const [rcptGrossMinor, setRcptGrossMinor] = useState<number>(114000);
+  const [rcptVatMinor, setRcptVatMinor] = useState<number>(14000);
+  const [rcptCreditAcct, setRcptCreditAcct] = useState<string>('2010');
+  const [flashReport, setFlashReport] = useState<FlashReport | null>(null);
+  const [burnDeltaPct, setBurnDeltaPct] = useState<number>(0);
+  const [revUpliftPct, setRevUpliftPct] = useState<number>(0);
+  const [runwaySim, setRunwaySim] = useState<RunwaySim | null>(null);
+
   const loadPulse = useCallback(async () => {
     const res = await fetch('/api/finance/pulse');
     if (res.ok) {
@@ -50,20 +123,58 @@ export default function FinancePulsePage() {
     }
   }, []);
 
+  const loadZeroEntryData = useCallback(async () => {
+    const [ovhRes, lockRes, rcptRes, flashRes, runRes] = await Promise.all([
+      fetch('/api/v6/finance/overheads').catch(() => null),
+      fetch('/api/v6/finance/period-lock').catch(() => null),
+      fetch('/api/v6/finance/receipt-inbox').catch(() => null),
+      fetch('/api/v6/intelligence/flash-report').catch(() => null),
+      fetch(`/api/v6/intelligence/runway-whatif?weekly_burn_delta_bps=${burnDeltaPct * 100}&revenue_uplift_bps=${revUpliftPct * 100}`).catch(() => null),
+    ]);
+    if (ovhRes?.ok) {
+      const d = await ovhRes.json();
+      setOverheads(d.overheads ?? []);
+    }
+    if (lockRes?.ok) {
+      const d = await lockRes.json();
+      setPeriodLocks(d.locks ?? []);
+    }
+    if (rcptRes?.ok) {
+      const d = await rcptRes.json();
+      setReceipts(d.receipts ?? []);
+    }
+    if (flashRes?.ok) {
+      setFlashReport(await flashRes.json());
+    }
+    if (runRes?.ok) {
+      setRunwaySim(await runRes.json());
+    }
+  }, [burnDeltaPct, revUpliftPct]);
+
   useEffect(() => {
     let active = true;
-    fetch('/api/finance/pulse')
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data: HumanPulse | null) => {
-        if (active && data) {
-          setPulse(data);
-        }
-      })
-      .catch(() => {});
+    Promise.all([
+      fetch('/api/finance/pulse').then((r) => (r.ok ? r.json() : null)).catch(() => null),
+      fetch('/api/v6/finance/overheads').then((r) => (r.ok ? r.json() : null)).catch(() => null),
+      fetch('/api/v6/finance/period-lock').then((r) => (r.ok ? r.json() : null)).catch(() => null),
+      fetch('/api/v6/finance/receipt-inbox').then((r) => (r.ok ? r.json() : null)).catch(() => null),
+      fetch('/api/v6/intelligence/flash-report').then((r) => (r.ok ? r.json() : null)).catch(() => null),
+      fetch(`/api/v6/intelligence/runway-whatif?weekly_burn_delta_bps=${burnDeltaPct * 100}&revenue_uplift_bps=${revUpliftPct * 100}`)
+        .then((r) => (r.ok ? r.json() : null))
+        .catch(() => null),
+    ]).then(([pulseData, ovhData, lockData, rcptData, flashData, runData]) => {
+      if (!active) return;
+      if (pulseData) setPulse(pulseData as HumanPulse);
+      if (ovhData) setOverheads(ovhData.overheads ?? []);
+      if (lockData) setPeriodLocks(lockData.locks ?? []);
+      if (rcptData) setReceipts(rcptData.receipts ?? []);
+      if (flashData) setFlashReport(flashData as FlashReport);
+      if (runData) setRunwaySim(runData as RunwaySim);
+    });
     return () => {
       active = false;
     };
-  }, []);
+  }, [burnDeltaPct, revUpliftPct]);
 
   const runWizard = async () => {
     setStatus('Configuring...');
@@ -292,13 +403,16 @@ export default function FinancePulsePage() {
           </section>
         )}
 
-        <section className="bg-[#121521] p-4 rounded-lg border border-[#1E2438] space-y-3">
+        <section className="bg-[#121521] p-4 rounded-lg border border-[#1E2438] space-y-4">
           <div className="font-semibold text-[#00F0FF]">{t('finZeroEntryTitle')}</div>
           <div className="flex flex-wrap gap-2">
             <button
               onClick={async () => {
                 const r = await fetch('/api/v6/finance/overheads', { method: 'POST' });
-                if (r.ok) setStatus('Daily 1/30th overheads accrued');
+                if (r.ok) {
+                  setStatus('Daily 1/30th overheads accrued');
+                  await loadZeroEntryData();
+                }
               }}
               className="px-3 py-1 rounded bg-[#3BA1E3] text-[#090A0F] text-sm font-semibold"
             >
@@ -331,6 +445,265 @@ export default function FinancePulsePage() {
             >
               {t('finEas24Deferred')}
             </button>
+          </div>
+
+          {overheads.length > 0 && (
+            <div className="text-xs text-[#8A93B2] space-y-1">
+              {overheads.map((o) => (
+                <div key={o.overhead_id} className="flex justify-between border-b border-[#1E2438] py-1">
+                  <span>{o.name} ({o.category})</span>
+                  <span>{fmtMinor(o.monthly_amount_minor)}/mo · Last: {o.last_accrued_date ?? 'Pending'}</span>
+                </div>
+              ))}
+            </div>
+          )}
+
+          {/* Hard Fiscal Period Locks */}
+          <div className="border-t border-[#1E2438] pt-3 space-y-2">
+            <div className="text-sm font-semibold text-[#F59E0B]">Hard Fiscal Period Locks</div>
+            <div className="flex flex-wrap gap-2">
+              <input
+                type="text"
+                value={lockPeriodLabel}
+                onChange={(e) => setLockPeriodLabel(e.target.value)}
+                aria-label="Fiscal period label"
+                placeholder="YYYY-MM"
+                className="bg-[#090A0F] border border-[#1E2438] rounded px-2 py-1 text-sm w-28"
+              />
+              <input
+                type="text"
+                value={lockReason}
+                onChange={(e) => setLockReason(e.target.value)}
+                aria-label="Period lock reason"
+                placeholder="Reason"
+                className="bg-[#090A0F] border border-[#1E2438] rounded px-2 py-1 text-sm flex-1"
+              />
+              <button
+                onClick={async () => {
+                  const r = await fetch('/api/v6/finance/period-lock', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ period_label: lockPeriodLabel, locked_by: 'owner-1', reason: lockReason }),
+                  });
+                  if (r.ok) {
+                    setStatus(`Hard-locked fiscal period ${lockPeriodLabel}`);
+                    await loadZeroEntryData();
+                  }
+                }}
+                className="px-3 py-1 rounded bg-[#EF4444] text-white text-sm font-semibold"
+              >
+                Lock Fiscal Period
+              </button>
+            </div>
+            {periodLocks.length > 0 && (
+              <div className="flex flex-wrap gap-2 text-xs">
+                {periodLocks.map((lk) => (
+                  <span key={lk.period_label} className="px-2 py-0.5 rounded bg-[#090A0F] border border-[#EF4444]/40 text-[#EF4444]">
+                    {lk.period_label} ({lk.reason ?? 'Locked'})
+                  </span>
+                ))}
+              </div>
+            )}
+          </div>
+        </section>
+
+        {/* Camera / WhatsApp Supplier Receipt OCR Inbox */}
+        <section className="bg-[#121521] p-4 rounded-lg border border-[#1E2438] space-y-3">
+          <div className="font-semibold text-[#00F0FF]">Supplier Receipt OCR Inbox (Camera / WhatsApp)</div>
+          <div className="flex flex-wrap gap-2">
+            <select
+              value={rcptChannel}
+              onChange={(e) => setRcptChannel(e.target.value)}
+              aria-label="Receipt channel"
+              className="bg-[#090A0F] border border-[#1E2438] rounded px-2 py-1 text-sm"
+            >
+              <option value="WHATSAPP_OCR">WhatsApp OCR</option>
+              <option value="CAMERA_OCR">Camera OCR</option>
+            </select>
+            <input
+              type="text"
+              value={rcptSupplier}
+              onChange={(e) => setRcptSupplier(e.target.value)}
+              aria-label="Supplier name"
+              className="bg-[#090A0F] border border-[#1E2438] rounded px-2 py-1 text-sm flex-1"
+            />
+            <input
+              type="number"
+              value={rcptGrossMinor}
+              onChange={(e) => setRcptGrossMinor(Number(e.target.value))}
+              aria-label="Receipt gross minor"
+              className="bg-[#090A0F] border border-[#1E2438] rounded px-2 py-1 text-sm w-28"
+            />
+            <input
+              type="number"
+              value={rcptVatMinor}
+              onChange={(e) => setRcptVatMinor(Number(e.target.value))}
+              aria-label="Receipt VAT minor"
+              className="bg-[#090A0F] border border-[#1E2438] rounded px-2 py-1 text-sm w-24"
+            />
+            <select
+              value={rcptCreditAcct}
+              onChange={(e) => setRcptCreditAcct(e.target.value)}
+              aria-label="Settlement account"
+              className="bg-[#090A0F] border border-[#1E2438] rounded px-2 py-1 text-sm"
+            >
+              <option value="2010">Cr Accounts Payable (2010)</option>
+              <option value="1010">Cr Cash (1010)</option>
+            </select>
+            <button
+              onClick={async () => {
+                const r = await fetch('/api/v6/finance/receipt-inbox', {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify({
+                    source_channel: rcptChannel,
+                    supplier_name: rcptSupplier,
+                    gross_minor: rcptGrossMinor,
+                    vat_minor: rcptVatMinor,
+                    wht_minor: 0,
+                  }),
+                });
+                if (r.ok) {
+                  setStatus('Ingested supplier receipt into OCR inbox');
+                  await loadZeroEntryData();
+                }
+              }}
+              className="px-3 py-1 rounded bg-[#3BA1E3] text-[#090A0F] text-sm font-semibold"
+            >
+              Ingest Receipt
+            </button>
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full text-xs">
+              <thead>
+                <tr className="text-[#8A93B2] border-b border-[#1E2438]">
+                  <th className="py-1.5 text-left">Supplier</th>
+                  <th className="py-1.5 text-left">Channel</th>
+                  <th className="py-1.5 text-right">Gross</th>
+                  <th className="py-1.5 text-right">Input VAT</th>
+                  <th className="py-1.5 text-left">Status</th>
+                  <th className="py-1.5 text-right">Action</th>
+                </tr>
+              </thead>
+              <tbody>
+                {receipts.map((rc) => (
+                  <tr key={rc.receipt_id} className="border-b border-[#1E2438]/60">
+                    <td className="py-1.5">{rc.supplier_name}</td>
+                    <td className="py-1.5 text-[#8A93B2]">{rc.source_channel}</td>
+                    <td className="py-1.5 text-right">{fmtMinor(rc.gross_minor)}</td>
+                    <td className="py-1.5 text-right">{fmtMinor(rc.vat_minor)}</td>
+                    <td className="py-1.5">{rc.status}</td>
+                    <td className="py-1.5 text-right">
+                      {rc.status === 'PENDING' ? (
+                        <button
+                          onClick={async () => {
+                            const r = await fetch('/api/v6/finance/receipt-inbox/confirm', {
+                              method: 'POST',
+                              headers: { 'Content-Type': 'application/json' },
+                              body: JSON.stringify({ receipt_id: rc.receipt_id, credit_account_code: rcptCreditAcct }),
+                            });
+                            if (r.ok) {
+                              setStatus(`Posted receipt ${rc.receipt_id} (Dr Inventory/Expense + Input VAT -> Cr ${rcptCreditAcct})`);
+                              await loadZeroEntryData();
+                              await loadPulse();
+                            }
+                          }}
+                          className="px-2 py-0.5 rounded bg-[#10B981] text-[#090A0F] font-semibold"
+                        >
+                          Confirm &amp; Post GL
+                        </button>
+                      ) : (
+                        <span className="text-[#10B981]">{rc.posted_journal_id ?? 'POSTED'}</span>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        {/* Master Budget vs Actual Variance & 13-Week Cash Runway What-If Simulator */}
+        <section className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div className="bg-[#121521] p-4 rounded-lg border border-[#1E2438] space-y-3">
+            <div className="font-semibold text-[#00F0FF]">
+              Master Budget vs. Actual ({flashReport?.period_label ?? 'Current'})
+            </div>
+            <table className="w-full text-xs">
+              <thead>
+                <tr className="text-[#8A93B2] border-b border-[#1E2438]">
+                  <th className="py-1.5 text-left">Category</th>
+                  <th className="py-1.5 text-right">Budget</th>
+                  <th className="py-1.5 text-right">Actual</th>
+                  <th className="py-1.5 text-right">Variance</th>
+                </tr>
+              </thead>
+              <tbody>
+                {(flashReport?.rows ?? []).map((row) => (
+                  <tr key={row.category} className="border-b border-[#1E2438]/60">
+                    <td className="py-1.5 font-medium">{row.category}</td>
+                    <td className="py-1.5 text-right">{fmtMinor(row.budget_minor)}</td>
+                    <td className="py-1.5 text-right">{fmtMinor(row.actual_minor)}</td>
+                    <td className={`py-1.5 text-right ${row.variance_minor >= 0 ? 'text-[#10B981]' : 'text-[#EF4444]'}`}>
+                      {fmtMinor(row.variance_minor)}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+
+          <div className="bg-[#121521] p-4 rounded-lg border border-[#1E2438] space-y-3">
+            <div className="flex items-center justify-between">
+              <div className="font-semibold text-[#00F0FF]">13-Week Cash Runway &quot;What-If&quot; Simulator</div>
+              <span className="text-xs font-bold text-[#F59E0B]">{runwaySim?.runway_weeks ?? 0}w runway</span>
+            </div>
+            <div className="grid grid-cols-2 gap-3 text-xs">
+              <label className="space-y-1">
+                <span>Weekly Burn Delta: {burnDeltaPct}%</span>
+                <input
+                  type="range"
+                  min={-40}
+                  max={40}
+                  value={burnDeltaPct}
+                  onChange={(e) => setBurnDeltaPct(Number(e.target.value))}
+                  className="w-full"
+                />
+              </label>
+              <label className="space-y-1">
+                <span>Revenue Uplift: {revUpliftPct}%</span>
+                <input
+                  type="range"
+                  min={-30}
+                  max={50}
+                  value={revUpliftPct}
+                  onChange={(e) => setRevUpliftPct(Number(e.target.value))}
+                  className="w-full"
+                />
+              </label>
+            </div>
+            <div className="max-h-40 overflow-y-auto text-xs">
+              <table className="w-full">
+                <thead>
+                  <tr className="text-[#8A93B2] border-b border-[#1E2438]">
+                    <th className="py-1 text-left">Week</th>
+                    <th className="py-1 text-right">Burn</th>
+                    <th className="py-1 text-right">Projected Cash</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {(runwaySim?.projection_13_weeks ?? []).map((wk) => (
+                    <tr key={wk.week} className="border-b border-[#1E2438]/50">
+                      <td className="py-1">W{wk.week}</td>
+                      <td className="py-1 text-right text-[#8A93B2]">{fmtMinor(wk.weekly_burn_minor)}</td>
+                      <td className={`py-1 text-right ${wk.projected_cash_minor >= 0 ? 'text-[#10B981]' : 'text-[#EF4444]'}`}>
+                        {fmtMinor(wk.projected_cash_minor)}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </div>
         </section>
       </div>

@@ -1,5 +1,6 @@
 import { Router, Request, Response } from 'express';
 import Decimal from 'decimal.js';
+import { buildSimplePdf } from '../lib/pdf';
 import {
   dayBoundsInTimezone, getDatabase, getSettingValue, localDateInTimezone, parseDbTimestamp,
   tenantBusinessDayStartTime,
@@ -660,6 +661,33 @@ router.get('/insights', requirePermission('reports.view'), (req: Request, res: R
 //   opening_float_cents. Consumers must not compare them directly; X is the
 //   live drawer expectation, Z is the point-in-time snapshot that bakes in the
 //   float.
+router.get('/x-report/pdf', requirePermission('reports.view'), (req: Request, res: Response) => {
+  try {
+    const today = reportToday();
+    const date = reportDate(req.query.date, today);
+    const db = getDatabase();
+    const minorFactor = getCurrencyMinorUnitFactor(getTenantCurrency(db));
+    const aggregates = computeDayAggregates(db, date);
+    const lines = [
+      `Business Date: ${date}`,
+      `Bills: ${aggregates.billCount}  |  Refunds: ${aggregates.refundCount}`,
+      `Gross Collected: ${(aggregates.grossCollectedCents / minorFactor).toFixed(2)}`,
+      `Refunded: ${(aggregates.refundedCents / minorFactor).toFixed(2)}`,
+      `Net Collected: ${(aggregates.netCollectedCents / minorFactor).toFixed(2)}`,
+      '--- Payment Methods ---',
+      ...aggregates.paymentMethods.map(
+        (m) => `${m.method}: ${m.count} txns | ${(m.total_cents / minorFactor).toFixed(2)}`,
+      ),
+    ];
+    const pdf = buildSimplePdf([{ title: `X-Report (${date})`, lines }]);
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Disposition', `attachment; filename="x-report-${date}.pdf"`);
+    res.send(pdf);
+  } catch (error: any) {
+    res.status(500).json({ error: error.message || 'Failed to export X-Report PDF' });
+  }
+});
+
 router.get('/x-report', requirePermission('reports.view'), (req: Request, res: Response) => {
   try {
     const today = reportToday();

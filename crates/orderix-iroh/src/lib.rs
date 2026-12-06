@@ -165,6 +165,14 @@ impl OrderixIrohNode {
         {
             addr = addr.with_relay_url(url);
         }
+        self.send_request_to_addr(addr, envelope).await
+    }
+
+    pub async fn send_request_to_addr(
+        &self,
+        addr: EndpointAddr,
+        envelope: &IrohEnvelope,
+    ) -> Result<serde_json::Value> {
         let conn = self
             .endpoint
             .connect(addr, ORDERIX_SYNC_ALPN)
@@ -209,6 +217,7 @@ impl OrderixIrohNode {
                         if let Ok(out) = serde_json::to_vec(&reply) {
                             let _ = send.write_all(&out).await;
                             let _ = send.finish();
+                            let _ = send.stopped().await;
                         }
                     }
                 });

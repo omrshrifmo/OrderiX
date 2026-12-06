@@ -49,6 +49,7 @@ import { customerQrRoutes } from './customer-qr';
 import { loyaltyRoutes } from './loyalty';
 import { deliveryRoutes } from './delivery';
 import { tunnelRoutes } from './tunnel';
+import { migrationWizardRoutes } from './migration-wizard';
 import { getDatabase, getSettingValue, getCachedPairingCode, setCachedPairingCode } from '../db';
 
 
@@ -80,6 +81,7 @@ const inlineCustomerLookupRateLimit = expressRateLimit({ windowMs: 60 * 1000, li
 import { licenseRoutes } from './license';
 import { sentinelRoutes } from './sentinel';
 import { coreAdminRoutes, ownerPulseRoutes, localOrderHubRoutes } from './sovereign-suites';
+import { hospitalityRoutes } from './hospitality';
 import { verifyHardwareLicense } from '../services/hardware-license';
 import fs from 'fs';
 import path from 'path';
@@ -123,6 +125,7 @@ export function registerRoutes(app: Express): void {
   app.use('/api/core-admin', coreAdminRoutes);
   app.use('/api/owner-pulse', ownerPulseRoutes);
   app.use('/api/local-order-hub', localOrderHubRoutes);
+app.use('/api/hospitality', hospitalityRoutes);
 
   // Global hardware license enforcement across /api/*
   app.use((req, res, next) => {
@@ -149,6 +152,7 @@ export function registerRoutes(app: Express): void {
 
   // Auth routes
   app.use('/api/auth', authRoutes);
+  app.use('/api/v6/migration', migrationWizardRoutes);
 
   // Resource routes
   app.use('/api/categories', categoryRoutes);

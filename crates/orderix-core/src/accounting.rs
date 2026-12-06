@@ -262,6 +262,13 @@ pub fn post_balanced_journal(conn: &Connection, req: &JournalPostReq<'_>) -> Res
     if period_status.as_deref() == Some("LOCKED") {
         anyhow::bail!("fiscal period {fiscal_period} is LOCKED");
     }
+    if let Ok(reason) = conn.query_row(
+        "SELECT COALESCE(reason, 'Fiscal period locked') FROM fiscal_period_locks WHERE period_label = ?1 LIMIT 1",
+        [fiscal_period],
+        |r| r.get::<_, String>(0),
+    ) {
+        anyhow::bail!("fiscal period {fiscal_period} is hard-locked: {reason}");
+    }
 
     let prev_hash: String = conn
         .query_row(

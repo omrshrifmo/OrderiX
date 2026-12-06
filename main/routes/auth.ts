@@ -2,7 +2,7 @@ import { Router, Request, Response } from 'express';
 import bcrypt from 'bcryptjs';
 import jwt, { SignOptions } from 'jsonwebtoken';
 import { randomUUID } from 'crypto';
-import { getCurrentSchemaVersion, getDatabase, getSettingValue, now } from '../db';
+import { getCurrentSchemaVersion, getDatabase, getSettingValue, now, verifyPin } from '../db';
 import { getJWTSecret } from '../security/jwt-secret';
 import { seedSetupProfile } from '../setup/seed-data';
 import { authorizeMasterPin, isMasterPinAvailable, isMasterPinSet, setMasterPin } from '../services/master-pin';
@@ -1059,6 +1059,46 @@ router.post('/quick-pin-switch', (req: Request, res: Response) => {
   } catch (error: any) {
     console.error('[Auth] quick-pin-switch error:', error);
     return res.status(500).json({ ok: false, error: 'Failed to switch cashier' });
+  }
+});
+
+// Self-service 4-digit PIN reset using current password or current PIN
+router.post('/pin/self-reset', authRateLimit(), (req: Request, res: Response) => {
+  try {
+    const token = req.headers.authorization?.split(' ')[1];
+    if (!token || isTokenRevoked(token)) {
+      return res.status(401).json({ error: 'Authentication required' });
+    }
+    const decoded = jwt.verify(token, getJWTSecret()) as { userId?: string; iat?: number };
+    const db = getDatabase();
+    const user = db.prepare('SELECT id, password, pin, pin_hash, tokens_valid_after FROM users WHERE id = ? AND is_active = 1').get(decoded.userId) as { id: string; password: string; pin?: string | null; pin_hash?: string | null; tokens_valid_after?: string | null } | undefined;
+    if (!user || isTokenStale(decoded.iat, user.tokens_valid_after)) {
+      return res.status(401).json({ error: 'Invalid or expired token' });
+    }
+
+    const newPin = String(req.body?.new_pin || '').trim();
+    if (!/^\d{4}$/.test(newPin)) {
+      return res.status(400).json({ error: 'new_pin must be exactly 4 digits' });
+    }
+
+    const currentPassword = typeof req.body?.current_password === 'string' ? req.body.current_password : '';
+    const currentPin = typeof req.body?.current_pin === 'string' ? req.body.current_pin.trim() : '';
+    let verified = false;
+    if (currentPassword && user.password) {
+      verified = bcrypt.compareSync(currentPassword, user.password);
+    } else if (currentPin) {
+      verified = verifyPin(user.pin_hash || user.pin || null, currentPin);
+    }
+    if (!verified) {
+      return res.status(403).json({ error: 'Current password or current PIN verification failed' });
+    }
+
+    const hashed = bcrypt.hashSync(newPin, 10);
+    db.prepare('UPDATE users SET pin_hash = ?, pin = NULL, updated_at = ? WHERE id = ?').run(hashed, now(), user.id);
+    invalidateUserAuthCache(user.id);
+    return res.json({ success: true, message: 'PIN updated' });
+  } catch (error: any) {
+    return res.status(error.name === 'JsonWebTokenError' ? 401 : 500).json({ error: error.message || 'Failed to reset PIN' });
   }
 });
 

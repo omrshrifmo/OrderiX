@@ -1,5 +1,6 @@
 import { createHash, randomUUID } from 'crypto';
 import { Router, Request, Response } from 'express';
+import { buildSimplePdf } from '../lib/pdf';
 import {
   attachEffectiveAddons,
   utcDayBounds,
@@ -518,6 +519,46 @@ router.get('/', requirePermission('bills.read'), (req: Request, res: Response) =
   } catch (error: any) {
     console.error("[API] Internal error:", error);
     res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+// GET /api/bills/batch-daily-pdf - Export all daily invoices as a multi-page PDF
+router.get('/batch-daily-pdf', requirePermission('bills.read'), (req: Request, res: Response) => {
+  try {
+    const db = getDatabase();
+    const date = typeof req.query.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(req.query.date)
+      ? req.query.date
+      : utcTodayDate();
+    const [dayStart, dayEnd] = utcDayBounds(date);
+    const bills = db.prepare(`
+      SELECT b.id, b.bill_number, b.order_id, b.total_amount, b.tax_amount, b.discount_amount,
+             b.payment_status, b.payment_method, b.created_at, o.order_number, o.type as order_type
+      FROM bills b
+      LEFT JOIN orders o ON b.order_id = o.id
+      WHERE b.created_at >= ? AND b.created_at < ?
+      ORDER BY b.created_at ASC
+    `).all(dayStart, dayEnd) as Array<Record<string, unknown>>;
+
+    const pages = bills.length > 0
+      ? bills.map((b) => ({
+          title: `Invoice ${String(b.bill_number || b.id)} (${date})`,
+          lines: [
+            `Order: #${String(b.order_number || b.order_id || '-')}  |  Type: ${String(b.order_type || 'dine_in')}`,
+            `Status: ${String(b.payment_status || 'pending')}  |  Method: ${String(b.payment_method || '-')}`,
+            `Discount: ${Number(b.discount_amount || 0).toFixed(2)}  |  Tax: ${Number(b.tax_amount || 0).toFixed(2)}`,
+            `Total: ${Number(b.total_amount || 0).toFixed(2)}`,
+            `Issued: ${String(b.created_at || '')}`,
+          ],
+        }))
+      : [{ title: `Daily Invoices (${date})`, lines: ['No invoices found for this business date.'] }];
+
+    const pdf = buildSimplePdf(pages);
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Disposition', `attachment; filename="invoices-${date}.pdf"`);
+    res.send(pdf);
+  } catch (error: any) {
+    console.error('[API] Batch daily invoice PDF error:', error);
+    res.status(500).json({ error: 'Failed to export batch daily invoice PDF' });
   }
 });
 
@@ -2762,6 +2803,55 @@ router.get('/:id/print-history', requirePermission('bills.read'), (req: Request,
   } catch (error: any) {
     console.error("[API] Internal error:", error);
     res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+// POST /api/bills/:id/correct-payment-method - Cross-shift payment method correction
+router.post('/:id/correct-payment-method', requirePermission('payments.take'), (req: Request, res: Response) => {
+  try {
+    const db = getDatabase();
+    const billId = Number(req.params.id);
+    if (!Number.isSafeInteger(billId) || billId <= 0) {
+      return res.status(400).json({ error: 'Invalid bill id' });
+    }
+    const newMethod = String(req.body?.new_method || req.body?.method || '').trim().toLowerCase();
+    const reason = String(req.body?.reason || '').trim();
+    if (!newMethod) return res.status(400).json({ error: 'new_method is required' });
+    if (!reason) return res.status(400).json({ error: 'reason is required for cross-shift correction' });
+
+    const role = String(req.user?.role || '');
+    const pin = String(req.body?.override_pin || req.body?.pin || '').trim();
+    if (!['owner', 'admin', 'manager'].includes(role)) {
+      if (!pin) return res.status(403).json({ error: 'Manager PIN required for payment method correction', code: 'MANAGER_PIN_REQUIRED' });
+      const approver = db.prepare(`SELECT id, role, pin_hash, pin FROM users WHERE is_active = 1 AND role IN ('owner', 'admin', 'manager')`).all() as Array<{ id: string; role: string; pin_hash?: string | null; pin?: string | null }>;
+      const valid = approver.some((u) => verifyPin(u.pin_hash || u.pin || null, pin));
+      if (!valid) return res.status(403).json({ error: 'Invalid manager PIN' });
+    }
+
+    const result = withTxn(() => {
+      const bill = db.prepare('SELECT id, order_id, payment_method, total_amount, paid_amount FROM bills WHERE id = ?').get(billId) as { id: string; order_id: string; payment_method?: string | null; total_amount?: number; paid_amount?: number } | undefined;
+      if (!bill) throw Object.assign(new Error('Bill not found'), { statusCode: 404 });
+      const oldMethod = String(bill.payment_method || 'cash').toLowerCase();
+      if (oldMethod === newMethod) throw Object.assign(new Error('New payment method matches current method'), { statusCode: 400 });
+
+      db.prepare('UPDATE payments SET method = ? WHERE bill_id = ?').run(newMethod, billId);
+      db.prepare('UPDATE bills SET payment_method = ?, updated_at = ? WHERE id = ?').run(newMethod, now(), billId);
+      db.prepare(`
+        INSERT INTO order_audit_logs (order_id, actor_user_id, action, reason, metadata_json, created_at)
+        VALUES (?, ?, 'payment_method_corrected', ?, ?, ?)
+      `).run(
+        bill.order_id,
+        String(req.user?.userId || 'system'),
+        reason,
+        JSON.stringify({ bill_id: billId, old_method: oldMethod, new_method: newMethod, amount: bill.paid_amount || bill.total_amount }),
+        now(),
+      );
+      return { bill_id: billId, old_method: oldMethod, new_method: newMethod, reason };
+    });
+
+    res.json({ success: true, ...result });
+  } catch (error: any) {
+    res.status(error.statusCode || 500).json({ error: error.message || 'Failed to correct payment method' });
   }
 });
 

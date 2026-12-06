@@ -54,6 +54,7 @@ import { Z_REPORT_LANGUAGE_POLICY_KEY, parseStoredLanguagePolicy } from '../lib/
 import { resolveReceiptLanguages, type ReceiptLanguagePolicy } from '../../shared/print';
 import { logPosAnomaly } from '../services/pos-anomalies';
 import { renderThermalZReport } from '../print/z-report';
+import { buildSimplePdf } from '../lib/pdf';
 
 import { randomUUID } from 'crypto';
 
@@ -2587,6 +2588,29 @@ router.get('/', (req: Request, res: Response) => {
     res.json({ success: true, closures: rows });
   } catch (err: any) {
     res.status(500).json({ error: err.message || 'Internal error' });
+  }
+});
+
+router.get('/z-report/pdf', (req: Request, res: Response) => {
+  try {
+    const db = getDatabase();
+    ensureCashClosuresSchema(db);
+    const latest = db.prepare("SELECT * FROM cash_closures WHERE closure_type = 'full_day_close' ORDER BY created_at DESC LIMIT 1").get() as Record<string, unknown> | undefined;
+    const lines = latest
+      ? [
+          `Z-Number: ${latest.z_number ?? '-'}  |  Business Date: ${latest.business_date ?? '-'}`,
+          `Expected Cash: ${(Number(latest.expected_cash_cents || 0) / 100).toFixed(2)}`,
+          `Counted Cash: ${(Number(latest.counted_cash_cents || 0) / 100).toFixed(2)}`,
+          `Variance: ${((Number(latest.counted_cash_cents || 0) - Number(latest.expected_cash_cents || 0)) / 100).toFixed(2)}`,
+          `Closed At: ${latest.created_at ?? ''}`,
+        ]
+      : ['No Z-Report full-day closure recorded yet.'];
+    const pdf = buildSimplePdf([{ title: 'Z-Report (End of Day)', lines }]);
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Disposition', 'attachment; filename="z-report.pdf"');
+    res.send(pdf);
+  } catch (err: any) {
+    res.status(500).json({ error: err.message || 'Failed to export Z-Report PDF' });
   }
 });
 

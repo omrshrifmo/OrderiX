@@ -27,6 +27,9 @@ mdns-sd.workspace = true
 cosmic-text.workspace = true
 qrcode.workspace = true
 reqwest.workspace = true
+tokio-rustls = "0.26"
+rustls = "0.23"
+webpki-roots = "1.0"
 thiserror.workspace = true
 lettre.workspace = true
 orderix-db = { path = "../orderix-db" }

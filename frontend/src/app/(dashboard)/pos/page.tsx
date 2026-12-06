@@ -1260,6 +1260,51 @@ export default function POSPage() {
 
   const itemCount = cart.itemCount();
 
+  useEffect(() => {
+    const savedAccent = typeof window !== 'undefined' ? localStorage.getItem('orderix_accent') : null;
+    if (savedAccent) {
+      document.documentElement.dataset.accent = savedAccent;
+    }
+  }, []);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== 'Enter') return;
+      const tag = (e.target as HTMLElement | null)?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+      if (
+        addonProduct ||
+        editingCartItem ||
+        checkoutTable ||
+        paymentBill ||
+        showPrepaidCheckout ||
+        showTablePicker ||
+        showCustomerPrompt ||
+        showPaymentQueue ||
+        submitting
+      ) {
+        return;
+      }
+      if (cart.items.length > 0) {
+        e.preventDefault();
+        setShowPrepaidCheckout(true);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [
+    addonProduct,
+    editingCartItem,
+    checkoutTable,
+    paymentBill,
+    showPrepaidCheckout,
+    showTablePicker,
+    showCustomerPrompt,
+    showPaymentQueue,
+    submitting,
+    cart.items.length,
+  ]);
+
   return (
     <>
       {supportError && (
@@ -1402,9 +1447,70 @@ export default function POSPage() {
         />
       )}
 
-      {/* Main content area */}
+      {/* Main content area — 3-column checkout workspace on desktop */}
       <div className="flex flex-1 min-h-0 overflow-hidden p-4 gap-4">
-        {/* Product Grid — full width on mobile, flex-1 on desktop */}
+        {/* Column 1: Category & Accent Theme Rail (desktop) */}
+        <aside className="hidden lg:flex lg:w-48 lg:shrink-0 h-full flex-col rounded-xl border bg-card p-3 gap-3 overflow-y-auto">
+          <div className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+            {t('allCategories')}
+          </div>
+          <div className="flex flex-col gap-1 flex-1 overflow-y-auto">
+            <button
+              type="button"
+              onClick={() => setSelectedCategory('all')}
+              className={`w-full text-start px-2.5 py-2 rounded-lg text-sm font-medium transition ${
+                selectedCategory === 'all' ? 'bg-brand text-white' : 'hover:bg-muted text-foreground'
+              }`}
+            >
+              {t('allCategories')}
+            </button>
+            {categories.map((cat) => (
+              <button
+                key={cat.id}
+                type="button"
+                onClick={() => setSelectedCategory(cat.id)}
+                className={`w-full text-start px-2.5 py-2 rounded-lg text-sm font-medium truncate transition ${
+                  selectedCategory === cat.id ? 'bg-brand text-white' : 'hover:bg-muted text-foreground'
+                }`}
+              >
+                {cat.name}
+              </button>
+            ))}
+          </div>
+          <div className="border-t pt-2.5">
+            <div className="text-[11px] font-medium text-muted-foreground mb-1.5">Theme</div>
+            <div className="flex items-center gap-1.5">
+              {[
+                { id: 'default', color: '#3248FF' },
+                { id: 'cyan', color: '#00A8B5' },
+                { id: 'emerald', color: '#10B981' },
+                { id: 'amber', color: '#D97706' },
+                { id: 'rose', color: '#E11D48' },
+                { id: 'violet', color: '#7C3AED' },
+              ].map((accent) => (
+                <button
+                  key={accent.id}
+                  type="button"
+                  title={accent.id}
+                  aria-label={`Accent ${accent.id}`}
+                  onClick={() => {
+                    if (accent.id === 'default') {
+                      delete document.documentElement.dataset.accent;
+                      localStorage.removeItem('orderix_accent');
+                    } else {
+                      document.documentElement.dataset.accent = accent.id;
+                      localStorage.setItem('orderix_accent', accent.id);
+                    }
+                  }}
+                  className="w-4 h-4 rounded-full border border-white/40 shadow-xs hover:scale-110 transition"
+                  style={{ backgroundColor: accent.color }}
+                />
+              ))}
+            </div>
+          </div>
+        </aside>
+
+        {/* Column 2: Product Grid — full width on mobile, flex-1 on desktop */}
         <div className="flex-1 min-w-0 h-full flex flex-col">
           <ProductGrid
             categories={categories}
@@ -1419,7 +1525,7 @@ export default function POSPage() {
           />
         </div>
 
-        {/* Desktop Cart — always open, hidden on mobile */}
+        {/* Column 3: Desktop Cart — always open, hidden on mobile */}
         <div className="hidden md:flex md:w-80 md:shrink-0 h-full">
           <CartPanel {...cartPanelProps} />
         </div>

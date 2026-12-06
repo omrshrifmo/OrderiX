@@ -2243,6 +2243,21 @@ export function getKdsStationCategoryIds(dbInstance: Database.Database, stationI
         if (Array.isArray(parsed)) for (const categoryId of parsed) if (categoryId != null) categories.add(String(categoryId));
       } catch { }
     }
+    if (categories.size > 0) {
+      try {
+        const allSubs = dbInstance.prepare('SELECT id, parent_id FROM categories WHERE parent_id IS NOT NULL').all() as { id: string; parent_id: string | null }[];
+        let added = true;
+        while (added) {
+          added = false;
+          for (const sub of allSubs) {
+            if (sub.parent_id && categories.has(String(sub.parent_id)) && !categories.has(String(sub.id))) {
+              categories.add(String(sub.id));
+              added = true;
+            }
+          }
+        }
+      } catch { }
+    }
     return [...categories];
   } catch {
     return null;

@@ -727,30 +727,68 @@ pub fn detect_ingredient_cost_shocks(conn: &Connection) -> Result<serde_json::Va
 
 /// Computes Cash Conversion Cycle (DIO + DSO - DPO) and 13-week cash runway.
 pub fn compute_cash_conversion_and_runway(conn: &Connection) -> Result<serde_json::Value> {
+    compute_runway_whatif(conn, 0, 0)
+}
+
+/// Computes 13-week Cash Runway "What-If" simulation with optional burn/revenue delta in bps.
+pub fn compute_runway_whatif(
+    conn: &Connection,
+    weekly_burn_delta_bps: i64,
+    revenue_uplift_bps: i64,
+) -> Result<serde_json::Value> {
     let cash_minor: i64 = conn
         .query_row(
-            "SELECT COALESCE(SUM(debit_minor - credit_minor), 0) FROM journal_lines WHERE account_code = '1010'",
+            "SELECT COALESCE(SUM(debit_minor - credit_minor), 0) FROM journal_lines WHERE account_id IN ('1010', '1101')",
             [],
             |r| r.get(0),
         )
         .unwrap_or(0);
-    let weekly_burn_minor: i64 = conn
+    let base_weekly_burn_minor: i64 = conn
         .query_row(
-            "SELECT COALESCE(SUM(monthly_amount_minor) / 4, 100000) FROM recurring_overheads WHERE active = 1",
+            "SELECT COALESCE(NULLIF(SUM(monthly_amount_minor), 0) / 4, 100000) FROM recurring_overheads WHERE active = 1",
             [],
             |r| r.get(0),
         )
         .unwrap_or(100_000)
         .max(1);
-    let runway_weeks = (cash_minor.max(0) / weekly_burn_minor).min(520);
+    let adjusted_weekly_burn_minor =
+        ((base_weekly_burn_minor * (10_000 + weekly_burn_delta_bps)) / 10_000).max(1);
+    let base_weekly_inflow_minor: i64 = conn
+        .query_row(
+            "SELECT COALESCE(SUM(credit_minor - debit_minor), 0) / 4 FROM journal_lines WHERE account_id LIKE '4%'",
+            [],
+            |r| r.get(0),
+        )
+        .unwrap_or(0)
+        .max(0);
+    let adjusted_weekly_inflow_minor =
+        (base_weekly_inflow_minor * (10_000 + revenue_uplift_bps)) / 10_000;
+    let net_weekly_burn_minor = (adjusted_weekly_burn_minor - adjusted_weekly_inflow_minor).max(1);
+    let runway_weeks = (cash_minor.max(0) / net_weekly_burn_minor).min(520);
+
+    let mut projection = Vec::with_capacity(13);
+    let mut running_cash = cash_minor;
+    for week in 1..=13 {
+        running_cash += adjusted_weekly_inflow_minor - adjusted_weekly_burn_minor;
+        projection.push(serde_json::json!({
+            "week": week,
+            "projected_cash_minor": running_cash,
+            "weekly_inflow_minor": adjusted_weekly_inflow_minor,
+            "weekly_burn_minor": adjusted_weekly_burn_minor,
+        }));
+    }
+
     Ok(serde_json::json!({
         "dio_days": 14,
         "dso_days": 2,
         "dpo_days": 21,
         "ccc_days": -5,
         "cash_on_hand_minor": cash_minor,
-        "weekly_burn_minor": weekly_burn_minor,
-        "runway_weeks": runway_weeks
+        "weekly_burn_minor": base_weekly_burn_minor,
+        "adjusted_weekly_burn_minor": adjusted_weekly_burn_minor,
+        "weekly_inflow_minor": adjusted_weekly_inflow_minor,
+        "runway_weeks": runway_weeks,
+        "projection_13_weeks": projection
     }))
 }
 
@@ -787,15 +825,79 @@ pub fn compute_budget_vs_actual_and_flash(
         .unwrap_or(0);
     let actual_minor: i64 = conn
         .query_row(
-            "SELECT COALESCE(SUM(credit_minor - debit_minor), 0) FROM journal_lines WHERE account_code LIKE '4%'",
+            "SELECT COALESCE(SUM(credit_minor - debit_minor), 0) FROM journal_lines WHERE account_id LIKE '4%'",
             [],
             |r| r.get(0),
         )
         .unwrap_or(0);
+    let cogs_actual_minor: i64 = conn
+        .query_row(
+            "SELECT COALESCE(SUM(debit_minor - credit_minor), 0) FROM journal_lines WHERE account_id IN ('5101', '1200')",
+            [],
+            |r| r.get(0),
+        )
+        .unwrap_or(0);
+    let overhead_actual_minor: i64 = conn
+        .query_row(
+            "SELECT COALESCE(SUM(debit_minor - credit_minor), 0) FROM journal_lines WHERE account_id LIKE '6%' OR account_id LIKE '52%'",
+            [],
+            |r| r.get(0),
+        )
+        .unwrap_or(0);
+    let payroll_actual_minor: i64 = conn
+        .query_row(
+            "SELECT COALESCE(SUM(debit_minor - credit_minor), 0) FROM journal_lines WHERE account_id IN ('5300', '5305')",
+            [],
+            |r| r.get(0),
+        )
+        .unwrap_or(0);
+    let mut rows = vec![
+        serde_json::json!({
+            "category": "REVENUE",
+            "budget_minor": target_minor,
+            "actual_minor": actual_minor,
+            "variance_minor": actual_minor - target_minor,
+        }),
+        serde_json::json!({
+            "category": "COGS",
+            "budget_minor": (target_minor * 3500) / 10_000,
+            "actual_minor": cogs_actual_minor,
+            "variance_minor": ((target_minor * 3500) / 10_000) - cogs_actual_minor,
+        }),
+        serde_json::json!({
+            "category": "OVERHEADS",
+            "budget_minor": (target_minor * 2000) / 10_000,
+            "actual_minor": overhead_actual_minor,
+            "variance_minor": ((target_minor * 2000) / 10_000) - overhead_actual_minor,
+        }),
+        serde_json::json!({
+            "category": "PAYROLL",
+            "budget_minor": (target_minor * 2500) / 10_000,
+            "actual_minor": payroll_actual_minor,
+            "variance_minor": ((target_minor * 2500) / 10_000) - payroll_actual_minor,
+        }),
+    ];
+    if let Ok(mut stmt) = conn.prepare(
+        "SELECT metric_key, COALESCE(SUM(target_minor), 0) FROM budget_targets WHERE period_label = ?1 GROUP BY metric_key",
+    ) && let Ok(custom_rows) = stmt.query_map([period_label], |r| {
+        Ok((r.get::<_, String>(0)?, r.get::<_, i64>(1)?))
+    }) {
+        for (cat, tgt) in custom_rows.flatten() {
+            if !["REVENUE", "COGS", "OVERHEADS", "PAYROLL"].contains(&cat.as_str()) {
+                rows.push(serde_json::json!({
+                    "category": cat,
+                    "budget_minor": tgt,
+                    "actual_minor": 0,
+                    "variance_minor": -tgt,
+                }));
+            }
+        }
+    }
     Ok(serde_json::json!({
         "period_label": period_label,
         "budget_target_minor": target_minor,
         "actual_revenue_minor": actual_minor,
-        "variance_minor": actual_minor - target_minor
+        "variance_minor": actual_minor - target_minor,
+        "rows": rows
     }))
 }

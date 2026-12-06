@@ -19,9 +19,9 @@ hrmPayrollRoutes.get('/profiles', requirePermission('hrm.payroll.view'), (req: R
       ORDER BY u.name ASC
     `).all();
     res.json({ profiles });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('[HRM] Error listing profiles:', error);
-    res.status(500).json({ error: error.message || 'Failed to list employee profiles' });
+    res.status(500).json({ error: (error instanceof Error ? error.message : '') || 'Failed to list employee profiles' });
   }
 });
 
@@ -74,9 +74,9 @@ hrmPayrollRoutes.post('/profiles', requirePermission('hrm.payroll.manage'), (req
 
     const profile = db.prepare('SELECT * FROM hr_employee_profiles WHERE staff_id = ?').get(staff_id);
     res.status(201).json({ profile });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('[HRM] Error saving profile:', error);
-    res.status(500).json({ error: error.message || 'Failed to save employee profile' });
+    res.status(500).json({ error: (error instanceof Error ? error.message : '') || 'Failed to save employee profile' });
   }
 });
 
@@ -114,9 +114,9 @@ hrmPayrollRoutes.get('/attendance', requirePermission('hrm.payroll.view'), (req:
     `).all(currentMonth);
 
     res.json({ attendance, payroll_month: currentMonth });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('[HRM] Error listing attendance:', error);
-    res.status(500).json({ error: error.message || 'Failed to list attendance' });
+    res.status(500).json({ error: (error instanceof Error ? error.message : '') || 'Failed to list attendance' });
   }
 });
 
@@ -148,9 +148,9 @@ hrmPayrollRoutes.put('/attendance/:id', requirePermission('hrm.payroll.manage'),
 
     const updated = db.prepare('SELECT * FROM hr_attendance_summaries WHERE id = ?').get(req.params.id);
     res.json({ attendance: updated });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('[HRM] Error updating attendance:', error);
-    res.status(500).json({ error: error.message || 'Failed to update attendance' });
+    res.status(500).json({ error: (error instanceof Error ? error.message : '') || 'Failed to update attendance' });
   }
 });
 
@@ -176,9 +176,9 @@ hrmPayrollRoutes.get('/loans', requirePermission('hrm.payroll.view'), (req: Requ
     query += ' ORDER BY l.issued_at DESC';
     const loans = db.prepare(query).all(...params);
     res.json({ loans });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('[HRM] Error listing loans:', error);
-    res.status(500).json({ error: error.message || 'Failed to list loans' });
+    res.status(500).json({ error: (error instanceof Error ? error.message : '') || 'Failed to list loans' });
   }
 });
 
@@ -254,9 +254,9 @@ hrmPayrollRoutes.post('/loans', requirePermission('hrm.payroll.manage'), (req: R
 
     const loan = db.prepare('SELECT * FROM hr_employee_loans WHERE id = ?').get(loanId);
     res.status(201).json({ loan });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('[HRM] Error issuing loan:', error);
-    res.status(500).json({ error: error.message || 'Failed to issue loan' });
+    res.status(500).json({ error: (error instanceof Error ? error.message : '') || 'Failed to issue loan' });
   }
 });
 
@@ -283,9 +283,9 @@ hrmPayrollRoutes.get('/payroll/runs', requirePermission('hrm.payroll.view'), (re
     query += ' ORDER BY pr.payroll_month DESC, u.name ASC';
     const runs = db.prepare(query).all(...params);
     res.json({ payroll_runs: runs });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('[HRM] Error listing payroll runs:', error);
-    res.status(500).json({ error: error.message || 'Failed to list payroll runs' });
+    res.status(500).json({ error: (error instanceof Error ? error.message : '') || 'Failed to list payroll runs' });
   }
 });
 
@@ -441,8 +441,142 @@ hrmPayrollRoutes.post('/payroll/run', requirePermission('hrm.payroll.manage'), (
       total_disbursed: totalDisbursed,
       payroll_run_ids: createdRunIds,
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('[HRM] Error running payroll:', error);
-    res.status(500).json({ error: error.message || 'Failed to process payroll run' });
+    res.status(500).json({ error: (error instanceof Error ? error.message : '') || 'Failed to process payroll run' });
+  }
+});
+
+// ==========================================
+// MENA Statutory Payroll (Egypt NOSI + Progressive Tax / KSA GOSI) & KSA WPS SIF/CSV Export
+// ==========================================
+function computeEgyptStatutory(grossMinor: number) {
+  const insurable = Math.max(230000, Math.min(1450000, grossMinor));
+  const nosiEmp = Math.floor((insurable * 1100 + 5000) / 10000);
+  const nosiEr = Math.floor((insurable * 1875 + 5000) / 10000);
+  const annualTaxable = Math.max(0, (grossMinor - nosiEmp) * 12 - 2000000);
+  let annualTax = 0;
+  if (annualTaxable > 7000000) {
+    annualTax = 375000 + Math.floor(((annualTaxable - 7000000) * 20) / 100);
+  } else if (annualTaxable > 5500000) {
+    annualTax = 150000 + Math.floor(((annualTaxable - 5500000) * 15) / 100);
+  } else if (annualTaxable > 4000000) {
+    annualTax = Math.floor(((annualTaxable - 4000000) * 10) / 100);
+  }
+  const taxMonthly = Math.floor(annualTax / 12);
+  return { nosiEmp, nosiEr, taxMonthly };
+}
+
+hrmPayrollRoutes.post('/payroll/statutory-run', requirePermission('hrm.payroll.manage'), (req: Request, res: Response) => {
+  try {
+    const db = getDatabase();
+    const { period_label, country_code = 'EG' } = req.body || {};
+    const period = period_label ? String(period_label) : new Date().toISOString().slice(0, 7);
+    const country = String(country_code).toUpperCase() === 'SA' ? 'SA' : 'EG';
+
+    const staff = db.prepare(`
+      SELECT p.staff_id, u.name, p.base_monthly_salary
+      FROM hr_employee_profiles p
+      JOIN users u ON u.id = p.staff_id
+      WHERE u.is_active = 1
+      ORDER BY u.name ASC
+    `).all() as Array<{ staff_id: string; name: string; base_monthly_salary: number }>;
+
+    let totalGrossMinor = 0;
+    let totalEmpSocialMinor = 0;
+    let totalErSocialMinor = 0;
+    let totalTaxMinor = 0;
+    const slips = staff.map((emp) => {
+      const grossMinor = Math.round((Number(emp.base_monthly_salary) || 0) * 100);
+      let empSocial = 0;
+      let erSocial = 0;
+      let tax = 0;
+      if (country === 'SA') {
+        const insurable = Math.max(0, Math.min(4500000, grossMinor));
+        empSocial = Math.floor((insurable * 975 + 5000) / 10000);
+        erSocial = Math.floor((insurable * 1175 + 5000) / 10000);
+      } else {
+        const eg = computeEgyptStatutory(grossMinor);
+        empSocial = eg.nosiEmp;
+        erSocial = eg.nosiEr;
+        tax = eg.taxMonthly;
+      }
+      const netMinor = Math.max(0, grossMinor - empSocial - tax);
+      totalGrossMinor += grossMinor;
+      totalEmpSocialMinor += empSocial;
+      totalErSocialMinor += erSocial;
+      totalTaxMinor += tax;
+      return {
+        employee_id: emp.staff_id,
+        name: emp.name,
+        gross_minor: grossMinor,
+        employee_social_ins_minor: empSocial,
+        employer_social_ins_minor: erSocial,
+        income_tax_minor: tax,
+        net_pay_minor: netMinor,
+      };
+    });
+
+    res.json({
+      period_label: period,
+      country_code: country,
+      employee_count: slips.length,
+      total_gross_minor: totalGrossMinor,
+      total_social_ins_minor: totalEmpSocialMinor,
+      total_employer_social_ins_minor: totalErSocialMinor,
+      total_income_tax_minor: totalTaxMinor,
+      net_pay_minor: Math.max(0, totalGrossMinor - totalEmpSocialMinor - totalTaxMinor),
+      slips,
+    });
+  } catch (error: unknown) {
+    console.error('[HRM] Error running statutory payroll:', error);
+    res.status(500).json({ error: (error instanceof Error ? error.message : '') || 'Failed to run statutory payroll' });
+  }
+});
+
+hrmPayrollRoutes.post('/payroll/ksa-wps-export', requirePermission('hrm.payroll.view'), (req: Request, res: Response) => {
+  try {
+    const db = getDatabase();
+    const { period_label, bank_code = 'RJHI' } = req.body || {};
+    const period = period_label ? String(period_label) : new Date().toISOString().slice(0, 7);
+    const bank = String(bank_code || 'RJHI').toUpperCase();
+
+    const staff = db.prepare(`
+      SELECT p.staff_id, p.employee_code, u.name, p.base_monthly_salary
+      FROM hr_employee_profiles p
+      JOIN users u ON u.id = p.staff_id
+      WHERE u.is_active = 1
+      ORDER BY u.name ASC
+    `).all() as Array<{ staff_id: string; employee_code: string; name: string; base_monthly_salary: number }>;
+
+    const lines = [
+      'Employee_ID,Employee_Name,Bank_Code,IBAN_Account,Salary_Currency,Basic_Salary,Housing_Allowance,Other_Earnings,Deductions,Net_Salary,Payment_Method,Pay_Period',
+    ];
+    let totalNetMinor = 0;
+    for (const emp of staff) {
+      const grossMinor = Math.round((Number(emp.base_monthly_salary) || 0) * 100);
+      const insurable = Math.max(0, Math.min(4500000, grossMinor));
+      const empGosi = Math.floor((insurable * 975 + 5000) / 10000);
+      const netMinor = Math.max(0, grossMinor - empGosi);
+      totalNetMinor += netMinor;
+      const cleanId = String(emp.employee_code || emp.staff_id).replace(/[^A-Za-z0-9]/g, '').slice(0, 12).padStart(12, '0');
+      const safeName = String(emp.name || '').replace(/,/g, ' ');
+      lines.push(
+        `${emp.employee_code || emp.staff_id},${safeName},${bank},SA0380000000${cleanId},SAR,${(grossMinor / 100).toFixed(2)},0.00,0.00,${(empGosi / 100).toFixed(2)},${(netMinor / 100).toFixed(2)},WPS_SIF,${period}`,
+      );
+    }
+    lines.push(`TRL,${staff.length},${bank},TOTAL_NET_SAR,${(totalNetMinor / 100).toFixed(2)},${period}`);
+
+    res.json({
+      period_label: period,
+      bank_code: bank,
+      format: 'SIF_CSV',
+      employee_count: staff.length,
+      total_net_minor: totalNetMinor,
+      sif_csv: `${lines.join('\n')}\n`,
+    });
+  } catch (error: unknown) {
+    console.error('[HRM] Error exporting KSA WPS SIF:', error);
+    res.status(500).json({ error: (error instanceof Error ? error.message : '') || 'Failed to export KSA WPS SIF' });
   }
 });

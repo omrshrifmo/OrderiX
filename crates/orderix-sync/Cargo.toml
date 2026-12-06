@@ -8,4 +8,8 @@ license-file.workspace = true
 [dependencies]
 thiserror.workspace = true
 serde.workspace = true
+serde_json.workspace = true
 orderix-iroh = { path = "../orderix-iroh" }
+
+[dev-dependencies]
+tokio.workspace = true

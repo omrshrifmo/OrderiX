@@ -209,6 +209,51 @@ impl OrderixMobileKernel {
             .map_err(|e| OrderixFfiError::Database { msg: e.to_string() })?;
         serde_json::to_string(&evs).map_err(|e| OrderixFfiError::Database { msg: e.to_string() })
     }
+
+    pub fn list_catalog_json(&self) -> Result<String, OrderixFfiError> {
+        let conn = self
+            .conn
+            .lock()
+            .map_err(|_| OrderixFfiError::LockPoisoned)?;
+        let mut stmt = conn
+            .prepare(
+                "SELECT p.id,
+                        COALESCE(p.sku, p.id) AS sku,
+                        p.name,
+                        COALESCE(p.name_ar, p.name) AS name_ar,
+                        p.price_minor,
+                        COALESCE(bc.target_id, p.id) AS bom_item_id,
+                        CAST(ROUND(COALESCE(bc.gross_quantity, 1.0) * 1000000.0) AS INTEGER) AS bom_micro,
+                        p.cost_minor AS bom_unit_cost_minor
+                 FROM products p
+                 LEFT JOIN bom_headers bh ON bh.product_id = p.id
+                 LEFT JOIN bom_components bc ON bc.bom_id = bh.id
+                 WHERE p.is_active = 1 AND p.deleted_at IS NULL
+                 GROUP BY p.id
+                 ORDER BY p.sort_order ASC, p.name ASC
+                 LIMIT 200",
+            )
+            .map_err(|e| OrderixFfiError::Database { msg: e.to_string() })?;
+        let rows = stmt
+            .query_map([], |r| {
+                Ok(serde_json::json!({
+                    "id": r.get::<_, String>(0)?,
+                    "sku": r.get::<_, String>(1)?,
+                    "name": r.get::<_, String>(2)?,
+                    "name_ar": r.get::<_, String>(3)?,
+                    "price_minor": r.get::<_, i64>(4)?,
+                    "bom_item_id": r.get::<_, String>(5)?,
+                    "bom_micro": r.get::<_, i64>(6)?,
+                    "bom_unit_cost_minor": r.get::<_, i64>(7)?,
+                }))
+            })
+            .map_err(|e| OrderixFfiError::Database { msg: e.to_string() })?;
+        let mut items = Vec::new();
+        for row in rows {
+            items.push(row.map_err(|e| OrderixFfiError::Database { msg: e.to_string() })?);
+        }
+        serde_json::to_string(&items).map_err(|e| OrderixFfiError::Database { msg: e.to_string() })
+    }
 }
 
 #[cfg(test)]
@@ -240,5 +285,18 @@ mod tests {
         assert!(job_id > 0);
         let evs = kernel.recent_events_json(10).expect("events");
         assert!(evs.contains("order.paid"));
+
+        {
+            let conn = kernel.conn.lock().expect("lock");
+            conn.execute(
+                "INSERT INTO products (id, name, sku, price_minor, cost_minor, is_active)
+                 VALUES ('prod-1', 'Cortado', 'cortado', 5500, 1200, 1)",
+                [],
+            )
+            .expect("insert product");
+        }
+        let catalog = kernel.list_catalog_json().expect("catalog");
+        assert!(catalog.contains("Cortado"));
+        assert!(catalog.contains("5500"));
     }
 }

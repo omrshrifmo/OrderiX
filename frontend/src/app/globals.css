@@ -419,6 +419,41 @@ div:hover > .orderix-toast-drain,
   --color-success-hover: #00b355;
 }
 
+:root[data-accent="cyan"] {
+  --color-brand: #00A8B5;
+  --color-brand-light: #e0f9fb;
+  --color-brand-hover: #008691;
+  --color-brand-ring: #00F0FF80;
+}
+
+:root[data-accent="emerald"] {
+  --color-brand: #10B981;
+  --color-brand-light: #d1fae5;
+  --color-brand-hover: #059669;
+  --color-brand-ring: #10B98180;
+}
+
+:root[data-accent="amber"] {
+  --color-brand: #D97706;
+  --color-brand-light: #fef3c7;
+  --color-brand-hover: #B45309;
+  --color-brand-ring: #F59E0B80;
+}
+
+:root[data-accent="rose"] {
+  --color-brand: #E11D48;
+  --color-brand-light: #ffe4e6;
+  --color-brand-hover: #BE123C;
+  --color-brand-ring: #FB718580;
+}
+
+:root[data-accent="violet"] {
+  --color-brand: #7C3AED;
+  --color-brand-light: #ede9fe;
+  --color-brand-hover: #6D28D9;
+  --color-brand-ring: #8B5CF680;
+}
+
 .dark {
   --background: oklch(0.17 0 0);
   --foreground: oklch(0.985 0 0);

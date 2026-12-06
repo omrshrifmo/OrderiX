@@ -102,6 +102,21 @@ export default function HrmPage() {
   const [calculating, setCalculating] = useState(false);
   const [generatingRun, setGeneratingRun] = useState(false);
   const [selectedPayslip, setSelectedPayslip] = useState<PayrollCalculation | null>(null);
+  const [statutoryCountry, setStatutoryCountry] = useState<'EG' | 'SA'>('EG');
+  const [wpsBankCode, setWpsBankCode] = useState<string>('RJHI');
+  const [statutorySummary, setStatutorySummary] = useState<{
+    period_label: string;
+    country_code: string;
+    employee_count: number;
+    total_gross_minor: number;
+    total_social_ins_minor: number;
+    total_employer_social_ins_minor: number;
+    total_income_tax_minor: number;
+    net_pay_minor: number;
+    journal_entry_id?: string | null;
+  } | null>(null);
+  const [runningStatutory, setRunningStatutory] = useState(false);
+  const [exportingWps, setExportingWps] = useState(false);
 
   const loadAll = useCallback(async () => {
     try {
@@ -215,6 +230,79 @@ export default function HrmPage() {
       toast.error(t('payrollFinalizedError'));
     } finally {
       setGeneratingRun(false);
+    }
+  };
+
+  const handleRunStatutoryPayroll = async () => {
+    const periodLabel = payrollPeriod.period_start.slice(0, 7);
+    try {
+      setRunningStatutory(true);
+      const res = await fetch('/api/v6/finance/statutory-payroll', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          period_label: periodLabel,
+          country_code: statutoryCountry,
+        }),
+      });
+      if (res.ok) {
+        const data = await res.json();
+        setStatutorySummary(data);
+        toast.success(tr(`Statutory payroll posted (${statutoryCountry})`, `تم ترحيل الرواتب القانونية (${statutoryCountry})`));
+        return;
+      }
+      const fallback = await api.post('/hrm/payroll/statutory-run', {
+        period_label: periodLabel,
+        country_code: statutoryCountry,
+      });
+      setStatutorySummary(fallback.data);
+      toast.success(tr(`Statutory payroll computed (${statutoryCountry})`, `تم حساب الرواتب القانونية (${statutoryCountry})`));
+    } catch {
+      toast.error(t('payrollFinalizedError'));
+    } finally {
+      setRunningStatutory(false);
+    }
+  };
+
+  const handleExportKsaWps = async () => {
+    const periodLabel = payrollPeriod.period_start.slice(0, 7);
+    try {
+      setExportingWps(true);
+      let payload: { sif_csv?: string; employee_count?: number } | null = null;
+      const res = await fetch('/api/v6/finance/ksa-wps-export', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          period_label: periodLabel,
+          bank_code: wpsBankCode,
+          post_gl: true,
+        }),
+      });
+      if (res.ok) {
+        payload = await res.json();
+      } else {
+        const fallback = await api.post('/hrm/payroll/ksa-wps-export', {
+          period_label: periodLabel,
+          bank_code: wpsBankCode,
+        });
+        payload = fallback.data;
+      }
+      if (payload?.sif_csv) {
+        const blob = new Blob([payload.sif_csv], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `ksa-wps-${periodLabel}-${wpsBankCode}.sif.csv`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+        toast.success(tr('KSA WPS SIF/CSV exported & GL posted', 'تم تصدير ملف حماية الأجور (WPS) وترحيل القيد'));
+      }
+    } catch {
+      toast.error(t('payrollFinalizedError'));
+    } finally {
+      setExportingWps(false);
     }
   };
 
@@ -454,6 +542,69 @@ export default function HrmPage() {
                 </Button>
               )}
             </div>
+          </div>
+
+          <div className="bg-card rounded-2xl border border-border p-4 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h3 className="text-sm font-semibold text-foreground">
+                  {tr('MENA Statutory Payroll & KSA WPS Bank Export', 'الرواتب القانونية (تأمينات مصر / GOSI السعودية) وتصدير ملف حماية الأجور')}
+                </h3>
+                <p className="text-xs text-muted-foreground">
+                  {tr('Egypt NOSI (11% / 18.75%) + progressive tax, KSA GOSI (9.75% / 11.75%), and Mudad SIF/CSV export with balanced GL entries.', 'تأمينات مصر وضريبة الدخل التصاعدية، تأمينات السعودية GOSI، وتصدير ملف البنك WPS بصيغة SIF/CSV.')}
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <select
+                  value={statutoryCountry}
+                  onChange={(e) => setStatutoryCountry(e.target.value as 'EG' | 'SA')}
+                  className="bg-background border border-border rounded-lg px-2.5 py-1.5 text-sm"
+                  aria-label="Statutory Country"
+                >
+                  <option value="EG">Egypt (NOSI + Progressive Tax)</option>
+                  <option value="SA">KSA (GOSI + WPS)</option>
+                </select>
+                <input
+                  type="text"
+                  value={wpsBankCode}
+                  onChange={(e) => setWpsBankCode(e.target.value.toUpperCase())}
+                  placeholder="RJHI"
+                  aria-label="WPS Bank Code"
+                  className="bg-background border border-border rounded-lg px-2.5 py-1.5 text-sm w-24"
+                />
+                <Button onClick={handleRunStatutoryPayroll} disabled={runningStatutory} variant="outline" size="sm">
+                  {runningStatutory ? t('calculating') : tr('Run Statutory Payroll', 'تشغيل الرواتب القانونية')}
+                </Button>
+                <Button onClick={handleExportKsaWps} disabled={exportingWps} size="sm">
+                  {exportingWps ? t('generating') : tr('Export KSA WPS (SIF/CSV)', 'تصدير ملف WPS السعودي')}
+                </Button>
+              </div>
+            </div>
+
+            {statutorySummary && (
+              <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 pt-2 border-t border-border text-xs">
+                <div>
+                  <div className="text-muted-foreground">{tr('Gross', 'الإجمالي')}</div>
+                  <div className="font-semibold">{fmtCurrency(statutorySummary.total_gross_minor / 100)}</div>
+                </div>
+                <div>
+                  <div className="text-muted-foreground">{tr('Employee Social Ins.', 'تأمينات الموظف')}</div>
+                  <div className="font-semibold">{fmtCurrency(statutorySummary.total_social_ins_minor / 100)}</div>
+                </div>
+                <div>
+                  <div className="text-muted-foreground">{tr('Employer Social Ins.', 'حصة صاحب العمل')}</div>
+                  <div className="font-semibold">{fmtCurrency(statutorySummary.total_employer_social_ins_minor / 100)}</div>
+                </div>
+                <div>
+                  <div className="text-muted-foreground">{tr('Income Tax', 'ضريبة الدخل')}</div>
+                  <div className="font-semibold">{fmtCurrency(statutorySummary.total_income_tax_minor / 100)}</div>
+                </div>
+                <div>
+                  <div className="text-muted-foreground">{tr('Net Payable', 'صافي المستحق')}</div>
+                  <div className="font-bold text-emerald-500">{fmtCurrency(statutorySummary.net_pay_minor / 100)}</div>
+                </div>
+              </div>
+            )}
           </div>
 
           <div className="bg-card rounded-2xl border border-border overflow-hidden">

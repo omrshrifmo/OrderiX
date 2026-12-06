@@ -14,3 +14,6 @@ sha2.workspace = true
 rusqlite.workspace = true
 chrono.workspace = true
 wasmtime = { version = "51", default-features = false, features = ["runtime", "cranelift", "wat"] }
+
+[dev-dependencies]
+serde_json.workspace = true

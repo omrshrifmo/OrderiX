@@ -1,11 +1,27 @@
 import Foundation
 import SwiftUI
 
+public struct OrderixCatalogItem: Identifiable, Decodable {
+    public let id: String
+    public let sku: String
+    public let name: String
+    public let price_minor: Int64
+    public let bom_item_id: String
+    public let bom_micro: Int64
+    public let bom_unit_cost_minor: Int64
+}
+
 public final class OrderixIosBridge {
     private let kernel: OrderixMobileKernel
 
     public init(dbPath: String) throws {
         self.kernel = try OrderixMobileKernel.open(dbPath: dbPath)
+    }
+
+    public func listCatalog() throws -> [OrderixCatalogItem] {
+        let json = try kernel.listCatalogJson()
+        let data = Data(json.utf8)
+        return try JSONDecoder().decode([OrderixCatalogItem].self, from: data)
     }
 
     public func checkout(
@@ -25,4 +41,108 @@ public final class OrderixIosBridge {
             bomUnitCostMinor: bomUnitCostMinor
         )
     }
+
+    public func enqueuePrint(printerId: String, receiptText: String) throws -> Int64 {
+        try kernel.enqueueReceiptPrint(printerId: printerId, receiptText: receiptText)
+    }
+
+    public func pendingFiscalCount() throws -> Int64 {
+        try kernel.pendingFiscalCount()
+    }
 }
+
+#if os(iOS)
+@main
+struct OrderixIosPosMainApp: App {
+    var body: some Scene {
+        WindowGroup {
+            OrderixPosRootView()
+        }
+    }
+}
+
+struct OrderixPosRootView: View {
+    @State private var bridge: OrderixIosBridge?
+    @State private var catalog: [OrderixCatalogItem] = []
+    @State private var pendingFiscal: Int64 = 0
+    @State private var statusText: String = "Initializing SQLite WAL kernel..."
+
+    var body: some View {
+        NavigationView {
+            VStack(spacing: 12) {
+                HStack {
+                    Text("Fiscal Queue: \(pendingFiscal)")
+                        .font(.subheadline)
+                        .foregroundColor(.secondary)
+                    Spacer()
+                    Button("Reload") { loadKernel() }
+                }
+                .padding(.horizontal)
+
+                if catalog.isEmpty {
+                    Text(statusText)
+                        .font(.footnote)
+                        .foregroundColor(.secondary)
+                        .padding()
+                } else {
+                    List(catalog) { item in
+                        HStack {
+                            VStack(alignment: .leading) {
+                                Text(item.name).font(.headline)
+                                Text(item.sku).font(.caption).foregroundColor(.secondary)
+                            }
+                            Spacer()
+                            Button(String(format: "%.2f", Double(item.price_minor) / 100.0)) {
+                                checkoutItem(item)
+                            }
+                            .buttonStyle(.borderedProminent)
+                        }
+                    }
+                }
+                Text(statusText)
+                    .font(.caption)
+                    .padding(.bottom, 8)
+            }
+            .navigationTitle("OrderiX POS v6.0.0")
+            .onAppear(perform: loadKernel)
+        }
+    }
+
+    private func loadKernel() {
+        do {
+            let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first!
+            let dbPath = docs.appendingPathComponent("orderix_pos.db").path
+            let b = try bridge ?? OrderixIosBridge(dbPath: dbPath)
+            bridge = b
+            catalog = try b.listCatalog()
+            pendingFiscal = try b.pendingFiscalCount()
+            statusText = "Ready (\(catalog.count) items)"
+        } catch {
+            statusText = "Kernel error: \(error.localizedDescription)"
+        }
+    }
+
+    private func checkoutItem(_ item: OrderixCatalogItem) {
+        guard let b = bridge else { return }
+        do {
+            let orderId = "IOS-\(Int(Date().timeIntervalSince1970 * 1000))"
+            let res = try b.checkout(
+                orderId: orderId,
+                netSubtotalMinor: item.price_minor,
+                tenderType: "CASH",
+                bomItemId: item.bom_item_id,
+                bomDeltaMicro: item.bom_micro,
+                bomUnitCostMinor: item.bom_unit_cost_minor
+            )
+            _ = try b.enqueuePrint(
+                printerId: "counter-1",
+                receiptText: "OrderiX iOS\n\(item.name)\nTotal: \(Double(item.price_minor) / 100.0)\n"
+            )
+            pendingFiscal = try b.pendingFiscalCount()
+            statusText = res
+        } catch {
+            statusText = "Checkout error: \(error.localizedDescription)"
+        }
+    }
+}
+#endif

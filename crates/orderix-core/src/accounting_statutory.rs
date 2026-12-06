@@ -543,9 +543,22 @@ pub fn post_balanced_journal(
     memo: &str,
     lines: &[(&str, i64, i64)],
 ) -> Result<String> {
-    let je_uuid = format!("JE-{}", uuid::Uuid::new_v4());
     let today = chrono::Utc::now().format("%Y-%m-%d").to_string();
     let period = chrono::Utc::now().format("%Y-%m").to_string();
+    if let Ok(reason) = conn.query_row(
+        "SELECT COALESCE(reason, 'Fiscal period locked') FROM fiscal_period_locks WHERE period_label = ?1 LIMIT 1",
+        [&period],
+        |r| r.get::<_, String>(0),
+    ) {
+        anyhow::bail!("Fiscal period {period} is hard-locked: {reason}");
+    }
+    let total_dr: i64 = lines.iter().map(|(_, dr, _)| *dr).sum();
+    let total_cr: i64 = lines.iter().map(|(_, _, cr)| *cr).sum();
+    anyhow::ensure!(
+        total_dr == total_cr && total_dr > 0,
+        "unbalanced journal entry: dr={total_dr} cr={total_cr}"
+    );
+    let je_uuid = format!("JE-{}", uuid::Uuid::new_v4());
     let now_ms = chrono::Utc::now().timestamp_millis();
     conn.execute(
         "INSERT INTO journal_entries
@@ -746,39 +759,60 @@ pub fn record_shareholder_equity_entry(
     Ok(entry_id)
 }
 
-/// Runs 1-click MENA statutory payroll (Egypt NOSI + income tax / KSA GOSI) and posts balanced GL journal.
+/// Runs 1-click MENA statutory payroll (Egypt NOSI + progressive income tax / KSA GOSI) and posts balanced GL journal.
 pub fn run_mena_statutory_payroll(
     conn: &Connection,
     period_label: &str,
     country_code: &str,
 ) -> Result<serde_json::Value> {
     let mut stmt = conn.prepare(
-        "SELECT id, salary_base_minor, employee_advances FROM hr_employee_profiles WHERE is_active = 1",
+        "SELECT id, name, salary_base_minor, employee_advances FROM hr_employee_profiles WHERE is_active = 1",
     )?;
-    let employees: Vec<(String, i64, i64)> = stmt
-        .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?
+    let employees: Vec<(String, String, i64, i64)> = stmt
+        .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)))?
         .collect::<std::result::Result<Vec<_>, _>>()?;
 
     let mut total_gross_minor: i64 = 0;
     let mut total_social_ins_minor: i64 = 0;
+    let mut total_employer_social_ins_minor: i64 = 0;
     let mut total_income_tax_minor: i64 = 0;
     let mut total_advances_minor: i64 = 0;
+    let mut slips = Vec::with_capacity(employees.len());
 
-    for (_emp_id, base_minor, adv_minor) in &employees {
-        let social = if country_code == "SA" {
-            (*base_minor * 975) / 10_000
+    for (emp_id, emp_name, base_minor, adv_minor) in &employees {
+        let (social_emp, social_er, tax) = if country_code == "SA" {
+            let insurable = (*base_minor).clamp(0, 4_500_000);
+            let emp_gosi = (insurable * 975 + 5_000) / 10_000;
+            let er_gosi = (insurable * 1175 + 5_000) / 10_000;
+            (emp_gosi, er_gosi, 0)
         } else {
-            (*base_minor * 1100) / 10_000
+            let eg = crate::workforce_cctv::compute_egypt_statutory_payroll(*base_minor);
+            (
+                eg.nosi_employee_minor,
+                eg.nosi_employer_minor,
+                eg.income_tax_monthly_minor,
+            )
         };
-        let tax = if country_code == "SA" {
-            0
-        } else {
-            ((*base_minor - social).max(0) * 1000) / 10_000
-        };
+        let max_deductible = (*base_minor - social_emp - tax).max(0);
+        let adv_deducted = (*adv_minor).max(0).min(max_deductible);
+        let emp_net = (*base_minor - social_emp - tax - adv_deducted).max(0);
+
         total_gross_minor += *base_minor;
-        total_social_ins_minor += social;
+        total_social_ins_minor += social_emp;
+        total_employer_social_ins_minor += social_er;
         total_income_tax_minor += tax;
-        total_advances_minor += (*adv_minor).min(*base_minor);
+        total_advances_minor += adv_deducted;
+
+        slips.push(serde_json::json!({
+            "employee_id": emp_id,
+            "name": emp_name,
+            "gross_minor": base_minor,
+            "employee_social_ins_minor": social_emp,
+            "employer_social_ins_minor": social_er,
+            "income_tax_minor": tax,
+            "advances_deducted_minor": adv_deducted,
+            "net_pay_minor": emp_net,
+        }));
     }
 
     let net_pay_minor = (total_gross_minor
@@ -786,22 +820,30 @@ pub fn run_mena_statutory_payroll(
         - total_income_tax_minor
         - total_advances_minor)
         .max(0);
+    let mut journal_entry_id: Option<String> = None;
     if total_gross_minor > 0 {
-        let mut lines = vec![
-            ("5300", total_gross_minor, 0),
-            ("2130", 0, total_social_ins_minor + total_income_tax_minor),
-            ("1010", 0, net_pay_minor),
-        ];
+        let mut lines = vec![("5300", total_gross_minor, 0)];
+        if total_employer_social_ins_minor > 0 {
+            lines.push(("5305", total_employer_social_ins_minor, 0));
+        }
+        let statutory_payable =
+            total_social_ins_minor + total_employer_social_ins_minor + total_income_tax_minor;
+        if statutory_payable > 0 {
+            lines.push(("2130", 0, statutory_payable));
+        }
+        if net_pay_minor > 0 {
+            lines.push(("1010", 0, net_pay_minor));
+        }
         if total_advances_minor > 0 {
             lines.push(("1150", 0, total_advances_minor));
         }
-        post_balanced_journal(
+        journal_entry_id = Some(post_balanced_journal(
             conn,
             "PAYROLL",
             &format!("{period_label}:{country_code}"),
             "MENA Statutory Payroll Run",
             &lines,
-        )?;
+        )?);
     }
 
     Ok(serde_json::json!({
@@ -810,8 +852,117 @@ pub fn run_mena_statutory_payroll(
         "employee_count": employees.len(),
         "total_gross_minor": total_gross_minor,
         "total_social_ins_minor": total_social_ins_minor,
+        "total_employer_social_ins_minor": total_employer_social_ins_minor,
         "total_income_tax_minor": total_income_tax_minor,
         "total_advances_minor": total_advances_minor,
-        "net_pay_minor": net_pay_minor
+        "net_pay_minor": net_pay_minor,
+        "journal_entry_id": journal_entry_id,
+        "slips": slips
+    }))
+}
+
+/// Generates a KSA Wage Protection System (WPS / Mudad) SIF/CSV bank file and posts balanced GL entries.
+pub fn export_ksa_wps_sif(
+    conn: &Connection,
+    period_label: &str,
+    bank_code: &str,
+    post_gl: bool,
+) -> Result<serde_json::Value> {
+    let mut stmt = conn.prepare(
+        "SELECT id, name, salary_base_minor, employee_advances FROM hr_employee_profiles WHERE is_active = 1 ORDER BY name ASC",
+    )?;
+    let employees: Vec<(String, String, i64, i64)> = stmt
+        .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)))?
+        .collect::<std::result::Result<Vec<_>, _>>()?;
+
+    let mut sif = String::from(
+        "Employee_ID,Employee_Name,Bank_Code,IBAN_Account,Salary_Currency,Basic_Salary,Housing_Allowance,Other_Earnings,Deductions,Net_Salary,Payment_Method,Pay_Period\n",
+    );
+
+    let mut total_gross_minor: i64 = 0;
+    let mut total_emp_gosi_minor: i64 = 0;
+    let mut total_er_gosi_minor: i64 = 0;
+    let mut total_advances_minor: i64 = 0;
+    let mut total_net_minor: i64 = 0;
+
+    for (emp_id, name, base_minor, adv_minor) in &employees {
+        let insurable = (*base_minor).clamp(0, 4_500_000);
+        let emp_gosi = (insurable * 975 + 5_000) / 10_000;
+        let er_gosi = (insurable * 1175 + 5_000) / 10_000;
+        let adv_deducted = (*adv_minor).max(0).min((*base_minor - emp_gosi).max(0));
+        let deductions = emp_gosi + adv_deducted;
+        let net_minor = (*base_minor - deductions).max(0);
+
+        total_gross_minor += *base_minor;
+        total_emp_gosi_minor += emp_gosi;
+        total_er_gosi_minor += er_gosi;
+        total_advances_minor += adv_deducted;
+        total_net_minor += net_minor;
+
+        let safe_name = name.replace(',', " ");
+        let iban_stub = format!(
+            "SA0380000000{:0>12}",
+            emp_id
+                .chars()
+                .filter(|c| c.is_ascii_alphanumeric())
+                .take(12)
+                .collect::<String>()
+        );
+        sif.push_str(&format!(
+            "{},{},{},{},SAR,{:.2},0.00,0.00,{:.2},{:.2},WPS_SIF,{}\n",
+            emp_id,
+            safe_name,
+            bank_code,
+            iban_stub,
+            *base_minor as f64 / 100.0,
+            deductions as f64 / 100.0,
+            net_minor as f64 / 100.0,
+            period_label
+        ));
+    }
+    sif.push_str(&format!(
+        "TRL,{},{},TOTAL_NET_SAR,{:.2},{}\n",
+        employees.len(),
+        bank_code,
+        total_net_minor as f64 / 100.0,
+        period_label
+    ));
+
+    let mut journal_entry_id: Option<String> = None;
+    if post_gl && total_gross_minor > 0 {
+        let mut lines = vec![("5300", total_gross_minor, 0)];
+        if total_er_gosi_minor > 0 {
+            lines.push(("5305", total_er_gosi_minor, 0));
+        }
+        let gosi_total = total_emp_gosi_minor + total_er_gosi_minor;
+        if gosi_total > 0 {
+            lines.push(("2130", 0, gosi_total));
+        }
+        if total_net_minor > 0 {
+            lines.push(("1010", 0, total_net_minor));
+        }
+        if total_advances_minor > 0 {
+            lines.push(("1150", 0, total_advances_minor));
+        }
+        journal_entry_id = Some(post_balanced_journal(
+            conn,
+            "PAYROLL_WPS",
+            &format!("{period_label}:SA:{bank_code}"),
+            "KSA WPS SIF/CSV Payroll Settlement",
+            &lines,
+        )?);
+    }
+
+    Ok(serde_json::json!({
+        "period_label": period_label,
+        "bank_code": bank_code,
+        "format": "SIF_CSV",
+        "employee_count": employees.len(),
+        "total_gross_minor": total_gross_minor,
+        "total_gosi_employee_minor": total_emp_gosi_minor,
+        "total_gosi_employer_minor": total_er_gosi_minor,
+        "total_net_minor": total_net_minor,
+        "journal_entry_id": journal_entry_id,
+        "sif_csv": sif
     }))
 }

@@ -1,0 +1,26 @@
+{
+  "schema_version": "1.0.0",
+  "ix_abi": "1.0.0",
+  "module_id": "ksa-wps-payroll",
+  "vertical": "payroll",
+  "version": "6.0.0",
+  "runtime": "wasm32-wasip2",
+  "ram_ceiling_mb": 16,
+  "cpu_fuel_limit": 500000,
+  "epoch_timeout_ms": 2000,
+  "table_prefix": "hr_",
+  "subscriptions": [
+    "payroll.run.completed",
+    "payroll.wps.exported"
+  ],
+  "capabilities": {
+    "db_read_views": [
+      "hr_employee_profiles",
+      "hr_payroll_runs"
+    ],
+    "db_write_prefix": "hr_",
+    "network_outbound": false,
+    "fs_access": "exports-only"
+  },
+  "ed25519_signature": "00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+}

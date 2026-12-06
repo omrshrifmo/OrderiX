@@ -1,4 +1,4 @@
-use axum::extract::State;
+use axum::extract::{Query, State};
 use axum::http::{HeaderMap, HeaderValue, StatusCode, header};
 use axum::response::IntoResponse;
 use axum::routing::{get, post};
@@ -12,7 +12,11 @@ use crate::accounting_statutory::{
     register_fixed_asset, register_ifrs16_lease, run_eas10_monthly_depreciation,
 };
 use crate::card_replacement::{reconcile_cashless_webhook, settle_closed_loop_wallet_or_tab};
-use crate::importers::{ImporterSource, execute_coa_import, execute_competitor_import_auto};
+use crate::importers::{
+    ImportKind, ImporterSource, execute_coa_import, execute_competitor_import_auto,
+    execute_customers_import, execute_opening_balances_import, execute_recipes_import,
+    execute_suppliers_import, list_import_batches, rollback_import_batch,
+};
 use crate::intelligence::{execute_owner_bi_genui_query, reconcile_di_decision_ledger};
 use crate::messaging_omnichannel::{
     AggregatorWebhookReq, GoogleBusinessReviewReq, GoogleLocalPostReq, LifecycleFlowKind,
@@ -67,16 +71,34 @@ pub fn v6_ext_router() -> Router<AppState> {
         )
         .route("/api/intel/di/ledger", get(intel_di_ledger_handler))
         .route("/api/intel/di/policies", post(intel_di_policies_handler))
-        .route("/api/v6/finance/overheads", post(v6_overheads_handler))
+        .route(
+            "/api/v6/finance/overheads",
+            get(v6_list_overheads_handler).post(v6_overheads_handler),
+        )
         .route(
             "/api/v6/finance/receipt-inbox",
-            post(v6_receipt_inbox_handler),
+            get(v6_list_receipt_inbox_handler).post(v6_receipt_inbox_handler),
+        )
+        .route(
+            "/api/v6/finance/receipt-inbox/confirm",
+            post(v6_confirm_receipt_inbox_handler),
         )
         .route(
             "/api/v6/finance/shift-blind-close",
             post(v6_shift_blind_close_handler),
         )
-        .route("/api/v6/finance/period-lock", post(v6_period_lock_handler))
+        .route(
+            "/api/v6/finance/period-lock",
+            get(v6_list_period_locks_handler).post(v6_period_lock_handler),
+        )
+        .route(
+            "/api/v6/finance/statutory-payroll",
+            post(v6_statutory_payroll_handler),
+        )
+        .route(
+            "/api/v6/finance/ksa-wps-export",
+            post(v6_ksa_wps_export_handler),
+        )
         .route("/api/v6/finance/egypt-vat", get(v6_egypt_vat_handler))
         .route("/api/v6/finance/egypt-form41", get(v6_egypt_form41_handler))
         .route("/api/v6/finance/eas24-deferred-tax", get(v6_eas24_handler))
@@ -149,6 +171,14 @@ pub fn v6_ext_router() -> Router<AppState> {
             post(v6_migration_import_handler),
         )
         .route(
+            "/api/v6/migration/rollback",
+            post(v6_migration_rollback_handler),
+        )
+        .route(
+            "/api/v6/migration/batches",
+            get(v6_migration_batches_handler),
+        )
+        .route(
             "/api/v6/pos/price-override",
             post(v6_price_override_handler),
         )
@@ -165,6 +195,11 @@ pub fn v6_ext_router() -> Router<AppState> {
             "/api/v6/thin-client/sync",
             post(v6_thin_client_sync_handler),
         )
+        .route(
+            "/api/v6/hotel-pms/inquire",
+            post(v6_hotel_pms_inquire_handler),
+        )
+        .route("/api/v6/hotel-pms/post", post(v6_hotel_pms_post_handler))
 }
 
 fn err_resp(e: anyhow::Error) -> axum::response::Response {
@@ -544,6 +579,33 @@ async fn intel_di_policies_handler(
     }
 }
 
+async fn v6_list_overheads_handler(State(st): State<AppState>) -> impl IntoResponse {
+    match st.db.read(|conn| {
+        let mut stmt = conn.prepare(
+            "SELECT overhead_id, name, category, monthly_amount_minor, expense_account_code, accrual_account_code, active, last_accrued_date
+             FROM recurring_overheads ORDER BY created_at_ms DESC",
+        )?;
+        let rows = stmt
+            .query_map([], |r| {
+                Ok(serde_json::json!({
+                    "overhead_id": r.get::<_, String>(0)?,
+                    "name": r.get::<_, String>(1)?,
+                    "category": r.get::<_, String>(2)?,
+                    "monthly_amount_minor": r.get::<_, i64>(3)?,
+                    "expense_account_code": r.get::<_, String>(4)?,
+                    "accrual_account_code": r.get::<_, String>(5)?,
+                    "active": r.get::<_, i64>(6)? == 1,
+                    "last_accrued_date": r.get::<_, Option<String>>(7)?,
+                }))
+            })?
+            .collect::<std::result::Result<Vec<_>, _>>()?;
+        Ok(serde_json::json!({ "overheads": rows }))
+    }) {
+        Ok(val) => (StatusCode::OK, Json(val)).into_response(),
+        Err(e) => err_resp(e),
+    }
+}
+
 async fn v6_overheads_handler(State(st): State<AppState>) -> impl IntoResponse {
     let today = chrono::Utc::now().format("%Y-%m-%d").to_string();
     match st
@@ -551,6 +613,70 @@ async fn v6_overheads_handler(State(st): State<AppState>) -> impl IntoResponse {
         .write(move |conn| {
             let res = crate::accounting_zero_entry::run_daily_overhead_accrual(conn, &today)?;
             Ok(serde_json::to_value(res)?)
+        })
+        .await
+    {
+        Ok(val) => (StatusCode::OK, Json(val)).into_response(),
+        Err(e) => err_resp(e),
+    }
+}
+
+async fn v6_list_receipt_inbox_handler(State(st): State<AppState>) -> impl IntoResponse {
+    match st.db.read(|conn| {
+        let mut stmt = conn.prepare(
+            "SELECT receipt_id, source_channel, supplier_name, supplier_tax_id, gross_minor, vat_minor, wht_minor, net_payable_minor, status, posted_journal_id, created_at_ms
+             FROM supplier_receipt_inbox ORDER BY created_at_ms DESC LIMIT 50",
+        )?;
+        let rows = stmt
+            .query_map([], |r| {
+                Ok(serde_json::json!({
+                    "receipt_id": r.get::<_, String>(0)?,
+                    "source_channel": r.get::<_, String>(1)?,
+                    "supplier_name": r.get::<_, String>(2)?,
+                    "supplier_tax_id": r.get::<_, Option<String>>(3)?,
+                    "gross_minor": r.get::<_, i64>(4)?,
+                    "vat_minor": r.get::<_, i64>(5)?,
+                    "wht_minor": r.get::<_, i64>(6)?,
+                    "net_payable_minor": r.get::<_, i64>(7)?,
+                    "status": r.get::<_, String>(8)?,
+                    "posted_journal_id": r.get::<_, Option<String>>(9)?,
+                    "created_at_ms": r.get::<_, i64>(10)?,
+                }))
+            })?
+            .collect::<std::result::Result<Vec<_>, _>>()?;
+        Ok(serde_json::json!({ "receipts": rows }))
+    }) {
+        Ok(val) => (StatusCode::OK, Json(val)).into_response(),
+        Err(e) => err_resp(e),
+    }
+}
+
+#[derive(Deserialize)]
+struct ConfirmReceiptInboxReq {
+    receipt_id: String,
+    credit_account_code: Option<String>,
+}
+
+async fn v6_confirm_receipt_inbox_handler(
+    State(st): State<AppState>,
+    Json(req): Json<ConfirmReceiptInboxReq>,
+) -> impl IntoResponse {
+    let credit_acct = req
+        .credit_account_code
+        .unwrap_or_else(|| "2010".to_string());
+    match st
+        .db
+        .write(move |conn| {
+            let je_id = crate::accounting_zero_entry::confirm_and_post_supplier_receipt(
+                conn,
+                &req.receipt_id,
+                &credit_acct,
+            )?;
+            Ok(serde_json::json!({
+                "receipt_id": req.receipt_id,
+                "status": "POSTED",
+                "journal_entry_id": je_id
+            }))
         })
         .await
     {
@@ -631,6 +757,79 @@ struct PeriodLockReq {
     period_label: String,
     locked_by: String,
     reason: Option<String>,
+}
+
+async fn v6_list_period_locks_handler(State(st): State<AppState>) -> impl IntoResponse {
+    match st.db.read(|conn| {
+        let mut stmt = conn.prepare(
+            "SELECT period_label, locked_by, locked_at_ms, reason FROM fiscal_period_locks ORDER BY period_label DESC",
+        )?;
+        let rows = stmt
+            .query_map([], |r| {
+                Ok(serde_json::json!({
+                    "period_label": r.get::<_, String>(0)?,
+                    "locked_by": r.get::<_, String>(1)?,
+                    "locked_at_ms": r.get::<_, i64>(2)?,
+                    "reason": r.get::<_, Option<String>>(3)?,
+                }))
+            })?
+            .collect::<std::result::Result<Vec<_>, _>>()?;
+        Ok(serde_json::json!({ "locks": rows }))
+    }) {
+        Ok(val) => (StatusCode::OK, Json(val)).into_response(),
+        Err(e) => err_resp(e),
+    }
+}
+
+#[derive(Deserialize)]
+struct StatutoryPayrollReq {
+    period_label: String,
+    country_code: String,
+}
+
+async fn v6_statutory_payroll_handler(
+    State(st): State<AppState>,
+    Json(req): Json<StatutoryPayrollReq>,
+) -> impl IntoResponse {
+    match st
+        .db
+        .write(move |conn| {
+            crate::accounting_statutory::run_mena_statutory_payroll(
+                conn,
+                &req.period_label,
+                &req.country_code,
+            )
+        })
+        .await
+    {
+        Ok(val) => (StatusCode::OK, Json(val)).into_response(),
+        Err(e) => err_resp(e),
+    }
+}
+
+#[derive(Deserialize)]
+struct KsaWpsExportReq {
+    period_label: String,
+    bank_code: Option<String>,
+    post_gl: Option<bool>,
+}
+
+async fn v6_ksa_wps_export_handler(
+    State(st): State<AppState>,
+    Json(req): Json<KsaWpsExportReq>,
+) -> impl IntoResponse {
+    let bank = req.bank_code.unwrap_or_else(|| "RJHI".to_string());
+    let post_gl = req.post_gl.unwrap_or(true);
+    match st
+        .db
+        .write(move |conn| {
+            crate::accounting_statutory::export_ksa_wps_sif(conn, &req.period_label, &bank, post_gl)
+        })
+        .await
+    {
+        Ok(val) => (StatusCode::OK, Json(val)).into_response(),
+        Err(e) => err_resp(e),
+    }
 }
 
 async fn v6_period_lock_handler(
@@ -737,10 +936,21 @@ async fn v6_cost_shocks_handler(State(st): State<AppState>) -> impl IntoResponse
     }
 }
 
-async fn v6_runway_handler(State(st): State<AppState>) -> impl IntoResponse {
+#[derive(Deserialize)]
+struct RunwayWhatIfQuery {
+    weekly_burn_delta_bps: Option<i64>,
+    revenue_uplift_bps: Option<i64>,
+}
+
+async fn v6_runway_handler(
+    State(st): State<AppState>,
+    Query(q): Query<RunwayWhatIfQuery>,
+) -> impl IntoResponse {
+    let burn_bps = q.weekly_burn_delta_bps.unwrap_or(0);
+    let rev_bps = q.revenue_uplift_bps.unwrap_or(0);
     match st
         .db
-        .read(crate::intelligence::compute_cash_conversion_and_runway)
+        .read(move |conn| crate::intelligence::compute_runway_whatif(conn, burn_bps, rev_bps))
     {
         Ok(val) => (StatusCode::OK, Json(val)).into_response(),
         Err(e) => err_resp(e),
@@ -1339,14 +1549,19 @@ async fn omnichannel_reservation_handler(
 struct RivalMigrationImportReq {
     source: ImporterSource,
     #[serde(default = "default_import_kind")]
-    kind: String,
+    kind: ImportKind,
     payload: String,
     #[serde(default)]
     dry_run: bool,
 }
 
-fn default_import_kind() -> String {
-    "catalog".to_string()
+fn default_import_kind() -> ImportKind {
+    ImportKind::Catalog
+}
+
+#[derive(Deserialize)]
+struct RivalMigrationRollbackReq {
+    batch_id: String,
 }
 
 async fn v6_migration_import_handler(
@@ -1355,18 +1570,63 @@ async fn v6_migration_import_handler(
 ) -> impl IntoResponse {
     match st
         .db
-        .write(move |conn| {
-            if req.kind.eq_ignore_ascii_case("coa") {
-                let rep = execute_coa_import(conn, req.source, &req.payload, req.dry_run)?;
-                Ok(serde_json::to_value(rep)?)
-            } else {
+        .write(move |conn| match req.kind {
+            ImportKind::Catalog => {
                 let rep =
                     execute_competitor_import_auto(conn, req.source, &req.payload, req.dry_run)?;
+                Ok(serde_json::to_value(rep)?)
+            }
+            ImportKind::Recipes => {
+                let rep = execute_recipes_import(conn, req.source, &req.payload, req.dry_run)?;
+                Ok(serde_json::to_value(rep)?)
+            }
+            ImportKind::Customers => {
+                let rep = execute_customers_import(conn, req.source, &req.payload, req.dry_run)?;
+                Ok(serde_json::to_value(rep)?)
+            }
+            ImportKind::Suppliers => {
+                let rep = execute_suppliers_import(conn, req.source, &req.payload, req.dry_run)?;
+                Ok(serde_json::to_value(rep)?)
+            }
+            ImportKind::Coa => {
+                let rep = execute_coa_import(conn, req.source, &req.payload, req.dry_run)?;
+                Ok(serde_json::to_value(rep)?)
+            }
+            ImportKind::OpeningBalances => {
+                let rep =
+                    execute_opening_balances_import(conn, req.source, &req.payload, req.dry_run)?;
                 Ok(serde_json::to_value(rep)?)
             }
         })
         .await
     {
+        Ok(val) => Json(val).into_response(),
+        Err(e) => err_resp(e),
+    }
+}
+
+async fn v6_migration_rollback_handler(
+    State(st): State<AppState>,
+    Json(req): Json<RivalMigrationRollbackReq>,
+) -> impl IntoResponse {
+    match st
+        .db
+        .write(move |conn| {
+            let rep = rollback_import_batch(conn, &req.batch_id)?;
+            Ok(serde_json::to_value(rep)?)
+        })
+        .await
+    {
+        Ok(val) => Json(val).into_response(),
+        Err(e) => err_resp(e),
+    }
+}
+
+async fn v6_migration_batches_handler(State(st): State<AppState>) -> impl IntoResponse {
+    match st.db.read(move |conn| {
+        let batches = list_import_batches(conn)?;
+        Ok(serde_json::json!({ "batches": batches }))
+    }) {
         Ok(val) => Json(val).into_response(),
         Err(e) => err_resp(e),
     }
@@ -1624,6 +1884,46 @@ async fn v6_thin_client_sync_handler(
             let status = StatusCode::from_u16(code).unwrap_or(StatusCode::OK);
             (status, Json(val["body"].clone())).into_response()
         }
+        Err(e) => err_resp(e),
+    }
+}
+
+#[derive(Deserialize)]
+struct HotelPmsInquireReq {
+    config: crate::hotel_pms::HotelPmsConfig,
+    room_number: String,
+    #[serde(default)]
+    options: crate::hotel_pms::HotelPmsTransportOptions,
+}
+
+#[derive(Deserialize)]
+struct HotelPmsPostReq {
+    config: crate::hotel_pms::HotelPmsConfig,
+    room_number: String,
+    amount_minor: i64,
+    #[serde(default)]
+    options: crate::hotel_pms::HotelPmsTransportOptions,
+}
+
+async fn v6_hotel_pms_inquire_handler(Json(req): Json<HotelPmsInquireReq>) -> impl IntoResponse {
+    match crate::hotel_pms::inquire_room_folio_async(&req.config, &req.room_number, &req.options)
+        .await
+    {
+        Ok(res) => Json(serde_json::json!(res)).into_response(),
+        Err(e) => err_resp(e),
+    }
+}
+
+async fn v6_hotel_pms_post_handler(Json(req): Json<HotelPmsPostReq>) -> impl IntoResponse {
+    match crate::hotel_pms::post_room_charge_folio_async(
+        &req.config,
+        &req.room_number,
+        req.amount_minor,
+        &req.options,
+    )
+    .await
+    {
+        Ok(res) => Json(serde_json::json!(res)).into_response(),
         Err(e) => err_resp(e),
     }
 }

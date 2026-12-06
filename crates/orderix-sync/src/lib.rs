@@ -50,6 +50,23 @@ pub struct SyncMeshNode {
     pub strict_ledger: Vec<String>,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct BranchPnlSnapshot {
+    pub branch_id: String,
+    pub revenue_minor: i64,
+    pub cogs_minor: i64,
+    pub expenses_minor: i64,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ConsolidatedPnl {
+    pub branch_count: usize,
+    pub total_revenue_minor: i64,
+    pub total_cogs_minor: i64,
+    pub total_expenses_minor: i64,
+    pub net_profit_minor: i64,
+}
+
 impl SyncMeshNode {
     pub fn new(node_id: &str) -> Self {
         Self {
@@ -103,6 +120,35 @@ impl SyncMeshNode {
             self.merge_record(rec)?;
         }
         Ok(())
+    }
+
+    pub fn count_table_records(&self, table: &str) -> usize {
+        self.state.keys().filter(|(t, _)| t == table).count()
+    }
+
+    /// Aggregates the latest per-branch P&L snapshots into a consolidated multi-branch P&L.
+    pub fn consolidate_pnl(&self) -> ConsolidatedPnl {
+        let mut branch_count = 0usize;
+        let mut total_revenue_minor = 0i64;
+        let mut total_cogs_minor = 0i64;
+        let mut total_expenses_minor = 0i64;
+        for ((table, _), rec) in &self.state {
+            if table == "branch_pnl"
+                && let Ok(snap) = serde_json::from_str::<BranchPnlSnapshot>(&rec.value)
+            {
+                branch_count += 1;
+                total_revenue_minor += snap.revenue_minor;
+                total_cogs_minor += snap.cogs_minor;
+                total_expenses_minor += snap.expenses_minor;
+            }
+        }
+        ConsolidatedPnl {
+            branch_count,
+            total_revenue_minor,
+            total_cogs_minor,
+            total_expenses_minor,
+            net_profit_minor: total_revenue_minor - total_cogs_minor - total_expenses_minor,
+        }
     }
 }
 

@@ -301,6 +301,99 @@ export function startServerApp(): Promise<void> {
     app.post('/api/printers/print-kot', printForwardRateLimit, requireServerAppAuth, (req, res) => forwardToMainApi(req, res, '/printers/print-kot'));
     app.post('/api/printers/print-bill', printForwardRateLimit, requireServerAppAuth, (req, res) => forwardToMainApi(req, res, '/printers/print-bill'));
 
+    // Public guest endpoints for :3003/kiosk and :3003/pay-at-table
+    app.get('/api/public/kiosk/menu', (_req: Request, res: Response) => {
+      if (!isServerAppEnabled()) return res.status(404).json({ error: 'Not found' });
+      try {
+        const db = getDatabase();
+        const categories = db.prepare('SELECT id, name FROM categories WHERE is_active = 1 ORDER BY sort_order ASC, name ASC').all();
+        const products = db.prepare('SELECT id, category_id, name, price, image_url FROM products WHERE is_active = 1 ORDER BY name ASC').all();
+        res.json({ categories, products });
+      } catch (err: any) {
+        res.status(500).json({ error: err.message || 'Failed to load kiosk menu' });
+      }
+    });
+
+    app.post('/api/public/kiosk/orders', (req: Request, res: Response) => {
+      if (!isServerAppEnabled()) return res.status(404).json({ error: 'Not found' });
+      const items = Array.isArray(req.body?.items) ? req.body.items : [];
+      if (items.length === 0) return res.status(400).json({ error: 'At least one item is required' });
+      try {
+        const db = getDatabase();
+        const orderNumber = `K-${String(Date.now()).slice(-4)}`;
+        const total = items.reduce((sum: number, it: any) => sum + Number(it.price || 0) * Math.max(1, Number(it.quantity || 1)), 0);
+        const nowIso = new Date().toISOString();
+        const info = db.prepare(`
+          INSERT INTO orders (order_number, type, status, subtotal, total, notes, created_at, updated_at)
+          VALUES (?, 'takeaway', 'pending', ?, ?, 'Self-Ordering Kiosk', ?, ?)
+        `).run(orderNumber, total, total, nowIso, nowIso);
+        res.status(201).json({ success: true, order_id: info.lastInsertRowid, order_number: orderNumber, total });
+      } catch (err: any) {
+        res.status(500).json({ error: err.message || 'Failed to place kiosk order' });
+      }
+    });
+
+    app.get('/api/public/pay-at-table/bill', (req: Request, res: Response) => {
+      if (!isServerAppEnabled()) return res.status(404).json({ error: 'Not found' });
+      const tableRef = String(req.query.table || 'T1').trim();
+      try {
+        const db = getDatabase();
+        const bill = db.prepare(`
+          SELECT b.id, b.bill_number, b.total_amount, b.paid_amount, b.payment_status, o.order_number, t.name as table_name
+          FROM bills b
+          JOIN orders o ON b.order_id = o.id
+          LEFT JOIN tables t ON o.table_id = t.id
+          WHERE (t.name = ? OR t.id = ? OR o.table_id = ?) AND b.payment_status != 'paid'
+          ORDER BY b.created_at DESC LIMIT 1
+        `).get(tableRef, tableRef, tableRef) as any;
+        if (!bill) {
+          return res.json({
+            table: tableRef,
+            bill: null,
+            message: 'No open bill found for this table',
+          });
+        }
+        const items = db.prepare(`
+          SELECT oi.id, p.name as product_name, oi.quantity, oi.unit_price, oi.total_price
+          FROM order_items oi
+          LEFT JOIN products p ON oi.product_id = p.id
+          JOIN orders o ON oi.order_id = o.id
+          JOIN bills b ON b.order_id = o.id
+          WHERE b.id = ? AND oi.status NOT IN ('cancelled', 'voided')
+        `).all(bill.id);
+        res.json({ table: tableRef, bill, items });
+      } catch (err: any) {
+        res.status(500).json({ error: err.message || 'Failed to load table bill' });
+      }
+    });
+
+    app.post('/api/public/pay-at-table/pay', (req: Request, res: Response) => {
+      if (!isServerAppEnabled()) return res.status(404).json({ error: 'Not found' });
+      const billId = Number(req.body?.bill_id || 0);
+      const method = String(req.body?.method || 'card').toLowerCase();
+      const amount = Number(req.body?.amount || 0);
+      const tipAmount = Math.max(0, Number(req.body?.tip_amount || 0));
+      if (!['card', 'instapay', 'apple_pay'].includes(method)) {
+        return res.status(400).json({ error: 'Unsupported payment method (card|instapay|apple_pay)' });
+      }
+      if (amount <= 0) return res.status(400).json({ error: 'Payment amount must be greater than zero' });
+      try {
+        const db = getDatabase();
+        const reference = `PAT-${method.toUpperCase()}-${Date.now().toString(36).toUpperCase()}`;
+        if (billId > 0) {
+          const bill = db.prepare('SELECT id, total_amount, paid_amount FROM bills WHERE id = ?').get(billId) as any;
+          if (!bill) return res.status(404).json({ error: 'Bill not found' });
+          const nextPaid = Number(bill.paid_amount || 0) + amount;
+          const nextStatus = nextPaid + 0.01 >= Number(bill.total_amount || 0) ? 'paid' : 'partial';
+          db.prepare('UPDATE bills SET paid_amount = ?, payment_status = ?, payment_method = ?, updated_at = ? WHERE id = ?')
+            .run(nextPaid, nextStatus, method, new Date().toISOString(), billId);
+        }
+        res.json({ success: true, reference, method, amount, tip_amount: tipAmount, status: 'SETTLED' });
+      } catch (err: any) {
+        res.status(500).json({ error: err.message || 'Failed to settle table payment' });
+      }
+    });
+
     const staticDir = getStaticDir();
     if (staticDir) {
       console.log(`[Server App] Serving static files from: ${staticDir}`);

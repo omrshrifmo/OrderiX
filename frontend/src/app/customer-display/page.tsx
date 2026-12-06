@@ -1,12 +1,13 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import api from '@/lib/api';
 import { useAuthStore } from '@/store/auth';
 import type { Order } from '@/lib/types';
 
 const ACTIVE_STATUSES = new Set<Order['status']>(['pending', 'preparing', 'ready']);
+const REFRESH_INTERVAL_SEC = 3;
 
 function getCustomerOrderNumber(order: Order): string {
   return order.bill?.bill_number || order.order_number;
@@ -29,9 +30,24 @@ export default function CustomerDisplayPage() {
   const [error, setError] = useState(false);
   const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
+  const [typeFilter, setTypeFilter] = useState<'all' | 'dine_in' | 'takeaway' | 'delivery'>('all');
+  const [tvMode, setTvMode] = useState<boolean>(false);
+  const [chimeEnabled, setChimeEnabled] = useState<boolean>(false);
+  const [pageTimerSec, setPageTimerSec] = useState<number>(REFRESH_INTERVAL_SEC);
+  const prevReadyCountRef = useRef<number>(0);
 
   useEffect(() => {
-    const t = setInterval(() => setNowMs(Date.now()), 1000);
+    if (typeof window !== 'undefined') {
+      const params = new URLSearchParams(window.location.search);
+      if (params.get('mode') === 'tv') setTvMode(true);
+    }
+  }, []);
+
+  useEffect(() => {
+    const t = setInterval(() => {
+      setNowMs(Date.now());
+      setPageTimerSec((prev) => (prev <= 1 ? REFRESH_INTERVAL_SEC : prev - 1));
+    }, 1000);
     return () => clearInterval(t);
   }, []);
 
@@ -54,6 +70,7 @@ export default function CustomerDisplayPage() {
       setOrders(nextOrders);
       setError(false);
       setLastUpdated(new Date());
+      setPageTimerSec(REFRESH_INTERVAL_SEC);
     } catch {
       setError(true);
     } finally {
@@ -64,18 +81,46 @@ export default function CustomerDisplayPage() {
   useEffect(() => {
     if (!user || !currentTenant) return;
     const initial = setTimeout(fetchOrders, 0);
-    const interval = setInterval(fetchOrders, 3000);
+    const interval = setInterval(fetchOrders, REFRESH_INTERVAL_SEC * 1000);
     return () => {
       clearTimeout(initial);
       clearInterval(interval);
     };
   }, [user, currentTenant]);
 
+  const filteredOrders = useMemo(() => {
+    if (typeFilter === 'all') return orders;
+    return orders.filter((o) => o.type === typeFilter);
+  }, [orders, typeFilter]);
+
   const preparing = useMemo(
-    () => orders.filter((order) => order.status === 'pending' || order.status === 'preparing'),
-    [orders],
+    () => filteredOrders.filter((order) => order.status === 'pending' || order.status === 'preparing'),
+    [filteredOrders],
   );
-  const ready = useMemo(() => orders.filter((order) => order.status === 'ready'), [orders]);
+  const ready = useMemo(() => filteredOrders.filter((order) => order.status === 'ready'), [filteredOrders]);
+
+  useEffect(() => {
+    if (chimeEnabled && ready.length > prevReadyCountRef.current && typeof window !== 'undefined') {
+      try {
+        const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+        if (AudioCtx) {
+          const ctx = new AudioCtx();
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(880, ctx.currentTime);
+          gain.gain.setValueAtTime(0.1, ctx.currentTime);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start();
+          osc.stop(ctx.currentTime + 0.18);
+        }
+      } catch {
+        // Ignore audio errors when autoplay is blocked
+      }
+    }
+    prevReadyCountRef.current = ready.length;
+  }, [ready.length, chimeEnabled]);
 
   if (authLoading || !user || !currentTenant) {
     return (
@@ -87,15 +132,67 @@ export default function CustomerDisplayPage() {
 
   return (
     <main className="min-h-screen bg-slate-950 text-white p-6 md:p-10 select-none">
-      <header className="max-w-7xl mx-auto flex items-end justify-between gap-4 mb-8">
+      <header className="max-w-7xl mx-auto flex flex-wrap items-end justify-between gap-4 mb-6">
         <div>
           <div className="text-2xl md:text-3xl font-bold tracking-tight">{currentTenant.business_name}</div>
-          <div className="text-slate-400 mt-1 text-sm md:text-base">Order status</div>
+          <div className="text-slate-400 mt-1 text-sm md:text-base">
+            {tvMode ? 'TV Customer Notifier Board' : 'Order status'}
+          </div>
         </div>
-        <div className="text-end text-xs text-slate-500">
-          {error ? 'Connection problem — retrying…' : lastUpdated ? `Updated ${lastUpdated.toLocaleTimeString()}` : 'Connecting…'}
+
+        <div className="flex flex-wrap items-center gap-2">
+          {(['all', 'dine_in', 'takeaway', 'delivery'] as const).map((filterKey) => (
+            <button
+              key={filterKey}
+              type="button"
+              onClick={() => setTypeFilter(filterKey)}
+              className={`px-3 py-1.5 rounded-full text-xs font-semibold border transition ${
+                typeFilter === filterKey
+                  ? 'bg-cyan-500/20 border-cyan-400 text-cyan-200'
+                  : 'bg-slate-900 border-slate-800 text-slate-400 hover:text-white'
+              }`}
+            >
+              {filterKey === 'all' ? 'All' : filterKey.replace('_', ' ').toUpperCase()}
+            </button>
+          ))}
+          <button
+            type="button"
+            onClick={() => setTvMode((v) => !v)}
+            className={`px-3 py-1.5 rounded-full text-xs font-semibold border transition ${
+              tvMode ? 'bg-emerald-500/20 border-emerald-400 text-emerald-200' : 'bg-slate-900 border-slate-800 text-slate-300'
+            }`}
+          >
+            {tvMode ? 'TV Board: ON' : 'TV Board'}
+          </button>
+          <button
+            type="button"
+            onClick={() => setChimeEnabled((v) => !v)}
+            className={`px-3 py-1.5 rounded-full text-xs font-semibold border transition ${
+              chimeEnabled ? 'bg-amber-500/20 border-amber-400 text-amber-200' : 'bg-slate-900 border-slate-800 text-slate-400'
+            }`}
+          >
+            {chimeEnabled ? 'Chime: ON' : 'Chime: OFF'}
+          </button>
+          <div className="text-end text-xs text-slate-400 font-mono ms-2">
+            {error ? 'Retrying…' : `Sync in ${pageTimerSec}s`}
+            {lastUpdated ? ` · ${lastUpdated.toLocaleTimeString()}` : ''}
+          </div>
         </div>
       </header>
+
+      {tvMode && ready.length > 0 && (
+        <section className="max-w-7xl mx-auto mb-6 rounded-3xl bg-emerald-600/20 border-2 border-emerald-400/70 p-6 flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <div className="text-xs uppercase tracking-widest text-emerald-300 font-bold">Now Serving</div>
+            <div className="text-4xl md:text-6xl font-black text-white tracking-tight mt-1">
+              #{getCustomerOrderNumber(ready[0])}
+            </div>
+          </div>
+          <div className="text-emerald-200 font-mono text-lg">
+            {ready.length} {ready.length === 1 ? 'order ready' : 'orders ready'}
+          </div>
+        </section>
+      )}
 
       {loading ? (
         <div className="max-w-7xl mx-auto text-center text-slate-400 py-20">Loading orders…</div>
@@ -112,7 +209,9 @@ export default function CustomerDisplayPage() {
               ) : preparing.map((order) => (
                 <div key={order.id} className="rounded-2xl bg-slate-900/80 border border-blue-900/60 p-5 text-center">
                   <div className="text-xs uppercase tracking-widest text-slate-500 mb-2">Order</div>
-                  <div className="text-3xl md:text-4xl font-black">{getCustomerOrderNumber(order)}</div>
+                  <div className={tvMode ? 'text-4xl md:text-5xl font-black' : 'text-3xl md:text-4xl font-black'}>
+                    {getCustomerOrderNumber(order)}
+                  </div>
                   <div className="mt-2 font-mono text-xs text-blue-300 tabular-nums">{formatElapsedTimer(order.created_at, nowMs)}</div>
                 </div>
               ))}
@@ -130,7 +229,9 @@ export default function CustomerDisplayPage() {
               ) : ready.map((order) => (
                 <div key={order.id} className="rounded-2xl bg-slate-900/80 border border-emerald-900/60 p-5 text-center">
                   <div className="text-xs uppercase tracking-widest text-slate-500 mb-2">Order</div>
-                  <div className="text-3xl md:text-4xl font-black">{getCustomerOrderNumber(order)}</div>
+                  <div className={tvMode ? 'text-4xl md:text-5xl font-black text-emerald-300' : 'text-3xl md:text-4xl font-black'}>
+                    {getCustomerOrderNumber(order)}
+                  </div>
                   <div className="mt-2 font-mono text-xs text-emerald-300 tabular-nums">{formatElapsedTimer(order.created_at, nowMs)}</div>
                 </div>
               ))}

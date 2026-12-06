@@ -160,3 +160,198 @@ fn test_openwq_omnichannel_and_mcp_2026_07_28() {
     let inbox = list_unified_inbox(&conn, 20).expect("list inbox");
     assert!(inbox.len() >= 6);
 }
+
+#[tokio::test]
+async fn test_openwq_omnichannel_live_token_http_dispatch() {
+    use axum::{Json, Router, http::HeaderMap, routing::post};
+    use std::sync::{
+        Arc,
+        atomic::{AtomicUsize, Ordering},
+    };
+    use tokio::net::TcpListener;
+
+    let hits = Arc::new(AtomicUsize::new(0));
+    let h1 = hits.clone();
+    let h2 = hits.clone();
+    let h3 = hits.clone();
+    let h4 = hits.clone();
+    let h5 = hits.clone();
+
+    let app = Router::new()
+        .route(
+            "/page-1/messages",
+            post(
+                move |headers: HeaderMap, Json(_body): Json<serde_json::Value>| {
+                    let h = h1.clone();
+                    async move {
+                        assert_eq!(
+                            headers.get("authorization").and_then(|v| v.to_str().ok()),
+                            Some("Bearer meta-live-tok")
+                        );
+                        h.fetch_add(1, Ordering::SeqCst);
+                        Json(serde_json::json!({ "message_id": "mid-1" }))
+                    }
+                },
+            ),
+        )
+        .route(
+            "/wa-phone-1/messages",
+            post(
+                move |headers: HeaderMap, Json(_body): Json<serde_json::Value>| {
+                    let h = h2.clone();
+                    async move {
+                        assert_eq!(
+                            headers.get("authorization").and_then(|v| v.to_str().ok()),
+                            Some("Bearer wa-live-tok")
+                        );
+                        h.fetch_add(1, Ordering::SeqCst);
+                        Json(serde_json::json!({ "messages": [{ "id": "wamid-1" }] }))
+                    }
+                },
+            ),
+        )
+        .route(
+            "/wa-phone-1/calls",
+            post(
+                move |_headers: HeaderMap, Json(_body): Json<serde_json::Value>| {
+                    let h = h3.clone();
+                    async move {
+                        h.fetch_add(1, Ordering::SeqCst);
+                        Json(serde_json::json!({ "call_id": "call-1" }))
+                    }
+                },
+            ),
+        )
+        .route(
+            "/post/publish/video/init/",
+            post(
+                move |headers: HeaderMap, Json(_body): Json<serde_json::Value>| {
+                    let h = h4.clone();
+                    async move {
+                        assert_eq!(
+                            headers.get("authorization").and_then(|v| v.to_str().ok()),
+                            Some("Bearer tt-live-tok")
+                        );
+                        h.fetch_add(1, Ordering::SeqCst);
+                        Json(serde_json::json!({ "data": { "publish_id": "pub-1" } }))
+                    }
+                },
+            ),
+        )
+        .route(
+            "/locations/loc-1/localPosts",
+            post(
+                move |headers: HeaderMap, Json(_body): Json<serde_json::Value>| {
+                    let h = h5.clone();
+                    async move {
+                        assert_eq!(
+                            headers.get("authorization").and_then(|v| v.to_str().ok()),
+                            Some("Bearer gbp-live-tok")
+                        );
+                        h.fetch_add(1, Ordering::SeqCst);
+                        Json(serde_json::json!({ "name": "locations/loc-1/localPosts/1" }))
+                    }
+                },
+            ),
+        );
+
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let addr = listener.local_addr().unwrap();
+    tokio::spawn(async move {
+        axum::serve(listener, app).await.unwrap();
+    });
+    let base = format!("http://{addr}");
+
+    unsafe {
+        std::env::set_var("ORDERIX_META_ACCESS_TOKEN", "meta-live-tok");
+        std::env::set_var("ORDERIX_META_GRAPH_URL", &base);
+        std::env::set_var("ORDERIX_META_PAGE_ID", "page-1");
+        std::env::set_var("ORDERIX_WA_CLOUD_TOKEN", "wa-live-tok");
+        std::env::set_var("ORDERIX_WA_CLOUD_URL", &base);
+        std::env::set_var("ORDERIX_WA_PHONE_NUMBER_ID", "wa-phone-1");
+        std::env::set_var("ORDERIX_TIKTOK_ACCESS_TOKEN", "tt-live-tok");
+        std::env::set_var("ORDERIX_TIKTOK_API_URL", &base);
+        std::env::set_var("ORDERIX_GBP_ACCESS_TOKEN", "gbp-live-tok");
+        std::env::set_var("ORDERIX_GBP_API_URL", &base);
+    }
+
+    let tmp = tempfile::NamedTempFile::new().unwrap();
+    let mut conn = rusqlite::Connection::open(tmp.path()).unwrap();
+    orderix_core::schema::init_schema(&conn).unwrap();
+    orderix_db::migrations::migrate_to_v6(&mut conn, None).unwrap();
+    orderix_core::schema_v6_ext::ensure_v6_extended_tables(&conn).unwrap();
+
+    handle_meta_comment_webhook(
+        &conn,
+        &MetaCommentWebhookReq {
+            platform: "instagram".into(),
+            comment_id: "c-live-1".into(),
+            post_id: "p-live-1".into(),
+            user_id: "u-live-1".into(),
+            comment_text: "DM price please".into(),
+        },
+    )
+    .unwrap();
+    handle_wa_cloud_action(
+        &conn,
+        &WaCloudActionReq {
+            customer_id: "cust-live-1".into(),
+            action: "send_catalog_card".into(),
+            catalog_sku: Some("SKU-1".into()),
+            call_session_id: None,
+            last_inbound_at_ms: Some(chrono::Utc::now().timestamp_millis()),
+        },
+    )
+    .unwrap();
+    handle_wa_cloud_action(
+        &conn,
+        &WaCloudActionReq {
+            customer_id: "cust-live-1".into(),
+            action: "start_call".into(),
+            catalog_sku: None,
+            call_session_id: Some("call-live-1".into()),
+            last_inbound_at_ms: None,
+        },
+    )
+    .unwrap();
+    handle_tiktok_action(
+        &conn,
+        &TikTokActionReq {
+            action: "direct_post".into(),
+            creator_handle: "@orderix".into(),
+            video_caption: Some("Fresh brew".into()),
+            recipient_id: None,
+            message_text: None,
+        },
+    )
+    .unwrap();
+    handle_google_local_post(
+        &conn,
+        &GoogleLocalPostReq {
+            location_id: "loc-1".into(),
+            summary: "Happy Hour".into(),
+            call_to_action_url: "https://orderix.local".into(),
+        },
+    )
+    .unwrap();
+
+    let cmp_id = trigger_pos_lifecycle_flow(
+        &conn,
+        LifecycleFlowKind::Welcome2ndVisit,
+        "cust-live-1",
+        "Flat White",
+        10,
+    )
+    .unwrap();
+    let roi = attribute_pos_campaign_roi(&conn, &cmp_id, "ord-live-1", 12000).unwrap();
+    assert_eq!(roi.attributed_revenue_minor, 12000);
+    drop(conn);
+
+    let now_ms = chrono::Utc::now().timestamp_millis() + 10_000;
+    let processed =
+        orderix_core::messaging_omnichannel::process_outbox_events_async(tmp.path(), now_ms, 20)
+            .await
+            .expect("outbox async");
+    assert!(processed >= 5);
+    assert_eq!(hits.load(Ordering::SeqCst), 5);
+}

@@ -1,0 +1,7 @@
+[package]
+name = "orx-starter-loyalty"
+version = "1.0.0"
+edition = "2024"
+
+[lib]
+crate-type = ["cdylib"]

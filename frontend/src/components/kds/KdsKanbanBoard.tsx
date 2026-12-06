@@ -213,7 +213,7 @@ function KanbanOrderCard({
       <div className={`rounded-xl border-2 ${config.border} bg-card p-3 flex flex-col shadow-sm`}>
         <div className="flex justify-between items-center mb-2 gap-2">
           <div className="flex items-center gap-1.5 min-w-0 flex-wrap">
-            <Ltr as="span" className="font-bold text-sm shrink-0">#{order.order_number}</Ltr>
+            <Ltr as="span" className="font-black text-2xl tracking-tight leading-none shrink-0">#{order.order_number}</Ltr>
             {formatDailyToken(order.daily_token) && (
               <Badge variant="outline" className="font-mono text-xs bg-amber-500/15 text-amber-600 border-amber-500/40 shrink-0">
                 <Ltr>{formatDailyToken(order.daily_token)}</Ltr>
@@ -259,9 +259,21 @@ function KanbanOrderCard({
                 <span className={`text-base font-bold w-6 shrink-0 ${config.text}`}>{item.quantity}×</span>
                 <span className="text-lg text-foreground font-medium flex-1 truncate">{item.product_name}</span>
                 {item.addons && item.addons.length > 0 && (
-                  <span className="text-[10px] text-blue-600">+{item.addons.length}</span>
+                  <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-blue-500/15 text-blue-600">+{item.addons.length}</span>
                 )}
               </div>
+              {item.addons && item.addons.length > 0 && (
+                <div className="ms-[26px] mt-1 flex flex-wrap gap-1">
+                  {item.addons.map((addon, idx) => (
+                    <span
+                      key={`${item.id}-addon-${idx}`}
+                      className="inline-flex items-center rounded bg-muted/80 px-1.5 py-0.5 text-xs font-medium text-foreground"
+                    >
+                      +{addon.quantity && addon.quantity > 1 ? `${addon.quantity}× ` : ''}{addon.name}
+                    </span>
+                  ))}
+                </div>
+              )}
               {item.special_instructions && (
                 <p className="ms-[26px] text-sm text-red-600 italic mt-0.5 font-medium break-words">
                   {`"${item.special_instructions}"`}

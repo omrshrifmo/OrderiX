@@ -34,14 +34,14 @@ interface PackageJson {
 function run(): void {
   const pkg = readJson<PackageJson>('package.json');
   assert.equal(pkg.name, 'orderix', 'package.json name must be orderix');
-  assert.equal(pkg.version, '6.0.0', 'package.json version must be 6.0.0');
+  assert.equal(pkg.version, '6.1.0', 'package.json version must be 6.1.0');
   assert.equal(pkg.dependencies?.electron, undefined, 'electron must not exist in dependencies');
   assert.equal(pkg.devDependencies?.electron, undefined, 'electron must not exist in devDependencies');
   assert.equal(pkg.devDependencies?.['electron-builder'], undefined, 'electron-builder must not exist in devDependencies');
 
   const mainTauri = readJson<TauriConf>('src-tauri/tauri.conf.json');
   assert.equal(mainTauri.productName, 'OrderiX');
-  assert.equal(mainTauri.version, '6.0.0');
+  assert.equal(mainTauri.version, '6.1.0');
   assert.equal(mainTauri.identifier, 'com.orderix.pos');
   assert.deepEqual(mainTauri.bundle?.targets, ['nsis', 'appimage'], 'Windows target must be NSIS-only alongside Linux AppImage');
   assert.ok(!mainTauri.bundle?.targets?.includes('appx'), 'appx target must never be enabled');
