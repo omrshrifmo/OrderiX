@@ -33,11 +33,13 @@ async function run(): Promise<void> {
   db.pragma('busy_timeout = 10000');
   db.pragma('foreign_keys = ON');
   db.pragma('cache_size = -65536');
+  db.pragma('mmap_size = 268435456');
+  db.pragma('temp_store = MEMORY');
 
   db.exec(`
     CREATE TABLE users (id TEXT PRIMARY KEY, name TEXT, email TEXT UNIQUE, role TEXT, is_active INTEGER DEFAULT 1);
     CREATE TABLE products (id TEXT PRIMARY KEY, name TEXT NOT NULL, sku TEXT, barcode TEXT, price REAL, is_active INTEGER DEFAULT 1);
-    CREATE VIRTUAL TABLE products_fts USING fts5(id UNINDEXED, name, sku, barcode, content='products', content_rowid='rowid');
+    CREATE VIRTUAL TABLE products_fts USING fts5(id UNINDEXED, name, sku, barcode, content='products', content_rowid='rowid', prefix='2 3 4 6');
     CREATE TABLE orders (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       order_number TEXT NOT NULL,
@@ -73,6 +75,7 @@ async function run(): Promise<void> {
       const info = insertProd.run(id, name, sku, barcode, 45 + (i % 90));
       insertFts.run(info.lastInsertRowid, id, name, sku, barcode);
     }
+    db.exec("INSERT INTO products_fts(products_fts) VALUES('optimize');");
   })();
   const catMs = Math.round(performance.now() - tCat0);
   console.log(`Seeded 40,000 catalog items + FTS5 in ${catMs}ms`);

@@ -104,7 +104,9 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       - run: npm ci && npm install -g @tauri-apps/cli
       - run: npm run build:frontend
-      - run: npx tauri build --config src-tauri/tauri.offline.conf.json --target universal-apple-darwin --bundles dmg
+      - env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+        run: npx tauri build --config src-tauri/tauri.offline.conf.json --target universal-apple-darwin --bundles dmg,app
       - name: Build Swift iOS orderix-uniffi staticlib
         run: cargo build --release --target aarch64-apple-ios -p orderix-uniffi
       - uses: actions/upload-artifact@v4
@@ -112,6 +114,7 @@ jobs:
           name: macos-universal-artifacts
           path: |
             target/universal-apple-darwin/release/bundle/dmg/*.dmg
+            target/universal-apple-darwin/release/bundle/macos/*.app.tar.gz*
             target/aarch64-apple-ios/release/liborderix_uniffi.a
 
   build-linux-packages:
@@ -283,7 +286,7 @@ jobs:
           TAG="${GITHUB_REF_NAME:-${{ inputs.release_tag }}}"
           TAG="${TAG:-v6.0.0}"
           mkdir -p release-upload
-          find dist-release -type f \( -name '*.exe' -o -name '*.zip' -o -name '*.blockmap' -o -name '*.dmg' -o -name '*.a' -o -name '*.AppImage' -o -name '*.deb' -o -name '*.rpm' -o -name '*.snap' -o -name '*.pkg.tar.zst' -o -name '*.apk' -o -name '*.idsig' -o -name '*.sig' -o -name '*.sha256' \) -exec cp {} release-upload/ \;
+          find dist-release -type f \( -name '*.exe' -o -name '*.zip' -o -name '*.blockmap' -o -name '*.dmg' -o -name '*.tar.gz' -o -name '*.a' -o -name '*.AppImage' -o -name '*.deb' -o -name '*.rpm' -o -name '*.snap' -o -name '*.pkg.tar.zst' -o -name '*.apk' -o -name '*.idsig' -o -name '*.sig' -o -name '*.sha256' \) -exec cp {} release-upload/ \;
           cp owner-system/orderix-owner-mcp.cjs release-upload/
           node -e '
             const fs = require("fs");
@@ -293,19 +296,22 @@ jobs:
             const dir = "release-upload";
             const files = fs.readdirSync(dir);
             const platforms = {};
-            const addPlatform = (key, ext) => {
-              const f = files.find((x) => x.endsWith(ext) && !x.endsWith(".sig"));
-              if (!f) return;
+            const addPlatform = (key, pred) => {
+              const f = files.find((x) => pred(x) && !x.endsWith(".sig"));
+              if (!f) throw new Error(`Missing release asset for ${key}`);
               const sigFile = files.find((x) => x === f + ".sig");
               const sig = sigFile ? fs.readFileSync(path.join(dir, sigFile), "utf8").trim() : "";
+              if (!sig || sig.includes("undefined")) {
+                throw new Error(`Missing or invalid signature for ${key} (${f})`);
+              }
               platforms[key] = {
                 signature: sig,
                 url: `https://github.com/omrshrifmo/OrderiX/releases/download/${tag}/${f}`,
               };
             };
-            addPlatform("windows-x86_64", "-setup.exe");
-            addPlatform("darwin-universal", ".dmg");
-            addPlatform("linux-x86_64", ".AppImage");
+            addPlatform("windows-x86_64", (x) => x.startsWith("OrderiX_") && x.endsWith("-setup.exe"));
+            addPlatform("darwin-universal", (x) => x.endsWith(".app.tar.gz"));
+            addPlatform("linux-x86_64", (x) => x.endsWith(".AppImage"));
             const manifest = {
               version,
               notes: `OrderiX ${tag}`,
