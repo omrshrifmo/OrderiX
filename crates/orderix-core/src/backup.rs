@@ -321,6 +321,100 @@ pub fn generate_recovery_passphrase_qr_svg(passphrase: &str) -> Result<String> {
         .build())
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum CloudBackupProvider {
+    GoogleDrive,
+    Dropbox,
+    UsbMirror,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct DropboxBackupReceipt {
+    pub provider: CloudBackupProvider,
+    pub dropbox_path: String,
+    pub local_archive_path: String,
+    pub encrypted_sha256: String,
+    pub uploaded_remote: bool,
+}
+
+/// Unified Dropbox cloud backup adapter alongside Google Drive and USB mirror.
+/// Stages an AES-256-GCM encrypted `.orxbak` snapshot locally and uploads to Dropbox Content API
+/// when `ORDERIX_DROPBOX_ACCESS_TOKEN` is configured (fails gracefully offline).
+pub struct DropboxBackupAdapter {
+    pub remote_folder: String,
+    pub access_token: Option<String>,
+}
+
+impl DropboxBackupAdapter {
+    pub fn from_env() -> Self {
+        Self {
+            remote_folder: std::env::var("ORDERIX_DROPBOX_FOLDER")
+                .unwrap_or_else(|_| "/OrderiX-Backups".to_string()),
+            access_token: std::env::var("ORDERIX_DROPBOX_ACCESS_TOKEN")
+                .ok()
+                .filter(|v| !v.trim().is_empty()),
+        }
+    }
+
+    pub fn stage_encrypted_backup(
+        &self,
+        src_db: &Path,
+        staging_dir: &Path,
+        passphrase: &str,
+    ) -> Result<DropboxBackupReceipt> {
+        let (enc_path, manifest) = write_encrypted_usb_mirror(src_db, staging_dir, passphrase)?;
+        let folder = self.remote_folder.trim_end_matches('/');
+        let dropbox_path = format!("{folder}/{}", manifest.file_name);
+        Ok(DropboxBackupReceipt {
+            provider: CloudBackupProvider::Dropbox,
+            dropbox_path,
+            local_archive_path: enc_path.to_string_lossy().to_string(),
+            encrypted_sha256: manifest.encrypted_sha256,
+            uploaded_remote: false,
+        })
+    }
+
+    pub async fn upload_staged_backup(
+        &self,
+        src_db: &Path,
+        staging_dir: &Path,
+        passphrase: &str,
+        offline_mode: bool,
+    ) -> Result<DropboxBackupReceipt> {
+        let mut receipt = self.stage_encrypted_backup(src_db, staging_dir, passphrase)?;
+        if offline_mode {
+            return Ok(receipt);
+        }
+        let Some(ref token) = self.access_token else {
+            return Ok(receipt);
+        };
+        let bytes = std::fs::read(&receipt.local_archive_path)?;
+        let arg_header = serde_json::json!({
+            "path": receipt.dropbox_path,
+            "mode": "overwrite",
+            "autorename": false,
+            "mute": true
+        })
+        .to_string();
+        let client = reqwest::Client::builder()
+            .timeout(std::time::Duration::from_secs(30))
+            .build()?;
+        let resp = client
+            .post("https://content.dropboxapi.com/2/files/upload")
+            .bearer_auth(token)
+            .header("Dropbox-API-Arg", arg_header)
+            .header("Content-Type", "application/octet-stream")
+            .body(bytes)
+            .send()
+            .await?;
+        if resp.status().is_success() {
+            receipt.uploaded_remote = true;
+        }
+        Ok(receipt)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -367,5 +461,49 @@ mod tests {
         assert!(svg.contains("<svg"));
         assert!(svg.contains("</svg>"));
         assert!(generate_recovery_passphrase_qr_svg("   ").is_err());
+    }
+
+    #[test]
+    fn test_dropbox_backup_adapter_staged_and_restorable() {
+        let dir = std::env::temp_dir().join(format!("orderix-dbx-{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let src_db = dir.join("pos.db");
+        let conn = Connection::open(&src_db).unwrap();
+        conn.execute_batch("CREATE TABLE t (id INT); INSERT INTO t VALUES (42);")
+            .unwrap();
+        drop(conn);
+
+        let adapter = DropboxBackupAdapter {
+            remote_folder: "/OrderiX-POS".to_string(),
+            access_token: None,
+        };
+        let staging = dir.join("staging");
+        let receipt = adapter
+            .stage_encrypted_backup(&src_db, &staging, "secret-passphrase")
+            .unwrap();
+        assert_eq!(receipt.provider, CloudBackupProvider::Dropbox);
+        assert!(
+            receipt
+                .dropbox_path
+                .starts_with("/OrderiX-POS/orderix-backup-")
+        );
+        assert!(!receipt.uploaded_remote);
+        assert!(Path::new(&receipt.local_archive_path).exists());
+
+        let manifest_path = format!("{}.manifest.json", receipt.local_archive_path);
+        let restored_db = dir.join("restored.db");
+        verify_and_restore_encrypted_backup(
+            Path::new(&receipt.local_archive_path),
+            Path::new(&manifest_path),
+            "secret-passphrase",
+            &restored_db,
+        )
+        .unwrap();
+        let rconn = Connection::open(&restored_db).unwrap();
+        let val: i64 = rconn
+            .query_row("SELECT id FROM t", [], |r| r.get(0))
+            .unwrap();
+        assert_eq!(val, 42);
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

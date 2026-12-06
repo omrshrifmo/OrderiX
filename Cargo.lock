@@ -5001,6 +5001,7 @@ name = "orderix-print"
 version = "6.0.0"
 dependencies = [
  "chrono",
+ "mdns-sd",
  "rusqlite",
  "serde",
  "thiserror 2.0.21",

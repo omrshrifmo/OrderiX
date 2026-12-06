@@ -5,7 +5,7 @@
   "type": "module",
   "main": "index.mjs",
   "dependencies": {
-    "@whiskeysockets/baileys": "6.7.16",
+    "@whiskeysockets/baileys": "^7.1.0",
     "pino": "9.6.0"
   }
 }

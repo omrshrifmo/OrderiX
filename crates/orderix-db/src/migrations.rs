@@ -89,10 +89,27 @@ fn column_exists(conn: &Connection, table: &str, column: &str) -> DbResult<bool>
 }
 
 fn ensure_legacy_upgrade_columns(conn: &Connection) -> DbResult<()> {
-    if table_exists(conn, "cash_closures")? && !column_exists(conn, "cash_closures", "scope")? {
-        conn.execute_batch(
-            "ALTER TABLE cash_closures ADD COLUMN scope TEXT NOT NULL DEFAULT 'day';",
-        )?;
+    if table_exists(conn, "cash_closures")? {
+        if !column_exists(conn, "cash_closures", "scope")? {
+            conn.execute_batch(
+                "ALTER TABLE cash_closures ADD COLUMN scope TEXT NOT NULL DEFAULT 'day';",
+            )?;
+        }
+        // Self-heal 3-column Z-report unique index (business_date, scope, closure_type)
+        let col_count: i64 = conn
+            .query_row(
+                "SELECT COUNT(*) FROM pragma_index_info('idx_cash_closures_bdate_scope')",
+                [],
+                |r| r.get(0),
+            )
+            .unwrap_or(0);
+        if col_count != 3 {
+            conn.execute_batch(
+                "DROP INDEX IF EXISTS idx_cash_closures_bdate_scope;
+                 CREATE UNIQUE INDEX IF NOT EXISTS idx_cash_closures_bdate_scope
+                     ON cash_closures(business_date, scope, closure_type);",
+            )?;
+        }
     }
     if table_exists(conn, "supplies")? && !column_exists(conn, "supplies", "stock_micro")? {
         conn.execute_batch(
@@ -243,4 +260,45 @@ pub fn migrate_to_v6(conn: &mut Connection, backup_dir: Option<&Path>) -> DbResu
         integrity_check,
         applied_versions,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_cash_closures_3col_index_self_healing() {
+        let mut conn = Connection::open_in_memory().unwrap();
+        // Simulate legacy cash_closures without `scope` and with a 2-column unique index
+        conn.execute_batch(
+            "CREATE TABLE cash_closures (
+                id TEXT PRIMARY KEY,
+                closure_type TEXT NOT NULL DEFAULT 'full_z',
+                business_date TEXT NOT NULL,
+                period_start TEXT NOT NULL,
+                period_end TEXT NOT NULL
+            );
+            CREATE UNIQUE INDEX idx_cash_closures_bdate_scope
+                ON cash_closures(business_date, closure_type);",
+        )
+        .unwrap();
+
+        ensure_legacy_upgrade_columns(&conn).unwrap();
+        assert!(column_exists(&conn, "cash_closures", "scope").unwrap());
+
+        let cols: Vec<String> = {
+            let mut stmt = conn
+                .prepare("SELECT name FROM pragma_index_info('idx_cash_closures_bdate_scope') ORDER BY seqno")
+                .unwrap();
+            stmt.query_map([], |r| r.get(0))
+                .unwrap()
+                .map(|r| r.unwrap())
+                .collect()
+        };
+        assert_eq!(cols, vec!["business_date", "scope", "closure_type"]);
+
+        // Also verify full migrate_to_v6 succeeds cleanly on this DB
+        let report = migrate_to_v6(&mut conn, None).unwrap();
+        assert_eq!(report.integrity_check, "ok");
+    }
 }

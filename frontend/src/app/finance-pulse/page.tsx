@@ -189,19 +189,19 @@ export default function FinancePulsePage() {
         {pulse && (
           <section className="grid grid-cols-1 md:grid-cols-4 gap-4">
             <div className="bg-[#121521] p-4 rounded-lg border border-[#1E2438]">
-              <div className="text-xs text-[#8A93B2]">Real Cash</div>
+              <div className="text-xs text-[#8A93B2]">{t('finRealCash')}</div>
               <div className="text-2xl font-bold text-[#00F0FF]">{fmtMinor(pulse.real_cash_now_minor)}</div>
             </div>
             <div className="bg-[#121521] p-4 rounded-lg border border-[#1E2438]">
-              <div className="text-xs text-[#8A93B2]">Bank &amp; Wallets</div>
+              <div className="text-xs text-[#8A93B2]">{t('finBankWallets')}</div>
               <div className="text-2xl font-bold text-[#3BA1E3]">{fmtMinor(pulse.bank_and_wallets_minor)}</div>
             </div>
             <div className="bg-[#121521] p-4 rounded-lg border border-[#1E2438]">
-              <div className="text-xs text-[#8A93B2]">Net Profit Today</div>
+              <div className="text-xs text-[#8A93B2]">{t('finNetProfitToday')}</div>
               <div className="text-2xl font-bold text-[#10B981]">{fmtMinor(pulse.true_net_profit_today_minor)}</div>
             </div>
             <div className="bg-[#121521] p-4 rounded-lg border border-[#1E2438]">
-              <div className="text-xs text-[#8A93B2]">Runway</div>
+              <div className="text-xs text-[#8A93B2]">{t('finRunway')}</div>
               <div className="text-2xl font-bold text-[#F59E0B]">{pulse.cash_runway_days}d</div>
             </div>
           </section>
@@ -242,7 +242,7 @@ export default function FinancePulsePage() {
           </div>
 
           <div className="bg-[#121521] p-4 rounded-lg border border-[#1E2438] space-y-3">
-            <div className="font-semibold text-[#00F0FF]">EAS 10 Fixed Assets &amp; Overhead</div>
+            <div className="font-semibold text-[#00F0FF]">{t('finEas10Title')}</div>
             <div className="flex flex-wrap gap-2">
               <input
                 type="number"
@@ -273,13 +273,13 @@ export default function FinancePulsePage() {
             </div>
             <div className="flex flex-wrap gap-2">
               <button onClick={registerAsset} className="px-3 py-1 rounded bg-[#3BA1E3] text-[#090A0F] text-sm font-semibold">
-                Register Asset
+                {t('finRegisterAsset')}
               </button>
               <button onClick={runDepreciation} className="px-3 py-1 rounded bg-[#F59E0B] text-[#090A0F] text-sm font-semibold">
-                Depreciate
+                {t('finDepreciate')}
               </button>
               <button onClick={reconcileBank} className="px-3 py-1 rounded bg-[#10B981] text-[#090A0F] text-sm font-semibold">
-                Bank Match
+                {t('finBankMatch')}
               </button>
             </div>
           </div>
@@ -287,13 +287,13 @@ export default function FinancePulsePage() {
 
         {vault && (
           <section className="bg-[#121521] p-4 rounded-lg border border-[#10B981]">
-            <div className="font-semibold">CPA Vault Integrity: {vault.balanced ? 'BALANCED' : 'UNBALANCED'}</div>
+            <div className="font-semibold">{t('finCpaVaultIntegrity')}: {vault.balanced ? 'BALANCED' : 'UNBALANCED'}</div>
             <div className="text-xs text-[#8A93B2] break-all">SHA-256: {vault.sha256_integrity_hash}</div>
           </section>
         )}
 
         <section className="bg-[#121521] p-4 rounded-lg border border-[#1E2438] space-y-3">
-          <div className="font-semibold text-[#00F0FF]">Zero-Entry Finance &amp; Egypt Tax Pack (v6.0.0)</div>
+          <div className="font-semibold text-[#00F0FF]">{t('finZeroEntryTitle')}</div>
           <div className="flex flex-wrap gap-2">
             <button
               onClick={async () => {
@@ -302,7 +302,7 @@ export default function FinancePulsePage() {
               }}
               className="px-3 py-1 rounded bg-[#3BA1E3] text-[#090A0F] text-sm font-semibold"
             >
-              Accrue Daily Overheads
+              {t('finAccrueOverheads')}
             </button>
             <button
               onClick={async () => {
@@ -311,7 +311,7 @@ export default function FinancePulsePage() {
               }}
               className="px-3 py-1 rounded bg-[#10B981] text-[#090A0F] text-sm font-semibold"
             >
-              Egypt Monthly VAT
+              {t('finEgyptVat')}
             </button>
             <button
               onClick={async () => {
@@ -320,7 +320,7 @@ export default function FinancePulsePage() {
               }}
               className="px-3 py-1 rounded bg-[#8B5CF6] text-[#F0F4FF] text-sm font-semibold"
             >
-              Form 41 WHT
+              {t('finForm41Wht')}
             </button>
             <button
               onClick={async () => {
@@ -329,7 +329,7 @@ export default function FinancePulsePage() {
               }}
               className="px-3 py-1 rounded bg-[#F59E0B] text-[#090A0F] text-sm font-semibold"
             >
-              EAS 24 Deferred Tax
+              {t('finEas24Deferred')}
             </button>
           </div>
         </section>

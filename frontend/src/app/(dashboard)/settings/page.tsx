@@ -304,6 +304,7 @@ export default function SettingsPage() {
   const requestedAction = searchParams?.get('action');
   // Deep-link query param state for active tab and database actions.
   const [activeTab, setActiveTab] = useState(requestedTab);
+  const [settingsJumpQuery, setSettingsJumpQuery] = useState('');
   const activeTabRef = useRef(activeTab);
   const hydrationTouchVersions = useRef(new Map<string, number>());
   const markHydrationTouched = (field: string) => {
@@ -2943,9 +2944,38 @@ export default function SettingsPage() {
 
         {/* Settings sidebar nav */}
         <div className="w-full md:w-40 md:min-w-[10rem] shrink-0 md:h-full md:min-h-0 md:flex md:flex-col">
-          <div className="flex items-center gap-3 mb-6 shrink-0">
+          <div className="flex items-center gap-3 mb-4 shrink-0">
             <Settings size={28} className="text-brand" />
             <h1 className="text-2xl font-bold text-foreground">{t('title')}</h1>
+          </div>
+          <div className="mb-3 shrink-0">
+            <input
+              type="search"
+              value={settingsJumpQuery}
+              onChange={(e) => {
+                const q = e.target.value;
+                setSettingsJumpQuery(q);
+                const norm = q.trim().toLowerCase();
+                if (!norm) return;
+                const jumpMap: Array<[string, string[]]> = [
+                  ['store', ['store', 'branch', 'currency', 'timezone', 'المتجر']],
+                  ['receipts-printers', ['print', 'printer', 'receipt', 'drawer', 'طابع', 'إيصال']],
+                  ['payments', ['pay', 'cash', 'card', 'instapay', 'دفع']],
+                  ['appearance', ['theme', 'dark', 'language', 'مظهر']],
+                  ['tax', ['tax', 'vat', 'eta', 'zatca', 'ضريب']],
+                  ['pos', ['pos', 'kiosk', 'offline', 'preset', 'نقطة']],
+                  ['kitchen-stations', ['station', 'kitchen', 'مطبخ']],
+                  ['kds', ['kds', 'display', 'شاشة']],
+                  ['server-app', ['server', 'table', 'طاول']],
+                  ['whatsapp', ['whatsapp', 'واتساب']],
+                ];
+                const hit = jumpMap.find(([, words]) => words.some((w) => w.includes(norm) || norm.includes(w)));
+                if (hit) handleSettingsTabChange(hit[0]);
+              }}
+              placeholder="Jump..."
+              aria-label="Settings search jump bar"
+              className="w-full rounded-md border border-border bg-background px-2.5 py-1.5 text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-brand"
+            />
           </div>
 
            <nav className="flex md:flex-col gap-0.5 overflow-x-auto md:flex-1 md:min-h-0 md:overflow-x-hidden md:overflow-y-auto md:overscroll-contain border-b md:border-b-0 md:border-e border-border pb-2 md:pb-0 md:pe-2">

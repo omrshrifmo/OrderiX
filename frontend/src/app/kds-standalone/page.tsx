@@ -85,5 +85,11 @@ export default function KdsStandalonePage() {
     );
   }
   if (!conn.user) return <KdsLoginForm conn={conn} />;
-  return <KdsWorkspace conn={conn} serverDefault={kdsDefaultView} />;
+  const isBorderless =
+    typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('borderless') === '1';
+  return (
+    <div className={isBorderless ? 'h-screen w-screen overflow-hidden border-0 p-0 m-0' : ''}>
+      <KdsWorkspace conn={conn} serverDefault={kdsDefaultView} />
+    </div>
+  );
 }

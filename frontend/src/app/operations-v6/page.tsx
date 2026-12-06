@@ -40,7 +40,7 @@ export default function OperationsV6Page() {
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           <div className="p-4 rounded-lg bg-[#121521] border border-[#1E2438] space-y-2">
-            <div className="font-semibold text-[#00F0FF]">4-Lane KDS &amp; Entertainment</div>
+            <div className="font-semibold text-[#00F0FF]">{t('opsKdsEntertainmentTitle')}</div>
             <select
               value={kdsLane}
               onChange={(e) => setKdsLane(e.target.value)}
@@ -62,7 +62,7 @@ export default function OperationsV6Page() {
                 }
                 className="px-3 py-1 rounded bg-[#3BA1E3] text-[#090A0F] text-xs font-semibold"
               >
-                Route KDS
+                {t('opsRouteKds')}
               </button>
               <button
                 onClick={() =>
@@ -74,7 +74,7 @@ export default function OperationsV6Page() {
                 }
                 className="px-3 py-1 rounded bg-[#8B5CF6] text-white text-xs font-semibold"
               >
-                Start Timer
+                {t('opsStartTimer')}
               </button>
               {sessionId && (
                 <button
@@ -85,14 +85,14 @@ export default function OperationsV6Page() {
                   }
                   className="px-3 py-1 rounded bg-[#F59E0B] text-[#090A0F] text-xs font-semibold"
                 >
-                  Stop &amp; Bill
+                  {t('opsStopBill')}
                 </button>
               )}
             </div>
           </div>
 
           <div className="p-4 rounded-lg bg-[#121521] border border-[#1E2438] space-y-2">
-            <div className="font-semibold text-[#00F0FF]">Workforce SOP, LMS &amp; Dual KPIs</div>
+            <div className="font-semibold text-[#00F0FF]">{t('opsWorkforceTitle')}</div>
             <div className="flex flex-wrap gap-2">
               <button
                 onClick={() =>
@@ -105,7 +105,7 @@ export default function OperationsV6Page() {
                 }
                 className="px-3 py-1 rounded bg-[#10B981] text-[#090A0F] text-xs font-semibold"
               >
-                Complete SOP
+                {t('opsCompleteSop')}
               </button>
               <button
                 onClick={() =>
@@ -117,7 +117,7 @@ export default function OperationsV6Page() {
                 }
                 className="px-3 py-1 rounded bg-[#3BA1E3] text-[#090A0F] text-xs font-semibold"
               >
-                LMS Lesson
+                {t('opsLmsLesson')}
               </button>
               <button
                 onClick={() =>
@@ -128,13 +128,13 @@ export default function OperationsV6Page() {
                 }
                 className="px-3 py-1 rounded bg-[#8B5CF6] text-white text-xs font-semibold"
               >
-                Refresh KPI
+                {t('opsRefreshKpi')}
               </button>
             </div>
           </div>
 
           <div className="p-4 rounded-lg bg-[#121521] border border-[#1E2438] space-y-2">
-            <div className="font-semibold text-[#00F0FF]">Retail 3D, FEFO &amp; Aggregators</div>
+            <div className="font-semibold text-[#00F0FF]">{t('opsRetailAggTitle')}</div>
             <div className="flex gap-2">
               <input
                 type="text"
@@ -166,13 +166,13 @@ export default function OperationsV6Page() {
                 }
                 className="px-3 py-1 rounded bg-[#3BA1E3] text-[#090A0F] text-xs font-semibold"
               >
-                EAN-13 Label
+                {t('opsEanLabel')}
               </button>
               <button
                 onClick={() => callEndpoint('FEFO Alerts', '/api/verticals/fefo-alerts', 'GET')}
                 className="px-3 py-1 rounded bg-[#F59E0B] text-[#090A0F] text-xs font-semibold"
               >
-                FEFO 30d
+                {t('opsFefo30d')}
               </button>
               <button
                 onClick={() =>
@@ -187,13 +187,13 @@ export default function OperationsV6Page() {
                 }
                 className="px-3 py-1 rounded bg-[#10B981] text-[#090A0F] text-xs font-semibold"
               >
-                Aggregator
+                {t('opsAggregator')}
               </button>
               <button
                 onClick={() => callEndpoint('Unified Inbox', '/api/messaging/inbox', 'GET')}
                 className="px-3 py-1 rounded bg-[#8B5CF6] text-white text-xs font-semibold"
               >
-                Inbox
+                {t('opsInbox')}
               </button>
             </div>
           </div>
@@ -216,7 +216,7 @@ export default function OperationsV6Page() {
             }
             className="p-3 rounded-lg bg-[#121521] border border-[#3BA1E3] text-left text-sm"
           >
-            PO -&gt; GRN -&gt; Bill 3-Way Match
+            {t('opsThreeWayMatch')}
           </button>
           <button
             onClick={() =>
@@ -231,13 +231,13 @@ export default function OperationsV6Page() {
             }
             className="p-3 rounded-lg bg-[#121521] border border-[#3BA1E3] text-left text-sm"
           >
-            Bookmark CCTV Event (PDPL 14d)
+            {t('opsBookmarkCctv')}
           </button>
           <button
             onClick={() => callEndpoint('Diagnostics', '/api/diagnostics/scrubbed-bundle', 'GET')}
             className="p-3 rounded-lg bg-[#121521] border border-[#8B5CF6] text-left text-sm"
           >
-            Export Scrubbed Diagnostic Bundle
+            {t('opsExportDiagnostics')}
           </button>
         </div>
 

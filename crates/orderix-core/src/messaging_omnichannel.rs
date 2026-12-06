@@ -598,3 +598,463 @@ pub fn spawn_outbox_drainer_worker(db_path: PathBuf) -> tokio::task::JoinHandle<
         }
     })
 }
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct MetaCommentWebhookReq {
+    pub platform: String,
+    pub comment_id: String,
+    pub post_id: String,
+    pub user_id: String,
+    pub comment_text: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct MetaCommentWebhookRes {
+    pub action: String,
+    pub auto_dm_queued: bool,
+    pub hidden_moderation: bool,
+    pub trigger_ms: u128,
+}
+
+/// Meta IG/FB comment-to-DM webhook + auto-moderation (< 3s trigger).
+pub fn handle_meta_comment_webhook(
+    conn: &Connection,
+    req: &MetaCommentWebhookReq,
+) -> Result<MetaCommentWebhookRes> {
+    let t0 = std::time::Instant::now();
+    let now_ms = chrono::Utc::now().timestamp_millis();
+    let lower = req.comment_text.to_lowercase();
+
+    let is_abusive = [
+        "http://",
+        "https://",
+        "crypto",
+        "spam",
+        "scam",
+        "free money",
+    ]
+    .iter()
+    .any(|p| lower.contains(p));
+    if is_abusive {
+        record_unified_inbox_message(
+            conn,
+            &req.platform.to_uppercase(),
+            &req.user_id,
+            "INBOUND",
+            &format!("[MODERATED:HIDDEN] {}", req.comment_text),
+            None,
+        )?;
+        return Ok(MetaCommentWebhookRes {
+            action: "HIDDEN_MODERATION".to_string(),
+            auto_dm_queued: false,
+            hidden_moderation: true,
+            trigger_ms: t0.elapsed().as_millis(),
+        });
+    }
+
+    let wants_dm = ["price", "menu", "order", "dm", "link", "سعر", "منيو", "طلب"]
+        .iter()
+        .any(|k| lower.contains(k));
+    record_unified_inbox_message(
+        conn,
+        &req.platform.to_uppercase(),
+        &req.user_id,
+        "INBOUND",
+        &req.comment_text,
+        None,
+    )?;
+
+    if wants_dm {
+        conn.execute(
+            "INSERT INTO outbox_events (event_uuid, channel, payload_json, attempts, next_retry_ms, status, created_at_ms)
+             VALUES (?1, 'meta_dm', ?2, 0, ?3, 'PENDING', ?3)",
+            rusqlite::params![
+                Uuid::new_v4().to_string(),
+                serde_json::json!({
+                    "platform": req.platform,
+                    "comment_id": req.comment_id,
+                    "post_id": req.post_id,
+                    "user_id": req.user_id,
+                    "reply": "Thanks for commenting! Check your DM for our live menu & instant order link."
+                })
+                .to_string(),
+                now_ms
+            ],
+        )?;
+    }
+
+    Ok(MetaCommentWebhookRes {
+        action: if wants_dm {
+            "COMMENT_TO_DM_QUEUED".to_string()
+        } else {
+            "RECORDED".to_string()
+        },
+        auto_dm_queued: wants_dm,
+        hidden_moderation: false,
+        trigger_ms: t0.elapsed().as_millis(),
+    })
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct WaCloudActionReq {
+    pub customer_id: String,
+    pub action: String,
+    pub catalog_sku: Option<String>,
+    pub call_session_id: Option<String>,
+    pub last_inbound_at_ms: Option<i64>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct WaCloudActionRes {
+    pub free_service_window: bool,
+    pub template_cost_minor: i64,
+    pub channel_event_id: String,
+    pub action: String,
+}
+
+/// WhatsApp Cloud API: catalog cards, Calling API hook, and 24h free Service window affinity.
+pub fn handle_wa_cloud_action(
+    conn: &Connection,
+    req: &WaCloudActionReq,
+) -> Result<WaCloudActionRes> {
+    let now_ms = chrono::Utc::now().timestamp_millis();
+    let free_window = req
+        .last_inbound_at_ms
+        .map(|ts| now_ms.saturating_sub(ts) <= 86_400_000)
+        .unwrap_or(false);
+    let template_cost_minor = if free_window { 0 } else { 50 };
+    let event_id = Uuid::new_v4().to_string();
+
+    conn.execute(
+        "INSERT INTO outbox_events (event_uuid, channel, payload_json, attempts, next_retry_ms, status, created_at_ms)
+         VALUES (?1, 'wa_cloud', ?2, 0, ?3, 'PENDING', ?3)",
+        rusqlite::params![
+            event_id,
+            serde_json::json!({
+                "customer_id": req.customer_id,
+                "action": req.action,
+                "catalog_sku": req.catalog_sku,
+                "call_session_id": req.call_session_id,
+                "free_service_window": free_window,
+            })
+            .to_string(),
+            now_ms
+        ],
+    )?;
+    record_unified_inbox_message(
+        conn,
+        "WHATSAPP_CLOUD",
+        &req.customer_id,
+        "OUTBOUND",
+        &format!("WA Cloud {} (window_free={})", req.action, free_window),
+        None,
+    )?;
+
+    Ok(WaCloudActionRes {
+        free_service_window: free_window,
+        template_cost_minor,
+        channel_event_id: event_id,
+        action: req.action.clone(),
+    })
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct TikTokActionReq {
+    pub action: String,
+    pub creator_handle: String,
+    pub video_caption: Option<String>,
+    pub recipient_id: Option<String>,
+    pub message_text: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct TikTokActionRes {
+    pub action_id: String,
+    pub channel: String,
+    pub status: String,
+}
+
+/// TikTok Direct Post & Business Messaging handler.
+pub fn handle_tiktok_action(conn: &Connection, req: &TikTokActionReq) -> Result<TikTokActionRes> {
+    let now_ms = chrono::Utc::now().timestamp_millis();
+    let action_id = Uuid::new_v4().to_string();
+    conn.execute(
+        "INSERT INTO outbox_events (event_uuid, channel, payload_json, attempts, next_retry_ms, status, created_at_ms)
+         VALUES (?1, 'tiktok', ?2, 0, ?3, 'PENDING', ?3)",
+        rusqlite::params![
+            action_id,
+            serde_json::to_string(req)?,
+            now_ms
+        ],
+    )?;
+    let body = req
+        .message_text
+        .as_deref()
+        .or(req.video_caption.as_deref())
+        .unwrap_or(&req.action);
+    record_unified_inbox_message(
+        conn,
+        "TIKTOK",
+        req.recipient_id.as_deref().unwrap_or(&req.creator_handle),
+        "OUTBOUND",
+        body,
+        None,
+    )?;
+    Ok(TikTokActionRes {
+        action_id,
+        channel: "TIKTOK".to_string(),
+        status: "QUEUED".to_string(),
+    })
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct GoogleBusinessReviewReq {
+    pub review_id: String,
+    pub reviewer_name: String,
+    pub rating: u8,
+    pub comment_text: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct GoogleBusinessReviewRes {
+    pub draft_reply: String,
+    pub escalated_to_manager: bool,
+    pub escalation_severity: String,
+}
+
+/// Google Business Reviews API: AI draft reply + 1-3 star manager escalation.
+pub fn handle_google_business_review(
+    conn: &Connection,
+    req: &GoogleBusinessReviewReq,
+) -> Result<GoogleBusinessReviewRes> {
+    let now_ms = chrono::Utc::now().timestamp_millis();
+    let escalated = req.rating <= 3;
+    let severity = if req.rating <= 1 {
+        "CRITICAL"
+    } else if req.rating <= 3 {
+        "HIGH"
+    } else {
+        "NONE"
+    };
+    let draft_reply = if escalated {
+        format!(
+            "Thank you for your feedback, {}. Our branch manager is reviewing your experience and will reach out directly to make it right.",
+            req.reviewer_name
+        )
+    } else {
+        format!(
+            "Thank you for the {}-star review, {}! We look forward to welcoming you back soon.",
+            req.rating, req.reviewer_name
+        )
+    };
+
+    record_unified_inbox_message(
+        conn,
+        "GOOGLE_REVIEWS",
+        &req.reviewer_name,
+        "INBOUND",
+        &format!("[{}★] {}", req.rating, req.comment_text),
+        None,
+    )?;
+
+    if escalated {
+        conn.execute(
+            "INSERT INTO outbox_events (event_uuid, channel, payload_json, attempts, next_retry_ms, status, created_at_ms)
+             VALUES (?1, 'manager_escalation', ?2, 0, ?3, 'PENDING', ?3)",
+            rusqlite::params![
+                Uuid::new_v4().to_string(),
+                serde_json::json!({
+                    "review_id": req.review_id,
+                    "rating": req.rating,
+                    "severity": severity,
+                    "draft_reply": draft_reply,
+                })
+                .to_string(),
+                now_ms
+            ],
+        )?;
+    }
+
+    Ok(GoogleBusinessReviewRes {
+        draft_reply,
+        escalated_to_manager: escalated,
+        escalation_severity: severity.to_string(),
+    })
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct GoogleLocalPostReq {
+    pub location_id: String,
+    pub summary: String,
+    pub call_to_action_url: String,
+}
+
+/// Google Business Profile LocalPost publisher.
+pub fn handle_google_local_post(conn: &Connection, req: &GoogleLocalPostReq) -> Result<String> {
+    let now_ms = chrono::Utc::now().timestamp_millis();
+    let post_uuid = Uuid::new_v4().to_string();
+    conn.execute(
+        "INSERT INTO outbox_events (event_uuid, channel, payload_json, attempts, next_retry_ms, status, created_at_ms)
+         VALUES (?1, 'google_local_post', ?2, 0, ?3, 'PENDING', ?3)",
+        rusqlite::params![post_uuid, serde_json::to_string(req)?, now_ms],
+    )?;
+    Ok(post_uuid)
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum LifecycleFlowKind {
+    Welcome2ndVisit,
+    LapsedVip14d,
+    LapsedVip30d,
+    LapsedVip60d,
+    BackInStock,
+    ExpiringBatchFlashDeal,
+}
+
+/// POS-event lifecycle flow trigger (Welcome/2nd-visit, Lapsed VIP 14/30/60d, Back-in-Stock, Expiring-Batch Flash Deals).
+pub fn trigger_pos_lifecycle_flow(
+    conn: &Connection,
+    flow: LifecycleFlowKind,
+    customer_id: &str,
+    item_name: &str,
+    discount_pct: u8,
+) -> Result<String> {
+    let now_ms = chrono::Utc::now().timestamp_millis();
+    let campaign_id = format!("CMP-{}", Uuid::new_v4());
+    conn.execute(
+        "INSERT INTO outbox_events (event_uuid, channel, payload_json, attempts, next_retry_ms, status, created_at_ms)
+         VALUES (?1, 'pos_lifecycle', ?2, 0, ?3, 'PENDING', ?3)",
+        rusqlite::params![
+            campaign_id,
+            serde_json::json!({
+                "flow": flow,
+                "customer_id": customer_id,
+                "item_name": item_name,
+                "discount_pct": discount_pct,
+            })
+            .to_string(),
+            now_ms
+        ],
+    )?;
+    Ok(campaign_id)
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct CampaignRoiAttribution {
+    pub campaign_id: String,
+    pub order_id: String,
+    pub attributed_revenue_minor: i64,
+}
+
+/// Closed-loop POS ROI attribution linking a lifecycle campaign to a settled POS order.
+pub fn attribute_pos_campaign_roi(
+    conn: &Connection,
+    campaign_id: &str,
+    order_id: &str,
+    order_total_minor: i64,
+) -> Result<CampaignRoiAttribution> {
+    let now_ms = chrono::Utc::now().timestamp_millis();
+    conn.execute(
+        "INSERT INTO event_bus_log (event_uuid, event_type, aggregate_type, aggregate_id, branch_id, terminal_id, payload_json, created_at_ms)
+         VALUES (?1, 'CAMPAIGN_ROI_ATTRIBUTED', 'CAMPAIGN', ?2, 'branch-1', 'pos-1', ?3, ?4)",
+        rusqlite::params![
+            Uuid::new_v4().to_string(),
+            campaign_id,
+            serde_json::json!({
+                "campaign_id": campaign_id,
+                "order_id": order_id,
+                "attributed_revenue_minor": order_total_minor,
+            })
+            .to_string(),
+            now_ms
+        ],
+    )?;
+    Ok(CampaignRoiAttribution {
+        campaign_id: campaign_id.to_string(),
+        order_id: order_id.to_string(),
+        attributed_revenue_minor: order_total_minor,
+    })
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct LiveCatalogQuote {
+    pub product_id: String,
+    pub name: String,
+    pub unit_price_minor: i64,
+    pub available_qty: f64,
+    pub in_stock: bool,
+}
+
+/// Deterministic live-stock & authoritative SQLite price guardrail for omnichannel bots.
+pub fn verify_live_stock_and_price(
+    conn: &Connection,
+    product_id: &str,
+    requested_qty: f64,
+) -> Result<LiveCatalogQuote> {
+    let (name, price, stock_qty, track_inv): (String, f64, f64, i64) = conn.query_row(
+        "SELECT name, price, COALESCE(stock_quantity, 0.0), COALESCE(track_inventory, 0)
+         FROM products WHERE id = ?1",
+        [product_id],
+        |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)),
+    )?;
+    let in_stock = track_inv == 0 || stock_qty >= requested_qty;
+    Ok(LiveCatalogQuote {
+        product_id: product_id.to_string(),
+        name,
+        unit_price_minor: (price * 100.0).round() as i64,
+        available_qty: stock_qty,
+        in_stock,
+    })
+}
+
+/// Generates & persists an omnichannel payment link (Paymob / InstaPay / mada / Apple Pay).
+pub fn create_omnichannel_payment_link(
+    conn: &Connection,
+    provider: &str,
+    order_id: &str,
+    amount_minor: i64,
+    currency: &str,
+) -> Result<String> {
+    let now_ms = chrono::Utc::now().timestamp_millis();
+    let intent_id = format!("PAY-{}", Uuid::new_v4());
+    let norm = provider.trim().to_uppercase();
+    let url = match norm.as_str() {
+        "PAYMOB" => format!(
+            "https://accept.paymob.com/api/acceptance/iframes/orderix?order={order_id}&amt={amount_minor}"
+        ),
+        "INSTAPAY" => {
+            format!("instapay://pay?ref={order_id}&amount_minor={amount_minor}&ccy={currency}")
+        }
+        "MADA" => format!(
+            "https://pay.orderix.local/mada/{intent_id}?order={order_id}&amt={amount_minor}"
+        ),
+        "APPLE_PAY" => format!(
+            "https://pay.orderix.local/apple-pay/{intent_id}?order={order_id}&amt={amount_minor}"
+        ),
+        _ => anyhow::bail!("unsupported omnichannel payment provider: {provider}"),
+    };
+    conn.execute(
+        "INSERT INTO cashless_intents (intent_id, layer, order_id, amount_minor, currency, merchant_alias, qr_payload, payment_url, offline_capable, mdr_bps, status, created_at_ms)
+         VALUES (?1, ?2, ?3, ?4, ?5, 'orderix', ?6, ?6, 0, 0, 'PENDING', ?7)",
+        rusqlite::params![intent_id, norm, order_id, amount_minor, currency, url, now_ms],
+    )?;
+    Ok(url)
+}
+
+/// Books a floor-plan reservation from an omnichannel conversation.
+pub fn book_floor_plan_reservation(
+    conn: &Connection,
+    customer_name: &str,
+    phone: &str,
+    party_size: i64,
+    _slot_iso: &str,
+) -> Result<String> {
+    let (res_id, _table_id) = crate::verticals_fb_retail::create_reservation_and_autoseat(
+        conn,
+        customer_name,
+        phone,
+        party_size,
+    )?;
+    Ok(res_id)
+}

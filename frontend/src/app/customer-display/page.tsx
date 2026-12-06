@@ -12,6 +12,15 @@ function getCustomerOrderNumber(order: Order): string {
   return order.bill?.bill_number || order.order_number;
 }
 
+function formatElapsedTimer(createdAtIso: string, nowMs: number): string {
+  const createdMs = Date.parse(createdAtIso);
+  if (!Number.isFinite(createdMs)) return '00:00';
+  const totalSec = Math.max(0, Math.floor((nowMs - createdMs) / 1000));
+  const mins = Math.floor(totalSec / 60);
+  const secs = totalSec % 60;
+  return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+}
+
 export default function CustomerDisplayPage() {
   const router = useRouter();
   const { user, currentTenant, loading: authLoading, loadFromStorage } = useAuthStore();
@@ -19,6 +28,12 @@ export default function CustomerDisplayPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
   const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
+  const [nowMs, setNowMs] = useState<number>(() => Date.now());
+
+  useEffect(() => {
+    const t = setInterval(() => setNowMs(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, []);
 
   useEffect(() => {
     loadFromStorage();
@@ -98,6 +113,7 @@ export default function CustomerDisplayPage() {
                 <div key={order.id} className="rounded-2xl bg-slate-900/80 border border-blue-900/60 p-5 text-center">
                   <div className="text-xs uppercase tracking-widest text-slate-500 mb-2">Order</div>
                   <div className="text-3xl md:text-4xl font-black">{getCustomerOrderNumber(order)}</div>
+                  <div className="mt-2 font-mono text-xs text-blue-300 tabular-nums">{formatElapsedTimer(order.created_at, nowMs)}</div>
                 </div>
               ))}
             </div>
@@ -115,6 +131,7 @@ export default function CustomerDisplayPage() {
                 <div key={order.id} className="rounded-2xl bg-slate-900/80 border border-emerald-900/60 p-5 text-center">
                   <div className="text-xs uppercase tracking-widest text-slate-500 mb-2">Order</div>
                   <div className="text-3xl md:text-4xl font-black">{getCustomerOrderNumber(order)}</div>
+                  <div className="mt-2 font-mono text-xs text-emerald-300 tabular-nums">{formatElapsedTimer(order.created_at, nowMs)}</div>
                 </div>
               ))}
             </div>

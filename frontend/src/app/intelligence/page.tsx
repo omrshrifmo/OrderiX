@@ -79,7 +79,7 @@ export default function IntelligencePage() {
               {t('loadGenui')}
             </button>
             <button onClick={approveLatestDecision} className="px-4 py-2 rounded bg-[#10B981] text-[#090A0F] font-semibold">
-              Approve
+              {t('intelApprove')}
             </button>
           </div>
         </header>
@@ -88,12 +88,12 @@ export default function IntelligencePage() {
 
         {health !== null && (
           <div className="bg-[#121521] p-4 rounded-lg border border-[#10B981]">
-            Bar Capability Health Score: <b>{health}/100</b>
+            {t('intelHealthScore')}: <b>{health}/100</b>
           </div>
         )}
 
         <div className="bg-[#121521] p-4 rounded-lg border border-[#1E2438] flex items-center gap-4">
-          <span className="text-xs text-[#8A93B2]">What-If Margin Uplift: +{whatIfPct}%</span>
+          <span className="text-xs text-[#8A93B2]">{t('intelWhatIfMargin')}: +{whatIfPct}%</span>
           <input
             type="range"
             min={1}
@@ -127,14 +127,14 @@ export default function IntelligencePage() {
                 {r.summary_ar}
               </div>
               <div className="text-xs text-[#10B981]">
-                Projected Impact ({whatIfPct}% scenario): {((r.projected_impact_minor * (100 + whatIfPct)) / 10000).toFixed(2)}
+                {t('intelProjectedImpact')} ({whatIfPct}%): {((r.projected_impact_minor * (100 + whatIfPct)) / 10000).toFixed(2)}
               </div>
             </div>
           ))}
         </div>
 
         <section className="bg-[#121521] p-4 rounded-lg border border-[#1E2438] space-y-2">
-          <div className="font-semibold text-[#00F0FF]">CFO BI &amp; Runway (v6.0.0)</div>
+          <div className="font-semibold text-[#00F0FF]">{t('intelCfoBiTitle')}</div>
           <div className="flex flex-wrap gap-2">
             <button
               onClick={async () => {
@@ -143,7 +143,7 @@ export default function IntelligencePage() {
               }}
               className="px-3 py-1 rounded bg-[#3BA1E3] text-[#090A0F] text-sm font-semibold"
             >
-              Break-Even Meter
+              {t('intelBreakevenMeter')}
             </button>
             <button
               onClick={async () => {
@@ -152,7 +152,7 @@ export default function IntelligencePage() {
               }}
               className="px-3 py-1 rounded bg-[#F59E0B] text-[#090A0F] text-sm font-semibold"
             >
-              Cost Shocks
+              {t('intelCostShocks')}
             </button>
             <button
               onClick={async () => {
@@ -161,7 +161,7 @@ export default function IntelligencePage() {
               }}
               className="px-3 py-1 rounded bg-[#10B981] text-[#090A0F] text-sm font-semibold"
             >
-              13-Week Runway
+              {t('intelRunway13w')}
             </button>
             <button
               onClick={async () => {
@@ -170,7 +170,7 @@ export default function IntelligencePage() {
               }}
               className="px-3 py-1 rounded bg-[#8B5CF6] text-[#F0F4FF] text-sm font-semibold"
             >
-              Board Flash Report
+              {t('intelFlashReport')}
             </button>
           </div>
           {status && <div className="text-xs text-[#8A93B2] break-all">{status}</div>}

@@ -144,3 +144,27 @@ pub fn discover_mdns_services(
     let _ = mdns.shutdown();
     Ok(found)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_generate_or_load_lan_tls_and_sha256_fingerprint() {
+        let dir = std::env::temp_dir().join(format!("orderix-tls-{}", uuid::Uuid::new_v4()));
+        let lan_ip: IpAddr = "192.168.1.50".parse().unwrap();
+        let artifacts = generate_or_load_lan_tls(&dir, &[lan_ip]).unwrap();
+        assert!(artifacts.ca_cert_pem.contains("BEGIN CERTIFICATE"));
+        assert!(artifacts.server_cert_pem.contains("BEGIN CERTIFICATE"));
+        assert!(artifacts.server_key_pem.contains("BEGIN PRIVATE KEY"));
+        assert_eq!(artifacts.ca_sha256.len(), 64);
+        assert!(artifacts.ca_sha256.chars().all(|c| c.is_ascii_hexdigit()));
+        assert!(artifacts.windows_trust_guide.contains(&artifacts.ca_sha256));
+
+        // Reloading from disk returns the exact same CA cert and SHA-256 fingerprint
+        let reloaded = generate_or_load_lan_tls(&dir, &[lan_ip]).unwrap();
+        assert_eq!(reloaded.ca_sha256, artifacts.ca_sha256);
+        assert_eq!(reloaded.ca_cert_pem, artifacts.ca_cert_pem);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+}

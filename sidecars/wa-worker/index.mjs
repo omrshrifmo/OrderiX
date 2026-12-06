@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * OrderiX Isolated Lazy-Loaded WhatsApp Sidecar (orderix-wa-worker)
- * Uses pinned stable @whiskeysockets/baileys 6.7.16 outside the main POS process.
+ * Uses @whiskeysockets/baileys 7.x outside the main POS process.
  * Consumes 0 MB RAM when disabled; auto-reconnects on disconnect without impacting POS.
  */
 import fs from 'node:fs';

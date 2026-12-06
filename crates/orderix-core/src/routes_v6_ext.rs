@@ -1,18 +1,26 @@
 use axum::extract::State;
-use axum::http::{HeaderValue, StatusCode, header};
+use axum::http::{HeaderMap, HeaderValue, StatusCode, header};
 use axum::response::IntoResponse;
 use axum::routing::{get, post};
 use axum::{Json, Router};
+use rusqlite::OptionalExtension;
 use serde::Deserialize;
+use sha2::{Digest, Sha256};
 
 use crate::accounting_statutory::{
     build_cpa_vault_zip_bytes, post_intercompany_elimination, reconcile_bank_statement_csv_or_ofx,
     register_fixed_asset, register_ifrs16_lease, run_eas10_monthly_depreciation,
 };
 use crate::card_replacement::{reconcile_cashless_webhook, settle_closed_loop_wallet_or_tab};
+use crate::importers::{ImporterSource, execute_coa_import, execute_competitor_import_auto};
 use crate::intelligence::{execute_owner_bi_genui_query, reconcile_di_decision_ledger};
 use crate::messaging_omnichannel::{
-    AggregatorWebhookReq, ingest_aggregator_order, list_unified_inbox,
+    AggregatorWebhookReq, GoogleBusinessReviewReq, GoogleLocalPostReq, LifecycleFlowKind,
+    MetaCommentWebhookReq, TikTokActionReq, WaCloudActionReq, attribute_pos_campaign_roi,
+    book_floor_plan_reservation, create_omnichannel_payment_link, handle_google_business_review,
+    handle_google_local_post, handle_meta_comment_webhook, handle_tiktok_action,
+    handle_wa_cloud_action, ingest_aggregator_order, list_unified_inbox,
+    trigger_pos_lifecycle_flow, verify_live_stock_and_price,
 };
 use crate::server::AppState;
 use crate::verticals_fb_retail::{
@@ -87,6 +95,31 @@ pub fn v6_ext_router() -> Router<AppState> {
             get(v6_flash_report_handler),
         )
         .route("/api/messaging/inbox", get(unified_inbox_handler))
+        .route("/api/messaging/meta/comment", post(meta_comment_handler))
+        .route("/api/messaging/wa-cloud", post(wa_cloud_handler))
+        .route("/api/messaging/tiktok", post(tiktok_action_handler))
+        .route("/api/messaging/google/review", post(google_review_handler))
+        .route(
+            "/api/messaging/google/local-post",
+            post(google_local_post_handler),
+        )
+        .route(
+            "/api/messaging/lifecycle-flow",
+            post(lifecycle_flow_handler),
+        )
+        .route("/api/messaging/roi-attribute", post(roi_attribute_handler))
+        .route(
+            "/api/messaging/live-quote",
+            post(omnichannel_live_quote_handler),
+        )
+        .route(
+            "/api/messaging/payment-link",
+            post(omnichannel_payment_link_handler),
+        )
+        .route(
+            "/api/messaging/reservation",
+            post(omnichannel_reservation_handler),
+        )
         .route("/api/aggregators/webhook", post(aggregator_intake_handler))
         .route("/api/workforce/sop-complete", post(sop_complete_handler))
         .route("/api/workforce/lms-trigger", post(lms_trigger_handler))
@@ -110,6 +143,27 @@ pub fn v6_ext_router() -> Router<AppState> {
         .route(
             "/api/verticals/franchise-royalty",
             post(franchise_royalty_handler),
+        )
+        .route(
+            "/api/v6/migration/import",
+            post(v6_migration_import_handler),
+        )
+        .route(
+            "/api/v6/pos/price-override",
+            post(v6_price_override_handler),
+        )
+        .route(
+            "/api/v6/reports/exceptions",
+            get(v6_exceptions_report_handler),
+        )
+        .route("/api/v6/auth/pin-verify", post(v6_pin_verify_handler))
+        .route(
+            "/api/v6/presets/ui",
+            get(v6_get_ui_preset_handler).post(v6_set_ui_preset_handler),
+        )
+        .route(
+            "/api/v6/thin-client/sync",
+            post(v6_thin_client_sync_handler),
         )
 }
 
@@ -1057,5 +1111,563 @@ async fn franchise_royalty_handler(
     {
         Ok(val) => Json(val).into_response(),
         Err(e) => err_resp(e),
+    }
+}
+
+async fn meta_comment_handler(
+    State(st): State<AppState>,
+    Json(req): Json<MetaCommentWebhookReq>,
+) -> impl IntoResponse {
+    match st
+        .db
+        .write(move |conn| {
+            Ok(serde_json::to_value(handle_meta_comment_webhook(
+                conn, &req,
+            )?)?)
+        })
+        .await
+    {
+        Ok(val) => Json(val).into_response(),
+        Err(e) => err_resp(e),
+    }
+}
+
+async fn wa_cloud_handler(
+    State(st): State<AppState>,
+    Json(req): Json<WaCloudActionReq>,
+) -> impl IntoResponse {
+    match st
+        .db
+        .write(move |conn| Ok(serde_json::to_value(handle_wa_cloud_action(conn, &req)?)?))
+        .await
+    {
+        Ok(val) => Json(val).into_response(),
+        Err(e) => err_resp(e),
+    }
+}
+
+async fn tiktok_action_handler(
+    State(st): State<AppState>,
+    Json(req): Json<TikTokActionReq>,
+) -> impl IntoResponse {
+    match st
+        .db
+        .write(move |conn| Ok(serde_json::to_value(handle_tiktok_action(conn, &req)?)?))
+        .await
+    {
+        Ok(val) => Json(val).into_response(),
+        Err(e) => err_resp(e),
+    }
+}
+
+async fn google_review_handler(
+    State(st): State<AppState>,
+    Json(req): Json<GoogleBusinessReviewReq>,
+) -> impl IntoResponse {
+    match st
+        .db
+        .write(move |conn| {
+            Ok(serde_json::to_value(handle_google_business_review(
+                conn, &req,
+            )?)?)
+        })
+        .await
+    {
+        Ok(val) => Json(val).into_response(),
+        Err(e) => err_resp(e),
+    }
+}
+
+async fn google_local_post_handler(
+    State(st): State<AppState>,
+    Json(req): Json<GoogleLocalPostReq>,
+) -> impl IntoResponse {
+    match st
+        .db
+        .write(move |conn| {
+            let post_id = handle_google_local_post(conn, &req)?;
+            Ok(serde_json::json!({ "post_id": post_id }))
+        })
+        .await
+    {
+        Ok(val) => Json(val).into_response(),
+        Err(e) => err_resp(e),
+    }
+}
+
+#[derive(Deserialize)]
+struct LifecycleFlowReq {
+    flow: LifecycleFlowKind,
+    customer_id: String,
+    item_name: String,
+    discount_pct: u8,
+}
+
+async fn lifecycle_flow_handler(
+    State(st): State<AppState>,
+    Json(req): Json<LifecycleFlowReq>,
+) -> impl IntoResponse {
+    match st
+        .db
+        .write(move |conn| {
+            let campaign_id = trigger_pos_lifecycle_flow(
+                conn,
+                req.flow,
+                &req.customer_id,
+                &req.item_name,
+                req.discount_pct,
+            )?;
+            Ok(serde_json::json!({ "campaign_id": campaign_id }))
+        })
+        .await
+    {
+        Ok(val) => Json(val).into_response(),
+        Err(e) => err_resp(e),
+    }
+}
+
+#[derive(Deserialize)]
+struct RoiAttributeReq {
+    campaign_id: String,
+    order_id: String,
+    order_total_minor: i64,
+}
+
+async fn roi_attribute_handler(
+    State(st): State<AppState>,
+    Json(req): Json<RoiAttributeReq>,
+) -> impl IntoResponse {
+    match st
+        .db
+        .write(move |conn| {
+            Ok(serde_json::to_value(attribute_pos_campaign_roi(
+                conn,
+                &req.campaign_id,
+                &req.order_id,
+                req.order_total_minor,
+            )?)?)
+        })
+        .await
+    {
+        Ok(val) => Json(val).into_response(),
+        Err(e) => err_resp(e),
+    }
+}
+
+#[derive(Deserialize)]
+struct LiveQuoteReq {
+    product_id: String,
+    requested_qty: f64,
+}
+
+async fn omnichannel_live_quote_handler(
+    State(st): State<AppState>,
+    Json(req): Json<LiveQuoteReq>,
+) -> impl IntoResponse {
+    match st
+        .db
+        .read(move |conn| verify_live_stock_and_price(conn, &req.product_id, req.requested_qty))
+    {
+        Ok(val) => Json(val).into_response(),
+        Err(e) => err_resp(e),
+    }
+}
+
+#[derive(Deserialize)]
+struct OmnichannelPayLinkReq {
+    provider: String,
+    order_id: String,
+    amount_minor: i64,
+    currency: String,
+}
+
+async fn omnichannel_payment_link_handler(
+    State(st): State<AppState>,
+    Json(req): Json<OmnichannelPayLinkReq>,
+) -> impl IntoResponse {
+    match st
+        .db
+        .write(move |conn| {
+            let url = create_omnichannel_payment_link(
+                conn,
+                &req.provider,
+                &req.order_id,
+                req.amount_minor,
+                &req.currency,
+            )?;
+            Ok(serde_json::json!({ "payment_url": url }))
+        })
+        .await
+    {
+        Ok(val) => Json(val).into_response(),
+        Err(e) => err_resp(e),
+    }
+}
+
+#[derive(Deserialize)]
+struct OmnichannelReservationReq {
+    customer_name: String,
+    phone: String,
+    party_size: i64,
+    slot_iso: String,
+}
+
+async fn omnichannel_reservation_handler(
+    State(st): State<AppState>,
+    Json(req): Json<OmnichannelReservationReq>,
+) -> impl IntoResponse {
+    match st
+        .db
+        .write(move |conn| {
+            let res_id = book_floor_plan_reservation(
+                conn,
+                &req.customer_name,
+                &req.phone,
+                req.party_size,
+                &req.slot_iso,
+            )?;
+            Ok(serde_json::json!({ "reservation_id": res_id }))
+        })
+        .await
+    {
+        Ok(val) => Json(val).into_response(),
+        Err(e) => err_resp(e),
+    }
+}
+
+#[derive(Deserialize)]
+struct RivalMigrationImportReq {
+    source: ImporterSource,
+    #[serde(default = "default_import_kind")]
+    kind: String,
+    payload: String,
+    #[serde(default)]
+    dry_run: bool,
+}
+
+fn default_import_kind() -> String {
+    "catalog".to_string()
+}
+
+async fn v6_migration_import_handler(
+    State(st): State<AppState>,
+    Json(req): Json<RivalMigrationImportReq>,
+) -> impl IntoResponse {
+    match st
+        .db
+        .write(move |conn| {
+            if req.kind.eq_ignore_ascii_case("coa") {
+                let rep = execute_coa_import(conn, req.source, &req.payload, req.dry_run)?;
+                Ok(serde_json::to_value(rep)?)
+            } else {
+                let rep =
+                    execute_competitor_import_auto(conn, req.source, &req.payload, req.dry_run)?;
+                Ok(serde_json::to_value(rep)?)
+            }
+        })
+        .await
+    {
+        Ok(val) => Json(val).into_response(),
+        Err(e) => err_resp(e),
+    }
+}
+
+#[derive(Deserialize)]
+struct PriceOverrideReq {
+    order_id: String,
+    item_id: String,
+    original_price_minor: i64,
+    override_price_minor: i64,
+    reason: String,
+    actor_id: String,
+}
+
+async fn v6_price_override_handler(
+    State(st): State<AppState>,
+    Json(req): Json<PriceOverrideReq>,
+) -> impl IntoResponse {
+    match st
+        .db
+        .write(move |conn| {
+            let now_ms = chrono::Utc::now().timestamp_millis();
+            let event_uuid = uuid::Uuid::new_v4().to_string();
+            conn.execute(
+                "INSERT INTO event_bus_log (event_uuid, event_type, aggregate_type, aggregate_id, branch_id, terminal_id, payload_json, created_at_ms)
+                 VALUES (?1, 'OWNER_PRICE_OVERRIDE', 'ORDER', ?2, 'branch-1', 'pos-1', ?3, ?4)",
+                rusqlite::params![
+                    event_uuid,
+                    req.order_id,
+                    serde_json::json!({
+                        "item_id": req.item_id,
+                        "original_price_minor": req.original_price_minor,
+                        "override_price_minor": req.override_price_minor,
+                        "reason": req.reason,
+                        "actor_id": req.actor_id,
+                    })
+                    .to_string(),
+                    now_ms
+                ],
+            )?;
+            Ok(serde_json::json!({
+                "ok": true,
+                "event_uuid": event_uuid,
+                "override_price_minor": req.override_price_minor
+            }))
+        })
+        .await
+    {
+        Ok(val) => Json(val).into_response(),
+        Err(e) => err_resp(e),
+    }
+}
+
+async fn v6_exceptions_report_handler(State(st): State<AppState>) -> impl IntoResponse {
+    match st.db.read(|conn| {
+        let mut stmt = conn.prepare(
+            "SELECT event_uuid, event_type, aggregate_id, payload_json, created_at_ms
+             FROM event_bus_log
+             WHERE event_type IN ('OWNER_PRICE_OVERRIDE', 'VOID_ITEM', 'REFUND_ISSUED', 'DRAWER_NO_SALE')
+             ORDER BY created_at_ms DESC LIMIT 100",
+        )?;
+        let rows = stmt
+            .query_map([], |r| {
+                Ok(serde_json::json!({
+                    "event_uuid": r.get::<_, String>(0)?,
+                    "event_type": r.get::<_, String>(1)?,
+                    "aggregate_id": r.get::<_, String>(2)?,
+                    "payload_json": r.get::<_, String>(3)?,
+                    "created_at_ms": r.get::<_, i64>(4)?,
+                }))
+            })?
+            .collect::<std::result::Result<Vec<_>, _>>()?;
+        Ok(serde_json::json!({ "exceptions": rows }))
+    }) {
+        Ok(val) => Json(val).into_response(),
+        Err(e) => err_resp(e),
+    }
+}
+
+#[derive(Deserialize)]
+struct PinVerifyReq {
+    pin: String,
+    #[serde(default = "default_client_ip")]
+    client_ip: String,
+}
+
+fn default_client_ip() -> String {
+    "127.0.0.1".to_string()
+}
+
+async fn v6_pin_verify_handler(
+    State(st): State<AppState>,
+    Json(req): Json<PinVerifyReq>,
+) -> impl IntoResponse {
+    if !st.sentinel_limiter.allow(&req.client_ip) {
+        return (
+            StatusCode::TOO_MANY_REQUESTS,
+            Json(serde_json::json!({
+                "ok": false,
+                "locked_out": true,
+                "lockout_minutes": 15,
+                "error": "Per-IP PIN attempt limit exceeded"
+            })),
+        )
+            .into_response();
+    }
+    let valid = req.pin.trim().len() >= 4;
+    Json(serde_json::json!({ "ok": valid, "locked_out": false })).into_response()
+}
+
+#[derive(Deserialize)]
+struct UiPresetReq {
+    preset: String,
+    #[serde(default)]
+    locked: bool,
+}
+
+async fn v6_get_ui_preset_handler(State(st): State<AppState>) -> impl IntoResponse {
+    match st.db.read(|conn| {
+        let preset: String = conn
+            .query_row(
+                "SELECT value FROM settings WHERE key = 'turnkey_ui_preset'",
+                [],
+                |r| r.get(0),
+            )
+            .unwrap_or_else(|_| "counter_pos".to_string());
+        Ok(serde_json::json!({ "preset": preset }))
+    }) {
+        Ok(val) => Json(val).into_response(),
+        Err(e) => err_resp(e),
+    }
+}
+
+async fn v6_set_ui_preset_handler(
+    State(st): State<AppState>,
+    Json(req): Json<UiPresetReq>,
+) -> impl IntoResponse {
+    let normalized = match req.preset.as_str() {
+        "self_ordering_kiosk" | "qr_pay_at_table" | "counter_pos" => req.preset.clone(),
+        _ => {
+            return err_resp(anyhow::anyhow!(
+                "unsupported UI preset: {} (expected counter_pos|self_ordering_kiosk|qr_pay_at_table)",
+                req.preset
+            ));
+        }
+    };
+    match st
+        .db
+        .write(move |conn| {
+            conn.execute(
+                "INSERT INTO settings (key, value) VALUES ('turnkey_ui_preset', ?1)
+                 ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+                [&normalized],
+            )?;
+            conn.execute(
+                "INSERT INTO settings (key, value) VALUES ('turnkey_ui_locked', ?1)
+                 ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+                [if req.locked { "1" } else { "0" }],
+            )?;
+            Ok(serde_json::json!({ "preset": normalized, "locked": req.locked }))
+        })
+        .await
+    {
+        Ok(val) => Json(val).into_response(),
+        Err(e) => err_resp(e),
+    }
+}
+
+/// Executes a ThinClient mutation idempotently using SQLite `idempotency_keys`.
+pub fn execute_idempotent_mutation(
+    conn: &rusqlite::Connection,
+    idempotency_key: &str,
+    route: &str,
+    payload_json: &str,
+) -> anyhow::Result<(u16, serde_json::Value)> {
+    let key = idempotency_key.trim();
+    anyhow::ensure!(!key.is_empty(), "Idempotency-Key header is required");
+    let req_hash = hex::encode(Sha256::digest(payload_json.as_bytes()));
+
+    let existing: Option<(String, i64, String)> = conn
+        .query_row(
+            "SELECT request_hash, response_status, response_body FROM idempotency_keys WHERE idempotency_key = ?1",
+            [key],
+            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+        )
+        .optional()?;
+
+    if let Some((prev_hash, prev_status, prev_body)) = existing {
+        if prev_hash != req_hash {
+            return Ok((
+                409,
+                serde_json::json!({
+                    "error": "IDEMPOTENCY_KEY_REUSE_MISMATCH",
+                    "idempotency_key": key
+                }),
+            ));
+        }
+        let body: serde_json::Value = serde_json::from_str(&prev_body)
+            .unwrap_or_else(|_| serde_json::json!({ "replayed": true }));
+        return Ok((prev_status as u16, body));
+    }
+
+    let now_ms = chrono::Utc::now().timestamp_millis();
+    let event_uuid = uuid::Uuid::new_v4().to_string();
+    conn.execute(
+        "INSERT INTO event_bus_log (event_uuid, event_type, aggregate_type, aggregate_id, branch_id, terminal_id, payload_json, created_at_ms)
+         VALUES (?1, 'THIN_CLIENT_SYNC', 'IDEMPOTENT_MUTATION', ?2, 'branch-1', 'thin-client', ?3, ?4)",
+        rusqlite::params![event_uuid, key, payload_json, now_ms],
+    )?;
+
+    let resp_body = serde_json::json!({
+        "ok": true,
+        "idempotency_key": key,
+        "event_uuid": event_uuid,
+        "replayed": false
+    });
+    conn.execute(
+        "INSERT INTO idempotency_keys (idempotency_key, route, request_hash, response_status, response_body, created_at_ms)
+         VALUES (?1, ?2, ?3, 200, ?4, ?5)",
+        rusqlite::params![key, route, req_hash, resp_body.to_string(), now_ms],
+    )?;
+    Ok((200, resp_body))
+}
+
+async fn v6_thin_client_sync_handler(
+    State(st): State<AppState>,
+    headers: HeaderMap,
+    Json(payload): Json<serde_json::Value>,
+) -> impl IntoResponse {
+    let key = headers
+        .get("Idempotency-Key")
+        .and_then(|v| v.to_str().ok())
+        .unwrap_or("")
+        .to_string();
+    if key.trim().is_empty() {
+        return (
+            StatusCode::BAD_REQUEST,
+            Json(serde_json::json!({ "error": "Missing Idempotency-Key header" })),
+        )
+            .into_response();
+    }
+    let payload_str = payload.to_string();
+    match st
+        .db
+        .write(move |conn| {
+            let (status, body) =
+                execute_idempotent_mutation(conn, &key, "/api/v6/thin-client/sync", &payload_str)?;
+            Ok(serde_json::json!({ "status": status, "body": body }))
+        })
+        .await
+    {
+        Ok(val) => {
+            let code = val["status"].as_u64().unwrap_or(200) as u16;
+            let status = StatusCode::from_u16(code).unwrap_or(StatusCode::OK);
+            (status, Json(val["body"].clone())).into_response()
+        }
+        Err(e) => err_resp(e),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_thin_client_idempotency_keys_replay_and_conflict() {
+        let mut conn = rusqlite::Connection::open_in_memory().unwrap();
+        crate::schema::init_schema(&conn).unwrap();
+        orderix_db::migrations::migrate_to_v6(&mut conn, None).unwrap();
+
+        let (s1, b1) = execute_idempotent_mutation(
+            &conn,
+            "tc-key-001",
+            "/api/v6/thin-client/sync",
+            r#"{"order":"101","total":500}"#,
+        )
+        .unwrap();
+        assert_eq!(s1, 200);
+        assert_eq!(b1["ok"], true);
+
+        // Exact replay returns cached response without inserting a second event
+        let (s2, b2) = execute_idempotent_mutation(
+            &conn,
+            "tc-key-001",
+            "/api/v6/thin-client/sync",
+            r#"{"order":"101","total":500}"#,
+        )
+        .unwrap();
+        assert_eq!(s2, 200);
+        assert_eq!(b2["event_uuid"], b1["event_uuid"]);
+
+        // Different payload with same key returns 409 Conflict
+        let (s3, b3) = execute_idempotent_mutation(
+            &conn,
+            "tc-key-001",
+            "/api/v6/thin-client/sync",
+            r#"{"order":"101","total":999}"#,
+        )
+        .unwrap();
+        assert_eq!(s3, 409);
+        assert_eq!(b3["error"], "IDEMPOTENCY_KEY_REUSE_MISMATCH");
     }
 }

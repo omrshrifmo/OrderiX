@@ -3,7 +3,7 @@ use std::path::PathBuf;
 use anyhow::{Context, Result};
 use ed25519_dalek::SigningKey;
 use orderix_core::backup::{verify_and_restore_encrypted_backup, write_encrypted_usb_mirror};
-use orderix_core::importers::{ImporterSource, execute_competitor_import};
+use orderix_core::importers::{ImporterSource, execute_coa_import, execute_competitor_import_auto};
 use orderix_core::license::{OrxLicV6Payload, sign_orxlic_v6, verify_orxlic_v6};
 use orderix_db::{
     configure_connection_pragmas, detect_ram_tier, migrate_to_v6, rollback_from_snapshot,
@@ -101,13 +101,16 @@ fn cmd_keygen(args: &[String]) -> Result<()> {
 
 fn cmd_import(args: &[String]) -> Result<()> {
     let source_str = flag_val(args, "--source")
-        .context("--source foodics|odoo|loyverse|daftra|excel required")?;
-    let csv_path = PathBuf::from(flag_val(args, "--file").context("--file <csv> required")?);
+        .context("--source foodics|odoo|quickbooks|zoho|loyverse|daftra|excel required")?;
+    let csv_path = PathBuf::from(flag_val(args, "--file").context("--file <csv|json> required")?);
     let db_path = PathBuf::from(flag_val(args, "--db").context("--db <path> required")?);
+    let kind = flag_val(args, "--kind").unwrap_or("catalog");
     let dry_run = args.iter().any(|a| a == "--dry-run");
     let source = match source_str {
         "foodics" => ImporterSource::Foodics,
         "odoo" => ImporterSource::Odoo,
+        "quickbooks" => ImporterSource::QuickBooks,
+        "zoho" => ImporterSource::Zoho,
         "loyverse" => ImporterSource::Loyverse,
         "daftra" => ImporterSource::Daftra,
         _ => ImporterSource::ExcelUtf8Bom,
@@ -115,8 +118,13 @@ fn cmd_import(args: &[String]) -> Result<()> {
     let raw = std::fs::read_to_string(&csv_path)?;
     let mut conn = Connection::open(&db_path)?;
     orderix_core::schema::init_schema(&conn)?;
-    let report = execute_competitor_import(&mut conn, source, &raw, dry_run)?;
-    println!("{}", serde_json::to_string_pretty(&report)?);
+    if kind.eq_ignore_ascii_case("coa") {
+        let report = execute_coa_import(&mut conn, source, &raw, dry_run)?;
+        println!("{}", serde_json::to_string_pretty(&report)?);
+    } else {
+        let report = execute_competitor_import_auto(&mut conn, source, &raw, dry_run)?;
+        println!("{}", serde_json::to_string_pretty(&report)?);
+    }
     Ok(())
 }
 
