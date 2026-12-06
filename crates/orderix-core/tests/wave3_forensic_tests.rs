@@ -197,7 +197,7 @@ async fn wave3_ai_redteam_openwq_failover_mcp_wasi_and_dr_gates() {
         let _ = trigger_ups_wal_checkpoint(conn)?;
         let bundle = build_scrubbed_diagnostic_bundle(conn)?;
         assert!(bundle.pii_stripped);
-        assert_eq!(bundle.schema_version, 600);
+        assert_eq!(bundle.schema_version, 601);
         Ok(Value::Null)
     })
     .await
