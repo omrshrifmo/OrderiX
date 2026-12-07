@@ -2,6 +2,17 @@
 
 All notable changes to **OrderiX** are documented in this file.
 
+## [6.1.0] - 2026-12-07
+
+### Added
+- **Sprint A — Core Ledger & Telemetry Integrity:** Blind Z-report `i64` minor-unit math, retired legacy `REAL` columns, intelligence/MCP `6.1.0` contract alignment, and offline replay hardening.
+- **Sprint B — Zero-Entry Finance, KSA WPS & Hospitality:** Zero-Entry Finance Pulse UI, KSA WPS SIF payroll export, Hotel PMS connectors (FIAS + Oracle OHIP), and OpenWQ live dispatch.
+- **Sprint C — Mobile UniFFI, iOS `.ipa` & Turnkey Kiosk Parity:** Flutter UniFFI live catalog bridge, static-linked `liborderix_uniffi.a` iOS `.ipa` (`OrderiX-ios-pos.ipa` with post-build symbol & `> 1 MB` verification), KDS 4-lane filters, QR Pay-at-Table, and Call Center dispatch.
+- **Sprint D — 1-Click Migration Wizards, Iroh P2P Soak & `ix-abi v1` Partner SDK:**
+  - Guided 1-Click Migration Wizards (catalog, recipes/BOM, customers, suppliers, COA, opening balances) from Odoo, QuickBooks, Zoho, Foodics, Loyverse, Daftra, and Excel/CSV with dry-run validation and atomic batch rollback.
+  - 8-node concurrent multi-branch Iroh P2P QUIC CRDT soak test verifying menu sync, stock transfers, consolidated P&L, zero data loss, and `< 64 MB` bounded RAM growth.
+  - Public `ix-abi v1` `.orxmod` Partner SDK (`scripts/orxmod-sdk.mjs`), capability/Ed25519 signing guide, and working `orx-starter-loyalty` + `orx-industrial-mrp` starter templates.
+
 ## [6.0.0] - 2026-12-05
 
 ### Added

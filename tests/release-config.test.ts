@@ -52,6 +52,15 @@ function run(): void {
   assert.equal(ownerTauri.identifier, 'com.orderix.ownerdesktop');
   assert.deepEqual(ownerTauri.bundle?.targets, ['nsis', 'appimage']);
 
+  const waWorkerPkg = readJson<PackageJson>('sidecars/wa-worker/package.json');
+  assert.equal(waWorkerPkg.version, pkg.version, 'sidecars/wa-worker/package.json version must match package.json');
+
+  const snapcraftYaml = fs.readFileSync(path.join(__dirname, '../snap/snapcraft.yaml'), 'utf8');
+  assert.ok(
+    new RegExp(`^version:\\s*['"]?${pkg.version.replace(/\./g, '\\.')}['"]?\\s*$`, 'm').test(snapcraftYaml),
+    `snap/snapcraft.yaml version must match package.json (${pkg.version})`,
+  );
+
   const gitignore = fs.readFileSync(path.join(__dirname, '../.gitignore'), 'utf8');
   assert.ok(gitignore.includes('.secrets'), '.gitignore must exclude .secrets');
   assert.ok(gitignore.includes('*.jks'), '.gitignore must exclude *.jks');
