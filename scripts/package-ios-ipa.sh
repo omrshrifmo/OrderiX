@@ -59,11 +59,14 @@ xcrun --sdk iphoneos swiftc \
   -o "${APP_BUNDLE}/${APP_NAME}"
 
 # Verify static UniFFI linking (never dynamic liborderix_uniffi.dylib)
-if otool -L "${APP_BUNDLE}/${APP_NAME}" | grep -q "liborderix_uniffi.dylib"; then
+OTOOL_OUT="$(otool -L "${APP_BUNDLE}/${APP_NAME}")"
+if printf '%s\n' "$OTOOL_OUT" | grep -q "liborderix_uniffi.dylib"; then
   echo "ERROR: ${APP_NAME} dynamically linked liborderix_uniffi.dylib instead of static liborderix_uniffi.a" >&2
   exit 1
 fi
-if ! (nm "${APP_BUNDLE}/${APP_NAME}" 2>/dev/null || strings "${APP_BUNDLE}/${APP_NAME}") | grep -q "uniffi_orderix_uniffi"; then
+UNIFFI_SYM_COUNT="$(nm "${APP_BUNDLE}/${APP_NAME}" 2>/dev/null | grep -c "uniffi_orderix_uniffi" || true)"
+UNIFFI_STR_COUNT="$(strings "${APP_BUNDLE}/${APP_NAME}" | grep -c "uniffi_orderix_uniffi" || true)"
+if [ "$UNIFFI_SYM_COUNT" -eq 0 ] && [ "$UNIFFI_STR_COUNT" -eq 0 ]; then
   echo "ERROR: uniffi_orderix_uniffi symbols missing from ${APP_BUNDLE}/${APP_NAME}" >&2
   exit 1
 fi
