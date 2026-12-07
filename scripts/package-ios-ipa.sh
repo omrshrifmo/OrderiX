@@ -42,18 +42,29 @@ xcrun --sdk iphoneos swiftc \
   -O \
   -import-objc-header "$HEADER_FILE" \
   -I "$GEN_DIR" \
-  -L "${ROOT_DIR}/target/aarch64-apple-ios/release" \
-  -lorderix_uniffi \
+  -Xlinker -force_load \
+  -Xlinker "$STATIC_LIB" \
   -framework Foundation \
   -framework SwiftUI \
   -framework UIKit \
   -framework SystemConfiguration \
   -framework Security \
+  -framework CoreFoundation \
   -lc++ \
   -lsqlite3 \
   "${ROOT_DIR}/mobile/ios-pos/Sources/OrderixPosApp.swift" \
   "${GEN_DIR}"/*.swift \
   -o "${APP_BUNDLE}/${APP_NAME}"
+
+# Verify static UniFFI linking (never dynamic liborderix_uniffi.dylib)
+if otool -L "${APP_BUNDLE}/${APP_NAME}" | grep -q "liborderix_uniffi.dylib"; then
+  echo "ERROR: ${APP_NAME} dynamically linked liborderix_uniffi.dylib instead of static liborderix_uniffi.a" >&2
+  exit 1
+fi
+if ! (nm "${APP_BUNDLE}/${APP_NAME}" 2>/dev/null || strings "${APP_BUNDLE}/${APP_NAME}") | grep -q "uniffi_orderix_uniffi"; then
+  echo "ERROR: uniffi_orderix_uniffi symbols missing from ${APP_BUNDLE}/${APP_NAME}" >&2
+  exit 1
+fi
 
 cp "${ROOT_DIR}/mobile/ios-pos/Info.plist" "${APP_BUNDLE}/Info.plist"
 printf 'APPL????' > "${APP_BUNDLE}/PkgInfo"
@@ -67,6 +78,11 @@ else
 fi
 
 (cd "$STAGE_DIR" && zip -qry "${OUT_DIR}/${IPA_NAME}" Payload)
+IPA_BYTES="$(wc -c < "${OUT_DIR}/${IPA_NAME}" | tr -d ' ')"
+if [ "$IPA_BYTES" -le 1048576 ]; then
+  echo "ERROR: ${OUT_DIR}/${IPA_NAME} is too small (${IPA_BYTES} bytes <= 1 MB); UniFFI staticlib may not be linked" >&2
+  exit 1
+fi
 shasum -a 256 "${OUT_DIR}/${IPA_NAME}" > "${OUT_DIR}/${IPA_NAME}.sha256"
 
-echo "Packaged ${OUT_DIR}/${IPA_NAME} ($(wc -c < "${OUT_DIR}/${IPA_NAME}") bytes)"
+echo "Packaged ${OUT_DIR}/${IPA_NAME} (${IPA_BYTES} bytes)"

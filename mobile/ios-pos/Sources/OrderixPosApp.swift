@@ -103,7 +103,7 @@ struct OrderixPosRootView: View {
                     .font(.caption)
                     .padding(.bottom, 8)
             }
-            .navigationTitle("OrderiX POS v6.0.0")
+            .navigationTitle("OrderiX POS v6.1.0")
             .onAppear(perform: loadKernel)
         }
     }

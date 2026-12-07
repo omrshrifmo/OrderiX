@@ -2,15 +2,15 @@
   <img src="logo/OrderiX.svg" alt="OrderiX Logo" width="120" />
 </p>
 
-<h1 align="center">OrderiX v6.0.0</h1>
+<h1 align="center">OrderiX v6.1.0</h1>
 
 <p align="center">
   <strong>Offline-First Restaurant &amp; Cafe POS, Unified BOM/ERP, and Multi-Device Operations Platform</strong><br />
-  Powered by Tauri 2, Rust (<code>orderix-core</code>), and bundled standalone Node SEA sidecars — zero external Node.js prerequisite on Windows or Linux.
+  Powered by Tauri 2 and a pure-Rust kernel (<code>orderix-core</code>) with an optional lazy-loaded WhatsApp sidecar — zero external Node.js prerequisite on Windows, macOS, or Linux.
 </p>
 
 <p align="center">
-  <a href="https://github.com/omrshrifmo/OrderiX/releases/tag/v6.0.0">Release v6.0.0</a> •
+  <a href="https://github.com/omrshrifmo/OrderiX/releases/tag/v6.1.0">Release v6.1.0</a> •
   <a href="docs/README.md">Documentation</a> •
   <a href="CHANGELOG.md">Changelog</a> •
   <a href="SECURITY.md">Security</a> •
@@ -21,11 +21,10 @@
 
 ## Architecture Overview
 
-OrderiX v6.0.0 runs on a native **Tauri 2 + Rust (`orderix-core`)** desktop core and bundled standalone **Node SEA** (Single Executable Application) sidecars:
+OrderiX v6.1.0 runs on a native **Tauri 2 + pure-Rust (`orderix-core`)** 11-crate desktop core with an optional lazy-loaded WhatsApp sidecar:
 
-- **`orderix-core` (Rust / Tauri 2):** Native desktop shell, SQLite WAL engine, thermal rasterizer, and local HTTP/WebSocket orchestration on ports `:3001` (API), `:3002` (KDS), `:3003` (Server App), and `:3009` (Control/Health).
-- **`orderix-api-worker` (Node SEA Sidecar):** Bundled standalone backend worker — zero external Node.js installation required on Windows or Linux.
-- **`orderix-wa-worker` (Lazy-Loaded Node SEA Sidecar):** On-demand WhatsApp integration worker, spawned only when configured.
+- **`orderix-core` (Rust / Tauri 2):** Native desktop shell, SQLite WAL engine, thermal rasterizer, and local HTTP/WebSocket orchestration on ports `:3001` (API), `:3002` (KDS), `:3003` (Server App), and `:3009` (Control/Health) — no Node SEA runtime required for core routes.
+- **`orderix-wa-worker` (Optional Lazy-Loaded Sidecar):** On-demand WhatsApp integration worker, spawned only when configured.
 - **Static Frontend (`frontend/`):** Next.js 16 + React 19 statically exported for desktop and served locally with zero runtime Next.js server overhead.
 
 ---
@@ -52,15 +51,16 @@ OrderiX v6.0.0 runs on a native **Tauri 2 + Rust (`orderix-core`)** desktop core
 
 ## Download &amp; Installation
 
-Pre-built binaries, installers, sidecars, and checksums (all **26 release assets**) for **v6.0.0** are available on the [v6.0.0 Release Page](https://github.com/omrshrifmo/OrderiX/releases/tag/v6.0.0), including:
+Pre-built binaries, installers, mobile packages, and checksums for **v6.1.0** are available on the [v6.1.0 Release Page](https://github.com/omrshrifmo/OrderiX/releases/tag/v6.1.0), including:
 
-- `OrderiX_6.0.0_x64-setup.exe` (+ `.sig`) — Windows Desktop POS NSIS Installer
-- `OrderiX_6.0.0_amd64.AppImage` (+ `.sig`), `.deb`, `.rpm` — Linux Desktop POS Packages
-- `OrderiX.Owner_6.0.0_x64-setup.exe` (+ `.sig`) — Windows Owner Desktop
-- `OrderiX-Owner-6.0.0.apk` &amp; `OrderiX-Customer-6.0.0.apk` — Android APKs
-- `orderix-api-worker` &amp; `orderix-wa-worker` — Standalone Node SEA Sidecars
+- `OrderiX_6.1.0_x64-setup.exe` (+ `.sig`, `< 65 MB`) — Windows Desktop POS NSIS Installer
+- `OrderiX_6.1.0_universal.dmg` (`OrderiX.app.tar.gz` + `.sig`) — macOS Universal Desktop POS
+- `OrderiX_6.1.0_amd64.AppImage` (+ `.sig`), `.deb`, `.rpm`, `.pkg.tar.zst` — Linux Desktop &amp; CLI Packages
+- `OrderiX.Owner_6.1.0_x64-setup.exe` — Windows Owner Desktop
+- `app-arm64-v8a-release.apk`, `app-armeabi-v7a-release.apk`, `app-x86_64-release.apk` (+ `.idsig`) — Android Split-ABI APKs
+- `OrderiX-ios-pos.ipa` (+ `.sha256`) &amp; `liborderix_uniffi.a` — iOS POS Package with linked UniFFI kernel
 - `orderix-owner-mcp.cjs` — Owner MCP Server (`v6.1.0`)
-- `SHA256SUMS.txt` &amp; `latest.json` — Checksums and Ed25519-signed updater manifest
+- `SHA256SUMS.txt` &amp; `latest.json` — Checksums and Ed25519-signed 3-OS updater manifest
 
 Verify downloads against `SHA256SUMS.txt` before deployment.
 
