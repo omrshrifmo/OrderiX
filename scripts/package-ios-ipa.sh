@@ -50,8 +50,10 @@ xcrun --sdk iphoneos swiftc \
   -framework SystemConfiguration \
   -framework Security \
   -framework CoreFoundation \
+  -framework Network \
   -lc++ \
   -lsqlite3 \
+  -lresolv \
   "${ROOT_DIR}/mobile/ios-pos/Sources/OrderixPosApp.swift" \
   "${GEN_DIR}"/*.swift \
   -o "${APP_BUNDLE}/${APP_NAME}"
