@@ -169,10 +169,6 @@ pub fn router() -> Router<AppState> {
         .route("/api/customers/{id}/wallet", post(customer_wallet_handler))
         .route("/api/customers-search", get(search_customers_handler))
         .route("/api/crm/lookup", get(crm_lookup_handler))
-        .route(
-            "/api/products/loyalty/apply-global-rate",
-            post(apply_global_loyalty_rate_handler),
-        )
         // Settings & App Info
         .route(
             "/api/settings",
@@ -211,17 +207,6 @@ pub fn router() -> Router<AppState> {
         .route(
             "/api/settings/printing",
             get(get_printing_settings_handler).put(put_printing_settings_handler),
-        )
-        .route(
-            "/api/settings/receipt-logo",
-            get(get_receipt_logo_settings_handler)
-                .post(put_receipt_logo_settings_handler)
-                .put(put_receipt_logo_settings_handler)
-                .delete(delete_receipt_logo_settings_handler),
-        )
-        .route(
-            "/api/settings/receipt-preview",
-            get(receipt_preview_handler).post(receipt_preview_handler),
         )
         .route(
             "/api/settings/google-drive",
@@ -297,10 +282,6 @@ pub fn router() -> Router<AppState> {
             "/api/settings/{key}",
             get(get_setting_key_handler).put(put_setting_key_handler),
         )
-        .route("/api/kds/info", get(kds_info_handler))
-        .route("/api/kds-info", get(kds_info_handler))
-        .route("/api/server-app/info", get(server_app_info_handler))
-        .route("/api/server-app-info", get(server_app_info_handler))
         .route("/api/pos-info", get(pos_info_handler))
         // DB & DB Tools & Clear Orders
         .route("/api/db/backup", post(db_backup_handler))
