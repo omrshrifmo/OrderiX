@@ -100,12 +100,12 @@ export default function PayAtTablePage() {
   };
 
   return (
-    <main className="min-h-screen bg-[#090A0F] text-[#F0F4FF] p-6">
+    <main className="min-h-screen bg-background text-foreground p-6">
       <div className="max-w-xl mx-auto space-y-6">
-        <header className="border-b border-[#1E2438] pb-4 flex items-center justify-between gap-3">
+        <header className="border-b border-border pb-4 flex items-center justify-between gap-3">
           <div>
             <h1 className="text-2xl font-bold text-[#10B981]">QR Pay-at-Table</h1>
-            <p className="text-xs text-[#8A93B2]">View bill, split check, add tip &amp; pay instantly</p>
+            <p className="text-xs text-muted-foreground">View bill, split check, add tip &amp; pay instantly</p>
           </div>
           <div className="flex items-center gap-2">
             <input
@@ -113,12 +113,12 @@ export default function PayAtTablePage() {
               value={tableRef}
               onChange={(e) => setTableRef(e.target.value)}
               aria-label="Table"
-              className="w-20 rounded bg-[#121521] border border-[#1E2438] px-2.5 py-1.5 text-sm"
+              className="w-20 rounded bg-card border border-border px-2.5 py-1.5 text-sm"
             />
             <button
               type="button"
               onClick={() => void loadBill(tableRef)}
-              className="px-3 py-1.5 rounded bg-[#121521] border border-[#1E2438] text-xs font-semibold"
+              className="px-3 py-1.5 rounded bg-card border border-border text-xs font-semibold"
             >
               Load
             </button>
@@ -132,23 +132,23 @@ export default function PayAtTablePage() {
         )}
 
         {!bill ? (
-          <div className="rounded-xl bg-[#121521] border border-[#1E2438] p-6 text-center text-sm text-[#8A93B2]">
+          <div className="rounded-xl bg-card border border-border p-6 text-center text-sm text-muted-foreground">
             {loading ? 'Loading table bill…' : `No open bill found for table ${tableRef}.`}
           </div>
         ) : (
-          <section className="rounded-2xl bg-[#121521] border border-[#1E2438] p-5 space-y-5">
+          <section className="rounded-2xl bg-card border border-border p-5 space-y-5">
             <div className="flex items-center justify-between">
               <div>
-                <div className="text-xs text-[#8A93B2]">Bill #{bill.bill_number}</div>
+                <div className="text-xs text-muted-foreground">Bill #{bill.bill_number}</div>
                 <div className="font-bold text-lg">Table {bill.table_name || tableRef}</div>
               </div>
               <div className="text-end font-mono">
-                <div className="text-xs text-[#8A93B2]">Remaining</div>
-                <div className="text-xl font-black text-[#00F0FF]">{remainingDue.toFixed(2)}</div>
+                <div className="text-xs text-muted-foreground">Remaining</div>
+                <div className="text-xl font-black text-primary">{remainingDue.toFixed(2)}</div>
               </div>
             </div>
 
-            <div className="space-y-1.5 border-y border-[#1E2438] py-3 text-sm">
+            <div className="space-y-1.5 border-y border-border py-3 text-sm">
               {items.map((item) => (
                 <div key={item.id} className="flex justify-between">
                   <span>{item.quantity}× {item.product_name}</span>
@@ -158,7 +158,7 @@ export default function PayAtTablePage() {
             </div>
 
             <div className="space-y-2">
-              <div className="text-xs text-[#8A93B2]">Split Check</div>
+              <div className="text-xs text-muted-foreground">Split Check</div>
               <div className="flex gap-2">
                 {[1, 2, 3, 4].map((n) => (
                   <button
@@ -166,7 +166,7 @@ export default function PayAtTablePage() {
                     type="button"
                     onClick={() => setSplitWays(n)}
                     className={`flex-1 py-2 rounded-lg border text-xs font-bold ${
-                      splitWays === n ? 'border-[#00F0FF] text-[#00F0FF]' : 'border-[#1E2438] text-[#8A93B2]'
+                      splitWays === n ? 'border-[#00F0FF] text-primary' : 'border-border text-muted-foreground'
                     }`}
                   >
                     {n === 1 ? 'Full' : `1/${n}`}
@@ -176,7 +176,7 @@ export default function PayAtTablePage() {
             </div>
 
             <div className="space-y-2">
-              <div className="text-xs text-[#8A93B2]">Add Tip</div>
+              <div className="text-xs text-muted-foreground">Add Tip</div>
               <div className="flex gap-2">
                 {[0, 10, 15, 20].map((pct) => (
                   <button
@@ -184,7 +184,7 @@ export default function PayAtTablePage() {
                     type="button"
                     onClick={() => setTipPct(pct)}
                     className={`flex-1 py-2 rounded-lg border text-xs font-bold ${
-                      tipPct === pct ? 'border-[#10B981] text-[#10B981]' : 'border-[#1E2438] text-[#8A93B2]'
+                      tipPct === pct ? 'border-[#10B981] text-[#10B981]' : 'border-border text-muted-foreground'
                     }`}
                   >
                     {pct}%
@@ -194,7 +194,7 @@ export default function PayAtTablePage() {
             </div>
 
             <div className="space-y-2">
-              <div className="text-xs text-[#8A93B2]">Payment Method</div>
+              <div className="text-xs text-muted-foreground">Payment Method</div>
               <div className="grid grid-cols-3 gap-2">
                 {([
                   { id: 'card', label: 'Card' },
@@ -206,7 +206,7 @@ export default function PayAtTablePage() {
                     type="button"
                     onClick={() => setMethod(m.id)}
                     className={`py-2.5 rounded-lg border text-xs font-bold ${
-                      method === m.id ? 'border-[#00F0FF] bg-[#00F0FF]/10 text-[#00F0FF]' : 'border-[#1E2438] text-[#8A93B2]'
+                      method === m.id ? 'border-[#00F0FF] bg-[#00F0FF]/10 text-primary' : 'border-border text-muted-foreground'
                     }`}
                   >
                     {m.label}
@@ -219,7 +219,7 @@ export default function PayAtTablePage() {
               type="button"
               disabled={loading || grandTotal <= 0}
               onClick={handlePay}
-              className="w-full py-3.5 rounded-xl bg-[#10B981] text-[#090A0F] font-black text-sm disabled:opacity-40"
+              className="w-full py-3.5 rounded-xl bg-[#10B981] text-primary-foreground font-black text-sm disabled:opacity-40"
             >
               Pay {grandTotal.toFixed(2)} via {method === 'apple_pay' ? 'Apple Pay' : method === 'instapay' ? 'InstaPay' : 'Card'}
             </button>
