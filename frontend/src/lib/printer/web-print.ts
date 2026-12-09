@@ -4,6 +4,7 @@ import type { Bill, Tenant } from '@/lib/types';
 import toast from 'react-hot-toast';
 import type { PrintWarning } from './warnings';
 import {
+  enforceLatnLocale,
   getCountryByCode,
   getCurrencyFractionDigits,
   getCurrencySymbol,
@@ -527,15 +528,14 @@ function formatAmount(value: number, tenant: ReceiptTenant, trimDecimals = false
 
   // trimDecimals hides trailing .00 only when there is no fractional part.
   if (trimDecimals && !hasDecimals && !isToman) {
-    const locale = getCountryByCode(tenant.country)?.locale ?? 'en-US';
-    const numberingSystem = tenant.number_digits === 'latin' ? 'latn' : undefined;
+    const locale = enforceLatnLocale(getCountryByCode(tenant.country)?.locale ?? 'en-US');
     const currency = tenant.currency;
     try {
       return new Intl.NumberFormat(locale, {
         style: 'currency',
         currency,
         currencyDisplay: getCurrencySymbol(currency, locale) === currency ? 'code' : 'narrowSymbol',
-        ...(numberingSystem ? { numberingSystem } : {}),
+        numberingSystem: 'latn',
         minimumFractionDigits: 0,
         maximumFractionDigits: 0,
       }).format(numeric);

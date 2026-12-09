@@ -93,6 +93,7 @@ export default function InventoryPage() {
   const t = useTranslations('inventory');
   const tNav = useTranslations('nav');
   const tCommon = useTranslations('common');
+  const tInventory = useTranslations('inventory');
   const { formatDate } = useFormatDate();
   const fmtNum = useFormatNumber();
   const fmtCurrency = useFormatCurrency();
@@ -362,7 +363,7 @@ export default function InventoryPage() {
       <Tabs value={tab} onValueChange={setTab} dir={dir}>
         <TabsList className="flex flex-wrap gap-1">
           <TabsTrigger value="supplies">{tr('Supplies & Raw Materials', 'الخامات والمواد')}</TabsTrigger>
-          <TabsTrigger value="recipes">{tr('Prep Batches & Recipes', 'دفعات التحضير المسبق Prep Batches')}</TabsTrigger>
+          <TabsTrigger value="recipes">{tInventory('prepBatchesAndRecipes')}</TabsTrigger>
           <TabsTrigger value="movements">{tr('Stock Movements', 'حركات المخزون')}</TabsTrigger>
           <TabsTrigger value="stocktakes">{tr('Physical Stocktake', 'الجرد الفعلي')}</TabsTrigger>
           <TabsTrigger value="purchasing">{tr('Purchasing & Suppliers', 'المشتريات والموردين')}</TabsTrigger>

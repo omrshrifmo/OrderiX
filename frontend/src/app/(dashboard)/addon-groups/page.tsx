@@ -221,7 +221,7 @@ export default function AddonGroupsPage() {
                   onClick={() => setExpandedGroup(isExpanded ? null : group.id)}
                   className="flex items-center gap-3 flex-1 text-start"
                 >
-                  {isExpanded ? <ChevronDown size={18} className="text-gray-400" /> : <ChevronRight size={18} className="text-gray-400" />}
+                  {isExpanded ? <ChevronDown size={18} className="text-gray-400" /> : <ChevronRight size={18} className="text-gray-400 rtl-flip" />}
                   <div>
                     <div className="flex items-center gap-2">
                       <span className="font-medium text-foreground">{group.name}</span>
@@ -355,7 +355,7 @@ export default function AddonGroupsPage() {
               <div className="flex items-center gap-2">
                 <input type="checkbox" id="allow_multiple_quantities" checked={form.allow_multiple_quantities} onChange={(e) => setForm({ ...form, allow_multiple_quantities: e.target.checked })}
                   className="rounded border-gray-300 dark:border-border text-brand focus:ring-brand" />
-                <label htmlFor="allow_multiple_quantities" className="text-sm text-foreground">Allow multiple quantities per add-on</label>
+                <label htmlFor="allow_multiple_quantities" className="text-sm text-foreground">{tProducts('addonAllowMultipleQuantities')}</label>
               </div>
               <div className="grid grid-cols-2 gap-4">
                 <div>

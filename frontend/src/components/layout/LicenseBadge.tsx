@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useRef } from 'react';
+import { useTranslations, useLocale } from 'use-intl';
 import {
   ShieldCheck,
   ShieldAlert,
@@ -18,22 +19,27 @@ import {
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { useLicenseStore } from '@/store/license';
+import { enforceLatnLocale } from '@/lib/countries';
 import api from '@/lib/api';
 
-function formatRemaining(ms: number | null | undefined): string {
-  if (ms === null || ms === undefined) return 'Perpetual';
-  if (ms <= 0) return 'Expired';
+function formatRemaining(ms: number | null | undefined, perpetualLabel: string, expiredLabel: string, isArabic: boolean): string {
+  if (ms === null || ms === undefined) return perpetualLabel;
+  if (ms <= 0) return expiredLabel;
   const totalHours = Math.floor(ms / (1000 * 60 * 60));
   const days = Math.floor(totalHours / 24);
   const hours = totalHours % 24;
   if (days > 0) {
-    return `${days}d ${hours}h`;
+    return isArabic ? `${days}ي ${hours}س` : `${days}d ${hours}h`;
   }
   const minutes = Math.floor((ms % (1000 * 60 * 60)) / (1000 * 60));
-  return `${hours}h ${minutes}m`;
+  return isArabic ? `${hours}س ${minutes}د` : `${hours}h ${minutes}m`;
 }
 
 export default function LicenseBadge() {
+  const t = useTranslations('license');
+  const tCommon = useTranslations('common');
+  const locale = enforceLatnLocale(useLocale());
+  const isArabic = locale.startsWith('ar');
   const { status, fetchStatus } = useLicenseStore();
   const [showModal, setShowModal] = useState(false);
   const [copiedHwid, setCopiedHwid] = useState(false);
@@ -64,7 +70,9 @@ export default function LicenseBadge() {
   if (!status?.valid) return null;
 
   const isForever = status.tier === 'forever' || !status.expires_at;
-  const remainingText = isForever ? 'Forever License' : `Expires in ${formatRemaining(status.remaining_ms)}`;
+  const remainingText = isForever
+    ? t('foreverLicense')
+    : t('expiresIn', { remaining: formatRemaining(status.remaining_ms, t('perpetual'), t('expired'), isArabic) });
 
   const handleCopyHwid = async () => {
     if (!status.hwid) return;
@@ -131,15 +139,15 @@ export default function LicenseBadge() {
   const handleSwitchDuration = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newTierKeyContent.trim()) {
-      setFormError('Please select a new Duration Key file (.flokey).');
+      setFormError(t('errSelectNewKey'));
       return;
     }
     if (!ownerMasterContent.trim()) {
-      setFormError('Please select the Owner Master Key file (owner-reactivate-master.flokey).');
+      setFormError(t('errSelectMasterKey'));
       return;
     }
     if (!reactivationPassword.trim()) {
-      setFormError('Please enter the Owner Re-Activation Password.');
+      setFormError(t('errEnterOwnerPwd'));
       return;
     }
 
@@ -157,16 +165,16 @@ export default function LicenseBadge() {
       });
 
       if (res.data?.success) {
-        toast.success('License duration replaced successfully!');
-        setFormSuccess('License duration updated successfully!');
+        toast.success(t('toastDurationReplaced'));
+        setFormSuccess(t('toastDurationReplaced'));
         resetForm();
         await fetchStatus();
       } else {
-        setFormError(res.data?.message || res.data?.error || 'Failed to replace license duration.');
+        setFormError(res.data?.message || res.data?.error || t('errReplaceDuration'));
       }
     } catch (err: unknown) {
       const error = err as { response?: { data?: { error?: string; message?: string } } };
-      const msg = error.response?.data?.message || error.response?.data?.error || 'Failed to replace license duration.';
+      const msg = error.response?.data?.message || error.response?.data?.error || t('errReplaceDuration');
       setFormError(msg);
     } finally {
       setSubmitting(false);
@@ -176,11 +184,11 @@ export default function LicenseBadge() {
   const handleRevokeDevice = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!ownerMasterContent.trim()) {
-      setFormError('Please select the Owner Master Key file (owner-reactivate-master.flokey).');
+      setFormError(t('errSelectMasterKey'));
       return;
     }
     if (!reactivationPassword.trim()) {
-      setFormError('Please enter the Owner Re-Activation Password.');
+      setFormError(t('errEnterOwnerPwd'));
       return;
     }
 
@@ -195,15 +203,15 @@ export default function LicenseBadge() {
       });
 
       if (res.data?.success) {
-        toast.success('Device locked and license revoked.');
+        toast.success(t('toastDeviceLocked'));
         setShowModal(false);
         await fetchStatus();
       } else {
-        setFormError(res.data?.error || 'Failed to revoke license.');
+        setFormError(res.data?.error || t('errRevokeLicense'));
       }
     } catch (err: unknown) {
       const error = err as { response?: { data?: { error?: string; message?: string } } };
-      const msg = error.response?.data?.message || error.response?.data?.error || 'Failed to revoke license.';
+      const msg = error.response?.data?.message || error.response?.data?.error || t('errRevokeLicense');
       setFormError(msg);
     } finally {
       setSubmitting(false);
@@ -216,7 +224,7 @@ export default function LicenseBadge() {
         type="button"
         onClick={() => setShowModal(true)}
         className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 transition-colors cursor-pointer select-none"
-        title="Hardware License Active — Click for details"
+        title={t('badgeActiveTitle')}
       >
         <ShieldCheck className="size-3 shrink-0" />
         <span className="truncate max-w-[120px]">{remainingText}</span>
@@ -229,7 +237,7 @@ export default function LicenseBadge() {
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <ShieldCheck className="size-5 text-emerald-400" />
-                <h3 className="font-semibold text-sm">OrderiX Hardware License</h3>
+                <h3 className="font-semibold text-sm">{t('badgeTitle')}</h3>
               </div>
               <button
                 type="button"
@@ -246,33 +254,33 @@ export default function LicenseBadge() {
             {/* Status Summary */}
             <div className="space-y-2.5 text-xs bg-slate-950/60 border border-slate-800/80 rounded-xl p-3.5">
               <div className="flex justify-between items-center py-1 border-b border-slate-800/60">
-                <span className="text-slate-400">License Tier</span>
+                <span className="text-slate-400">{t('labelLicenseTier')}</span>
                 <span className="font-semibold text-white capitalize">{status.tier_label || status.tier}</span>
               </div>
               <div className="flex justify-between items-center py-1 border-b border-slate-800/60">
-                <span className="text-slate-400">Status</span>
-                <span className="font-semibold text-emerald-400">Hardware Bound & Active</span>
+                <span className="text-slate-400">{t('labelStatus')}</span>
+                <span className="font-semibold text-emerald-400">{t('statusBoundActive')}</span>
               </div>
               <div className="flex justify-between items-center py-1 border-b border-slate-800/60">
-                <span className="text-slate-400">Duration</span>
+                <span className="text-slate-400">{t('labelDuration')}</span>
                 <span className="font-semibold text-white">{remainingText}</span>
               </div>
               {status.expires_at ? (
                 <div className="flex justify-between items-center py-1 border-b border-slate-800/60">
-                  <span className="text-slate-400">Expires At</span>
-                  <span className="font-mono text-slate-300">{new Date(status.expires_at).toLocaleString()}</span>
+                  <span className="text-slate-400">{t('labelExpiresAt')}</span>
+                  <span className="font-mono text-slate-300">{new Date(status.expires_at).toLocaleString(locale)}</span>
                 </div>
               ) : null}
               <div className="py-1">
                 <div className="flex justify-between items-center mb-1">
-                  <span className="text-slate-400">Hardware ID (HWID)</span>
+                  <span className="text-slate-400">{t('labelHwidShort')}</span>
                   <button
                     type="button"
                     onClick={handleCopyHwid}
                     className="inline-flex items-center gap-1 text-[11px] text-blue-400 hover:text-blue-300"
                   >
                     {copiedHwid ? <Check className="size-3 text-emerald-400" /> : <Copy className="size-3" />}
-                    <span>{copiedHwid ? 'Copied' : 'Copy'}</span>
+                    <span>{copiedHwid ? t('copiedBtn') : t('copyBtn')}</span>
                   </button>
                 </div>
                 <div className="bg-slate-900 border border-slate-700/60 rounded px-2 py-1 font-mono text-[11px] text-cyan-300 select-all truncate">
@@ -294,7 +302,7 @@ export default function LicenseBadge() {
               >
                 <span className="flex items-center gap-2">
                   <KeyRound className="size-4 text-amber-400 shrink-0" />
-                  <span>🔑 Change / Replace License Duration or Lock Device (Owner Only)</span>
+                  <span>{t('ownerPanelToggle')}</span>
                 </span>
                 {showOwnerPanel ? (
                   <ChevronUp className="size-4 text-amber-400 shrink-0" />
@@ -323,7 +331,7 @@ export default function LicenseBadge() {
                     }`}
                   >
                     <Key className="size-3.5" />
-                    <span>Switch Duration</span>
+                    <span>{t('tabSwitchDuration')}</span>
                   </button>
                   <button
                     type="button"
@@ -339,7 +347,7 @@ export default function LicenseBadge() {
                     }`}
                   >
                     <Lock className="size-3.5" />
-                    <span>Lock / Revoke</span>
+                    <span>{t('tabLockRevoke')}</span>
                   </button>
                 </div>
 
@@ -362,7 +370,7 @@ export default function LicenseBadge() {
                   <form onSubmit={handleSwitchDuration} className="space-y-3 text-xs">
                     <div>
                       <label className="block text-slate-300 mb-1 font-medium">
-                        New Duration Key File (.flokey)
+                        {t('newDurationKeyLabel')}
                       </label>
                       <input
                         ref={tierFileInputRef}
@@ -377,24 +385,24 @@ export default function LicenseBadge() {
                         className="w-full flex items-center justify-between p-2 rounded-lg bg-slate-900 border border-slate-700 hover:border-slate-600 text-slate-300 text-xs transition-colors cursor-pointer"
                       >
                         <span className="truncate">
-                          {newTierKeyFileName || 'Choose .flokey key file (3d, 1m, forever...)'}
+                          {newTierKeyFileName || t('clickChooseKey')}
                         </span>
                         {newTierKeyFileName ? (
-                          <FileCheck className="size-4 text-emerald-400 shrink-0 ml-2" />
+                          <FileCheck className="size-4 text-emerald-400 shrink-0 ms-2" />
                         ) : (
-                          <span className="text-slate-500 text-[11px] shrink-0 ml-2">Browse...</span>
+                          <span className="text-slate-500 text-[11px] shrink-0 ms-2">{t('browseBtn')}</span>
                         )}
                       </button>
                       {newTierKeyInfo && (
                         <p className="mt-1 text-[11px] text-emerald-400">
-                          Detected Tier: <strong className="capitalize">{newTierKeyInfo.label || newTierKeyInfo.tier}</strong>
+                          {t('detectedTier', { tier: newTierKeyInfo.label || newTierKeyInfo.tier || '' })}
                         </p>
                       )}
                     </div>
 
                     <div>
                       <label className="block text-slate-300 mb-1 font-medium">
-                        Owner Master Key File (owner-reactivate-master.flokey)
+                        {t('ownerMasterKeyLabel')}
                       </label>
                       <input
                         ref={switchMasterFileInputRef}
@@ -409,25 +417,25 @@ export default function LicenseBadge() {
                         className="w-full flex items-center justify-between p-2 rounded-lg bg-slate-900 border border-slate-700 hover:border-slate-600 text-slate-300 text-xs transition-colors cursor-pointer"
                       >
                         <span className="truncate">
-                          {ownerMasterFileName || 'Load owner-reactivate-master.flokey'}
+                          {ownerMasterFileName || t('loadMasterKeyLabel')}
                         </span>
                         {ownerMasterFileName ? (
-                          <FileCheck className="size-4 text-emerald-400 shrink-0 ml-2" />
+                          <FileCheck className="size-4 text-emerald-400 shrink-0 ms-2" />
                         ) : (
-                          <span className="text-slate-500 text-[11px] shrink-0 ml-2">Browse...</span>
+                          <span className="text-slate-500 text-[11px] shrink-0 ms-2">{t('browseBtn')}</span>
                         )}
                       </button>
                     </div>
 
                     <div>
                       <label className="block text-slate-300 mb-1 font-medium">
-                        Owner Re-Activation Password
+                        {t('ownerPasswordLabel')}
                       </label>
                       <input
                         type="password"
                         value={reactivationPassword}
                         onChange={(e) => setReactivationPassword(e.target.value)}
-                        placeholder="Enter Owner Password"
+                        placeholder={t('enterOwnerPassword')}
                         className="w-full px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-700 focus:border-amber-400 focus:outline-none text-slate-200 placeholder-slate-500 text-xs"
                       />
                     </div>
@@ -440,10 +448,10 @@ export default function LicenseBadge() {
                       {submitting ? (
                         <>
                           <Loader2 className="size-3.5 animate-spin" />
-                          <span>Applying New Duration...</span>
+                          <span>{t('applyingDuration')}</span>
                         </>
                       ) : (
-                        <span>Switch License Duration Now</span>
+                        <span>{t('switchDurationBtn')}</span>
                       )}
                     </button>
                   </form>
@@ -455,13 +463,13 @@ export default function LicenseBadge() {
                     <div className="p-2.5 rounded-lg bg-rose-500/10 border border-rose-500/30 text-rose-300 text-[11px] flex items-start gap-2">
                       <ShieldAlert className="size-4 text-rose-400 shrink-0 mt-0.5" />
                       <span>
-                        Locking this device immediately invalidates the active license and triggers the full-screen hardware lock. OrderiX will refuse to run until re-activated by the owner.
+                        {t('revokeWarning')}
                       </span>
                     </div>
 
                     <div>
                       <label className="block text-slate-300 mb-1 font-medium">
-                        Owner Master Key File (owner-reactivate-master.flokey)
+                        {t('ownerMasterKeyLabel')}
                       </label>
                       <input
                         ref={revokeMasterFileInputRef}
@@ -476,25 +484,25 @@ export default function LicenseBadge() {
                         className="w-full flex items-center justify-between p-2 rounded-lg bg-slate-900 border border-slate-700 hover:border-slate-600 text-slate-300 text-xs transition-colors cursor-pointer"
                       >
                         <span className="truncate">
-                          {ownerMasterFileName || 'Load owner-reactivate-master.flokey'}
+                          {ownerMasterFileName || t('loadMasterKeyLabel')}
                         </span>
                         {ownerMasterFileName ? (
-                          <FileCheck className="size-4 text-emerald-400 shrink-0 ml-2" />
+                          <FileCheck className="size-4 text-emerald-400 shrink-0 ms-2" />
                         ) : (
-                          <span className="text-slate-500 text-[11px] shrink-0 ml-2">Browse...</span>
+                          <span className="text-slate-500 text-[11px] shrink-0 ms-2">{t('browseBtn')}</span>
                         )}
                       </button>
                     </div>
 
                     <div>
                       <label className="block text-slate-300 mb-1 font-medium">
-                        Owner Re-Activation Password
+                        {t('ownerPasswordLabel')}
                       </label>
                       <input
                         type="password"
                         value={reactivationPassword}
                         onChange={(e) => setReactivationPassword(e.target.value)}
-                        placeholder="Enter Owner Password"
+                        placeholder={t('enterOwnerPassword')}
                         className="w-full px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-700 focus:border-rose-400 focus:outline-none text-slate-200 placeholder-slate-500 text-xs"
                       />
                     </div>
@@ -507,10 +515,10 @@ export default function LicenseBadge() {
                       {submitting ? (
                         <>
                           <Loader2 className="size-3.5 animate-spin" />
-                          <span>Locking Device...</span>
+                          <span>{t('lockingDevice')}</span>
                         </>
                       ) : (
-                        <span>Immediately Lock / Deactivate This Device</span>
+                        <span>{t('lockDeviceBtn')}</span>
                       )}
                     </button>
                   </form>
@@ -529,7 +537,7 @@ export default function LicenseBadge() {
                 }}
                 className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium transition-colors cursor-pointer"
               >
-                Close
+                {tCommon('close')}
               </button>
             </div>
           </div>

@@ -6,13 +6,27 @@ import 'package:flutter/services.dart';
 
 void main() => runApp(const OrderixImpellerPosApp());
 
-class OrderixImpellerPosApp extends StatelessWidget {
+class OrderixImpellerPosApp extends StatefulWidget {
   const OrderixImpellerPosApp({super.key});
 
   @override
+  State<OrderixImpellerPosApp> createState() => _OrderixImpellerPosAppState();
+}
+
+class _OrderixImpellerPosAppState extends State<OrderixImpellerPosApp> {
+  late bool _isArabic = Platform.localeName.toLowerCase().startsWith('ar');
+
+  void _toggleLanguage() {
+    setState(() => _isArabic = !_isArabic);
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final locale = _isArabic ? const Locale('ar') : const Locale('en');
     return MaterialApp(
-      title: 'OrderiX POS v6.0.0',
+      title: _isArabic ? 'نقطة بيع OrderiX v6.0.0' : 'OrderiX POS v6.0.0',
+      locale: locale,
+      supportedLocales: const [Locale('en'), Locale('ar')],
       theme: ThemeData.dark().copyWith(
         scaffoldBackgroundColor: const Color(0xFF090A0F),
         colorScheme: const ColorScheme.dark(
@@ -21,7 +35,16 @@ class OrderixImpellerPosApp extends StatelessWidget {
           surface: Color(0xFF121521),
         ),
       ),
-      home: const PosCounterScreen(),
+      builder: (context, child) {
+        return Directionality(
+          textDirection: _isArabic ? TextDirection.rtl : TextDirection.ltr,
+          child: child ?? const SizedBox.shrink(),
+        );
+      },
+      home: PosCounterScreen(
+        isArabic: _isArabic,
+        onToggleLanguage: _toggleLanguage,
+      ),
     );
   }
 }
@@ -69,7 +92,14 @@ class _MenuItem {
 }
 
 class PosCounterScreen extends StatefulWidget {
-  const PosCounterScreen({super.key});
+  final bool isArabic;
+  final VoidCallback onToggleLanguage;
+
+  const PosCounterScreen({
+    super.key,
+    required this.isArabic,
+    required this.onToggleLanguage,
+  });
 
   @override
   State<PosCounterScreen> createState() => _PosCounterScreenState();
@@ -86,8 +116,10 @@ class _PosCounterScreenState extends State<PosCounterScreen> {
   bool _loadingCatalog = true;
   final Map<String, int> _cart = {};
   String _tender = 'CASH';
-  String _status = 'Loading live catalog...';
+  String? _status;
   int _pendingFiscal = 0;
+
+  String _tr(String en, String ar) => widget.isArabic ? ar : en;
 
   @override
   void initState() {
@@ -134,7 +166,7 @@ class _PosCounterScreenState extends State<PosCounterScreen> {
     if (mounted) {
       setState(() {
         _loadingCatalog = true;
-        _status = 'Syncing live SQLite/API catalog...';
+        _status = _tr('Syncing live SQLite/API catalog...', 'جاري مزامنة الأصناف من SQLite / API...');
       });
     }
 
@@ -166,7 +198,10 @@ class _PosCounterScreenState extends State<PosCounterScreen> {
           setState(() {
             _catalog = const [];
             _loadingCatalog = false;
-            _status = 'Catalog unavailable (SQLite empty & API unreachable: $e)';
+            _status = _tr(
+              'Catalog unavailable (SQLite empty & API unreachable: $e)',
+              'الأصناف غير متاحة حالياً ($e)',
+            );
           });
         }
         return;
@@ -177,7 +212,10 @@ class _PosCounterScreenState extends State<PosCounterScreen> {
       setState(() {
         _catalog = loaded;
         _loadingCatalog = false;
-        _status = 'Loaded ${loaded.length} items from $sourceLabel';
+        _status = _tr(
+          'Loaded ${loaded.length} items from $sourceLabel',
+          'تم تحميل ${loaded.length} صنف من $sourceLabel',
+        );
       });
     }
   }
@@ -197,7 +235,7 @@ class _PosCounterScreenState extends State<PosCounterScreen> {
 
   Future<void> _checkout() async {
     if (_cartTotalMinor <= 0) {
-      setState(() => _status = 'Cart is empty');
+      setState(() => _status = _tr('Cart is empty', 'السلة فارغة'));
       return;
     }
 
@@ -205,15 +243,15 @@ class _PosCounterScreenState extends State<PosCounterScreen> {
         .where((i) => (_cart[i.id] ?? 0) > 0)
         .toList(growable: false);
     if (selectedItems.isEmpty) {
-      setState(() => _status = 'Cart is empty');
+      setState(() => _status = _tr('Cart is empty', 'السلة فارغة'));
       return;
     }
 
     final orderBase = 'MOB-${DateTime.now().millisecondsSinceEpoch}';
     final receiptLines = StringBuffer()
       ..writeln('OrderiX v6.0.0')
-      ..writeln('Order: $orderBase')
-      ..writeln('Tender: $_tender');
+      ..writeln('${_tr('Order', 'الطلب')}: $orderBase')
+      ..writeln('${_tr('Tender', 'الدفع')}: $_tender');
 
     try {
       String? lastResult;
@@ -234,7 +272,7 @@ class _PosCounterScreenState extends State<PosCounterScreen> {
         });
       }
 
-      receiptLines.writeln('Total: ${(_cartTotalMinor / 100).toStringAsFixed(2)}');
+      receiptLines.writeln('${_tr('Total', 'الإجمالي')}: ${(_cartTotalMinor / 100).toStringAsFixed(2)}');
       await _channel.invokeMethod<int>('enqueueReceiptPrint', {
         'printerId': 'counter-1',
         'receiptText': receiptLines.toString(),
@@ -243,35 +281,40 @@ class _PosCounterScreenState extends State<PosCounterScreen> {
       if (mounted) {
         setState(() {
           _cart.clear();
-          _status = lastResult ?? 'Settled & queued for ESC/POS print';
+          _status = lastResult ?? _tr('Settled & queued for ESC/POS print', 'تم التسوية والإرسال للطباعة');
         });
       }
       await _refreshFiscalCount();
     } on PlatformException catch (e) {
       if (mounted) {
-        setState(() => _status = 'FFI error: ${e.message}');
+        setState(() => _status = _tr('FFI error: ${e.message}', 'خطأ FFI: ${e.message}'));
       }
     } on MissingPluginException catch (e) {
       if (mounted) {
-        setState(() => _status = 'UniFFI host channel unavailable: ${e.message}');
+        setState(() => _status = _tr('UniFFI host channel unavailable: ${e.message}', 'قناة UniFFI غير متاحة: ${e.message}'));
       }
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    final activeStatus = _status ?? _tr('Loading live catalog...', 'جاري تحميل القائمة...');
     return Scaffold(
       appBar: AppBar(
-        title: const Text('OrderiX Impeller POS v6.0.0'),
+        title: Text(_tr('OrderiX Impeller POS v6.0.0', 'نقطة بيع OrderiX v6.0.0')),
         actions: [
+          TextButton(
+            onPressed: widget.onToggleLanguage,
+            child: Text(widget.isArabic ? 'EN' : 'العربية'),
+          ),
           IconButton(
             onPressed: _loadCatalog,
-            tooltip: 'Reload live catalog',
+            tooltip: _tr('Reload live catalog', 'تحديث القائمة'),
             icon: const Icon(Icons.refresh),
           ),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
-            child: Text('Fiscal Queue: $_pendingFiscal'),
+            child: Text('${_tr('Fiscal Queue', 'طابور الإيصال الضريبي')}: $_pendingFiscal'),
           ),
         ],
       ),
@@ -289,11 +332,11 @@ class _PosCounterScreenState extends State<PosCounterScreen> {
                 padding: const EdgeInsets.all(16),
                 child: Column(
                   children: [
-                    const Text('No active catalog items found in SQLite or API.'),
+                    Text(_tr('No active catalog items found in SQLite or API.', 'لا توجد أصناف نشطة في SQLite أو API.')),
                     const SizedBox(height: 8),
                     ElevatedButton(
                       onPressed: _loadCatalog,
-                      child: const Text('Retry Live Catalog'),
+                      child: Text(_tr('Retry Live Catalog', 'إعادة المحاولة')),
                     ),
                   ],
                 ),
@@ -309,7 +352,7 @@ class _PosCounterScreenState extends State<PosCounterScreen> {
                       return ElevatedButton(
                         onPressed: () => setState(() => _cart[item.id] = qty + 1),
                         child: Text(
-                          '${item.name} (${(item.priceMinor / 100).toStringAsFixed(2)}) x$qty',
+                          '${item.name} (${(item.priceMinor / 100).toStringAsFixed(2)}) ×$qty',
                         ),
                       );
                     }).toList(),
@@ -319,24 +362,24 @@ class _PosCounterScreenState extends State<PosCounterScreen> {
             const SizedBox(height: 16),
             DropdownButton<String>(
               value: _tender,
-              items: const [
-                DropdownMenuItem(value: 'CASH', child: Text('CASH')),
-                DropdownMenuItem(value: 'INSTAPAY_QR', child: Text('INSTAPAY_QR (0% MDR)')),
-                DropdownMenuItem(value: 'STORED_VALUE', child: Text('STORED_VALUE (0% MDR)')),
+              items: [
+                DropdownMenuItem(value: 'CASH', child: Text(_tr('CASH', 'نقدي (CASH)'))),
+                DropdownMenuItem(value: 'INSTAPAY_QR', child: Text(_tr('INSTAPAY_QR (0% MDR)', 'إنستا باي QR (0% عمولة)'))),
+                DropdownMenuItem(value: 'STORED_VALUE', child: Text(_tr('STORED_VALUE (0% MDR)', 'رصيد محفظة (0% عمولة)'))),
               ],
               onChanged: (v) {
                 if (v != null) setState(() => _tender = v);
               },
             ),
             const SizedBox(height: 16),
-            Text('Total: ${(_cartTotalMinor / 100).toStringAsFixed(2)}'),
+            Text('${_tr('Total', 'الإجمالي')}: ${(_cartTotalMinor / 100).toStringAsFixed(2)}'),
             const SizedBox(height: 8),
             ElevatedButton(
               onPressed: _checkout,
-              child: const Text('Checkout (i64 BOM + GL + Fiscal + Print)'),
+              child: Text(_tr('Checkout (i64 BOM + GL + Fiscal + Print)', 'إتمام الدفع والطباعة')),
             ),
             const SizedBox(height: 12),
-            Text(_status, textAlign: TextAlign.center),
+            Text(activeStatus, textAlign: TextAlign.center),
           ],
         ),
       ),

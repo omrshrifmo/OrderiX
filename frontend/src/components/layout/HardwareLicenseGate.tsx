@@ -1,11 +1,14 @@
 'use client';
 
 import React, { useEffect, useState, useRef } from 'react';
+import { useTranslations } from 'use-intl';
 import { ShieldAlert, ShieldCheck, KeyRound, Copy, Check, Lock, RefreshCw, AlertTriangle, Key } from 'lucide-react';
 import { useLicenseStore, type LicenseStatus } from '@/store/license';
+import { LanguageQuickSwitch } from '@/components/layout/LanguageQuickSwitch';
 import api from '@/lib/api';
 
 export default function HardwareLicenseGate({ children }: { children: React.ReactNode }) {
+  const t = useTranslations('license');
   const { status, loading, fetchStatus, setStatus } = useLicenseStore();
   const [tierKeyContent, setTierKeyContent] = useState<string>('');
   const [tierKeyFileName, setTierKeyFileName] = useState<string>('');
@@ -115,7 +118,7 @@ export default function HardwareLicenseGate({ children }: { children: React.Reac
   const handleActivate = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!tierKeyContent.trim()) {
-      setErrorMsg('Please select a valid OrderiX / legacy FloCafe Duration Key file (.orxkey / .flokey).');
+      setErrorMsg(t('errSelectDurationKey'));
       return;
     }
 
@@ -132,7 +135,7 @@ export default function HardwareLicenseGate({ children }: { children: React.Reac
       });
 
       if (res.data?.success) {
-        setSuccessMsg(res.data.message || 'Hardware successfully activated!');
+        setSuccessMsg(res.data.message || t('activatedMsg'));
         const updated = await fetchStatus();
         if (updated?.valid) {
           // Clear inputs on success
@@ -146,13 +149,13 @@ export default function HardwareLicenseGate({ children }: { children: React.Reac
         }
       } else if (res.data?.requires_owner_override) {
         setUserExpandedOverride(true);
-        setErrorMsg(res.data.message || 'Owner override required. Enter password and load owner-reactivate-master.flokey.');
+        setErrorMsg(res.data.message || t('errOverrideRequired'));
       } else {
-        setErrorMsg(res.data?.message || 'Activation failed.');
+        setErrorMsg(res.data?.message || t('errActivationFailed'));
       }
     } catch (err: unknown) {
       const error = err as { response?: { data?: { error?: string; message?: string } } };
-      const msg = error.response?.data?.message || error.response?.data?.error || 'Failed to activate hardware license.';
+      const msg = error.response?.data?.message || error.response?.data?.error || t('errActivateGeneric');
       setErrorMsg(msg);
       if (msg.toLowerCase().includes('owner') || msg.toLowerCase().includes('override') || msg.toLowerCase().includes('master')) {
         setUserExpandedOverride(true);
@@ -164,10 +167,13 @@ export default function HardwareLicenseGate({ children }: { children: React.Reac
 
   if (loading && !status) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-slate-950 text-slate-200">
+      <div className="min-h-screen flex items-center justify-center bg-slate-950 text-slate-200 relative">
+        <div className="fixed top-4 end-4 z-10">
+          <LanguageQuickSwitch />
+        </div>
         <div className="flex flex-col items-center gap-3">
           <RefreshCw className="w-8 h-8 animate-spin text-blue-500" />
-          <p className="text-sm text-slate-400">Verifying offline hardware license...</p>
+          <p className="text-sm text-slate-400">{t('verifying')}</p>
         </div>
       </div>
     );
@@ -180,31 +186,34 @@ export default function HardwareLicenseGate({ children }: { children: React.Reac
 
   // Reason mapping
   const lockReason = status?.reason;
-  let reasonTitle = 'Hardware License Required';
-  let reasonDescription = 'This physical computer is not yet licensed for offline operation. Load an OrderiX .orxkey (or legacy .flokey) license file to activate this hardware.';
+  let reasonTitle = t('reasonRequiredTitle');
+  let reasonDescription = t('reasonRequiredDesc');
   let badgeColor = 'bg-amber-500/10 text-amber-400 border-amber-500/20';
 
   if (lockReason === 'hardware_mismatch') {
-    reasonTitle = 'Hardware Mismatch — Anti-Copy Protection';
-    reasonDescription = 'OrderiX installation folder or database was copied from another computer. OrderiX is bound to physical hardware and refuses to run on unauthorized devices.';
+    reasonTitle = t('reasonMismatchTitle');
+    reasonDescription = t('reasonMismatchDesc');
     badgeColor = 'bg-red-500/10 text-red-400 border-red-500/20';
   } else if (lockReason === 'license_expired') {
-    reasonTitle = 'Time-Limited License Expired';
-    reasonDescription = `Your ${status?.tier || ''} license has expired. Please load a renewed license key to continue using OrderiX.`;
+    reasonTitle = t('reasonExpiredTitle');
+    reasonDescription = t('reasonExpiredDesc', { tier: status?.tier || '' });
     badgeColor = 'bg-orange-500/10 text-orange-400 border-orange-500/20';
   } else if (lockReason === 'clock_tamper_detected') {
-    reasonTitle = 'System Clock Tampering Detected';
-    reasonDescription = 'The physical system clock was moved backward by more than 5 minutes. Adjust the system clock or re-activate with owner credentials.';
+    reasonTitle = t('reasonClockTitle');
+    reasonDescription = t('reasonClockDesc');
     badgeColor = 'bg-red-500/10 text-red-400 border-red-500/20';
   } else if (lockReason === 'invalid_signature') {
-    reasonTitle = 'Cryptographic Signature Invalid';
-    reasonDescription = 'The stored license certificate failed cryptographic verification against embedded Ed25519 public keys.';
+    reasonTitle = t('reasonSigTitle');
+    reasonDescription = t('reasonSigDesc');
     badgeColor = 'bg-red-500/10 text-red-400 border-red-500/20';
   }
 
   return (
     <div className="fixed inset-0 z-[999999] flex items-center justify-center bg-slate-950/95 backdrop-blur-md p-4 overflow-y-auto text-slate-100 font-sans">
       <div className="w-full max-w-xl bg-slate-900 border border-slate-800 rounded-2xl shadow-2xl p-6 sm:p-8 space-y-6 app-region-no-drag my-auto">
+        <div className="flex justify-end">
+          <LanguageQuickSwitch />
+        </div>
         {/* Header */}
         <div className="flex items-start gap-4">
           <div className="size-12 rounded-xl bg-red-500/10 border border-red-500/20 text-red-400 flex items-center justify-center shrink-0">
@@ -212,7 +221,7 @@ export default function HardwareLicenseGate({ children }: { children: React.Reac
           </div>
           <div className="min-w-0 flex-1">
             <h2 className="text-xl font-bold text-white tracking-tight flex items-center gap-2">
-              OrderiX Hardware Security
+              {t('titleSecurity')}
             </h2>
             <div className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium border mt-2 ${badgeColor}`}>
               <AlertTriangle className="size-3.5 shrink-0" />
@@ -227,25 +236,25 @@ export default function HardwareLicenseGate({ children }: { children: React.Reac
         {/* HWID Card */}
         <div className="bg-slate-950/70 border border-slate-800 rounded-xl p-4 space-y-2">
           <div className="flex items-center justify-between text-xs text-slate-400">
-            <span className="font-semibold uppercase tracking-wider text-slate-300">Device Hardware ID (HWID)</span>
-            <span className="text-[11px] text-slate-500">Offline Asymmetric Binding</span>
+            <span className="font-semibold uppercase tracking-wider text-slate-300">{t('hwidHeader')}</span>
+            <span className="text-[11px] text-slate-500">{t('offlineBinding')}</span>
           </div>
           <div className="flex items-center gap-2 bg-slate-900 border border-slate-700/60 rounded-lg p-2.5 font-mono text-xs sm:text-sm text-cyan-300">
             <span className="truncate flex-1 select-all font-semibold tracking-wide">
-              {status?.hwid || 'Detecting hardware...'}
+              {status?.hwid || t('detectingHwid')}
             </span>
             <button
               type="button"
               onClick={handleCopyHwid}
               className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs transition-colors shrink-0"
-              title="Copy HWID to clipboard"
+              title={t('copyHwidTitle')}
             >
               {copiedHwid ? <Check className="size-3.5 text-emerald-400" /> : <Copy className="size-3.5" />}
-              <span>{copiedHwid ? 'Copied' : 'Copy'}</span>
+              <span>{copiedHwid ? t('copiedBtn') : t('copyBtn')}</span>
             </button>
           </div>
           <p className="text-[11px] text-slate-500">
-            Provide this Hardware Fingerprint to the OrderiX owner to receive your signed offline activation key.
+            {t('hwidProvideHint')}
           </p>
         </div>
 
@@ -254,13 +263,13 @@ export default function HardwareLicenseGate({ children }: { children: React.Reac
           {/* Primary Key File Picker */}
           <div className="space-y-2">
             <label className="block text-xs font-semibold text-slate-300 uppercase tracking-wider">
-              1. Load Duration License Key (.orxlic / .orxkey — legacy import: .flokey)
+              {t('loadDurationStep')}
             </label>
             <input
               type="file"
               ref={tierFileInputRef}
               onChange={handleTierKeySelected}
-              accept=".orxlic,.orxkey,.flokey,.json,.pem"
+              accept=".flokey,.json,.pem"
               className="hidden"
             />
             <div
@@ -273,14 +282,14 @@ export default function HardwareLicenseGate({ children }: { children: React.Reac
                   <p className="text-sm font-medium text-white">{tierKeyFileName}</p>
                   {tierKeyInfo && (
                     <p className="text-xs text-blue-400 font-mono mt-0.5">
-                      Tier: {tierKeyInfo.label || tierKeyInfo.tier} {tierKeyInfo.usage_count ? `• (Used ${tierKeyInfo.usage_count}x)` : ''}
+                      {t('tierLabel', { tier: tierKeyInfo.label || tierKeyInfo.tier || '' })} {tierKeyInfo.usage_count ? `• ${t('usedCount', { count: tierKeyInfo.usage_count })}` : ''}
                     </p>
                   )}
                 </div>
               ) : (
                 <div>
-                  <p className="text-xs font-medium text-slate-300">Click to choose key file</p>
-                  <p className="text-[11px] text-slate-500">forever.orxkey, 1y.orxkey, 6m.orxkey, 3m.orxkey, 1m.orxkey, 1w.orxkey, 3d.orxkey, 24h.orxkey (legacy import: .flokey)</p>
+                  <p className="text-xs font-medium text-slate-300">{t('clickChooseKey')}</p>
+                  <p className="text-[11px] text-slate-500">forever.flokey, 1y.flokey, 6m.flokey, 3m.flokey, 1m.flokey, 1w.flokey, 3d.flokey, 24h.flokey</p>
                 </div>
               )}
             </div>
@@ -293,7 +302,7 @@ export default function HardwareLicenseGate({ children }: { children: React.Reac
               onClick={() => setUserExpandedOverride(!showOverridePanel)}
               className="text-xs text-blue-400 hover:text-blue-300 underline font-medium"
             >
-              {showOverridePanel ? 'Hide Owner Re-Activation Override' : 'Re-Activating / Renewing Used Key or Device? Click for Owner Override'}
+              {showOverridePanel ? t('hideOwnerOverride') : t('showOwnerOverride')}
             </button>
           </div>
 
@@ -302,22 +311,22 @@ export default function HardwareLicenseGate({ children }: { children: React.Reac
             <div className="bg-slate-950/90 border border-amber-500/30 rounded-xl p-4 space-y-3">
               <div className="flex items-center gap-2 text-amber-400 text-xs font-semibold">
                 <Lock className="size-4 shrink-0" />
-                <span>Owner Re-Activation Override Required</span>
+                <span>{t('ownerOverrideTitle')}</span>
               </div>
               <p className="text-[11px] text-slate-400">
-                Single-use protection requires both the Owner Re-Activation Password and the Owner Master Private Key (owner-reactivate-master.flokey) whenever re-activating a previously consumed key or device.
+                {t('ownerOverrideHint')}
               </p>
 
               {/* Password */}
               <div className="space-y-1">
                 <label className="block text-[11px] font-semibold text-slate-300 uppercase tracking-wider">
-                  Owner Re-Activation Password
+                  {t('ownerPasswordLabel')}
                 </label>
                 <input
                   type="password"
                   value={reactivationPassword}
                   onChange={(e) => setReactivationPassword(e.target.value)}
-                  placeholder="Enter Owner Password"
+                  placeholder={t('enterOwnerPassword')}
                   className="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-blue-500"
                 />
               </div>
@@ -325,13 +334,13 @@ export default function HardwareLicenseGate({ children }: { children: React.Reac
               {/* Master Key File Picker */}
               <div className="space-y-1">
                 <label className="block text-[11px] font-semibold text-slate-300 uppercase tracking-wider">
-                  Owner Master Key (owner-reactivate-master.orxkey — legacy import: .flokey)
+                  {t('ownerMasterKeyLabel')}
                 </label>
                 <input
                   type="file"
                   ref={masterFileInputRef}
                   onChange={handleMasterKeySelected}
-                  accept=".orxlic,.orxkey,.flokey,.json,.pem"
+                  accept=".flokey,.json,.pem"
                   className="hidden"
                 />
                 <button
@@ -340,7 +349,7 @@ export default function HardwareLicenseGate({ children }: { children: React.Reac
                   className="w-full inline-flex items-center justify-center gap-2 bg-slate-900 hover:bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-xs text-slate-200 transition-colors"
                 >
                   <Key className="size-3.5 text-amber-400" />
-                  <span className="truncate">{ownerMasterFileName || 'Select owner-reactivate-master.orxkey'}</span>
+                  <span className="truncate">{ownerMasterFileName || t('selectMasterKeyBtn')}</span>
                 </button>
               </div>
             </div>
@@ -371,12 +380,12 @@ export default function HardwareLicenseGate({ children }: { children: React.Reac
             {submitting ? (
               <>
                 <RefreshCw className="size-4 animate-spin" />
-                <span>Verifying Offline Signature...</span>
+                <span>{t('verifyingSignature')}</span>
               </>
             ) : (
               <>
                 <ShieldCheck className="size-4" />
-                <span>Verify & Activate This Hardware</span>
+                <span>{t('verifyActivateBtn')}</span>
               </>
             )}
           </button>
@@ -384,7 +393,7 @@ export default function HardwareLicenseGate({ children }: { children: React.Reac
 
         <div className="text-center pt-2 border-t border-slate-800/80">
           <p className="text-[11px] text-slate-500">
-            OrderiX Offline Cryptographic Hardware-Bound Protection • v5.0.0
+            {t('footerBrandVersion')}
           </p>
         </div>
       </div>

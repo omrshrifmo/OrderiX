@@ -12,7 +12,8 @@ import { usePrinterStatusSync } from '@/hooks/usePrinter';
 
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
-  const isPos = pathname === '/pos' || pathname === '/kds';
+  const isKds = pathname === '/kds';
+  const isPos = pathname === '/pos' || isKds;
   const isSettings = pathname === '/settings';
   // Sync printer status early so hardware and WebUSB reconnect before first print.
   usePrinterStatusSync();
@@ -23,13 +24,15 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         <TitleBar />
         <LicenseRenewalBanner />
         <div className="flex min-h-0 flex-1 w-full overflow-hidden">
-          <AppSidebar />
+          {!isKds && <AppSidebar />}
           <SidebarInset className="h-full min-h-0 overflow-hidden flex flex-col">
             {/* Mobile-only app bar: below md the sidebar renders as a Sheet with
                 no opener, so expose the trigger here (Refs #241). */}
-            <div className="md:hidden flex items-center px-2 py-1.5 border-b border-border bg-card shrink-0">
-              <SidebarTrigger className="size-8" aria-label="Open navigation" />
-            </div>
+            {!isKds && (
+              <div className="md:hidden flex items-center px-2 py-1.5 border-b border-border bg-card shrink-0">
+                <SidebarTrigger className="size-8" aria-label="Open navigation" />
+              </div>
+            )}
             {!isPos && <GlobalNotifications />}
             <div className={isPos
               ? 'flex-1 min-h-0 flex flex-col overflow-hidden p-4'

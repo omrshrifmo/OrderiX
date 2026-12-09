@@ -134,7 +134,7 @@ export default function OperationalAlertsBell() {
                 onClick={() => setOpen(false)}
                 className="text-xs font-medium text-red-600 hover:underline flex items-center shrink-0"
               >
-                {t('logAction')} <ArrowRight className="size-3 ms-1" />
+                {t('logAction')} <ArrowRight className="size-3 ms-1 rtl-flip" />
               </Link>
             </div>
           )}

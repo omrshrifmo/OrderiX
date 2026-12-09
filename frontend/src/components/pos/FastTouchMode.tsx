@@ -9,6 +9,7 @@ import { nameToColor } from '@/lib/image-utils';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { useTranslations, useLocale } from 'use-intl';
+import { enforceLatnLocale } from '@/lib/countries';
 import api from '@/lib/api';
 import axios from 'axios';
 import { parseDbTimestamp, formatDailyToken } from '@/lib/utils';
@@ -2198,7 +2199,7 @@ export function FastTouchMode({
                     <div className="text-end">
                       <div className="font-mono font-bold text-brand">{fmtCurrency(ord.total ?? ord.total_amount ?? 0)}</div>
                       <div className="text-[10px] text-muted-foreground font-mono">
-                        {ord.created_at ? parseDbTimestamp(ord.created_at).toLocaleTimeString() : ''}
+                        {ord.created_at ? parseDbTimestamp(ord.created_at).toLocaleTimeString(enforceLatnLocale(locale)) : ''}
                       </div>
                     </div>
                   </div>

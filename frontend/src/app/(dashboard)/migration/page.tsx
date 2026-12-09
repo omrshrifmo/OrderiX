@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { useTranslations } from 'use-intl';
 import toast from 'react-hot-toast';
 import {
   ArrowRight,
@@ -13,7 +14,6 @@ import {
 } from 'lucide-react';
 import api from '@/lib/api';
 import { Button } from '@/components/ui/button';
-import { useAppLanguage } from '@/lib/i18n/bilingual';
 
 type MigrationSource =
   | 'odoo'
@@ -55,25 +55,6 @@ interface BatchSummary {
   rolled_back_at_ms?: number | null;
 }
 
-const SOURCES: Array<{ id: MigrationSource; label: string; desc: string }> = [
-  { id: 'odoo', label: 'Odoo', desc: 'Odoo POS / Inventory / Accounting CSV & JSON' },
-  { id: 'quickbooks', label: 'QuickBooks', desc: 'QuickBooks Online / Desktop JSON & CSV' },
-  { id: 'zoho', label: 'Zoho Books / POS', desc: 'Zoho Inventory & Books CSV / JSON' },
-  { id: 'foodics', label: 'Foodics', desc: 'Foodics Menu, Recipes & Customers Export' },
-  { id: 'loyverse', label: 'Loyverse', desc: 'Loyverse Items, Modifiers & CRM CSV' },
-  { id: 'daftra', label: 'Daftra', desc: 'Daftra ERP Products, Suppliers & COA' },
-  { id: 'excel_utf8_bom', label: 'Excel / CSV (UTF-8 BOM)', desc: 'Bilingual Arabic/English CSV or JSON' },
-];
-
-const KINDS: Array<{ id: MigrationKind; label: string }> = [
-  { id: 'catalog', label: 'Catalog & Products' },
-  { id: 'recipes', label: 'Recipes / BOM' },
-  { id: 'customers', label: 'Customers (CRM)' },
-  { id: 'suppliers', label: 'Suppliers & AP' },
-  { id: 'coa', label: 'Chart of Accounts (COA)' },
-  { id: 'opening_balances', label: 'Opening Balances' },
-];
-
 const SAMPLE_PAYLOADS: Record<MigrationKind, string> = {
   catalog: 'name,sku,price,cost,stock,category\nEspresso Double,ESP-02,65.00,18.00,120,Coffee\nCroissant Butter,CRS-01,55.00,22.00,45,Bakery',
   recipes: 'product_sku,ingredient_name,quantity,unit,waste_pct\nESP-02,Arabica Espresso Beans,18,g,5',
@@ -84,13 +65,32 @@ const SAMPLE_PAYLOADS: Record<MigrationKind, string> = {
 };
 
 export default function MigrationWizardPage() {
-  const { tr } = useAppLanguage();
+  const t = useTranslations('migration');
   const [source, setSource] = useState<MigrationSource>('odoo');
   const [kind, setKind] = useState<MigrationKind>('catalog');
   const [payload, setPayload] = useState<string>(SAMPLE_PAYLOADS.catalog);
   const [report, setReport] = useState<ImportReport | null>(null);
   const [batches, setBatches] = useState<BatchSummary[]>([]);
   const [busy, setBusy] = useState(false);
+
+  const sources: Array<{ id: MigrationSource; label: string; desc: string }> = [
+    { id: 'odoo', label: 'Odoo', desc: t('srcOdooDesc') },
+    { id: 'quickbooks', label: 'QuickBooks', desc: t('srcQuickbooksDesc') },
+    { id: 'zoho', label: 'Zoho Books / POS', desc: t('srcZohoDesc') },
+    { id: 'foodics', label: 'Foodics', desc: t('srcFoodicsDesc') },
+    { id: 'loyverse', label: 'Loyverse', desc: t('srcLoyverseDesc') },
+    { id: 'daftra', label: 'Daftra', desc: t('srcDaftraDesc') },
+    { id: 'excel_utf8_bom', label: t('srcExcelLabel'), desc: t('srcExcelDesc') },
+  ];
+
+  const kinds: Array<{ id: MigrationKind; label: string }> = [
+    { id: 'catalog', label: t('kindCatalog') },
+    { id: 'recipes', label: t('kindRecipes') },
+    { id: 'customers', label: t('kindCustomers') },
+    { id: 'suppliers', label: t('kindSuppliers') },
+    { id: 'coa', label: t('kindCoa') },
+    { id: 'opening_balances', label: t('kindOpeningBalances') },
+  ];
 
   const loadBatches = async () => {
     try {
@@ -122,7 +122,7 @@ export default function MigrationWizardPage() {
     const text = await file.text();
     setPayload(text);
     setReport(null);
-    toast.success(`Loaded ${file.name}`);
+    toast.success(t('toastLoadedFile', { name: file.name }));
   };
 
   const runWizard = async (dryRun: boolean) => {
@@ -136,15 +136,15 @@ export default function MigrationWizardPage() {
       });
       setReport(data);
       if (dryRun) {
-        toast.success(`Dry-run validated ${data.valid_rows} row(s)`);
+        toast.success(t('toastDryRunOk', { count: data.valid_rows }));
       } else if (data.batch_id) {
-        toast.success(`Committed batch ${data.batch_id}`);
+        toast.success(t('toastCommittedBatch', { id: String(data.batch_id) }));
         await loadBatches();
       } else {
-        toast.error('Import blocked by validation errors');
+        toast.error(t('toastBlockedErrors'));
       }
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'Migration request failed';
+      const msg = err instanceof Error ? err.message : t('toastRequestFailed');
       toast.error(msg);
     } finally {
       setBusy(false);
@@ -155,10 +155,10 @@ export default function MigrationWizardPage() {
     setBusy(true);
     try {
       const { data } = await api.post('/v6/migration/rollback', { batch_id: batchId });
-      toast.success(`Rolled back ${data.deleted_records} record(s)`);
+      toast.success(t('toastRollbackOk', { count: data.deleted_records }));
       await loadBatches();
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'Rollback failed';
+      const msg = err instanceof Error ? err.message : t('toastRollbackFailed');
       toast.error(msg);
     } finally {
       setBusy(false);
@@ -171,13 +171,10 @@ export default function MigrationWizardPage() {
         <div>
           <h1 className="text-2xl font-bold flex items-center gap-2">
             <Database className="h-6 w-6 text-cyan-500" />
-            {tr('1-Click Migration Wizards', 'معالج الترحيل بنقرة واحدة')}
+            {t('title')}
           </h1>
           <p className="text-sm text-muted-foreground mt-1">
-            {tr(
-              'Guided import from Odoo, QuickBooks, Zoho, Foodics, Loyverse, Daftra, and Excel/CSV with dry-run validation and atomic rollback.',
-              'استيراد موجه من أودو وكويك بوكس وزوهو وفودكس ولويرس ودفترة وإكسل مع فحص مسبق وتراجع فوري.',
-            )}
+            {t('subtitle')}
           </p>
         </div>
       </div>
@@ -185,15 +182,15 @@ export default function MigrationWizardPage() {
       {/* Step 1: Source */}
       <section className="rounded-xl border bg-card p-5 space-y-3">
         <h2 className="font-semibold text-sm uppercase tracking-wide text-muted-foreground">
-          {tr('1. Select Source System', '1. اختر النظام المصدر')}
+          {t('step1Title')}
         </h2>
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-          {SOURCES.map((s) => (
+          {sources.map((s) => (
             <button
               key={s.id}
               type="button"
               onClick={() => setSource(s.id)}
-              className={`text-left p-3 rounded-lg border transition ${
+              className={`text-start p-3 rounded-lg border transition ${
                 source === s.id
                   ? 'border-cyan-500 bg-cyan-500/10'
                   : 'border-border hover:border-cyan-500/40'
@@ -209,10 +206,10 @@ export default function MigrationWizardPage() {
       {/* Step 2: Dataset */}
       <section className="rounded-xl border bg-card p-5 space-y-3">
         <h2 className="font-semibold text-sm uppercase tracking-wide text-muted-foreground">
-          {tr('2. Select Dataset', '2. اختر نوع البيانات')}
+          {t('step2Title')}
         </h2>
         <div className="flex flex-wrap gap-2">
-          {KINDS.map((k) => (
+          {kinds.map((k) => (
             <Button
               key={k.id}
               type="button"
@@ -235,12 +232,12 @@ export default function MigrationWizardPage() {
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="font-semibold text-sm uppercase tracking-wide text-muted-foreground flex items-center gap-2">
             <FileSpreadsheet className="h-4 w-4" />
-            {tr('3. Upload CSV / JSON or Paste Data', '3. ارفع ملف CSV / JSON أو الصق البيانات')}
+            {t('step3Title')}
           </h2>
           <div className="flex items-center gap-2">
             <label className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md border cursor-pointer hover:bg-muted">
               <Upload className="h-3.5 w-3.5" />
-              {tr('Upload File', 'رفع ملف')}
+              {t('uploadFile')}
               <input type="file" accept=".csv,.json,.txt" className="hidden" onChange={handleFileUpload} />
             </label>
             <Button
@@ -252,7 +249,7 @@ export default function MigrationWizardPage() {
                 setReport(null);
               }}
             >
-              {tr('Load Sample', 'تحميل نموذج')}
+              {t('loadSample')}
             </Button>
           </div>
         </div>
@@ -262,20 +259,20 @@ export default function MigrationWizardPage() {
           onChange={(e) => setPayload(e.target.value)}
           rows={7}
           className="w-full rounded-lg border bg-background p-3 font-mono text-xs"
-          placeholder="Paste CSV (UTF-8 BOM supported) or JSON array..."
+          placeholder={t('pastePlaceholder')}
         />
 
         <div className="flex flex-wrap items-center gap-3">
           <Button type="button" variant="outline" disabled={busy} onClick={() => runWizard(true)}>
-            {tr('Run Dry-Run Validation', 'فحص مسبق (Dry-Run)')}
+            {t('runDryRun')}
           </Button>
           <Button
             type="button"
             disabled={busy || (report !== null && report.errors.length > 0)}
             onClick={() => runWizard(false)}
           >
-            {tr('Commit 1-Click Import', 'تنفيذ الاستيراد')}
-            <ArrowRight className="h-4 w-4 ml-1.5" />
+            {t('commitImport')}
+            <ArrowRight className="h-4 w-4 ms-1.5 rtl-flip" />
           </Button>
         </div>
 
@@ -283,25 +280,25 @@ export default function MigrationWizardPage() {
           <div className="rounded-lg border p-4 space-y-2 bg-muted/30">
             <div className="flex flex-wrap items-center gap-4 text-sm">
               <span className="font-medium">
-                {report.dry_run ? 'Dry-Run Preview' : 'Committed'}
+                {report.dry_run ? t('dryRunPreview') : t('committedBadge')}
               </span>
-              <span>Total: {report.total_rows}</span>
+              <span>{t('totalRows', { count: report.total_rows })}</span>
               <span className="text-emerald-500 flex items-center gap-1">
-                <CheckCircle2 className="h-4 w-4" /> Valid: {report.valid_rows}
+                <CheckCircle2 className="h-4 w-4" /> {t('validRows', { count: report.valid_rows })}
               </span>
               {report.skipped_rows > 0 && (
-                <span className="text-amber-500">Skipped: {report.skipped_rows}</span>
+                <span className="text-amber-500">{t('skippedRows', { count: report.skipped_rows })}</span>
               )}
               {report.batch_id && (
                 <span className="font-mono text-xs bg-background px-2 py-0.5 rounded border">
-                  Batch: {report.batch_id}
+                  {t('batchLabel', { id: report.batch_id })}
                 </span>
               )}
             </div>
             {report.errors.length > 0 && (
               <div className="text-xs text-red-500 space-y-1">
                 <div className="font-semibold flex items-center gap-1">
-                  <ShieldAlert className="h-3.5 w-3.5" /> Validation Errors:
+                  <ShieldAlert className="h-3.5 w-3.5" /> {t('validationErrorsTitle')}
                 </div>
                 {report.errors.slice(0, 10).map((err, i) => (
                   <div key={i}>• {err}</div>
@@ -315,10 +312,10 @@ export default function MigrationWizardPage() {
       {/* Step 4: Rollback History */}
       <section className="rounded-xl border bg-card p-5 space-y-3">
         <h2 className="font-semibold text-sm uppercase tracking-wide text-muted-foreground">
-          {tr('4. Import Batches & 1-Click Rollback', '4. سجل الاستيراد والتراجع الفوري')}
+          {t('step4Title')}
         </h2>
         {batches.length === 0 ? (
-          <p className="text-xs text-muted-foreground">No migration batches recorded yet.</p>
+          <p className="text-xs text-muted-foreground">{t('noBatches')}</p>
         ) : (
           <div className="divide-y">
             {batches.map((b) => (
@@ -326,7 +323,7 @@ export default function MigrationWizardPage() {
                 <div className="space-y-0.5">
                   <div className="font-mono text-xs font-semibold">{b.batch_id}</div>
                   <div className="text-xs text-muted-foreground">
-                    {b.source} • {b.kind} • {b.row_count} row(s) • {b.status}
+                    {b.source} • {b.kind} • {t('recordsCount', { count: b.row_count })} • {b.status === 'rolled_back' ? t('rolledBackTag') : b.status}
                   </div>
                 </div>
                 {b.status === 'committed' && (
@@ -337,8 +334,8 @@ export default function MigrationWizardPage() {
                     disabled={busy}
                     onClick={() => handleRollback(b.batch_id)}
                   >
-                    <RotateCcw className="h-3.5 w-3.5 mr-1" />
-                    {tr('Rollback', 'تراجع')}
+                    <RotateCcw className="h-3.5 w-3.5 me-1 rtl-flip" />
+                    {t('rollbackBtn')}
                   </Button>
                 )}
               </div>

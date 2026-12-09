@@ -54,33 +54,45 @@ public final class OrderixIosBridge {
 #if os(iOS)
 @main
 struct OrderixIosPosMainApp: App {
+    @AppStorage("orderix_mobile_lang") private var appLang: String =
+        Locale.current.languageCode == "ar" ? "ar" : "en"
+
     var body: some Scene {
         WindowGroup {
-            OrderixPosRootView()
+            OrderixPosRootView(appLang: $appLang)
+                .environment(\.locale, Locale(identifier: appLang == "ar" ? "ar_SA" : "en_US"))
+                .environment(\.layoutDirection, appLang == "ar" ? .rightToLeft : .leftToRight)
         }
     }
 }
 
 struct OrderixPosRootView: View {
+    @Binding var appLang: String
     @State private var bridge: OrderixIosBridge?
     @State private var catalog: [OrderixCatalogItem] = []
     @State private var pendingFiscal: Int64 = 0
-    @State private var statusText: String = "Initializing SQLite WAL kernel..."
+    @State private var statusText: String = ""
+
+    private var isArabic: Bool { appLang == "ar" }
+    private func tr(_ en: String, _ ar: String) -> String { isArabic ? ar : en }
 
     var body: some View {
         NavigationView {
             VStack(spacing: 12) {
                 HStack {
-                    Text("Fiscal Queue: \(pendingFiscal)")
+                    Text("\(tr("Fiscal Queue", "طابور الإيصال الضريبي")): \(pendingFiscal)")
                         .font(.subheadline)
                         .foregroundColor(.secondary)
                     Spacer()
-                    Button("Reload") { loadKernel() }
+                    Button(isArabic ? "EN" : "العربية") {
+                        appLang = isArabic ? "en" : "ar"
+                    }
+                    Button(tr("Reload", "تحديث")) { loadKernel() }
                 }
                 .padding(.horizontal)
 
                 if catalog.isEmpty {
-                    Text(statusText)
+                    Text(statusText.isEmpty ? tr("Initializing SQLite WAL kernel...", "جاري تهيئة نواة SQLite WAL...") : statusText)
                         .font(.footnote)
                         .foregroundColor(.secondary)
                         .padding()
@@ -103,7 +115,7 @@ struct OrderixPosRootView: View {
                     .font(.caption)
                     .padding(.bottom, 8)
             }
-            .navigationTitle("OrderiX POS v6.1.0")
+            .navigationTitle(tr("نقطة بيع OrderiX v6.1.0", "نقطة بيع OrderiX v6.1.0"))
             .onAppear(perform: loadKernel)
         }
     }
@@ -116,9 +128,9 @@ struct OrderixPosRootView: View {
             bridge = b
             catalog = try b.listCatalog()
             pendingFiscal = try b.pendingFiscalCount()
-            statusText = "Ready (\(catalog.count) items)"
+            statusText = tr("Ready (\(catalog.count) items)", "جاهز (\(catalog.count) صنف)")
         } catch {
-            statusText = "Kernel error: \(error.localizedDescription)"
+            statusText = tr("Kernel error: \(error.localizedDescription)", "خطأ في النواة: \(error.localizedDescription)")
         }
     }
 
@@ -136,12 +148,12 @@ struct OrderixPosRootView: View {
             )
             _ = try b.enqueuePrint(
                 printerId: "counter-1",
-                receiptText: "OrderiX iOS\n\(item.name)\nTotal: \(Double(item.price_minor) / 100.0)\n"
+                receiptText: "OrderiX iOS\n\(item.name)\n\(tr("Total", "الإجمالي")): \(String(format: "%.2f", Double(item.price_minor) / 100.0))\n"
             )
             pendingFiscal = try b.pendingFiscalCount()
             statusText = res
         } catch {
-            statusText = "Checkout error: \(error.localizedDescription)"
+            statusText = tr("Checkout error: \(error.localizedDescription)", "خطأ في الدفع: \(error.localizedDescription)")
         }
     }
 }

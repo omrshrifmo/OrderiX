@@ -476,7 +476,7 @@ export function ReceiptBrandingSettings({
 
               {/* Safety notice banner */}
               <div className="text-[11px] text-muted-foreground bg-muted/40 border border-border rounded-lg p-2.5 leading-relaxed">
-                🛡️ <strong>Safety Guarantee:</strong> {t('kotSafeNotice')}
+                🛡️ {t('kotSafeNotice')}
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
@@ -630,29 +630,29 @@ export function ReceiptBrandingSettings({
             <div className="space-y-1">
               <div className="flex items-center gap-2">
                 <Sparkles size={16} className="text-brand shrink-0" />
-                <span className="text-xs font-bold text-foreground">XP-K200L 80 mm – High Readability</span>
-                <span className="text-[10px] font-medium bg-brand/20 text-brand px-2 py-0.5 rounded-full">Recommended</span>
+                <span className="text-xs font-bold text-foreground">{t('presetHighReadabilityTitle')}</span>
+                <span className="text-[10px] font-medium bg-brand/20 text-brand px-2 py-0.5 rounded-full">{t('recommendedBadge')}</span>
               </div>
               <p className="text-[11px] text-muted-foreground leading-relaxed">
-                One-click physical preset: 125% Receipt scale, 145% KOT scale, 115% Report scale, Bold items & totals, Dark thermal density (threshold 160, +1 dot ink gain). Retains existing printer hardware, port, width, and logo settings.
+                {t('presetHighReadabilityDesc')}
               </p>
             </div>
             <button
               type="button"
               onClick={async () => {
                 const ok = await confirm(
-                  'Apply recommended XP-K200L High Readability typography and contrast settings? Your printer connection, paper width, and logo will remain unchanged.',
-                  { title: 'Apply XP-K200L Preset', confirmLabel: 'Apply Preset' }
+                  t('applyPresetConfirm'),
+                  { title: t('presetHighReadabilityTitle'), confirmLabel: t('applyPresetBtn') }
                 );
                 if (ok) {
                   const updated = getHighReadabilityPreset(currentPrefs);
                   updatePrefs(() => updated);
-                  toast.success('Applied XP-K200L High Readability Preset');
+                  toast.success(t('presetAppliedSuccess'));
                 }
               }}
               className="shrink-0 px-3.5 py-1.5 rounded-lg bg-brand hover:bg-brand/90 text-white text-xs font-semibold shadow-xs transition-all cursor-pointer"
             >
-              Apply Preset / تطبيق الإعداد
+              {t('applyPresetBtn')}
             </button>
           </div>
 
@@ -724,7 +724,7 @@ export function ReceiptBrandingSettings({
               {/* Honest Notice for Legacy Text mode */}
               {activeResolvedStyle.renderMode === 'legacy_text' && (
                 <div className="text-[11px] text-amber-700 dark:text-amber-300 bg-amber-500/10 border border-amber-500/25 rounded-lg p-2.5 leading-relaxed">
-                  💡 <strong>Notice:</strong> {t('legacyTextNotice')}
+                  💡 {t('legacyTextNotice')}
                 </div>
               )}
             </div>
@@ -736,8 +736,8 @@ export function ReceiptBrandingSettings({
               <label className="text-sm font-semibold text-foreground block">{t('brandedFontFamily')}</label>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                 {[
-                  { id: 'almarai' as PrintFontFamily, label: t('fontFamilyAlmarai'), sample: 'المراعي ١٢٣', font: "'Almarai', sans-serif" },
-                  { id: 'cairo' as PrintFontFamily, label: t('fontFamilyCairo'), sample: 'القاهرة ١٢٣', font: "'Cairo', sans-serif" },
+                  { id: 'almarai' as PrintFontFamily, label: t('fontFamilyAlmarai'), sample: 'المراعي 123', font: "'Almarai', sans-serif" },
+                  { id: 'cairo' as PrintFontFamily, label: t('fontFamilyCairo'), sample: 'القاهرة 123', font: "'Cairo', sans-serif" },
                   { id: 'system' as PrintFontFamily, label: t('fontFamilySystem'), sample: 'System 123', font: 'system-ui, sans-serif' },
                 ].map((f) => (
                   <button
@@ -788,54 +788,62 @@ export function ReceiptBrandingSettings({
                     {t('typographySection')}
                   </h3>
                   <p className="text-xs text-muted-foreground mt-0.5">
-                    Configure document scaling, font weights, and per-role text sizes.
+                    {t('typographyDesc')}
                   </p>
                 </div>
               </div>
 
               {/* Quick Typography Presets */}
               <div className="space-y-1.5">
-                <span className="text-xs font-semibold text-foreground block">Typography Preset / حجم الخط العام</span>
+                <span className="text-xs font-semibold text-foreground block">{t('typographyPresetLabel')}</span>
                 <div className="grid grid-cols-4 gap-2">
-                  {(['small', 'medium', 'large', 'xlarge'] as const).map((sizePreset) => (
-                    <button
-                      key={sizePreset}
-                      type="button"
-                      onClick={() => {
-                        if (activeDoc === 'receipt') {
-                          updatePrefs((p) => ({
-                            ...p,
-                            receipt: {
-                              ...p.receipt,
-                              typography: {
-                                ...p.receipt.typography,
-                                itemNamesSize: sizePreset,
-                                totalsSize: sizePreset === 'small' ? 'medium' : sizePreset,
-                                storeNameSize: sizePreset === 'small' ? 'medium' : sizePreset,
+                  {(['small', 'medium', 'large', 'xlarge'] as const).map((sizePreset) => {
+                    const sizeKeys = {
+                      small: 'sizeSmall',
+                      medium: 'sizeMedium',
+                      large: 'sizeLarge',
+                      xlarge: 'sizeXLarge',
+                    } as const;
+                    return (
+                      <button
+                        key={sizePreset}
+                        type="button"
+                        onClick={() => {
+                          if (activeDoc === 'receipt') {
+                            updatePrefs((p) => ({
+                              ...p,
+                              receipt: {
+                                ...p.receipt,
+                                typography: {
+                                  ...p.receipt.typography,
+                                  itemNamesSize: sizePreset,
+                                  totalsSize: sizePreset === 'small' ? 'medium' : sizePreset,
+                                  storeNameSize: sizePreset === 'small' ? 'medium' : sizePreset,
+                                },
                               },
-                            },
-                          }));
-                        } else {
-                          updatePrefs((p) => ({
-                            ...p,
-                            kotOverrides: {
-                              ...p.kotOverrides,
-                              typography: {
-                                ...p.kotOverrides?.typography,
-                                itemNamesSize: sizePreset,
-                                kotItemSize: sizePreset,
-                                totalsSize: sizePreset === 'small' ? 'medium' : sizePreset,
-                                storeNameSize: sizePreset === 'small' ? 'medium' : sizePreset,
+                            }));
+                          } else {
+                            updatePrefs((p) => ({
+                              ...p,
+                              kotOverrides: {
+                                ...p.kotOverrides,
+                                typography: {
+                                  ...p.kotOverrides?.typography,
+                                  itemNamesSize: sizePreset,
+                                  kotItemSize: sizePreset,
+                                  totalsSize: sizePreset === 'small' ? 'medium' : sizePreset,
+                                  storeNameSize: sizePreset === 'small' ? 'medium' : sizePreset,
+                                },
                               },
-                            },
-                          }));
-                        }
-                      }}
-                      className="p-2 rounded-lg border border-border hover:bg-muted/40 text-xs font-medium capitalize text-center transition-all cursor-pointer"
-                    >
-                      {sizePreset}
-                    </button>
-                  ))}
+                            }));
+                          }
+                        }}
+                        className="p-2 rounded-lg border border-border hover:bg-muted/40 text-xs font-medium text-center transition-all cursor-pointer"
+                      >
+                        {t(sizeKeys[sizePreset])}
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
 
@@ -844,7 +852,7 @@ export function ReceiptBrandingSettings({
                 {activeDoc === 'receipt' ? (
                   <div className="space-y-1.5">
                     <div className="flex justify-between items-center text-xs">
-                      <span className="font-semibold text-foreground">Global Receipt Scale / مقياس الفاتورة العام</span>
+                      <span className="font-semibold text-foreground">{t('globalReceiptScale')}</span>
                       <span className="font-mono text-xs bg-muted px-1.5 py-0.5 rounded text-foreground font-bold">
                         {currentPrefs.receipt.typography.receiptScalePercent || 100}%
                       </span>
@@ -868,16 +876,16 @@ export function ReceiptBrandingSettings({
                       className="w-full accent-brand cursor-pointer"
                     />
                     <div className="flex justify-between text-[10px] text-muted-foreground">
-                      <span>75% (Compact)</span>
-                      <span>100% (Default)</span>
-                      <span>125% (XP-K200L Rec.)</span>
-                      <span>220% (Max)</span>
+                      <span>{t('scaleCompact75')}</span>
+                      <span>{t('scaleDefault100')}</span>
+                      <span>{t('scaleRec125')}</span>
+                      <span>{t('scaleMax220')}</span>
                     </div>
                   </div>
                 ) : (
                   <div className="space-y-1.5">
                     <div className="flex justify-between items-center text-xs">
-                      <span className="font-semibold text-foreground">Global KOT Scale / مقياس تذكرة المطبخ العام</span>
+                      <span className="font-semibold text-foreground">{t('globalKotScale')}</span>
                       <span className="font-mono text-xs bg-muted px-1.5 py-0.5 rounded text-foreground font-bold">
                         {currentPrefs.kotOverrides?.typography?.kotScalePercent || currentPrefs.receipt.typography.kotScalePercent || 100}%
                       </span>
@@ -901,10 +909,10 @@ export function ReceiptBrandingSettings({
                       className="w-full accent-brand cursor-pointer"
                     />
                     <div className="flex justify-between text-[10px] text-muted-foreground">
-                      <span>75% (Compact)</span>
-                      <span>100% (Default)</span>
-                      <span>145% (XP-K200L Rec.)</span>
-                      <span>260% (Max)</span>
+                      <span>{t('scaleCompact75')}</span>
+                      <span>{t('scaleDefault100')}</span>
+                      <span>{t('scaleRec145')}</span>
+                      <span>{t('scaleMax260')}</span>
                     </div>
                   </div>
                 )}
@@ -912,11 +920,11 @@ export function ReceiptBrandingSettings({
 
               {/* Per-Role Font Weights */}
               <div className="space-y-2 pt-1">
-                <span className="text-xs font-semibold text-foreground block">Font Weights / سماكة الخط للأدوار</span>
+                <span className="text-xs font-semibold text-foreground block">{t('fontWeightsByRole')}</span>
                 <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
                   {/* Store Name Weight */}
                   <div className="p-2 rounded-lg border border-border bg-card flex items-center justify-between">
-                    <span className="text-xs text-foreground font-medium">Store Name</span>
+                    <span className="text-xs text-foreground font-medium">{t('weightRoleStoreName')}</span>
                     <button
                       type="button"
                       onClick={() => {
@@ -932,13 +940,13 @@ export function ReceiptBrandingSettings({
                           : 'bg-muted text-muted-foreground'
                       }`}
                     >
-                      {(currentPrefs.receipt.typography.storeNameWeight ?? 'bold').toUpperCase()}
+                      {(currentPrefs.receipt.typography.storeNameWeight ?? 'bold') === 'bold' ? t('weightBold') : t('weightRegular')}
                     </button>
                   </div>
 
                   {/* Item Names Weight */}
                   <div className="p-2 rounded-lg border border-border bg-card flex items-center justify-between">
-                    <span className="text-xs text-foreground font-medium">Item Names</span>
+                    <span className="text-xs text-foreground font-medium">{t('weightRoleItemNames')}</span>
                     <button
                       type="button"
                       onClick={() => {
@@ -962,13 +970,13 @@ export function ReceiptBrandingSettings({
                           : 'bg-muted text-muted-foreground'
                       }`}
                     >
-                      {(activeDoc === 'receipt' ? (currentPrefs.receipt.typography.itemNamesWeight === 'bold' ? 'BOLD' : 'REGULAR') : ((currentPrefs.kotOverrides?.typography?.kotItemWeight ?? 'bold') === 'bold' ? 'BOLD' : 'REGULAR'))}
+                      {(activeDoc === 'receipt' ? currentPrefs.receipt.typography.itemNamesWeight === 'bold' : (currentPrefs.kotOverrides?.typography?.kotItemWeight ?? 'bold') === 'bold') ? t('weightBold') : t('weightRegular')}
                     </button>
                   </div>
 
                   {/* Totals Weight */}
                   <div className="p-2 rounded-lg border border-border bg-card flex items-center justify-between">
-                    <span className="text-xs text-foreground font-medium">Totals</span>
+                    <span className="text-xs text-foreground font-medium">{t('weightRoleTotals')}</span>
                     <button
                       type="button"
                       onClick={() => {
@@ -984,7 +992,7 @@ export function ReceiptBrandingSettings({
                           : 'bg-muted text-muted-foreground'
                       }`}
                     >
-                      {(currentPrefs.receipt.typography.totalsWeight ?? 'bold').toUpperCase()}
+                      {(currentPrefs.receipt.typography.totalsWeight ?? 'bold') === 'bold' ? t('weightBold') : t('weightRegular')}
                     </button>
                   </div>
                 </div>
@@ -1131,11 +1139,8 @@ export function ReceiptBrandingSettings({
                 <div>
                   <h3 className="text-sm font-semibold text-foreground flex items-center gap-1.5">
                     <Sliders size={16} className="text-brand" />
-                    Thermal Contrast &amp; Darkness / كثافة الطباعة الحرارية
+                    {t('thermalContrastTitle')}
                   </h3>
-                  <p className="text-xs text-muted-foreground mt-0.5">
-                    Software-side 1-bit thermal bitmap contrast and dot expansion.
-                  </p>
                 </div>
                 <button
                   type="button"
@@ -1168,36 +1173,33 @@ export function ReceiptBrandingSettings({
                         },
                       }));
                     }
-                    toast.success('Reset to recommended Dark contrast');
+                    toast.success(t('resetContrastToast'));
                   }}
                   className="text-xs text-brand hover:underline cursor-pointer"
                 >
-                  Reset to Defaults
+                  {t('resetToDefaults')}
                 </button>
               </div>
 
-              {/* Bilingual Explanation Box */}
-              <div className="bg-muted/40 border border-border/60 rounded-xl p-3 text-xs leading-relaxed space-y-1">
+              {/* Explanation Box */}
+              <div className="bg-muted/40 border border-border/60 rounded-xl p-3 text-xs leading-relaxed">
                 <p className="text-foreground font-medium">
-                  Darkness affects the final black-and-white thermal bitmap. Darker settings increase black dots and improve thin text visibility.
-                </p>
-                <p className="text-muted-foreground font-arabic" dir="rtl">
-                  تؤثر درجة الكثافة على الصورة الحرارية النهائية بالأبيض والأسود. تزيد الإعدادات الداكنة النقاط السوداء لتحسين وضوح النصوص الرفيعة.
+                  {t('densityImpactHint')}
                 </p>
               </div>
 
               {/* Density Presets */}
               <div className="space-y-1.5">
-                <span className="text-xs font-semibold text-foreground block">Density Preset / مستوى الكثافة</span>
+                <span className="text-xs font-semibold text-foreground block">{t('densityPresetLabel')}</span>
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                   {(['light', 'normal', 'dark', 'extra_dark'] as const).map((preset) => {
                     const activePreset = activeResolvedStyle.contrast?.densityPreset || 'dark';
                     const isSelected = activePreset === preset;
-                    const labels: Record<Exclude<ThermalDensityPreset, 'custom'>, { en: string; ar: string }> = {
-                      light: { en: 'Light', ar: 'فاتح' },
-                      normal: { en: 'Normal', ar: 'عادي' },
-                      dark: { en: 'Dark (Rec.)', ar: 'داكن (موصى به)' },
-                      extra_dark: { en: 'Extra Dark', ar: 'داكن جداً' },
+                    const labelKeys: Record<Exclude<ThermalDensityPreset, 'custom'>, 'densityLight' | 'densityNormal' | 'densityDarkRec' | 'densityExtraDark'> = {
+                      light: 'densityLight',
+                      normal: 'densityNormal',
+                      dark: 'densityDarkRec',
+                      extra_dark: 'densityExtraDark',
                     };
                     return (
                       <button
@@ -1239,8 +1241,7 @@ export function ReceiptBrandingSettings({
                             : 'border-border hover:bg-muted/40 text-muted-foreground'
                         }`}
                       >
-                        <div className="text-xs font-medium">{labels[preset].en}</div>
-                        <div className="text-[10px] text-muted-foreground font-arabic">{labels[preset].ar}</div>
+                        <div className="text-xs font-medium">{t(labelKeys[preset])}</div>
                       </button>
                     );
                   })}
@@ -1252,7 +1253,7 @@ export function ReceiptBrandingSettings({
                 {/* Monochrome Threshold Slider */}
                 <div className="space-y-1.5 bg-card p-3 rounded-lg border border-border">
                   <div className="flex justify-between items-center text-xs">
-                    <span className="font-semibold text-foreground">Black Threshold / حساسية السواد</span>
+                    <span className="font-semibold text-foreground">{t('blackThresholdLabel')}</span>
                     <span className="font-mono text-xs bg-muted px-1.5 py-0.5 rounded text-foreground font-bold">
                       {activeResolvedStyle.contrast?.threshold ?? 160}
                     </span>
@@ -1296,18 +1297,18 @@ export function ReceiptBrandingSettings({
                     className="w-full accent-brand cursor-pointer"
                   />
                   <div className="flex justify-between text-[10px] text-muted-foreground">
-                    <span>Lighter (80)</span>
-                    <span>Standard (140)</span>
-                    <span>Darker (220)</span>
+                    <span>{t('thresholdLighter')}</span>
+                    <span>{t('thresholdStandard')}</span>
+                    <span>{t('thresholdDarker')}</span>
                   </div>
                 </div>
 
                 {/* Thermal Ink Gain */}
                 <div className="space-y-1.5 bg-card p-3 rounded-lg border border-border">
                   <div className="flex justify-between items-center text-xs">
-                    <span className="font-semibold text-foreground">Thermal Ink Gain / التمدد النقطي</span>
+                    <span className="font-semibold text-foreground">{t('thermalInkGainLabel')}</span>
                     <span className="font-mono text-xs bg-muted px-1.5 py-0.5 rounded text-foreground font-bold">
-                      +{activeResolvedStyle.contrast?.inkGain ?? 0} dot(s)
+                      +{activeResolvedStyle.contrast?.inkGain ?? 0}
                     </span>
                   </div>
                   <select
@@ -1344,13 +1345,10 @@ export function ReceiptBrandingSettings({
                     }}
                     className="w-full text-xs p-2 rounded-lg border border-border bg-card text-foreground"
                   >
-                    <option value="0">0 dots (Off / قياسي)</option>
-                    <option value="1">1 dot (+1 Dot Gain – Recommended / موصى به)</option>
-                    <option value="2">2 dots (+2 Dots Gain – Heavy Black / تمدد مضاعف)</option>
+                    <option value="0">{t('inkGainOff')}</option>
+                    <option value="1">{t('inkGainOne')}</option>
+                    <option value="2">{t('inkGainTwo')}</option>
                   </select>
-                  <p className="text-[10px] text-muted-foreground leading-tight">
-                    Horizontally expands thin strokes by physical dots to ensure crisp Arabic details on 203 DPI heads.
-                  </p>
                 </div>
               </div>
             </div>
@@ -1430,9 +1428,9 @@ export function ReceiptBrandingSettings({
                       }}
                       className="w-full text-xs p-2 rounded-lg border border-border bg-card text-foreground"
                     >
-                      <option value="1">1 px (Thin)</option>
-                      <option value="2">2 px (Medium)</option>
-                      <option value="3">3 px (Thick)</option>
+                      <option value="1">{t('thicknessThin')}</option>
+                      <option value="2">{t('thicknessMedium')}</option>
+                      <option value="3">{t('thicknessThick')}</option>
                     </select>
                   </div>
                 )}
@@ -1492,14 +1490,14 @@ export function ReceiptBrandingSettings({
                 <div className="relative group border border-border rounded-xl p-2 bg-muted/20 flex items-center justify-center min-w-[120px] h-20">
                   <img
                     src={logo.dataUrl || `/api/settings/receipt-logo/image?v=${encodeURIComponent(logo.updatedAt || logo.sha256 || logo.id)}`}
-                    alt="Store Logo"
+                    alt={t('storeLogoAlt')}
                     className="max-h-16 max-w-[100px] object-contain"
                   />
                   <button
                     type="button"
                     onClick={handleRemoveLogo}
                     disabled={uploadingLogo}
-                    className="absolute -top-2 -right-2 bg-destructive text-destructive-foreground p-1 rounded-full shadow-md opacity-90 hover:opacity-100 transition-opacity"
+                    className="absolute -top-2 -end-2 bg-destructive text-destructive-foreground p-1 rounded-full shadow-md opacity-90 hover:opacity-100 transition-opacity"
                     title={t('removeLogo')}
                   >
                     <Trash2 size={12} />
@@ -1559,7 +1557,7 @@ export function ReceiptBrandingSettings({
             <div className="bg-muted/30 p-3 rounded-xl border border-border/70 space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
                 <div className="flex items-center gap-2">
-                  <span className="text-muted-foreground font-medium">Target Printer:</span>
+                  <span className="text-muted-foreground font-medium">{t('targetPrinterLabel')}</span>
                   {hwPrinters && hwPrinters.length > 1 ? (
                     <select
                       value={selectedPrinterId || defaultPrinter?.id || ''}
@@ -1568,7 +1566,7 @@ export function ReceiptBrandingSettings({
                     >
                       {hwPrinters.map((p) => (
                         <option key={p.id} value={p.id}>
-                          {p.name} ({p.connection_type.toUpperCase()}){p.is_default ? ' [Default]' : ''}
+                          {p.name} ({p.connection_type.toUpperCase()}){p.is_default ? ` [${t('scaleDefault100').split(' ')[1] ?? 'Default'}]` : ''}
                         </option>
                       ))}
                     </select>
@@ -1577,7 +1575,7 @@ export function ReceiptBrandingSettings({
                       {effectivePrinter.name} ({effectivePrinter.connection_type.toUpperCase()})
                     </span>
                   ) : (
-                    <span className="text-muted-foreground italic">No printer configured in Settings &gt; Printers</span>
+                    <span className="text-muted-foreground italic">{t('noPrinterConfiguredHint')}</span>
                   )}
                 </div>
 
@@ -1649,17 +1647,17 @@ export function ReceiptBrandingSettings({
                   type="button"
                   onClick={handlePrintBrowser}
                   className="px-3 py-2 rounded-lg bg-card hover:bg-muted text-muted-foreground font-medium text-xs flex items-center gap-1.5 border border-border shadow-sm transition-all cursor-pointer ms-auto"
-                  title="Open system print dialog to preview, print, or save as PDF"
+                  title={t('printSavePdfTitle')}
                 >
                   <FileDown size={13} />
-                  <span>Print / Save as PDF</span>
+                  <span>{t('printSavePdfBtn')}</span>
                 </button>
               </div>
             </div>
 
             {effectivePrinter?.connection_type === 'webusb' && (
               <div className="text-[11px] text-amber-700 dark:text-amber-300 bg-amber-500/10 border border-amber-500/25 rounded-lg p-2.5 leading-relaxed">
-                💡 <strong>WebUSB Printer Notice:</strong> WebUSB communicates directly with browser sessions (via the POS toolbar Connect button). For desktop test prints, use <strong>Print / Save as PDF</strong> above, or configure a <strong>USB</strong> / <strong>Network</strong> printer in Settings &gt; Printers.
+                <strong>{t('webUsbNoticeTitle')}</strong> {t('webUsbNoticeBody')}
               </div>
             )}
 
@@ -1668,16 +1666,13 @@ export function ReceiptBrandingSettings({
               <button
                 type="button"
                 onClick={() => setShowAdvancedLegacy((prev) => !prev)}
-                className="w-full flex items-center justify-between text-left cursor-pointer"
+                className="w-full flex items-center justify-between text-start cursor-pointer"
               >
                 <div>
                   <h3 className="text-sm font-semibold text-foreground flex items-center gap-1.5">
                     <Sliders size={15} className="text-muted-foreground" />
-                    Advanced → Legacy ESC/POS Text Compatibility
+                    {t('legacyAdvancedToggle')}
                   </h3>
-                  <p className="text-xs text-muted-foreground mt-0.5">
-                    Emergency hardware code page fallback for plain unbranded text printing only.
-                  </p>
                 </div>
                 <ChevronDown
                   size={16}
@@ -1689,19 +1684,16 @@ export function ReceiptBrandingSettings({
                 <div className="pt-2 border-t border-border space-y-3">
                   {activeResolvedStyle.renderMode === 'branded_raster' ? (
                     <div className="text-[11px] text-muted-foreground bg-muted/40 border border-border rounded-lg p-3 leading-relaxed">
-                      ℹ️ <strong>Disabled in Branded Raster Mode:</strong> Legacy code pages (PC864, PC720, WPC1256) are emergency unbranded text fallback choices only. They are inactive while Full-Page Branded Raster is selected because OrderiX renders full Unicode-aware pages with native fonts directly to raster bitmap, without using printer text code pages.
+                      <strong>{t('legacyDisabledTitle')}</strong> {t('legacyDisabledBody')}
                     </div>
                   ) : (
                     <div className="space-y-2">
-                      <p className="text-xs text-muted-foreground">
-                        Select the exclusive hardware code page for legacy ESC/POS text printing:
-                      </p>
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                         {[
-                          { id: 'default', label: 'Printer Default', desc: 'Standard ASCII / Auto' },
-                          { id: 'pc864', label: 'PC864 (Arabic)', desc: 'Standard 8-bit Arabic codepage' },
-                          { id: 'pc720', label: 'PC720 (Arabic)', desc: 'MS-DOS Arabic codepage' },
-                          { id: 'wpc1256', label: 'WPC1256 (Windows Arabic)', desc: 'Windows-1256 codepage' },
+                          { id: 'default', label: t('codePageDefaultLabel'), desc: t('codePageDefaultDesc') },
+                          { id: 'pc864', label: t('codePagePc864Label'), desc: t('codePagePc864Desc') },
+                          { id: 'pc720', label: t('codePagePc720Label'), desc: t('codePagePc720Desc') },
+                          { id: 'wpc1256', label: t('codePageWpc1256Label'), desc: t('codePageWpc1256Desc') },
                         ].map((cp) => (
                           <label
                             key={cp.id}
@@ -1753,7 +1745,7 @@ export function ReceiptBrandingSettings({
               </span>
               {activeDoc === 'kot' && currentPrefs.kotStyleMode === 'inherit' && (
                 <span className="text-[10px] px-2 py-0.5 rounded-full font-medium bg-blue-500/15 text-blue-600 dark:text-blue-400 border border-blue-500/30">
-                  Inherited Style
+                  {t('kotModeInherit')}
                 </span>
               )}
             </div>
@@ -1774,7 +1766,7 @@ export function ReceiptBrandingSettings({
             <div className="flex items-center gap-1">
               {[
                 { id: 'ar' as const, label: 'العربية' },
-                { id: 'mixed' as const, label: 'Mixed / مشترك' },
+                { id: 'mixed' as const, label: t('previewScriptMixed') },
                 { id: 'en' as const, label: 'English' },
               ].map((s) => (
                 <button
@@ -1804,7 +1796,7 @@ export function ReceiptBrandingSettings({
                   : 'text-muted-foreground hover:text-foreground'
               }`}
             >
-              Thermal View
+              {t('previewViewThermal')}
             </button>
             <button
               type="button"
@@ -1815,7 +1807,7 @@ export function ReceiptBrandingSettings({
                   : 'text-muted-foreground hover:text-foreground'
               }`}
             >
-              Diagnostic
+              {t('previewViewDiagnostic')}
             </button>
             <button
               type="button"
@@ -1826,7 +1818,7 @@ export function ReceiptBrandingSettings({
                   : 'text-muted-foreground hover:text-foreground'
               }`}
             >
-              Raster Output
+              {t('previewViewRaster')}
             </button>
           </div>
 
@@ -1842,7 +1834,7 @@ export function ReceiptBrandingSettings({
             {previewLoading ? (
               <div className="flex-1 flex flex-col items-center justify-center gap-2 text-gray-400 py-20 font-sans">
                 <RefreshCw size={24} className="animate-spin text-gray-400" />
-                <span className="text-xs">Generating preview...</span>
+                <span className="text-xs">{t('generatingPreview')}</span>
               </div>
             ) : previewError ? (
               <div className="flex-1 flex flex-col items-center justify-center gap-2 text-red-500 py-20 text-center px-4 font-sans">
@@ -1856,7 +1848,7 @@ export function ReceiptBrandingSettings({
                   <>
                     <img
                       src={previewImageUrl}
-                      alt="Canonical Rendered Preview"
+                      alt={t('canonicalRenderedPreviewAlt')}
                       className="w-full h-auto object-contain border border-gray-200 rounded shadow-xs"
                     />
                     <div className="w-full mt-2 pt-2 border-t border-gray-100 flex items-center justify-between text-[10px] text-gray-500 font-mono">
@@ -1866,12 +1858,12 @@ export function ReceiptBrandingSettings({
                           Hash: {previewPixelHash.slice(0, 8)}
                         </span>
                       )}
-                      <span>Branded Raster</span>
+                      <span>{t('brandedRasterLabel')}</span>
                     </div>
                   </>
                 ) : (
                   <div className="py-16 text-center text-xs text-gray-400">
-                    No raster image available
+                    {t('previewGenFailed')}
                   </div>
                 )}
               </div>
@@ -1879,16 +1871,14 @@ export function ReceiptBrandingSettings({
               /* Diagnostic View */
               <div className="space-y-2">
                 <div className="bg-amber-100 border border-amber-400 text-amber-950 font-bold text-center text-[10px] p-2 rounded leading-tight">
-                  ORDERIX PRINTER DIAGNOSTIC — NOT A SALES RECEIPT
-                  <br />
-                  اختبار طابعة OrderiX — ليست فاتورة بيع
+                  {t('diagnosticWatermark')}
                 </div>
 
                 {activeResolvedStyle.logo.showLogo && logo && (
                   <div className="flex justify-center my-1.5">
                     <img
                       src={logo.dataUrl || `/api/settings/receipt-logo/image?v=${encodeURIComponent(logo.updatedAt || logo.sha256 || logo.id)}`}
-                      alt="Store Logo"
+                      alt={t('storeLogoAlt')}
                       className="max-h-14 max-w-[160px] object-contain"
                     />
                   </div>
@@ -1900,25 +1890,25 @@ export function ReceiptBrandingSettings({
 
                 <div className="bg-gray-100 p-2 rounded text-[9px] font-mono space-y-0.5 text-gray-800">
                   <div className="flex justify-between">
-                    <span>DOCUMENT:</span>
+                    <span>{t('diagnosticDocLabel')}</span>
                     <span className="font-bold">{activeDoc.toUpperCase()}</span>
                   </div>
                   <div className="flex justify-between">
-                    <span>WIDTH:</span>
+                    <span>{t('diagnosticWidthLabel')}</span>
                     <span>{is58mm ? '384 dots (58mm)' : '576 dots (80mm)'}</span>
                   </div>
                   <div className="flex justify-between">
-                    <span>FONT:</span>
+                    <span>{t('diagnosticFontLabel')}</span>
                     <span className="uppercase">{activeResolvedStyle.typography.fontFamily}</span>
                   </div>
                   <div className="flex justify-between">
-                    <span>RENDER:</span>
+                    <span>{t('diagnosticRenderLabel')}</span>
                     <span>{activeResolvedStyle.renderMode.toUpperCase()}</span>
                   </div>
                 </div>
 
                 <div className="border-y border-dashed border-gray-400 my-2 py-1.5 text-[9px] space-y-1">
-                  <div className="font-bold text-gray-800 pb-0.5">ALIGNMENT &amp; SCRIPT PROBE:</div>
+                  <div className="font-bold text-gray-800 pb-0.5">{t('diagnosticProbeTitle')}</div>
                   <div className="flex justify-between text-gray-900">
                     <span>قهوة إسبريسو مفردة</span>
                     <span className="font-mono">1 × 12.00</span>
@@ -2036,7 +2026,7 @@ export function ReceiptBrandingSettings({
                         <div
                           className={`ms-5 text-[10px] leading-snug ${
                             activeResolvedStyle.operational.prominentNotes
-                              ? 'font-bold bg-gray-100 p-1 rounded border-l-2 border-black text-gray-950'
+                              ? 'font-bold bg-gray-100 p-1 rounded border-s-2 border-black text-gray-950'
                               : 'text-gray-600 italic'
                           }`}
                           style={{

@@ -22,6 +22,7 @@ import {
   Check,
 } from 'lucide-react';
 import { useTranslations, useLocale } from 'use-intl';
+import { enforceLatnLocale } from '@/lib/countries';
 import { Ltr } from '@/components/layout/Ltr';
 import { Button } from '@/components/ui/button';
 import { SettingsTabShell } from '@/components/settings/SettingsTabShell';
@@ -897,7 +898,7 @@ export function DatabaseSettingsTab({
             {tableInfo.map((row) => (
               <div key={row.name} className="flex justify-between text-sm">
                 <span className="text-foreground font-mono">{row.name}</span>
-                <span className="text-muted-foreground">{row.rows.toLocaleString()} {t('rows')}</span>
+                <span className="text-muted-foreground">{row.rows.toLocaleString(enforceLatnLocale(locale))} {t('rows')}</span>
               </div>
             ))}
           </div>

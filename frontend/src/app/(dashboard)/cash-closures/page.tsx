@@ -1,8 +1,10 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
+import { useTranslations, useLocale } from 'use-intl';
 import api from '@/lib/api';
 import { useFormatCurrency } from '@/hooks/useFormatCurrency';
+import { enforceLatnLocale } from '@/lib/countries';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent } from '@/components/ui/card';
@@ -10,7 +12,6 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } f
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Printer, Eye, Lock, RefreshCw, Calendar, Layers } from 'lucide-react';
 import toast from 'react-hot-toast';
-import { useAppLanguage } from '@/lib/i18n/bilingual';
 import { printCenteredZReportSlip } from '@/lib/printer/printCenteredZReportSlip';
 import { ShiftCloseModal } from '@/components/dashboard/ShiftCloseModal';
 import { useCashSession } from '@/hooks/useCashSession';
@@ -77,7 +78,10 @@ interface CashClosureHistoryItem {
 }
 
 export default function CashClosuresPage() {
-  const { isAr, tr } = useAppLanguage();
+  const t = useTranslations('cashClosures');
+  const tSettings = useTranslations('settings');
+  const locale = enforceLatnLocale(useLocale());
+  const isAr = locale.startsWith('ar');
   const fmt = useFormatCurrency();
   const shift = useCashSession();
 
@@ -87,7 +91,7 @@ export default function CashClosuresPage() {
   const [selectedClosure, setSelectedClosure] = useState<CashClosureHistoryItem | null>(null);
   const [closeModalMode, setCloseModalMode] = useState<'pre_blind_cashier' | 'full_day_close'>('pre_blind_cashier');
 
-  const fetchHistory = async () => {
+  const fetchHistory = useCallback(async () => {
     try {
       setLoading(true);
       const res = await api.get('/cash-closures/history');
@@ -96,11 +100,11 @@ export default function CashClosuresPage() {
       const msg = err && typeof err === 'object' && 'response' in err
         ? (err as { response?: { data?: { error?: string } } }).response?.data?.error
         : null;
-      toast.error(msg || tr('Failed to load closures history', 'فشل في تحميل سجل الورديات'));
+      toast.error(msg || t('toastLoadFailed'));
     } finally {
       setLoading(false);
     }
-  };
+  }, [t]);
 
   useEffect(() => {
     let active = true;
@@ -115,13 +119,13 @@ export default function CashClosuresPage() {
         const msg = err && typeof err === 'object' && 'response' in err
           ? (err as { response?: { data?: { error?: string } } }).response?.data?.error
           : null;
-        toast.error(msg || tr('Failed to load closures history', 'فشل في تحميل سجل الورديات'));
+        toast.error(msg || t('toastLoadFailed'));
         setLoading(false);
       });
     return () => {
       active = false;
     };
-  }, [tr]);
+  }, [t]);
 
   const filteredClosures = closures.filter((c) => {
     if (activeTab === 'pre_blind') return c.closure_type === 'pre_blind_cashier';
@@ -136,10 +140,10 @@ export default function CashClosuresPage() {
         <div>
           <h1 className="text-2xl font-bold flex items-center gap-2">
             <Lock className="text-brand" size={24} />
-            {tr('Shifts & Day Closures History', 'سجل الورديات وإغلاقات اليوم والتقارير')}
+            {t('title')}
           </h1>
           <p className="text-sm text-muted-foreground mt-1">
-            {tr('Manage Pre-Blind Cashier Handovers and Full Owner/Manager Z-Reports.', 'إدارة تسليمات ورديات الكاشير المبدئية وتقارير إغلاق اليوم والوردية الشاملة Z-Report.')}
+            {t('subtitle')}
           </p>
         </div>
 
@@ -152,7 +156,7 @@ export default function CashClosuresPage() {
             className="gap-1.5"
           >
             <RefreshCw size={14} className={loading ? 'animate-spin' : ''} />
-            {tr('Refresh', 'تحديث')}
+            {tSettings('refresh')}
           </Button>
 
           {/* Pre-Blind Cashier Button */}
@@ -166,7 +170,7 @@ export default function CashClosuresPage() {
             className="border-amber-600/40 bg-amber-500/10 text-amber-700 hover:bg-amber-500/20 font-bold gap-1.5"
           >
             <Lock size={14} />
-            {tr('Pre-Blind Cashier Close', 'إغلاق وردية مبدئي أعمى للكاشير')}
+            {t('btnPreBlindClose')}
           </Button>
 
           {/* Full Day Close Button */}
@@ -179,7 +183,7 @@ export default function CashClosuresPage() {
             className="bg-brand text-white hover:bg-brand/90 font-bold gap-1.5"
           >
             <Layers size={14} />
-            {tr('Full Day / Shift Close (Z-Report)', 'إغلاق اليوم الشامل للمالك والمدير - Z-Report')}
+            {t('btnFullDayClose')}
           </Button>
         </div>
       </div>
@@ -187,22 +191,22 @@ export default function CashClosuresPage() {
       {/* Tabs Filter */}
       <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as 'all' | 'pre_blind' | 'full_day')}>
         <TabsList className="bg-muted">
-          <TabsTrigger value="all">{tr('All Closures', 'جميع الإغلاقات')}</TabsTrigger>
-          <TabsTrigger value="pre_blind">{tr('Pre-Blind Cashier Handovers', 'تسليمات الكاشير المبدئية')}</TabsTrigger>
-          <TabsTrigger value="full_day">{tr('Full Day Close (Z-Reports)', 'تقارير إغلاق اليوم الشامل Z')}</TabsTrigger>
+          <TabsTrigger value="all">{t('tabAll')}</TabsTrigger>
+          <TabsTrigger value="pre_blind">{t('tabPreBlind')}</TabsTrigger>
+          <TabsTrigger value="full_day">{t('tabFullDay')}</TabsTrigger>
         </TabsList>
 
         <TabsContent value={activeTab} className="pt-4">
           {loading ? (
             <div className="p-12 text-center text-sm text-muted-foreground">
               <RefreshCw size={24} className="animate-spin mx-auto mb-2 text-brand" />
-              {tr('Loading closures history...', 'جار تحميل سجل الورديات...')}
+              {t('loadingHistory')}
             </div>
           ) : filteredClosures.length === 0 ? (
             <Card>
               <CardContent className="p-8 text-center text-muted-foreground">
                 <Calendar size={32} className="mx-auto mb-2 opacity-50" />
-                <p>{tr('No closures found for this category.', 'لا توجد سجلات إغلاق في هذا القسم.')}</p>
+                <p>{t('emptyHistory')}</p>
               </CardContent>
             </Card>
           ) : (
@@ -222,18 +226,18 @@ export default function CashClosuresPage() {
                       <div className="space-y-1">
                         <div className="flex items-center gap-2">
                           <Badge variant={isPreBlind ? 'outline' : 'default'} className={isPreBlind ? 'border-amber-500 text-amber-700 bg-amber-50' : 'bg-brand text-white'}>
-                            {isPreBlind ? tr('Cashier Pre-Blind Handover', 'تسليم وردية مبدئي') : `Z-Report #${c.z_number || c.id}`}
+                            {isPreBlind ? t('handoverTitle') : t('zClosureTitle', { id: String(c.z_number || c.id) })}
                           </Badge>
                           <span className="text-xs font-mono text-muted-foreground">
-                            {c.business_date} • {c.created_at ? new Date(c.created_at).toLocaleTimeString() : ''}
+                            {c.business_date} • {c.created_at ? new Date(c.created_at).toLocaleTimeString(locale) : ''}
                           </span>
                         </div>
 
                         <div className="text-xs text-muted-foreground">
-                          {tr('Closed By', 'تم الإغلاق بواسطة')}: <strong>{c.closed_by_name || 'Staff'}</strong> ({c.closed_by_role || 'staff'})
+                          {t('closedBy')}: <strong>{c.closed_by_name || 'Staff'}</strong> ({c.closed_by_role || 'staff'})
                           {c.linked_preblind_id && (
                             <span className="ms-2 text-blue-600 font-semibold">
-                              • {tr('Linked Pre-Blind #', 'مرتبط بتسليم #')}{String(c.linked_preblind_id)}
+                              • {t('linkedPreBlind', { id: String(c.linked_preblind_id) })}
                             </span>
                           )}
                         </div>
@@ -242,14 +246,14 @@ export default function CashClosuresPage() {
                       {/* Financial Metrics */}
                       <div className="flex flex-wrap items-center gap-3 text-xs font-mono">
                         <div>
-                          <span className="text-muted-foreground block">{tr('Physical Cash', 'النقدية الفعلية')}</span>
+                          <span className="text-muted-foreground block">{t('physicalCash')}</span>
                           <span className="text-sm font-bold text-foreground">{fmt(counted)}</span>
                         </div>
 
                         {!isPreBlind && (
                           <>
                             <div>
-                              <span className="text-muted-foreground block">{tr('Expected Cash', 'المتوقع بالدرج')}</span>
+                              <span className="text-muted-foreground block">{t('expectedCash')}</span>
                               <span className="text-sm font-bold text-foreground">{fmt(expected)}</span>
                             </div>
 
@@ -260,13 +264,13 @@ export default function CashClosuresPage() {
                               return (
                                 <>
                                   <div>
-                                    <span className="text-muted-foreground block">{tr('Deficit', 'عجز')}</span>
+                                    <span className="text-muted-foreground block">{t('deficit')}</span>
                                     <span className={`text-sm font-bold ${def > 0 ? 'text-red-600' : 'text-muted-foreground'}`}>
                                       {def > 0 ? `-${fmt(def)}` : '0.00'}
                                     </span>
                                   </div>
                                   <div>
-                                    <span className="text-muted-foreground block">{tr('Surplus', 'فائض')}</span>
+                                    <span className="text-muted-foreground block">{t('surplus')}</span>
                                     <span className={`text-sm font-bold ${sur > 0 ? 'text-emerald-600' : 'text-muted-foreground'}`}>
                                       {sur > 0 ? `+${fmt(sur)}` : '0.00'}
                                     </span>
@@ -277,14 +281,14 @@ export default function CashClosuresPage() {
 
                             {Number(c.expected_bom_cost || 0) > 0 && (
                               <div className="hidden lg:block">
-                                <span className="text-muted-foreground block">{tr('BOM Cost', 'تكلفة الخامات')}</span>
+                                <span className="text-muted-foreground block">{t('bomCost')}</span>
                                 <span className="text-sm font-bold text-amber-600">{fmt(c.expected_bom_cost || 0)}</span>
                               </div>
                             )}
 
                             {Number(c.expected_gross_profit || 0) > 0 && (
                               <div className="hidden lg:block">
-                                <span className="text-muted-foreground block">{tr('Expected Profit', 'الربح المتوقع')}</span>
+                                <span className="text-muted-foreground block">{t('expectedProfit')}</span>
                                 <span className="text-sm font-bold text-green-600">{fmt(c.expected_gross_profit || 0)}</span>
                               </div>
                             )}
@@ -301,7 +305,7 @@ export default function CashClosuresPage() {
                           className="gap-1 text-xs"
                         >
                           <Eye size={13} />
-                          {tr('View Details', 'عرض التفاصيل')}
+                          {t('viewDetails')}
                         </Button>
                         <Button
                           size="sm"
@@ -309,7 +313,7 @@ export default function CashClosuresPage() {
                           className="bg-brand text-white font-bold gap-1 text-xs"
                         >
                           <Printer size={13} />
-                          {tr('Print Slip', 'طباعة الإيصال')}
+                          {t('printSlip')}
                         </Button>
                       </div>
                     </CardContent>
@@ -329,30 +333,30 @@ export default function CashClosuresPage() {
               <DialogTitle className="flex items-center gap-2 text-base font-bold">
                 <Printer size={18} className="text-brand" />
                 {selectedClosure.closure_type === 'pre_blind_cashier'
-                  ? tr('Pre-Blind Cashier Handover Slip', 'إيصال تسليم الوردية المبدئي')
-                  : `Z-Report #${selectedClosure.z_number || selectedClosure.id}`}
+                  ? t('preBlindSlipTitle')
+                  : t('zClosureTitle', { id: String(selectedClosure.z_number || selectedClosure.id) })}
               </DialogTitle>
               <DialogDescription className="text-xs">
-                {selectedClosure.business_date} • {selectedClosure.created_at ? new Date(selectedClosure.created_at).toLocaleString() : ''}
+                {selectedClosure.business_date} • {selectedClosure.created_at ? new Date(selectedClosure.created_at).toLocaleString(locale) : ''}
               </DialogDescription>
             </DialogHeader>
 
             <Tabs defaultValue="overview" className="w-full">
               <TabsList className="grid grid-cols-3 mb-3 text-xs">
-                <TabsTrigger value="overview">{tr('Overview', 'نظرة عامة')}</TabsTrigger>
-                <TabsTrigger value="sold_items">{tr('Sold Items', 'الأصناف المباعة')}</TabsTrigger>
-                <TabsTrigger value="breakdowns">{tr('Payments & Cash', 'المدفوعات والدرج')}</TabsTrigger>
+                <TabsTrigger value="overview">{t('tabOverview')}</TabsTrigger>
+                <TabsTrigger value="sold_items">{t('tabSoldItems')}</TabsTrigger>
+                <TabsTrigger value="breakdowns">{t('tabBreakdowns')}</TabsTrigger>
               </TabsList>
 
               <TabsContent value="overview" className="space-y-3">
                 {/* 4 Cards: Expected, Counted, Deficit, Surplus */}
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
                   <div className="p-2.5 rounded-xl border border-border bg-card">
-                    <span className="text-muted-foreground block">{tr('Expected Cash', 'النقدية المتوقعة')}</span>
+                    <span className="text-muted-foreground block">{t('expectedCash')}</span>
                     <span className="text-sm font-bold">{fmt((selectedClosure.expected_cash_cents || 0) / 100)}</span>
                   </div>
                   <div className="p-2.5 rounded-xl border border-border bg-card">
-                    <span className="text-muted-foreground block">{tr('Counted Cash', 'النقدية المعدودة')}</span>
+                    <span className="text-muted-foreground block">{t('countedCash')}</span>
                     <span className="text-sm font-bold">{fmt((selectedClosure.counted_cash_cents || 0) / 100)}</span>
                   </div>
                   {(() => {
@@ -362,11 +366,11 @@ export default function CashClosuresPage() {
                     return (
                       <>
                         <div className={`p-2.5 rounded-xl border ${defVal > 0 ? 'border-red-500/40 bg-red-500/10' : 'border-border bg-card'}`}>
-                          <span className={`block font-semibold ${defVal > 0 ? 'text-red-700' : 'text-muted-foreground'}`}>{tr('Deficit', 'عجز')}</span>
+                          <span className={`block font-semibold ${defVal > 0 ? 'text-red-700' : 'text-muted-foreground'}`}>{t('deficit')}</span>
                           <span className={`text-sm font-bold ${defVal > 0 ? 'text-red-600' : ''}`}>{fmt(defVal)}</span>
                         </div>
                         <div className={`p-2.5 rounded-xl border ${surVal > 0 ? 'border-emerald-500/40 bg-emerald-500/10' : 'border-border bg-card'}`}>
-                          <span className={`block font-semibold ${surVal > 0 ? 'text-emerald-700' : 'text-muted-foreground'}`}>{tr('Surplus', 'فائض')}</span>
+                          <span className={`block font-semibold ${surVal > 0 ? 'text-emerald-700' : 'text-muted-foreground'}`}>{t('surplus')}</span>
                           <span className={`text-sm font-bold ${surVal > 0 ? 'text-emerald-600' : ''}`}>{fmt(surVal)}</span>
                         </div>
                       </>
@@ -376,21 +380,21 @@ export default function CashClosuresPage() {
 
                 <div className="p-3 rounded-xl border border-border bg-card space-y-2 text-xs">
                   <div className="flex justify-between border-b pb-1.5">
-                    <span>{tr('Operator', 'الموظف المسئول')}</span>
+                    <span>{t('operator')}</span>
                     <strong>{selectedClosure.closed_by_name} ({selectedClosure.closed_by_role})</strong>
                   </div>
                   {selectedClosure.closure_type !== 'pre_blind_cashier' && (
                     <>
                       <div className="flex justify-between border-b pb-1.5">
-                        <span>{tr('BOM Materials Cost', 'تكلفة خامات BOM')}</span>
+                        <span>{t('bomMaterialsCost')}</span>
                         <strong className="text-amber-600">{fmt(selectedClosure.expected_bom_cost || 0)}</strong>
                       </div>
                       <div className="flex justify-between border-b pb-1.5">
-                        <span>{tr('Expected Gross Profit', 'مجمل الربح المتوقع')}</span>
+                        <span>{t('expectedGrossProfit')}</span>
                         <strong className="text-green-600">{fmt(selectedClosure.expected_gross_profit || 0)}</strong>
                       </div>
                       <div className="flex justify-between pb-1">
-                        <span>{tr('Expected Net Profit', 'صافي الربح المتوقع')}</span>
+                        <span>{t('expectedNetProfit')}</span>
                         <strong className="text-emerald-600 font-bold">{fmt(selectedClosure.expected_net_profit || 0)}</strong>
                       </div>
                     </>
@@ -401,19 +405,19 @@ export default function CashClosuresPage() {
               <TabsContent value="sold_items" className="space-y-3">
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
                   <div className="p-2 rounded-lg border border-border bg-muted/40">
-                    <span className="text-muted-foreground block">{tr('Total Items Sold', 'إجمالي القطع المباعة')}</span>
+                    <span className="text-muted-foreground block">{t('totalItemsSold')}</span>
                     <span className="font-bold font-mono">{selectedClosure.total_sold_items_qty || selectedClosure.sold_items_count || 0}</span>
                   </div>
                   <div className="p-2 rounded-lg border border-border bg-muted/40">
-                    <span className="text-muted-foreground block">{tr('Sales Excl. Tax', 'المبيعات بدون ضريبة')}</span>
+                    <span className="text-muted-foreground block">{t('salesExclTax')}</span>
                     <span className="font-bold font-mono">{fmt(selectedClosure.total_sales_excl_tax || 0)}</span>
                   </div>
                   <div className="p-2 rounded-lg border border-border bg-muted/40">
-                    <span className="text-muted-foreground block">{tr('Taxed Items Qty', 'كمية الأصناف الخاضعة للضريبة')}</span>
+                    <span className="text-muted-foreground block">{t('taxedItemsQty')}</span>
                     <span className="font-bold font-mono">{selectedClosure.total_tax_quantity || 0}</span>
                   </div>
                   <div className="p-2 rounded-lg border border-border bg-muted/40">
-                    <span className="text-muted-foreground block">{tr('Total Tax Collected', 'إجمالي الضريبة المحصلة')}</span>
+                    <span className="text-muted-foreground block">{t('totalTaxCollected')}</span>
                     <span className="font-bold font-mono">{fmt(selectedClosure.total_tax_amount || 0)}</span>
                   </div>
                 </div>
@@ -427,7 +431,7 @@ export default function CashClosuresPage() {
                             <span className="font-bold">{item.product_name}</span>
                             {item.variant_name && <span className="text-muted-foreground ms-1">({item.variant_name})</span>}
                             <div className="text-[11px] text-muted-foreground">
-                              {tr('Unit Pre-tax', 'سعر الوحدة بدون ضريبة')}: {fmt(item.unit_price_excl_tax)}
+                              {t('unitPreTax')}: {fmt(item.unit_price_excl_tax)}
                             </div>
                           </div>
                           <div className="text-end font-mono">
@@ -440,7 +444,7 @@ export default function CashClosuresPage() {
                   </div>
                 ) : (
                   <p className="text-xs text-muted-foreground text-center py-4">
-                    {tr('No sold items records captured for this closure.', 'لا توجد أصناف مباعة مسجلة لهذه الوردية.')}
+                    {t('noSoldItems')}
                   </p>
                 )}
               </TabsContent>
@@ -448,7 +452,7 @@ export default function CashClosuresPage() {
               <TabsContent value="breakdowns" className="space-y-3">
                 {Array.isArray(selectedClosure.payment_methods_detailed) && selectedClosure.payment_methods_detailed.length > 0 && (
                   <div className="space-y-1.5 text-xs">
-                    <span className="font-bold text-muted-foreground block">{tr('Payment Methods', 'طرق الدفع')}</span>
+                    <span className="font-bold text-muted-foreground block">{t('paymentMethods')}</span>
                     <div className="grid grid-cols-2 gap-2">
                       {selectedClosure.payment_methods_detailed.map((pm, idx) => (
                         <div key={idx} className="p-2 rounded-lg border border-border bg-card flex justify-between items-center">
@@ -462,7 +466,7 @@ export default function CashClosuresPage() {
 
                 {Array.isArray(selectedClosure.cash_movements_detailed) && selectedClosure.cash_movements_detailed.length > 0 && (
                   <div className="space-y-1.5 text-xs pt-2 border-t">
-                    <span className="font-bold text-muted-foreground block">{tr('Cash Movements & Expenses', 'حركات الدرج والمصروفات')}</span>
+                    <span className="font-bold text-muted-foreground block">{t('cashMovementsExpenses')}</span>
                     <div className="max-h-40 overflow-y-auto space-y-1">
                       {selectedClosure.cash_movements_detailed.map((mov, idx) => (
                         <div key={idx} className="p-2 rounded-lg border border-border bg-card flex justify-between items-center">
@@ -487,7 +491,7 @@ export default function CashClosuresPage() {
                 className="bg-brand text-white font-bold"
               >
                 <Printer size={16} className="me-1.5" />
-                {tr('Print Centered Slip', 'طباعة الإيصال الموسط')}
+                {t('printCenteredSlip')}
               </Button>
             </div>
           </DialogContent>

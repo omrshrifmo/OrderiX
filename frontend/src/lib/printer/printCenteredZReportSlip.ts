@@ -120,7 +120,7 @@ export function printCenteredZReportSlip(
       branchName: closureData.branch_name || closureData.branchName,
       closureNumber: closureData.id || closureData.closureNumber,
       date: closureData.business_date || closureData.date,
-      time: closureData.created_at ? new Date(closureData.created_at).toLocaleTimeString() : undefined,
+      time: closureData.created_at ? new Date(closureData.created_at).toLocaleTimeString(language === 'ar' ? 'ar-SA-u-nu-latn' : 'en-US') : undefined,
       cashierName: closureData.closed_by_name || closureData.cashierName,
       denominations: closureData.denominations,
       declaredCash: closureData.declared_cash !== undefined ? closureData.declared_cash : (closureData.counted_cash_cents ? closureData.counted_cash_cents / 100 : 0),
@@ -207,7 +207,7 @@ export function printCenteredZReportSlip(
 <html lang="${language}" dir="${language === 'ar' ? 'rtl' : 'ltr'}">
   <head>
     <meta charset="utf-8">
-    <title>${mode === 'pre_blind_cashier' ? 'Pre-Blind Slip' : 'Z-Report'}</title>
+    <title>${mode === 'pre_blind_cashier' ? (language === 'ar' ? 'إيصال تسليم الوردية المبدئي' : 'Pre-Blind Slip') : (language === 'ar' ? 'إغلاق الوردية (Z)' : 'Z-Closure')}</title>
     <style>
       @page { size: auto; margin: 4mm; }
       body { margin: 0; padding: 0; background: #fff; color: #000; text-align: center; }

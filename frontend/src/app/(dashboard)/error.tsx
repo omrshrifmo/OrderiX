@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { useTranslations } from 'use-intl';
 import { AlertTriangle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
@@ -9,6 +10,7 @@ import { reportRendererError } from '@/lib/report-renderer-error';
 const AUTO_RETRY_DELAY_MS = 2000;
 
 export default function DashboardError({ error, reset }: { error: Error & { digest?: string }; reset: () => void }) {
+  const t = useTranslations('dashboardError');
   const reportedDigest = useRef<string | undefined>(undefined);
   const hasAutoRetried = useRef(false);
   const [autoRetrying, setAutoRetrying] = useState(false);
@@ -44,25 +46,23 @@ export default function DashboardError({ error, reset }: { error: Error & { dige
         <CardHeader>
           <div className="flex items-center gap-2">
             <AlertTriangle className="size-5 text-destructive" />
-            <CardTitle>Something went wrong</CardTitle>
+            <CardTitle>{t('title')}</CardTitle>
           </div>
           <CardDescription>
-            {autoRetrying
-              ? 'This screen hit a snag — recovering automatically…'
-              : 'This screen ran into a problem. Your data is safe — this only affects the current page.'}
+            {autoRetrying ? t('autoRetryingDesc') : t('manualDesc')}
           </CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col gap-3">
           {!autoRetrying && (
             <>
               <div className="flex gap-2">
-                <Button onClick={() => reset()}>Try Again</Button>
-                <Button variant="outline" onClick={() => window.location.reload()}>Reload Flo</Button>
+                <Button onClick={() => reset()}>{t('tryAgain')}</Button>
+                <Button variant="outline" onClick={() => window.location.reload()}>{t('reloadApp')}</Button>
               </div>
               <p className="text-xs text-muted-foreground">
-                {reportStatus === 'pending' && 'Sending a diagnostic report to help us fix this…'}
-                {reportStatus === 'sent' && 'A diagnostic report was sent automatically to help us fix this.'}
-                {reportStatus === 'failed' && "Couldn't send a diagnostic report automatically — diagnostics may be off in Settings > Privacy, or there's no connection."}
+                {reportStatus === 'pending' && t('diagPending')}
+                {reportStatus === 'sent' && t('diagSent')}
+                {reportStatus === 'failed' && t('diagFailed')}
               </p>
             </>
           )}

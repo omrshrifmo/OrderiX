@@ -21,6 +21,7 @@ import toast from 'react-hot-toast';
 import { Eye, EyeOff, LifeBuoy, MessageCircle, Ticket } from 'lucide-react';
 import { ROLE_LABEL_KEYS } from '@/lib/i18n-enums';
 import { SupportTicketForm, PRE_LOGIN_SUPPORT_ENDPOINTS } from '@/components/support/SupportTicketForm';
+import { LanguageQuickSwitch } from '@/components/layout/LanguageQuickSwitch';
 
 const WHATSAPP_COMMUNITY_URL = 'https://chat.whatsapp.com/LxHobzv6d2X81NzrVfMjzo?mode=gi_t';
 
@@ -145,6 +146,9 @@ function LoginContent() {
     return (
       <div className="min-h-screen flex items-center justify-center bg-background px-4">
         <div className="w-full max-w-md">
+          <div className="flex justify-end mb-4">
+            <LanguageQuickSwitch />
+          </div>
           <Card>
             <CardContent className="pt-6">
               <h2 className="text-2xl font-bold mb-2">{t('selectBusiness')}</h2>
@@ -178,6 +182,9 @@ function LoginContent() {
   return (
     <div className="min-h-screen flex items-center justify-center bg-background px-4">
       <div className="w-full max-w-md">
+        <div className="flex justify-end mb-4">
+          <LanguageQuickSwitch />
+        </div>
         <div className="text-center mb-8">
           <img src="/logo.svg" alt="Flo" width={96} height={96} className="mx-auto mb-3" />
           <p className="text-muted-foreground mt-2">{t('signInTitle')}</p>
