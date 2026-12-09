@@ -759,14 +759,233 @@ pub fn record_shareholder_equity_entry(
     Ok(entry_id)
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct MissingIbanRecord {
+    pub employee_id: String,
+    pub name: String,
+    pub reason: String,
+}
+
+#[derive(Debug, Clone)]
+pub struct KsaWpsMissingIbanError {
+    pub missing_ibans: Vec<MissingIbanRecord>,
+}
+
+impl std::fmt::Display for KsaWpsMissingIbanError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(
+            f,
+            "KSA WPS export rejected: {} employee(s) missing a valid SA IBAN",
+            self.missing_ibans.len()
+        )
+    }
+}
+
+impl std::error::Error for KsaWpsMissingIbanError {}
+
+pub fn normalize_iban(raw: &str) -> String {
+    raw.chars()
+        .filter(|c| !c.is_whitespace())
+        .collect::<String>()
+        .to_ascii_uppercase()
+}
+
+/// Validates a KSA IBAN: `SA` prefix, 24 alphanumeric chars, 2 check digits, and ISO 7064 MOD 97-10 == 1.
+pub fn validate_ksa_iban(raw: &str) -> bool {
+    let iban = normalize_iban(raw);
+    let bytes = iban.as_bytes();
+    if bytes.len() != 24 || !iban.starts_with("SA") {
+        return false;
+    }
+    if !bytes[2].is_ascii_digit() || !bytes[3].is_ascii_digit() {
+        return false;
+    }
+    if !bytes.iter().all(|b| b.is_ascii_alphanumeric()) {
+        return false;
+    }
+    let mut rem: u32 = 0;
+    for &b in bytes[4..].iter().chain(bytes[..4].iter()) {
+        if b.is_ascii_digit() {
+            rem = (rem * 10 + u32::from(b - b'0')) % 97;
+        } else {
+            let val = u32::from(b - b'A') + 10;
+            rem = (rem * 100 + val) % 97;
+        }
+    }
+    rem == 1
+}
+
+fn format_minor_2dp(minor: i64) -> String {
+    let sign = if minor < 0 { "-" } else { "" };
+    let abs = minor.unsigned_abs();
+    format!("{sign}{}.{:02}", abs / 100, abs % 100)
+}
+
+pub fn ensure_statutory_config_tables(conn: &Connection) -> Result<()> {
+    conn.execute_batch(
+        "
+        CREATE TABLE IF NOT EXISTS employee_ibans (
+            employee_id TEXT PRIMARY KEY,
+            iban TEXT NOT NULL,
+            bank_code TEXT NOT NULL DEFAULT '',
+            account_holder_name TEXT,
+            verified INTEGER NOT NULL DEFAULT 0,
+            updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+        );
+
+        CREATE TABLE IF NOT EXISTS statutory_payroll_configs (
+            country_code TEXT PRIMARY KEY,
+            social_ins_employee_bps INTEGER NOT NULL,
+            social_ins_employer_bps INTEGER NOT NULL,
+            insurable_wage_floor_minor INTEGER NOT NULL,
+            insurable_wage_cap_minor INTEGER NOT NULL,
+            annual_personal_exemption_minor INTEGER NOT NULL DEFAULT 0,
+            currency_code TEXT NOT NULL DEFAULT 'EGP',
+            updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+        );
+
+        INSERT OR IGNORE INTO statutory_payroll_configs
+            (country_code, social_ins_employee_bps, social_ins_employer_bps, insurable_wage_floor_minor, insurable_wage_cap_minor, annual_personal_exemption_minor, currency_code)
+        VALUES
+            ('EG', 1100, 1875, 230000, 1450000, 2000000, 'EGP'),
+            ('SA', 975, 1175, 0, 4500000, 0, 'SAR');
+
+        CREATE TABLE IF NOT EXISTS statutory_tax_brackets (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            country_code TEXT NOT NULL,
+            bracket_order INTEGER NOT NULL,
+            min_annual_minor INTEGER NOT NULL,
+            max_annual_minor INTEGER,
+            rate_bps INTEGER NOT NULL,
+            UNIQUE(country_code, bracket_order)
+        );
+
+        INSERT OR IGNORE INTO statutory_tax_brackets (country_code, bracket_order, min_annual_minor, max_annual_minor, rate_bps) VALUES
+            ('EG', 1, 0, 4000000, 0),
+            ('EG', 2, 4000000, 5500000, 1000),
+            ('EG', 3, 5500000, 7000000, 1500),
+            ('EG', 4, 7000000, 20000000, 2000),
+            ('EG', 5, 20000000, 40000000, 2250),
+            ('EG', 6, 40000000, 120000000, 2500),
+            ('EG', 7, 120000000, NULL, 2750);
+
+        CREATE TABLE IF NOT EXISTS statutory_payroll_runs (
+            run_id TEXT PRIMARY KEY,
+            period_label TEXT NOT NULL,
+            country_code TEXT NOT NULL,
+            employee_count INTEGER NOT NULL,
+            total_gross_minor INTEGER NOT NULL,
+            total_social_ins_minor INTEGER NOT NULL,
+            total_employer_social_ins_minor INTEGER NOT NULL,
+            total_income_tax_minor INTEGER NOT NULL,
+            total_advances_minor INTEGER NOT NULL DEFAULT 0,
+            net_pay_minor INTEGER NOT NULL,
+            journal_entry_id TEXT,
+            slips_json TEXT NOT NULL DEFAULT '[]',
+            created_at TEXT NOT NULL DEFAULT (datetime('now'))
+        );
+        ",
+    )?;
+    Ok(())
+}
+
+/// Computes Egypt NOSI social insurance + progressive income tax reading floor, cap, rates,
+/// personal exemption, and tax brackets from SQLite config tables (`statutory_payroll_configs` & `statutory_tax_brackets`).
+pub fn compute_egypt_statutory_from_config(
+    conn: &Connection,
+    gross_monthly_minor: i64,
+) -> Result<crate::workforce_cctv::EgyptPayrollBreakdown> {
+    ensure_statutory_config_tables(conn)?;
+    let (emp_bps, er_bps, floor_minor, cap_minor, exemption_minor): (i64, i64, i64, i64, i64) =
+        conn.query_row(
+            "SELECT social_ins_employee_bps, social_ins_employer_bps,
+                    insurable_wage_floor_minor, insurable_wage_cap_minor, annual_personal_exemption_minor
+             FROM statutory_payroll_configs WHERE country_code = 'EG'",
+            [],
+            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?)),
+        )?;
+
+    let insurable = if gross_monthly_minor <= 0 {
+        0
+    } else {
+        gross_monthly_minor.clamp(floor_minor, cap_minor.max(floor_minor))
+    };
+    let nosi_employee_minor = (insurable * emp_bps + 5_000) / 10_000;
+    let nosi_employer_minor = (insurable * er_bps + 5_000) / 10_000;
+
+    let annual_taxable =
+        ((gross_monthly_minor - nosi_employee_minor) * 12 - exemption_minor).max(0);
+    let mut stmt = conn.prepare(
+        "SELECT min_annual_minor, max_annual_minor, rate_bps
+         FROM statutory_tax_brackets
+         WHERE country_code = 'EG'
+         ORDER BY bracket_order ASC, min_annual_minor ASC",
+    )?;
+    let brackets: Vec<(i64, Option<i64>, i64)> = stmt
+        .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?
+        .collect::<std::result::Result<Vec<_>, _>>()?;
+
+    let mut annual_tax: i64 = 0;
+    for (min_a, max_a, rate_bps) in brackets {
+        if annual_taxable > min_a {
+            let upper = max_a.unwrap_or(annual_taxable).min(annual_taxable);
+            if upper > min_a {
+                let slice = upper - min_a;
+                annual_tax += (slice * rate_bps + 5_000) / 10_000;
+            }
+        }
+    }
+    let income_tax_monthly_minor = annual_tax / 12;
+    let net_pay_minor =
+        (gross_monthly_minor - nosi_employee_minor - income_tax_monthly_minor).max(0);
+
+    Ok(crate::workforce_cctv::EgyptPayrollBreakdown {
+        gross_monthly_minor,
+        nosi_employee_minor,
+        nosi_employer_minor,
+        income_tax_monthly_minor,
+        net_pay_minor,
+    })
+}
+
+/// Computes KSA GOSI employee & employer social insurance reading floor/cap/rates from config table.
+pub fn compute_ksa_gosi_from_config(conn: &Connection, gross_monthly_minor: i64) -> Result<(i64, i64)> {
+    ensure_statutory_config_tables(conn)?;
+    let (emp_bps, er_bps, floor_minor, cap_minor): (i64, i64, i64, i64) = conn.query_row(
+        "SELECT social_ins_employee_bps, social_ins_employer_bps,
+                insurable_wage_floor_minor, insurable_wage_cap_minor
+         FROM statutory_payroll_configs WHERE country_code = 'SA'",
+        [],
+        |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)),
+    )?;
+    let insurable = if gross_monthly_minor <= 0 {
+        0
+    } else {
+        gross_monthly_minor.clamp(floor_minor, cap_minor.max(floor_minor))
+    };
+    let emp_gosi = (insurable * emp_bps + 5_000) / 10_000;
+    let er_gosi = (insurable * er_bps + 5_000) / 10_000;
+    Ok((emp_gosi, er_gosi))
+}
+
 /// Runs 1-click MENA statutory payroll (Egypt NOSI + progressive income tax / KSA GOSI) and posts balanced GL journal.
 pub fn run_mena_statutory_payroll(
     conn: &Connection,
     period_label: &str,
     country_code: &str,
 ) -> Result<serde_json::Value> {
+    ensure_statutory_config_tables(conn)?;
+    let country = if country_code.eq_ignore_ascii_case("SA") {
+        "SA"
+    } else {
+        "EG"
+    };
     let mut stmt = conn.prepare(
-        "SELECT id, name, salary_base_minor, employee_advances FROM hr_employee_profiles WHERE is_active = 1",
+        "SELECT id, name,
+                CASE WHEN COALESCE(salary_base_minor, 0) > 0 THEN salary_base_minor
+                     ELSE CAST(ROUND(COALESCE(monthly_salary, 0.0) * 100.0) AS INTEGER) END AS base_minor,
+                COALESCE(employee_advances, 0)
+         FROM hr_employee_profiles WHERE is_active = 1 ORDER BY name ASC",
     )?;
     let employees: Vec<(String, String, i64, i64)> = stmt
         .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)))?
@@ -780,13 +999,11 @@ pub fn run_mena_statutory_payroll(
     let mut slips = Vec::with_capacity(employees.len());
 
     for (emp_id, emp_name, base_minor, adv_minor) in &employees {
-        let (social_emp, social_er, tax) = if country_code == "SA" {
-            let insurable = (*base_minor).clamp(0, 4_500_000);
-            let emp_gosi = (insurable * 975 + 5_000) / 10_000;
-            let er_gosi = (insurable * 1175 + 5_000) / 10_000;
+        let (social_emp, social_er, tax) = if country == "SA" {
+            let (emp_gosi, er_gosi) = compute_ksa_gosi_from_config(conn, *base_minor)?;
             (emp_gosi, er_gosi, 0)
         } else {
-            let eg = crate::workforce_cctv::compute_egypt_statutory_payroll(*base_minor);
+            let eg = compute_egypt_statutory_from_config(conn, *base_minor)?;
             (
                 eg.nosi_employee_minor,
                 eg.nosi_employer_minor,
@@ -840,15 +1057,40 @@ pub fn run_mena_statutory_payroll(
         journal_entry_id = Some(post_balanced_journal(
             conn,
             "PAYROLL",
-            &format!("{period_label}:{country_code}"),
+            &format!("{period_label}:{country}"),
             "MENA Statutory Payroll Run",
             &lines,
         )?);
     }
 
+    let run_id = Uuid::new_v4().to_string();
+    let slips_json = serde_json::to_string(&slips)?;
+    conn.execute(
+        "INSERT INTO statutory_payroll_runs
+         (run_id, period_label, country_code, employee_count, total_gross_minor,
+          total_social_ins_minor, total_employer_social_ins_minor, total_income_tax_minor,
+          total_advances_minor, net_pay_minor, journal_entry_id, slips_json)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)",
+        rusqlite::params![
+            run_id,
+            period_label,
+            country,
+            employees.len() as i64,
+            total_gross_minor,
+            total_social_ins_minor,
+            total_employer_social_ins_minor,
+            total_income_tax_minor,
+            total_advances_minor,
+            net_pay_minor,
+            journal_entry_id,
+            slips_json,
+        ],
+    )?;
+
     Ok(serde_json::json!({
+        "run_id": run_id,
         "period_label": period_label,
-        "country_code": country_code,
+        "country_code": country,
         "employee_count": employees.len(),
         "total_gross_minor": total_gross_minor,
         "total_social_ins_minor": total_social_ins_minor,
@@ -862,18 +1104,60 @@ pub fn run_mena_statutory_payroll(
 }
 
 /// Generates a KSA Wage Protection System (WPS / Mudad) SIF/CSV bank file and posts balanced GL entries.
+/// Validates real employee IBANs from `employee_ibans` (`MOD 97` + `SA` format) and rejects with
+/// `KsaWpsMissingIbanError` (mapped to HTTP 422) if any active employee lacks a valid IBAN.
 pub fn export_ksa_wps_sif(
     conn: &Connection,
     period_label: &str,
     bank_code: &str,
     post_gl: bool,
 ) -> Result<serde_json::Value> {
+    ensure_statutory_config_tables(conn)?;
     let mut stmt = conn.prepare(
-        "SELECT id, name, salary_base_minor, employee_advances FROM hr_employee_profiles WHERE is_active = 1 ORDER BY name ASC",
+        "SELECT e.id, e.name,
+                CASE WHEN COALESCE(e.salary_base_minor, 0) > 0 THEN e.salary_base_minor
+                     ELSE CAST(ROUND(COALESCE(e.monthly_salary, 0.0) * 100.0) AS INTEGER) END AS base_minor,
+                COALESCE(e.employee_advances, 0),
+                COALESCE(ib.iban, ''),
+                COALESCE(ib.bank_code, '')
+         FROM hr_employee_profiles e
+         LEFT JOIN employee_ibans ib ON ib.employee_id = e.id
+         WHERE e.is_active = 1
+         ORDER BY e.name ASC",
     )?;
-    let employees: Vec<(String, String, i64, i64)> = stmt
-        .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)))?
+    let employees: Vec<(String, String, i64, i64, String, String)> = stmt
+        .query_map([], |r| {
+            Ok((
+                r.get(0)?,
+                r.get(1)?,
+                r.get(2)?,
+                r.get(3)?,
+                r.get(4)?,
+                r.get(5)?,
+            ))
+        })?
         .collect::<std::result::Result<Vec<_>, _>>()?;
+
+    let mut missing_ibans = Vec::new();
+    for (emp_id, name, _base, _adv, raw_iban, _emp_bank) in &employees {
+        let normalized = normalize_iban(raw_iban);
+        if normalized.is_empty() {
+            missing_ibans.push(MissingIbanRecord {
+                employee_id: emp_id.clone(),
+                name: name.clone(),
+                reason: "missing".to_string(),
+            });
+        } else if !validate_ksa_iban(&normalized) {
+            missing_ibans.push(MissingIbanRecord {
+                employee_id: emp_id.clone(),
+                name: name.clone(),
+                reason: "invalid_iban".to_string(),
+            });
+        }
+    }
+    if !missing_ibans.is_empty() {
+        return Err(anyhow::Error::new(KsaWpsMissingIbanError { missing_ibans }));
+    }
 
     let mut sif = String::from(
         "Employee_ID,Employee_Name,Bank_Code,IBAN_Account,Salary_Currency,Basic_Salary,Housing_Allowance,Other_Earnings,Deductions,Net_Salary,Payment_Method,Pay_Period\n",
@@ -885,10 +1169,8 @@ pub fn export_ksa_wps_sif(
     let mut total_advances_minor: i64 = 0;
     let mut total_net_minor: i64 = 0;
 
-    for (emp_id, name, base_minor, adv_minor) in &employees {
-        let insurable = (*base_minor).clamp(0, 4_500_000);
-        let emp_gosi = (insurable * 975 + 5_000) / 10_000;
-        let er_gosi = (insurable * 1175 + 5_000) / 10_000;
+    for (emp_id, name, base_minor, adv_minor, raw_iban, emp_bank) in &employees {
+        let (emp_gosi, er_gosi) = compute_ksa_gosi_from_config(conn, *base_minor)?;
         let adv_deducted = (*adv_minor).max(0).min((*base_minor - emp_gosi).max(0));
         let deductions = emp_gosi + adv_deducted;
         let net_minor = (*base_minor - deductions).max(0);
@@ -900,31 +1182,29 @@ pub fn export_ksa_wps_sif(
         total_net_minor += net_minor;
 
         let safe_name = name.replace(',', " ");
-        let iban_stub = format!(
-            "SA0380000000{:0>12}",
-            emp_id
-                .chars()
-                .filter(|c| c.is_ascii_alphanumeric())
-                .take(12)
-                .collect::<String>()
-        );
+        let validated_iban = normalize_iban(raw_iban);
+        let eff_bank = if emp_bank.trim().is_empty() {
+            bank_code
+        } else {
+            emp_bank.trim()
+        };
         sif.push_str(&format!(
-            "{},{},{},{},SAR,{:.2},0.00,0.00,{:.2},{:.2},WPS_SIF,{}\n",
+            "{},{},{},{},SAR,{},0.00,0.00,{},{},WPS_SIF,{}\n",
             emp_id,
             safe_name,
-            bank_code,
-            iban_stub,
-            *base_minor as f64 / 100.0,
-            deductions as f64 / 100.0,
-            net_minor as f64 / 100.0,
+            eff_bank,
+            validated_iban,
+            format_minor_2dp(*base_minor),
+            format_minor_2dp(deductions),
+            format_minor_2dp(net_minor),
             period_label
         ));
     }
     sif.push_str(&format!(
-        "TRL,{},{},TOTAL_NET_SAR,{:.2},{}\n",
+        "TRL,{},{},TOTAL_NET_SAR,{},{}\n",
         employees.len(),
         bank_code,
-        total_net_minor as f64 / 100.0,
+        format_minor_2dp(total_net_minor),
         period_label
     ));
 

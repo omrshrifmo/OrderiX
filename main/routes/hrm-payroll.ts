@@ -450,21 +450,90 @@ hrmPayrollRoutes.post('/payroll/run', requirePermission('hrm.payroll.manage'), (
 // ==========================================
 // MENA Statutory Payroll (Egypt NOSI + Progressive Tax / KSA GOSI) & KSA WPS SIF/CSV Export
 // ==========================================
-function computeEgyptStatutory(grossMinor: number) {
-  const insurable = Math.max(230000, Math.min(1450000, grossMinor));
-  const nosiEmp = Math.floor((insurable * 1100 + 5000) / 10000);
-  const nosiEr = Math.floor((insurable * 1875 + 5000) / 10000);
-  const annualTaxable = Math.max(0, (grossMinor - nosiEmp) * 12 - 2000000);
+function normalizeIban(raw: string): string {
+  return String(raw || '').replace(/\s+/g, '').toUpperCase();
+}
+
+function validateKsaIban(raw: string): boolean {
+  const iban = normalizeIban(raw);
+  if (!/^SA\d{2}[A-Z0-9]{20}$/.test(iban)) return false;
+  const rearranged = iban.slice(4) + iban.slice(0, 4);
+  let rem = 0;
+  for (let i = 0; i < rearranged.length; i++) {
+    const code = rearranged.charCodeAt(i);
+    if (code >= 48 && code <= 57) {
+      rem = (rem * 10 + (code - 48)) % 97;
+    } else {
+      const val = code - 65 + 10;
+      rem = (rem * 100 + val) % 97;
+    }
+  }
+  return rem === 1;
+}
+
+function computeEgyptStatutory(db: ReturnType<typeof getDatabase>, grossMinor: number) {
+  const cfg = db.prepare(
+    `SELECT social_ins_employee_bps, social_ins_employer_bps, insurable_wage_floor_minor, insurable_wage_cap_minor, annual_personal_exemption_minor
+     FROM statutory_payroll_configs WHERE country_code = 'EG'`
+  ).get() as {
+    social_ins_employee_bps: number;
+    social_ins_employer_bps: number;
+    insurable_wage_floor_minor: number;
+    insurable_wage_cap_minor: number;
+    annual_personal_exemption_minor: number;
+  } | undefined;
+
+  const empBps = cfg ? Number(cfg.social_ins_employee_bps) : 1100;
+  const erBps = cfg ? Number(cfg.social_ins_employer_bps) : 1875;
+  const floorMinor = cfg ? Number(cfg.insurable_wage_floor_minor) : 230000;
+  const capMinor = cfg ? Number(cfg.insurable_wage_cap_minor) : 1450000;
+  const exemptionMinor = cfg ? Number(cfg.annual_personal_exemption_minor) : 2000000;
+
+  const insurable = grossMinor <= 0 ? 0 : Math.max(floorMinor, Math.min(Math.max(floorMinor, capMinor), grossMinor));
+  const nosiEmp = Math.floor((insurable * empBps + 5000) / 10000);
+  const nosiEr = Math.floor((insurable * erBps + 5000) / 10000);
+  const annualTaxable = Math.max(0, (grossMinor - nosiEmp) * 12 - exemptionMinor);
+
+  const brackets = db.prepare(
+    `SELECT min_annual_minor, max_annual_minor, rate_bps
+     FROM statutory_tax_brackets WHERE country_code = 'EG'
+     ORDER BY bracket_order ASC, min_annual_minor ASC`
+  ).all() as Array<{ min_annual_minor: number; max_annual_minor: number | null; rate_bps: number }>;
+
   let annualTax = 0;
-  if (annualTaxable > 7000000) {
-    annualTax = 375000 + Math.floor(((annualTaxable - 7000000) * 20) / 100);
-  } else if (annualTaxable > 5500000) {
-    annualTax = 150000 + Math.floor(((annualTaxable - 5500000) * 15) / 100);
-  } else if (annualTaxable > 4000000) {
-    annualTax = Math.floor(((annualTaxable - 4000000) * 10) / 100);
+  for (const br of brackets) {
+    const minA = Number(br.min_annual_minor);
+    const maxA = br.max_annual_minor === null ? annualTaxable : Number(br.max_annual_minor);
+    if (annualTaxable > minA) {
+      const upper = Math.min(maxA, annualTaxable);
+      if (upper > minA) {
+        annualTax += Math.floor(((upper - minA) * Number(br.rate_bps) + 5000) / 10000);
+      }
+    }
   }
   const taxMonthly = Math.floor(annualTax / 12);
   return { nosiEmp, nosiEr, taxMonthly };
+}
+
+function computeKsaGosi(db: ReturnType<typeof getDatabase>, grossMinor: number) {
+  const cfg = db.prepare(
+    `SELECT social_ins_employee_bps, social_ins_employer_bps, insurable_wage_floor_minor, insurable_wage_cap_minor
+     FROM statutory_payroll_configs WHERE country_code = 'SA'`
+  ).get() as {
+    social_ins_employee_bps: number;
+    social_ins_employer_bps: number;
+    insurable_wage_floor_minor: number;
+    insurable_wage_cap_minor: number;
+  } | undefined;
+  const empBps = cfg ? Number(cfg.social_ins_employee_bps) : 975;
+  const erBps = cfg ? Number(cfg.social_ins_employer_bps) : 1175;
+  const floorMinor = cfg ? Number(cfg.insurable_wage_floor_minor) : 0;
+  const capMinor = cfg ? Number(cfg.insurable_wage_cap_minor) : 4500000;
+  const insurable = grossMinor <= 0 ? 0 : Math.max(floorMinor, Math.min(Math.max(floorMinor, capMinor), grossMinor));
+  return {
+    empGosi: Math.floor((insurable * empBps + 5000) / 10000),
+    erGosi: Math.floor((insurable * erBps + 5000) / 10000),
+  };
 }
 
 hrmPayrollRoutes.post('/payroll/statutory-run', requirePermission('hrm.payroll.manage'), (req: Request, res: Response) => {
@@ -492,11 +561,11 @@ hrmPayrollRoutes.post('/payroll/statutory-run', requirePermission('hrm.payroll.m
       let erSocial = 0;
       let tax = 0;
       if (country === 'SA') {
-        const insurable = Math.max(0, Math.min(4500000, grossMinor));
-        empSocial = Math.floor((insurable * 975 + 5000) / 10000);
-        erSocial = Math.floor((insurable * 1175 + 5000) / 10000);
+        const gosi = computeKsaGosi(db, grossMinor);
+        empSocial = gosi.empGosi;
+        erSocial = gosi.erGosi;
       } else {
-        const eg = computeEgyptStatutory(grossMinor);
+        const eg = computeEgyptStatutory(db, grossMinor);
         empSocial = eg.nosiEmp;
         erSocial = eg.nosiEr;
         tax = eg.taxMonthly;
@@ -542,12 +611,36 @@ hrmPayrollRoutes.post('/payroll/ksa-wps-export', requirePermission('hrm.payroll.
     const bank = String(bank_code || 'RJHI').toUpperCase();
 
     const staff = db.prepare(`
-      SELECT p.staff_id, p.employee_code, u.name, p.base_monthly_salary
+      SELECT p.staff_id, p.employee_code, u.name, p.base_monthly_salary, i.iban, i.bank_code
       FROM hr_employee_profiles p
       JOIN users u ON u.id = p.staff_id
+      LEFT JOIN employee_ibans i ON i.employee_id = p.staff_id
       WHERE u.is_active = 1
       ORDER BY u.name ASC
-    `).all() as Array<{ staff_id: string; employee_code: string; name: string; base_monthly_salary: number }>;
+    `).all() as Array<{
+      staff_id: string;
+      employee_code: string;
+      name: string;
+      base_monthly_salary: number;
+      iban: string | null;
+      bank_code: string | null;
+    }>;
+
+    const missingIbans = staff
+      .filter((emp) => !emp.iban || !validateKsaIban(emp.iban))
+      .map((emp) => ({
+        employee_id: emp.staff_id,
+        name: emp.name,
+        reason: emp.iban ? 'Invalid KSA IBAN format/checksum' : 'Missing IBAN',
+      }));
+
+    if (missingIbans.length > 0) {
+      return res.status(422).json({
+        error: `KSA WPS export rejected: ${missingIbans.length} employee(s) missing a valid SA IBAN`,
+        code: 'MISSING_EMPLOYEE_IBANS',
+        missing_ibans: missingIbans,
+      });
+    }
 
     const lines = [
       'Employee_ID,Employee_Name,Bank_Code,IBAN_Account,Salary_Currency,Basic_Salary,Housing_Allowance,Other_Earnings,Deductions,Net_Salary,Payment_Method,Pay_Period',
@@ -555,14 +648,14 @@ hrmPayrollRoutes.post('/payroll/ksa-wps-export', requirePermission('hrm.payroll.
     let totalNetMinor = 0;
     for (const emp of staff) {
       const grossMinor = Math.round((Number(emp.base_monthly_salary) || 0) * 100);
-      const insurable = Math.max(0, Math.min(4500000, grossMinor));
-      const empGosi = Math.floor((insurable * 975 + 5000) / 10000);
+      const { empGosi } = computeKsaGosi(db, grossMinor);
       const netMinor = Math.max(0, grossMinor - empGosi);
       totalNetMinor += netMinor;
-      const cleanId = String(emp.employee_code || emp.staff_id).replace(/[^A-Za-z0-9]/g, '').slice(0, 12).padStart(12, '0');
       const safeName = String(emp.name || '').replace(/,/g, ' ');
+      const iban = normalizeIban(emp.iban || '');
+      const empBank = (emp.bank_code && emp.bank_code.trim()) ? emp.bank_code.trim().toUpperCase() : bank;
       lines.push(
-        `${emp.employee_code || emp.staff_id},${safeName},${bank},SA0380000000${cleanId},SAR,${(grossMinor / 100).toFixed(2)},0.00,0.00,${(empGosi / 100).toFixed(2)},${(netMinor / 100).toFixed(2)},WPS_SIF,${period}`,
+        `${emp.employee_code || emp.staff_id},${safeName},${empBank},${iban},SAR,${(grossMinor / 100).toFixed(2)},0.00,0.00,${(empGosi / 100).toFixed(2)},${(netMinor / 100).toFixed(2)},WPS_SIF,${period}`,
       );
     }
     lines.push(`TRL,${staff.length},${bank},TOTAL_NET_SAR,${(totalNetMinor / 100).toFixed(2)},${period}`);

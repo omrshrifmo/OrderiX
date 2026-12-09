@@ -828,7 +828,20 @@ async fn v6_ksa_wps_export_handler(
         .await
     {
         Ok(val) => (StatusCode::OK, Json(val)).into_response(),
-        Err(e) => err_resp(e),
+        Err(e) => {
+            if let Some(missing) = e.downcast_ref::<crate::accounting_statutory::KsaWpsMissingIbanError>() {
+                return (
+                    StatusCode::UNPROCESSABLE_ENTITY,
+                    Json(serde_json::json!({
+                        "error": missing.to_string(),
+                        "code": "MISSING_EMPLOYEE_IBANS",
+                        "missing_ibans": missing.missing_ibans,
+                    })),
+                )
+                    .into_response();
+            }
+            err_resp(e)
+        }
     }
 }
 
