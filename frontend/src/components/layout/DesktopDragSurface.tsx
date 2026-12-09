@@ -1,5 +1,6 @@
 'use client';
 
+import '@/lib/tauri-ipc';
 import { useEffect, useSyncExternalStore } from 'react';
 import WindowControls from './WindowControls';
 

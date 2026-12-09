@@ -1,12 +1,20 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod ipc;
+
 use std::path::PathBuf;
 
 use orderix_core::db::OrderixDb;
 use orderix_core::discovery::register_mdns_hub;
 use orderix_core::replication::NodeTopologyRole;
 use orderix_core::server::{AppState, start_unified_servers};
+use tauri::{Emitter, Manager, WindowEvent};
 use tracing_subscriber::EnvFilter;
+
+use crate::ipc::{
+    DesktopState, format_startup_error_message, show_app_error_dialog,
+    show_native_startup_error_dialog,
+};
 
 fn resolve_data_dir() -> PathBuf {
     if let Ok(custom) = std::env::var("ORDERIX_DATA_DIR") {
@@ -22,16 +30,6 @@ fn resolve_data_dir() -> PathBuf {
         return PathBuf::from(home).join(".config").join("orderix");
     }
     PathBuf::from(".orderix-data")
-}
-
-#[tauri::command]
-fn get_core_ports() -> serde_json::Value {
-    serde_json::json!({
-        "api": 3001,
-        "kds": 3002,
-        "pwa": 3003,
-        "sentinel": 3009
-    })
 }
 
 /// Layer 1 Plan B rescue: if WebView2 / native window fails to initialize, open system browser in --app kiosk mode.
@@ -65,6 +63,12 @@ fn launch_system_browser_kiosk(url: &str) {
     tracing::error!(url, "failed launching system-browser kiosk fallback");
 }
 
+fn fatal_startup_error(stage: &str, detail: &str, data_dir: &std::path::Path) -> ! {
+    let msg = format_startup_error_message(stage, detail, data_dir);
+    show_native_startup_error_dialog("OrderiX Startup Error", &msg);
+    std::process::exit(1);
+}
+
 fn main() {
     tracing_subscriber::fmt()
         .with_env_filter(EnvFilter::from_default_env())
@@ -78,38 +82,106 @@ fn main() {
         _ => NodeTopologyRole::PrimaryHub,
     };
 
-    let Ok(rt) = tokio::runtime::Builder::new_multi_thread()
+    let rt = match tokio::runtime::Builder::new_multi_thread()
         .enable_all()
         .build()
-    else {
-        tracing::error!("failed creating tokio runtime");
-        return;
+    {
+        Ok(rt) => rt,
+        Err(err) => fatal_startup_error("tokio_runtime", &err.to_string(), &data_dir),
     };
 
-    let Ok(db) = OrderixDb::open(&db_path, 12) else {
-        tracing::error!(path = %db_path.display(), "failed opening orderix.db");
-        return;
+    let db = match OrderixDb::open(&db_path, 12) {
+        Ok(db) => db,
+        Err(err) => fatal_startup_error("database_open", &err.to_string(), &data_dir),
     };
-    let Ok(state) = AppState::new(db, data_dir.clone(), role) else {
-        tracing::error!("failed initializing core state");
-        return;
+
+    let state = match AppState::new(db.clone(), data_dir.clone(), role) {
+        Ok(state) => state,
+        Err(err) => fatal_startup_error("core_state", &err.to_string(), &data_dir),
     };
 
     let _mdns = register_mdns_hub("OrderiX-POS-Hub", 3001, "primary").ok();
     if let Err(err) = rt.block_on(async move { start_unified_servers(state, [0, 0, 0, 0]).await }) {
-        tracing::error!(error = %err, "failed starting OrderiX Core servers");
-        return;
+        fatal_startup_error("server_bind", &err.to_string(), &data_dir);
     }
 
+    let desktop_state = DesktopState::new(db, data_dir.clone());
+
     match tauri::Builder::default()
-        .invoke_handler(tauri::generate_handler![get_core_ports])
+        .manage(desktop_state)
+        .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_shell::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .on_menu_event(|app, event| {
+            let id = event.id().as_ref().to_string();
+            let _ = app.emit("menu-action", id);
+        })
+        .on_window_event(|window, event| {
+            if matches!(event, WindowEvent::Resized(_)) && window.label() == "main" {
+                let is_maximized = window.is_maximized().unwrap_or(false);
+                let is_full_screen = window.is_fullscreen().unwrap_or(false);
+                let _ = window.app_handle().emit(
+                    "window-state-changed",
+                    serde_json::json!({
+                        "isMaximized": is_maximized,
+                        "isFullScreen": is_full_screen
+                    }),
+                );
+            }
+        })
+        .invoke_handler(tauri::generate_handler![
+            ipc::get_core_ports,
+            ipc::desktop_get_app_info,
+            ipc::desktop_get_status,
+            ipc::desktop_window_action,
+            ipc::desktop_get_window_state,
+            ipc::desktop_window_ready,
+            ipc::desktop_get_application_menu,
+            ipc::desktop_set_application_menu_locale,
+            ipc::desktop_open_application_menu,
+            ipc::desktop_rasterize_print_document,
+            ipc::desktop_rasterize_kot_document,
+            ipc::desktop_backup_database,
+            ipc::desktop_restore_backup,
+            ipc::desktop_get_master_pin_status,
+            ipc::desktop_get_settings,
+            ipc::desktop_set_setting,
+            ipc::desktop_set_theme_effective,
+            ipc::desktop_get_log_tail,
+            ipc::desktop_report_renderer_error,
+            ipc::desktop_open_whatsapp_share,
+            ipc::desktop_get_update_status,
+            ipc::desktop_check_for_updates,
+            ipc::desktop_restart_and_install,
+            ipc::desktop_get_beta_channel,
+            ipc::desktop_set_beta_channel,
+            ipc::desktop_get_kds_info,
+            ipc::desktop_open_kds_window,
+            ipc::desktop_get_printers,
+            ipc::desktop_save_printer,
+            ipc::desktop_get_daily_summary,
+            ipc::desktop_db_health_check,
+            ipc::desktop_db_apply_safe_fixes,
+            ipc::desktop_db_initialize,
+        ])
         .build(tauri::generate_context!())
     {
         Ok(app) => {
             app.run(|_app_handle, _event| {});
         }
         Err(err) => {
-            tracing::error!(error = %err, "Tauri WebView2 shell failed; activating Layer 1 browser kiosk rescue");
+            let err_str = err.to_string();
+            tracing::error!(error = %err_str, "Tauri WebView2 shell failed; activating Layer 1 browser kiosk rescue");
+            let msg = format_startup_error_message("webview_shell", &err_str, &data_dir);
+            if let Ok(dialog_app) = tauri::Builder::default()
+                .plugin(tauri_plugin_dialog::init())
+                .build(tauri::generate_context!())
+            {
+                show_app_error_dialog(&dialog_app.handle().clone(), "OrderiX Desktop Shell Warning", &msg);
+            } else {
+                show_native_startup_error_dialog("OrderiX Desktop Shell Warning", &msg);
+            }
             launch_system_browser_kiosk("http://127.0.0.1:3001");
             rt.block_on(async {
                 let _ = tokio::signal::ctrl_c().await;
