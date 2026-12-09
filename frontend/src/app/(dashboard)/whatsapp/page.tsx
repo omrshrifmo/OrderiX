@@ -23,6 +23,7 @@ import { dialCodeFor, parsePhone } from '@/lib/phone';
 import { Ltr } from '@/components/layout/Ltr';
 import { tenantCan } from '@/lib/permissions';
 import { useAppLanguage } from '@/lib/i18n/bilingual';
+import { useVisibilityPolling } from '@/hooks/useVisibilityPolling';
 
 interface WhatsAppStatus {
   enabled: boolean;
@@ -239,13 +240,15 @@ export default function WhatsAppPage() {
   });
   const [filterGroups, setFilterGroupsState] = useState(true);
 
-  const refreshStatus = useCallback(async () => {
+  const refreshStatus = useCallback(async (signal?: AbortSignal): Promise<boolean> => {
     try {
-      const { data } = await api.get('/whatsapp/status');
+      const { data } = await api.get('/whatsapp/status', { signal });
+      if (signal?.aborted) return true;
       setStatus(data);
       if (typeof data?.filterGroups === 'boolean') setFilterGroupsState(data.filterGroups);
+      return true;
     } catch {
-      // ignore
+      return Boolean(signal?.aborted);
     }
   }, []);
 
@@ -359,23 +362,29 @@ export default function WhatsAppPage() {
     }
   }, [effectiveTab, loadWinback]);
 
-  const refreshQr = useCallback(async () => {
-    if (!isAdmin) return;
+  const refreshQr = useCallback(async (signal?: AbortSignal): Promise<boolean> => {
+    if (!isAdmin) return true;
     try {
-      const { data } = await api.get('/whatsapp/qr');
-      setQrDataUrl(data.dataUrl);
+      const { data } = await api.get('/whatsapp/qr', { signal });
+      if (!signal?.aborted) setQrDataUrl(data.dataUrl);
+      return true;
     } catch {
+      if (signal?.aborted) return true;
       setQrDataUrl(null);
+      return false;
     }
   }, [isAdmin]);
 
-  const refreshPairing = useCallback(async () => {
-    if (!isAdmin) return;
+  const refreshPairing = useCallback(async (signal?: AbortSignal): Promise<boolean> => {
+    if (!isAdmin) return true;
     try {
-      const { data } = await api.get('/whatsapp/pairing-code');
-      setPairingCode(data.code);
+      const { data } = await api.get('/whatsapp/pairing-code', { signal });
+      if (!signal?.aborted) setPairingCode(data.code);
+      return true;
     } catch {
+      if (signal?.aborted) return true;
       setPairingCode(null);
+      return false;
     }
   }, [isAdmin]);
 
@@ -402,39 +411,22 @@ export default function WhatsAppPage() {
     } catch { /* ignore */ }
   }, [isAdmin]);
 
-  useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    void refreshStatus();
-  }, [refreshStatus]);
+  useVisibilityPolling(refreshStatus, {
+    intervalMs: 5000,
+    immediate: true,
+  });
 
-  useEffect(() => {
-    const id = setInterval(() => { void refreshStatus(); }, 5000);
-    return () => clearInterval(id);
-  }, [refreshStatus]);
+  useVisibilityPolling(refreshQr, {
+    intervalMs: 5000,
+    enabled: isAdmin && status?.state === 'waiting_qr',
+    immediate: true,
+  });
 
-  useEffect(() => {
-    if (!isAdmin) return;
-    if (status?.state === 'waiting_qr') {
-      // eslint-disable-next-line react-hooks/set-state-in-effect
-      void refreshQr();
-      const id = setInterval(refreshQr, 5000);
-      return () => clearInterval(id);
-    }
-    setQrDataUrl(null);
-    return undefined;
-  }, [status?.state, isAdmin, refreshQr]);
-
-  useEffect(() => {
-    if (!isAdmin) return;
-    if (status?.state === 'waiting_pairing') {
-      // eslint-disable-next-line react-hooks/set-state-in-effect
-      void refreshPairing();
-      const id = setInterval(refreshPairing, 5000);
-      return () => clearInterval(id);
-    }
-    setPairingCode(null);
-    return undefined;
-  }, [status?.state, isAdmin, refreshPairing]);
+  useVisibilityPolling(refreshPairing, {
+    intervalMs: 5000,
+    enabled: isAdmin && status?.state === 'waiting_pairing',
+    immediate: true,
+  });
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect

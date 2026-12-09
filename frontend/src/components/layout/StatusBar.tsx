@@ -1,8 +1,9 @@
 'use client';
 
-import { useEffect, useState, useRef } from 'react';
+import { useState, useCallback } from 'react';
 import { Server, HardDrive, Clock, AlertCircle, CheckCircle } from 'lucide-react';
 import { useTranslations } from 'use-intl';
+import { useVisibilityPolling } from '@/hooks/useVisibilityPolling';
 import UpdateBadge from './UpdateBadge';
 
 interface StatusInfo {
@@ -17,34 +18,23 @@ export default function StatusBar({ showUpdateBadge = true }: { showUpdateBadge?
   const tCommon = useTranslations('common');
   const [status, setStatus] = useState<StatusInfo | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const intervalRef = useRef<NodeJS.Timeout | null>(null);
-  const inFlightRef = useRef(false);
 
-  useEffect(() => {
-    async function fetchStatus() {
-      if (typeof window === 'undefined' || !window.electronAPI?.getStatus) return;
-      if (inFlightRef.current) return;
-      inFlightRef.current = true;
-
-      try {
-        const data = await window.electronAPI.getStatus();
-        setStatus(data);
-        setError(null);
-      } catch {
-        setError(tNav('statusError'));
-      } finally {
-        inFlightRef.current = false;
-      }
+  const fetchStatus = useCallback(async () => {
+    if (typeof window === 'undefined' || !window.electronAPI?.getStatus) return;
+    try {
+      const data = await window.electronAPI.getStatus();
+      setStatus(data);
+      setError(null);
+    } catch (err) {
+      setError(tNav('statusError'));
+      throw err;
     }
+  }, [tNav]);
 
-    fetchStatus();
-    intervalRef.current = setInterval(fetchStatus, 10000);
-
-    return () => {
-      if (intervalRef.current) clearInterval(intervalRef.current);
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  useVisibilityPolling(fetchStatus, {
+    intervalMs: 10000,
+    immediate: true,
+  });
 
   function formatUptime(seconds: number): string {
     const hours = Math.floor(seconds / 3600);

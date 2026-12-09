@@ -1,12 +1,12 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { useTranslations, useLocale } from 'use-intl';
 import api from '@/lib/api';
-import { enforceLatnLocale } from '@/lib/countries';
 import { useAuthStore } from '@/store/auth';
 import type { Order } from '@/lib/types';
+import { useVisibilityPolling } from '@/hooks/useVisibilityPolling';
+import { ElapsedClockProvider, useElapsedClockNow } from '@/components/kds/ElapsedTime';
 
 const ACTIVE_STATUSES = new Set<Order['status']>(['pending', 'preparing', 'ready']);
 const REFRESH_INTERVAL_SEC = 3;
@@ -24,34 +24,51 @@ function formatElapsedTimer(createdAtIso: string, nowMs: number): string {
   return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
 }
 
+function SyncCountdown({ intervalSec }: { intervalSec: number }) {
+  const [secondsLeft, setSecondsLeft] = useState(intervalSec);
+
+  useVisibilityPolling(() => {
+    setSecondsLeft((prev) => (prev <= 1 ? intervalSec : prev - 1));
+  }, { intervalMs: 1000 });
+
+  return <>Sync in {secondsLeft}s</>;
+}
+
+function CustomerDisplayElapsedTimer({
+  createdAt,
+  className,
+}: {
+  createdAt: string;
+  className: string;
+}) {
+  const sharedNowMs = useElapsedClockNow();
+  const [fallbackNowMs, setFallbackNowMs] = useState(() => Date.now());
+
+  useVisibilityPolling(() => {
+    setFallbackNowMs(Date.now());
+  }, {
+    intervalMs: 1000,
+    enabled: sharedNowMs === null,
+  });
+
+  const nowMs = sharedNowMs ?? fallbackNowMs;
+  return <div className={className}>{formatElapsedTimer(createdAt, nowMs)}</div>;
+}
+
 export default function CustomerDisplayPage() {
   const router = useRouter();
-  const t = useTranslations('customerDisplay');
-  const tCommon = useTranslations('common');
-  const tOrders = useTranslations('orders');
-  const locale = enforceLatnLocale(useLocale());
   const { user, currentTenant, loading: authLoading, loadFromStorage } = useAuthStore();
   const [orders, setOrders] = useState<Order[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
   const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
-  const [nowMs, setNowMs] = useState<number>(() => Date.now());
   const [typeFilter, setTypeFilter] = useState<'all' | 'dine_in' | 'takeaway' | 'delivery'>('all');
   const [tvMode, setTvMode] = useState<boolean>(() => {
     if (typeof window === 'undefined') return false;
     return new URLSearchParams(window.location.search).get('mode') === 'tv';
   });
   const [chimeEnabled, setChimeEnabled] = useState<boolean>(false);
-  const [pageTimerSec, setPageTimerSec] = useState<number>(REFRESH_INTERVAL_SEC);
   const prevReadyCountRef = useRef<number>(0);
-
-  useEffect(() => {
-    const t = setInterval(() => {
-      setNowMs(Date.now());
-      setPageTimerSec((prev) => (prev <= 1 ? REFRESH_INTERVAL_SEC : prev - 1));
-    }, 1000);
-    return () => clearInterval(t);
-  }, []);
 
   useEffect(() => {
     loadFromStorage();
@@ -63,32 +80,30 @@ export default function CustomerDisplayPage() {
     }
   }, [authLoading, user, router]);
 
-  const fetchOrders = async () => {
+  const fetchOrders = useCallback(async (signal?: AbortSignal) => {
     try {
-      const { data } = await api.get('/orders', { params: { per_page: 50 } });
+      const { data } = await api.get('/orders', { params: { per_page: 50 }, signal });
+      if (signal?.aborted) return;
       const nextOrders = (data.orders || [])
         .filter((order: Order) => ACTIVE_STATUSES.has(order.status))
         .sort((a: Order, b: Order) => a.created_at.localeCompare(b.created_at));
       setOrders(nextOrders);
       setError(false);
       setLastUpdated(new Date());
-      setPageTimerSec(REFRESH_INTERVAL_SEC);
-    } catch {
+    } catch (err) {
+      if (signal?.aborted) return;
       setError(true);
+      throw err;
     } finally {
-      setLoading(false);
+      if (!signal?.aborted) setLoading(false);
     }
-  };
+  }, []);
 
-  useEffect(() => {
-    if (!user || !currentTenant) return;
-    const initial = setTimeout(fetchOrders, 0);
-    const interval = setInterval(fetchOrders, REFRESH_INTERVAL_SEC * 1000);
-    return () => {
-      clearTimeout(initial);
-      clearInterval(interval);
-    };
-  }, [user, currentTenant]);
+  useVisibilityPolling(fetchOrders, {
+    intervalMs: REFRESH_INTERVAL_SEC * 1000,
+    enabled: Boolean(user && currentTenant),
+    immediate: true,
+  });
 
   const filteredOrders = useMemo(() => {
     if (typeFilter === 'all') return orders;
@@ -127,17 +142,10 @@ export default function CustomerDisplayPage() {
   if (authLoading || !user || !currentTenant) {
     return (
       <main className="min-h-screen bg-slate-950 text-white flex items-center justify-center">
-        <div className="text-slate-400">{tCommon('loading')}</div>
+        <div className="text-slate-400">Loading…</div>
       </main>
     );
   }
-
-  const filterLabels: Record<'all' | 'dine_in' | 'takeaway' | 'delivery', string> = {
-    all: tOrders('all'),
-    dine_in: tOrders('dineIn'),
-    takeaway: tOrders('takeaway'),
-    delivery: tOrders('delivery'),
-  };
 
   return (
     <main className="min-h-screen bg-slate-950 text-white p-6 md:p-10 select-none">
@@ -145,7 +153,7 @@ export default function CustomerDisplayPage() {
         <div>
           <div className="text-2xl md:text-3xl font-bold tracking-tight">{currentTenant.business_name}</div>
           <div className="text-slate-400 mt-1 text-sm md:text-base">
-            {tvMode ? t('tvBoardSubtitle') : t('orderStatusSubtitle')}
+            {tvMode ? 'TV Customer Notifier Board' : 'Order status'}
           </div>
         </div>
 
@@ -161,7 +169,7 @@ export default function CustomerDisplayPage() {
                   : 'bg-slate-900 border-slate-800 text-slate-400 hover:text-white'
               }`}
             >
-              {filterLabels[filterKey]}
+              {filterKey === 'all' ? 'All' : filterKey.replace('_', ' ').toUpperCase()}
             </button>
           ))}
           <button
@@ -171,7 +179,7 @@ export default function CustomerDisplayPage() {
               tvMode ? 'bg-emerald-500/20 border-emerald-400 text-emerald-200' : 'bg-slate-900 border-slate-800 text-slate-300'
             }`}
           >
-            {tvMode ? t('tvBoardOn') : t('tvBoardOff')}
+            {tvMode ? 'TV Board: ON' : 'TV Board'}
           </button>
           <button
             type="button"
@@ -180,11 +188,11 @@ export default function CustomerDisplayPage() {
               chimeEnabled ? 'bg-amber-500/20 border-amber-400 text-amber-200' : 'bg-slate-900 border-slate-800 text-slate-400'
             }`}
           >
-            {chimeEnabled ? t('chimeOn') : t('chimeOff')}
+            {chimeEnabled ? 'Chime: ON' : 'Chime: OFF'}
           </button>
           <div className="text-end text-xs text-slate-400 font-mono ms-2">
-            {error ? t('retrying') : t('syncIn', { seconds: pageTimerSec })}
-            {lastUpdated ? ` · ${lastUpdated.toLocaleTimeString(locale)}` : ''}
+            {error ? 'Retrying…' : <SyncCountdown key={lastUpdated?.getTime() ?? 0} intervalSec={REFRESH_INTERVAL_SEC} />}
+            {lastUpdated ? ` · ${lastUpdated.toLocaleTimeString()}` : ''}
           </div>
         </div>
       </header>
@@ -192,61 +200,69 @@ export default function CustomerDisplayPage() {
       {tvMode && ready.length > 0 && (
         <section className="max-w-7xl mx-auto mb-6 rounded-3xl bg-emerald-600/20 border-2 border-emerald-400/70 p-6 flex flex-wrap items-center justify-between gap-4">
           <div>
-            <div className="text-xs uppercase tracking-widest text-emerald-300 font-bold">{t('nowServing')}</div>
+            <div className="text-xs uppercase tracking-widest text-emerald-300 font-bold">Now Serving</div>
             <div className="text-4xl md:text-6xl font-black text-white tracking-tight mt-1">
               #{getCustomerOrderNumber(ready[0])}
             </div>
           </div>
           <div className="text-emerald-200 font-mono text-lg">
-            {t('ordersReadyCount', { count: ready.length })}
+            {ready.length} {ready.length === 1 ? 'order ready' : 'orders ready'}
           </div>
         </section>
       )}
 
       {loading ? (
-        <div className="max-w-7xl mx-auto text-center text-slate-400 py-20">{t('loadingOrders')}</div>
+        <div className="max-w-7xl mx-auto text-center text-slate-400 py-20">Loading orders…</div>
       ) : (
-        <div className="max-w-7xl mx-auto grid grid-cols-1 md:grid-cols-2 gap-6">
-          <section className="rounded-3xl bg-blue-950/60 border border-blue-900/70 overflow-hidden">
-            <div className="px-6 py-5 bg-blue-900/50 border-b border-blue-800/60">
-              <h1 className="text-2xl md:text-3xl font-extrabold tracking-wide">{t('preparingHeading')}</h1>
-              <p className="text-blue-200/70 mt-1">{t('preparingSubheading')}</p>
-            </div>
-            <div className="p-6 grid grid-cols-2 sm:grid-cols-3 gap-4">
-              {preparing.length === 0 ? (
-                <div className="col-span-full py-12 text-center text-slate-500 text-lg">{t('noPreparingOrders')}</div>
-              ) : preparing.map((order) => (
-                <div key={order.id} className="rounded-2xl bg-slate-900/80 border border-blue-900/60 p-5 text-center">
-                  <div className="text-xs uppercase tracking-widest text-slate-500 mb-2">{t('orderLabel')}</div>
-                  <div className={tvMode ? 'text-4xl md:text-5xl font-black' : 'text-3xl md:text-4xl font-black'}>
-                    {getCustomerOrderNumber(order)}
+        <ElapsedClockProvider>
+          <div className="max-w-7xl mx-auto grid grid-cols-1 md:grid-cols-2 gap-6">
+            <section className="rounded-3xl bg-blue-950/60 border border-blue-900/70 overflow-hidden">
+              <div className="px-6 py-5 bg-blue-900/50 border-b border-blue-800/60">
+                <h1 className="text-2xl md:text-3xl font-extrabold tracking-wide">PREPARING</h1>
+                <p className="text-blue-200/70 mt-1">We are preparing your order</p>
+              </div>
+              <div className="p-6 grid grid-cols-2 sm:grid-cols-3 gap-4">
+                {preparing.length === 0 ? (
+                  <div className="col-span-full py-12 text-center text-slate-500 text-lg">No orders currently being prepared</div>
+                ) : preparing.map((order) => (
+                  <div key={order.id} className="rounded-2xl bg-slate-900/80 border border-blue-900/60 p-5 text-center">
+                    <div className="text-xs uppercase tracking-widest text-slate-500 mb-2">Order</div>
+                    <div className={tvMode ? 'text-4xl md:text-5xl font-black' : 'text-3xl md:text-4xl font-black'}>
+                      {getCustomerOrderNumber(order)}
+                    </div>
+                    <CustomerDisplayElapsedTimer
+                      createdAt={order.created_at}
+                      className="mt-2 font-mono text-xs text-blue-300 tabular-nums"
+                    />
                   </div>
-                  <div className="mt-2 font-mono text-xs text-blue-300 tabular-nums">{formatElapsedTimer(order.created_at, nowMs)}</div>
-                </div>
-              ))}
-            </div>
-          </section>
+                ))}
+              </div>
+            </section>
 
-          <section className="rounded-3xl bg-emerald-950/60 border border-emerald-900/70 overflow-hidden">
-            <div className="px-6 py-5 bg-emerald-900/50 border-b border-emerald-800/60">
-              <h1 className="text-2xl md:text-3xl font-extrabold tracking-wide">{t('readyHeading')}</h1>
-              <p className="text-emerald-200/70 mt-1">{t('readySubheading')}</p>
-            </div>
-            <div className="p-6 grid grid-cols-2 sm:grid-cols-3 gap-4">
-              {ready.length === 0 ? (
-                <div className="col-span-full py-12 text-center text-slate-500 text-lg">{t('noReadyOrders')}</div>
-              ) : ready.map((order) => (
-                <div key={order.id} className="rounded-2xl bg-slate-900/80 border border-emerald-900/60 p-5 text-center">
-                  <div className="text-xs uppercase tracking-widest text-slate-500 mb-2">{t('orderLabel')}</div>
-                  <div className={tvMode ? 'text-4xl md:text-5xl font-black text-emerald-300' : 'text-3xl md:text-4xl font-black'}>
-                    {getCustomerOrderNumber(order)}
+            <section className="rounded-3xl bg-emerald-950/60 border border-emerald-900/70 overflow-hidden">
+              <div className="px-6 py-5 bg-emerald-900/50 border-b border-emerald-800/60">
+                <h1 className="text-2xl md:text-3xl font-extrabold tracking-wide">READY FOR PICKUP</h1>
+                <p className="text-emerald-200/70 mt-1">Please collect your order</p>
+              </div>
+              <div className="p-6 grid grid-cols-2 sm:grid-cols-3 gap-4">
+                {ready.length === 0 ? (
+                  <div className="col-span-full py-12 text-center text-slate-500 text-lg">No orders are ready yet</div>
+                ) : ready.map((order) => (
+                  <div key={order.id} className="rounded-2xl bg-slate-900/80 border border-emerald-900/60 p-5 text-center">
+                    <div className="text-xs uppercase tracking-widest text-slate-500 mb-2">Order</div>
+                    <div className={tvMode ? 'text-4xl md:text-5xl font-black text-emerald-300' : 'text-3xl md:text-4xl font-black'}>
+                      {getCustomerOrderNumber(order)}
+                    </div>
+                    <CustomerDisplayElapsedTimer
+                      createdAt={order.created_at}
+                      className="mt-2 font-mono text-xs text-emerald-300 tabular-nums"
+                    />
                   </div>
-                  <div className="mt-2 font-mono text-xs text-emerald-300 tabular-nums">{formatElapsedTimer(order.created_at, nowMs)}</div>
-                </div>
-              ))}
-            </div>
-          </section>
-        </div>
+                ))}
+              </div>
+            </section>
+          </div>
+        </ElapsedClockProvider>
       )}
     </main>
   );

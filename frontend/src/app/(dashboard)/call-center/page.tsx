@@ -1,17 +1,66 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { useTranslations } from 'use-intl';
 import toast from 'react-hot-toast';
 import { PhoneCall, Send, Utensils, Users, Timer } from 'lucide-react';
 import api from '@/lib/api';
 import { Button } from '@/components/ui/button';
+import { useAppLanguage } from '@/lib/i18n/bilingual';
+import { ElapsedClockProvider, useElapsedClockNow } from '@/components/kds/ElapsedTime';
+import { useVisibilityPolling } from '@/hooks/useVisibilityPolling';
 
 type TabKey = 'dispatch' | 'fine_dining' | 'tip_pool' | 'drive_thru';
 
+interface DriveThruTicket {
+  id: string;
+  lane: number;
+  order_number: string;
+  car_label: string;
+  started_at_ms: number;
+  sla_target_sec: number;
+}
+
+function DriveThruTicketCard({
+  ticket,
+  onComplete,
+}: {
+  ticket: DriveThruTicket;
+  onComplete: (id: string) => void;
+}) {
+  const sharedNowMs = useElapsedClockNow();
+  const [fallbackNowMs, setFallbackNowMs] = useState(() => Date.now());
+
+  useVisibilityPolling(() => {
+    setFallbackNowMs(Date.now());
+  }, {
+    intervalMs: 1000,
+    enabled: sharedNowMs === null,
+  });
+
+  const nowMs = sharedNowMs ?? fallbackNowMs;
+  const elapsedSec = Math.max(0, Math.floor((nowMs - ticket.started_at_ms) / 1000));
+  const slaColor = elapsedSec >= ticket.sla_target_sec
+    ? 'border-red-500 text-red-500'
+    : elapsedSec >= ticket.sla_target_sec * 0.75
+      ? 'border-amber-500 text-amber-500'
+      : 'border-emerald-500 text-emerald-500';
+
+  return (
+    <div className={`rounded-xl border-2 p-4 flex items-center justify-between ${slaColor}`}>
+      <div>
+        <div className="text-xs font-bold uppercase">Lane {ticket.lane} · {ticket.order_number}</div>
+        <div className="text-sm font-semibold text-foreground">{ticket.car_label}</div>
+      </div>
+      <div className="flex items-center gap-3">
+        <span className="font-mono text-2xl font-black">{elapsedSec}s</span>
+        <Button size="sm" variant="outline" onClick={() => onComplete(ticket.id)}>Done</Button>
+      </div>
+    </div>
+  );
+}
+
 export default function CallCenterAndHospitalityPage() {
-  const t = useTranslations('callCenter');
-  const tCommon = useTranslations('common');
+  const { tr } = useAppLanguage();
   const [tab, setTab] = useState<TabKey>('dispatch');
 
   // Call Center Dispatch
@@ -37,13 +86,7 @@ export default function CallCenterAndHospitalityPage() {
   // Drive-Thru SLA
   const [lane, setLane] = useState(1);
   const [carLabel, setCarLabel] = useState('');
-  const [tickets, setTickets] = useState<Array<{ id: string; lane: number; order_number: string; car_label: string; started_at_ms: number; sla_target_sec: number }>>([]);
-  const [nowMs, setNowMs] = useState(() => Date.now());
-
-  useEffect(() => {
-    const timer = setInterval(() => setNowMs(Date.now()), 1000);
-    return () => clearInterval(timer);
-  }, []);
+  const [tickets, setTickets] = useState<DriveThruTicket[]>([]);
 
   const loadDriveThru = async () => {
     try {
@@ -84,7 +127,7 @@ export default function CallCenterAndHospitalityPage() {
 
   const handleDispatch = async () => {
     if (!phone.trim()) {
-      toast.error(t('toastPhoneRequired'));
+      toast.error(tr('Customer phone is required', 'رقم هاتف العميل مطلوب'));
       return;
     }
     try {
@@ -97,9 +140,9 @@ export default function CallCenterAndHospitalityPage() {
         total: Number(total) || 100,
       });
       setLastPaymentLink(data.payment_link);
-      toast.success(t('toastDispatched', { order: String(data.order_number ?? ''), branch: branchId }));
+      toast.success(tr(`Dispatched #${data.order_number} to ${branchId}`, `تم توجيه الطلب #${data.order_number}`));
     } catch {
-      toast.error(t('toastDispatchFailed'));
+      toast.error(tr('Dispatch failed', 'فشل توجيه الطلب'));
     }
   };
 
@@ -115,14 +158,14 @@ export default function CallCenterAndHospitalityPage() {
       setItemName('');
       await loadCourses();
     } catch {
-      toast.error(t('toastSeatCourseFailed'));
+      toast.error(tr('Failed to add seat course', 'تعذر إضافة الطبق للمقعد'));
     }
   };
 
   const handleFireCourse = async () => {
     try {
       const { data } = await api.post('/hospitality/fine-dining/fire-course', { table_id: tableId, course });
-      toast.success(t('toastFiredCount', { count: Number(data.fired_count ?? 0) }));
+      toast.success(tr(`Fired ${data.fired_count} item(s)`, `تم إرسال ${data.fired_count} صنف للمطبخ`));
       await loadCourses();
     } catch {}
   };
@@ -160,31 +203,24 @@ export default function CallCenterAndHospitalityPage() {
     } catch {}
   };
 
-  const courseLabels: Record<'drinks' | 'appetizer' | 'main' | 'dessert', string> = {
-    drinks: t('courseDrinks'),
-    appetizer: t('courseAppetizer'),
-    main: t('courseMain'),
-    dessert: t('courseDessert'),
-  };
-
   return (
     <div className="p-6 max-w-6xl mx-auto space-y-6">
       <header className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold flex items-center gap-2">
             <PhoneCall className="h-6 w-6 text-brand" />
-            {t('title')}
+            {tr('Call Center & Turnkey Hospitality', 'مركز الاتصال والضيافة المتكاملة')}
           </h1>
           <p className="text-sm text-muted-foreground">
-            {t('subtitle')}
+            {tr('1-click branch dispatch, payment links, fine-dining coursing, tip pooling & drive-thru SLA', 'توجيه الفروع وروابط الدفع وتنسيق الطلبات وتوزيع الإكراميات ومؤقتات السيارات')}
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
           {([
-            { id: 'dispatch', label: t('tabDispatch'), icon: Send },
-            { id: 'fine_dining', label: t('tabSeatCoursing'), icon: Utensils },
-            { id: 'tip_pool', label: t('tabTipPooling'), icon: Users },
-            { id: 'drive_thru', label: t('tabDriveThru'), icon: Timer },
+            { id: 'dispatch', label: tr('Call Center Dispatch', 'مركز الاتصال'), icon: Send },
+            { id: 'fine_dining', label: tr('Seat Coursing', 'تنسيق المقاعد'), icon: Utensils },
+            { id: 'tip_pool', label: tr('Tip Pooling', 'توزيع الإكراميات'), icon: Users },
+            { id: 'drive_thru', label: tr('Drive-Thru SLA', 'مسارات السيارات'), icon: Timer },
           ] as const).map((item) => (
             <Button
               key={item.id}
@@ -202,11 +238,11 @@ export default function CallCenterAndHospitalityPage() {
       {tab === 'dispatch' && (
         <section className="rounded-xl border bg-card p-5 space-y-4">
           <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-            <input value={phone} onChange={(e) => setPhone(e.target.value)} placeholder={t('phonePlaceholder')} className="rounded-md border px-3 py-2 text-sm bg-background" />
-            <input value={customerName} onChange={(e) => setCustomerName(e.target.value)} placeholder={t('namePlaceholder')} className="rounded-md border px-3 py-2 text-sm bg-background" />
-            <input value={total} onChange={(e) => setTotal(e.target.value)} placeholder={t('totalPlaceholder')} className="rounded-md border px-3 py-2 text-sm bg-background" />
+            <input value={phone} onChange={(e) => setPhone(e.target.value)} placeholder={tr('Customer Phone (+20...)', 'هاتف العميل')} className="rounded-md border px-3 py-2 text-sm bg-background" />
+            <input value={customerName} onChange={(e) => setCustomerName(e.target.value)} placeholder={tr('Customer Name', 'اسم العميل')} className="rounded-md border px-3 py-2 text-sm bg-background" />
+            <input value={total} onChange={(e) => setTotal(e.target.value)} placeholder={tr('Order Total', 'الإجمالي')} className="rounded-md border px-3 py-2 text-sm bg-background" />
           </div>
-          <input value={address} onChange={(e) => setAddress(e.target.value)} placeholder={t('addressPlaceholder')} className="w-full rounded-md border px-3 py-2 text-sm bg-background" />
+          <input value={address} onChange={(e) => setAddress(e.target.value)} placeholder={tr('Delivery Address', 'عنوان التوصيل')} className="w-full rounded-md border px-3 py-2 text-sm bg-background" />
           <div className="flex flex-wrap items-center gap-2">
             {['branch-main', 'branch-zamalek', 'branch-new-cairo'].map((b) => (
               <Button key={b} size="sm" variant={branchId === b ? 'default' : 'outline'} onClick={() => setBranchId(b)}>
@@ -214,14 +250,14 @@ export default function CallCenterAndHospitalityPage() {
               </Button>
             ))}
             <div className="ms-auto flex gap-2">
-              <Button size="sm" variant={linkChannel === 'whatsapp' ? 'default' : 'outline'} onClick={() => setLinkChannel('whatsapp')}>{t('whatsappLinkBtn')}</Button>
-              <Button size="sm" variant={linkChannel === 'sms' ? 'default' : 'outline'} onClick={() => setLinkChannel('sms')}>{t('smsLinkBtn')}</Button>
-              <Button size="sm" onClick={handleDispatch}>{t('dispatchBtn')}</Button>
+              <Button size="sm" variant={linkChannel === 'whatsapp' ? 'default' : 'outline'} onClick={() => setLinkChannel('whatsapp')}>WhatsApp Link</Button>
+              <Button size="sm" variant={linkChannel === 'sms' ? 'default' : 'outline'} onClick={() => setLinkChannel('sms')}>SMS Link</Button>
+              <Button size="sm" onClick={handleDispatch}>{tr('1-Click Dispatch', 'إرسال فوري')}</Button>
             </div>
           </div>
           {lastPaymentLink && (
             <div className="rounded-lg bg-emerald-500/10 border border-emerald-500/30 p-3 text-xs font-mono text-emerald-700 dark:text-emerald-300">
-              {t('paymentLinkBanner', { channel: linkChannel.toUpperCase(), link: lastPaymentLink })}
+              Payment Link ({linkChannel.toUpperCase()}): {lastPaymentLink}
             </div>
           )}
         </section>
@@ -230,22 +266,22 @@ export default function CallCenterAndHospitalityPage() {
       {tab === 'fine_dining' && (
         <section className="rounded-xl border bg-card p-5 space-y-4">
           <div className="flex flex-wrap gap-2">
-            <input value={tableId} onChange={(e) => setTableId(e.target.value)} placeholder={t('tablePlaceholder')} className="w-24 rounded-md border px-3 py-2 text-sm bg-background" />
-            <input value={seatNo} onChange={(e) => setSeatNo(e.target.value)} placeholder={t('seatPlaceholder')} className="w-24 rounded-md border px-3 py-2 text-sm bg-background" />
+            <input value={tableId} onChange={(e) => setTableId(e.target.value)} placeholder="Table" className="w-24 rounded-md border px-3 py-2 text-sm bg-background" />
+            <input value={seatNo} onChange={(e) => setSeatNo(e.target.value)} placeholder="Seat #" className="w-24 rounded-md border px-3 py-2 text-sm bg-background" />
             <select value={course} onChange={(e) => setCourse(e.target.value as 'drinks' | 'appetizer' | 'main' | 'dessert')} className="rounded-md border px-3 py-2 text-sm bg-background">
-              <option value="drinks">{t('courseDrinks')}</option>
-              <option value="appetizer">{t('courseAppetizer')}</option>
-              <option value="main">{t('courseMain')}</option>
-              <option value="dessert">{t('courseDessert')}</option>
+              <option value="drinks">Drinks</option>
+              <option value="appetizer">Appetizer</option>
+              <option value="main">Main</option>
+              <option value="dessert">Dessert</option>
             </select>
-            <input value={itemName} onChange={(e) => setItemName(e.target.value)} placeholder={t('dishPlaceholder')} className="flex-1 rounded-md border px-3 py-2 text-sm bg-background" />
-            <Button size="sm" onClick={handleAddSeatCourse}>{t('addToSeatBtn')}</Button>
-            <Button size="sm" variant="outline" onClick={handleFireCourse}>{t('fireCourseBtn')}</Button>
+            <input value={itemName} onChange={(e) => setItemName(e.target.value)} placeholder={tr('Dish / Item', 'الصنف')} className="flex-1 rounded-md border px-3 py-2 text-sm bg-background" />
+            <Button size="sm" onClick={handleAddSeatCourse}>{tr('Add to Seat', 'إضافة للمقعد')}</Button>
+            <Button size="sm" variant="outline" onClick={handleFireCourse}>{tr('Fire Course', 'إرسال الكورس')}</Button>
           </div>
           <div className="space-y-1.5 text-sm">
             {courses.map((c) => (
               <div key={c.id} className="flex items-center justify-between rounded-lg border px-3 py-2">
-                <span>{t('seatNumber', { seat: c.seat_number })} · <strong>{courseLabels[c.course as keyof typeof courseLabels] ?? c.course}</strong> · {c.item_name}</span>
+                <span>Seat {c.seat_number} · <strong>{c.course.toUpperCase()}</strong> · {c.item_name}</span>
                 <span className="text-xs font-mono uppercase">{c.status}</span>
               </div>
             ))}
@@ -256,8 +292,8 @@ export default function CallCenterAndHospitalityPage() {
       {tab === 'tip_pool' && (
         <section className="rounded-xl border bg-card p-5 space-y-4">
           <div className="flex items-center gap-3">
-            <input value={poolTotal} onChange={(e) => setPoolTotal(e.target.value)} placeholder={t('tipPoolPlaceholder')} className="w-40 rounded-md border px-3 py-2 text-sm bg-background" />
-            <Button size="sm" onClick={handleDistributeTips}>{t('calcTipPoolBtn')}</Button>
+            <input value={poolTotal} onChange={(e) => setPoolTotal(e.target.value)} placeholder="Total Tip Pool" className="w-40 rounded-md border px-3 py-2 text-sm bg-background" />
+            <Button size="sm" onClick={handleDistributeTips}>{tr('Calculate Automated Tip Pool', 'حساب توزيع الإكراميات')}</Button>
           </div>
           <div className="space-y-1.5 text-sm">
             {payouts.map((p, idx) => (
@@ -275,29 +311,20 @@ export default function CallCenterAndHospitalityPage() {
           <div className="flex flex-wrap items-center gap-2">
             {[1, 2].map((l) => (
               <Button key={l} size="sm" variant={lane === l ? 'default' : 'outline'} onClick={() => setLane(l)}>
-                {t('laneBtn', { lane: l })}
+                Lane {l}
               </Button>
             ))}
-            <input value={carLabel} onChange={(e) => setCarLabel(e.target.value)} placeholder={t('vehiclePlatePlaceholder')} className="rounded-md border px-3 py-2 text-sm bg-background" />
-            <Button size="sm" onClick={handleAddDriveThru}>{t('startSlaBtn')}</Button>
+            <input value={carLabel} onChange={(e) => setCarLabel(e.target.value)} placeholder="Vehicle / Plate" className="rounded-md border px-3 py-2 text-sm bg-background" />
+            <Button size="sm" onClick={handleAddDriveThru}>{tr('Start SLA Timer', 'بدء مؤقت المسار')}</Button>
           </div>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-            {tickets.map((tk) => {
-              const elapsedSec = Math.max(0, Math.floor((nowMs - tk.started_at_ms) / 1000));
-              const slaColor = elapsedSec >= tk.sla_target_sec ? 'border-red-500 text-red-500' : elapsedSec >= tk.sla_target_sec * 0.75 ? 'border-amber-500 text-amber-500' : 'border-emerald-500 text-emerald-500';
-              return (
-                <div key={tk.id} className={`rounded-xl border-2 p-4 flex items-center justify-between ${slaColor}`}>
-                  <div>
-                    <div className="text-xs font-bold uppercase">{t('laneOrderLabel', { lane: tk.lane, order: tk.order_number })}</div>
-                    <div className="text-sm font-semibold text-foreground">{tk.car_label}</div>
-                  </div>
-                  <div className="flex items-center gap-3">
-                    <span className="font-mono text-2xl font-black">{t('elapsedSec', { sec: elapsedSec })}</span>
-                    <Button size="sm" variant="outline" onClick={() => handleCompleteDriveThru(tk.id)}>{tCommon('done')}</Button>
-                  </div>
-                </div>
-              );
-            })}
+            {tickets.length > 0 && (
+              <ElapsedClockProvider>
+                {tickets.map((tk) => (
+                  <DriveThruTicketCard key={tk.id} ticket={tk} onComplete={handleCompleteDriveThru} />
+                ))}
+              </ElapsedClockProvider>
+            )}
           </div>
         </section>
       )}

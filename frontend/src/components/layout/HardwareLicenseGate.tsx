@@ -1,10 +1,11 @@
 'use client';
 
-import React, { useEffect, useState, useRef } from 'react';
+import React, { useCallback, useEffect, useState, useRef } from 'react';
 import { useTranslations } from 'use-intl';
 import { ShieldAlert, ShieldCheck, KeyRound, Copy, Check, Lock, RefreshCw, AlertTriangle, Key } from 'lucide-react';
 import { useLicenseStore, type LicenseStatus } from '@/store/license';
 import { LanguageQuickSwitch } from '@/components/layout/LanguageQuickSwitch';
+import { useVisibilityPolling } from '@/hooks/useVisibilityPolling';
 import api from '@/lib/api';
 
 export default function HardwareLicenseGate({ children }: { children: React.ReactNode }) {
@@ -28,9 +29,19 @@ export default function HardwareLicenseGate({ children }: { children: React.Reac
   const tierFileInputRef = useRef<HTMLInputElement>(null);
   const masterFileInputRef = useRef<HTMLInputElement>(null);
 
-  useEffect(() => {
-    void fetchStatus();
+  const pollLicenseStatus = useCallback(async () => {
+    const result = await fetchStatus();
+    if (!result) {
+      throw new Error('Failed to fetch license status');
+    }
+  }, [fetchStatus]);
 
+  useVisibilityPolling(pollLicenseStatus, {
+    intervalMs: 60_000,
+    immediate: true,
+  });
+
+  useEffect(() => {
     const handleLockEvent = (e: Event) => {
       const custom = e as CustomEvent<LicenseStatus>;
       if (custom.detail) {
@@ -46,14 +57,10 @@ export default function HardwareLicenseGate({ children }: { children: React.Reac
 
     window.addEventListener('flo:hardware-license-locked', handleLockEvent);
     window.addEventListener('focus', handleFocus);
-    const interval = window.setInterval(() => {
-      void fetchStatus();
-    }, 60_000);
 
     return () => {
       window.removeEventListener('flo:hardware-license-locked', handleLockEvent);
       window.removeEventListener('focus', handleFocus);
-      window.clearInterval(interval);
     };
   }, [fetchStatus, setStatus]);
 

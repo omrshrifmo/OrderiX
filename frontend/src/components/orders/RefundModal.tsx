@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { useVisibilityPolling } from '@/hooks/useVisibilityPolling';
 import Link from 'next/link';
 import { Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -71,10 +72,7 @@ export default function RefundModal({ order, bills, onClose, onRefunded }: Props
   // Ticks while the modal is open so the hint doesn't go stale if it's left open across
   // the 1-hour mark; the backend re-checks the real time at submission regardless.
   const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    const interval = setInterval(() => setNow(Date.now()), 30000);
-    return () => clearInterval(interval);
-  }, []);
+  useVisibilityPolling(() => setNow(Date.now()), { intervalMs: 30000 });
   const isLikelyLate = now - parseDbTimestamp(order.created_at).getTime() > REFUND_IN_PROGRESS_WINDOW_MS;
 
   // Split checks mean an order can have several paid bills, each with its own allocated
