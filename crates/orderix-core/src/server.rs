@@ -66,6 +66,7 @@ pub struct AppState {
 
 impl AppState {
     pub fn new(db: OrderixDb, data_dir: PathBuf, role: NodeTopologyRole) -> Result<Self> {
+        crate::routes_integrations::ensure_w2b_ready(&db)?;
         let search = CatalogSearchIndex::new();
         db.read(|conn| search.reload_from_db(conn))?;
         let lan_tls = generate_or_load_lan_tls(&data_dir.join("certs"), &[])?;

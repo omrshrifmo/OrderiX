@@ -4,7 +4,6 @@ use axum::http::StatusCode;
 use axum::response::{IntoResponse, Json};
 use axum::routing::{any, get, post};
 use serde_json::{Value, json};
-use std::collections::HashMap;
 
 use crate::escpos::{ReceiptLine, render_fast_english_text_escpos};
 use crate::security::{
@@ -64,70 +63,6 @@ pub fn build_parity_router() -> Router<AppState> {
         .route("/api/cash-sessions/open", any(native_parity_handler))
         .route("/api/categories", any(native_parity_handler))
         .route("/api/categories/{p0}", any(native_parity_handler))
-        .route(
-            "/api/core-admin/failover/promote",
-            any(native_parity_handler),
-        )
-        .route("/api/crm/lookup", any(crm_lookup_handler))
-        .route("/api/customers", any(native_parity_handler))
-        .route("/api/customers-search", any(native_parity_handler))
-        .route("/api/customers/{p0}", any(native_parity_handler))
-        .route("/api/customers/{p0}/favorites", any(native_parity_handler))
-        .route("/api/customers/{p0}/wallet", any(native_parity_handler))
-        .route("/api/customers/alerts", any(native_parity_handler))
-        .route("/api/database/clear-orders", any(native_parity_handler))
-        .route("/api/db-tools/apply-safe-fixes", any(native_parity_handler))
-        .route("/api/db-tools/backups", any(native_parity_handler))
-        .route(
-            "/api/db-tools/backups/{p0}/delete",
-            any(native_parity_handler),
-        )
-        .route("/api/db-tools/currency-reset", any(native_parity_handler))
-        .route(
-            "/api/db-tools/currency-reset-impact",
-            any(native_parity_handler),
-        )
-        .route("/api/db-tools/health-check", any(native_parity_handler))
-        .route("/api/db-tools/initialize", any(native_parity_handler))
-        .route("/api/db-tools/master-pin/reset", any(native_parity_handler))
-        .route(
-            "/api/db-tools/master-pin/status",
-            any(native_parity_handler),
-        )
-        .route("/api/db/backup", any(native_parity_handler))
-        .route("/api/db/export", any(native_parity_handler))
-        .route("/api/db/import", any(native_parity_handler))
-        .route("/api/db/tables", any(native_parity_handler))
-        .route("/api/diagnostics/event", any(native_parity_handler))
-        .route("/api/finance/anti-theft/log", any(native_parity_handler))
-        .route(
-            "/api/finance/anti-theft/no-sale-drawer",
-            any(native_parity_handler),
-        )
-        .route(
-            "/api/finance/anti-theft/summary",
-            any(native_parity_handler),
-        )
-        .route("/api/finance/cash-movements", any(native_parity_handler))
-        .route("/api/finance/categories", any(native_parity_handler))
-        .route("/api/finance/delivery-channels", any(native_parity_handler))
-        .route("/api/finance/expenses", any(native_parity_handler))
-        .route("/api/finance/expenses/{p0}", any(native_parity_handler))
-        .route("/api/finance/export", any(native_parity_handler))
-        .route("/api/finance/multibranch-eod", any(native_parity_handler))
-        .route(
-            "/api/finance/multibranch-eod/trigger",
-            any(native_parity_handler),
-        )
-        .route("/api/finance/pnl", any(native_parity_handler))
-        .route("/api/finance/safe-vault", any(native_parity_handler))
-        .route("/api/finance/safe-vault/drop", any(native_parity_handler))
-        .route(
-            "/api/finance/safe-vault/transaction",
-            any(native_parity_handler),
-        )
-        .route("/api/finance/summary", any(native_parity_handler))
-        .route("/api/finance/transactions", any(native_parity_handler))
         .route("/api/haccp/batches", any(native_parity_handler))
         .route(
             "/api/haccp/batches/{p0}/discard",
@@ -143,17 +78,9 @@ pub fn build_parity_router() -> Router<AppState> {
         .route("/api/haccp/runs", any(native_parity_handler))
         .route("/api/haccp/runs/{p0}/review", any(native_parity_handler))
         .route("/api/haccp/templates", any(native_parity_handler))
-        .route("/api/hr/advances", any(native_parity_handler))
-        .route("/api/hr/attendance/clock-in", any(native_parity_handler))
-        .route("/api/hr/attendance/clock-out", any(native_parity_handler))
-        .route("/api/hr/employees", any(native_parity_handler))
-        .route("/api/hr/payroll/calculate", any(native_parity_handler))
-        .route("/api/hr/payroll/runs", any(native_parity_handler))
         .route("/api/inventory/items", any(native_parity_handler))
         .route("/api/inventory/waste", any(native_parity_handler))
         .route("/api/inventory/waste-logs", any(native_parity_handler))
-        .route("/api/kds-info", get(kds_info_handler))
-        .route("/api/kds/info", get(kds_info_handler))
         .route("/api/kds/items/{p0}/status", any(kds_item_status_handler))
         .route("/api/kds/orders", get(kds_orders_handler))
         .route("/api/kitchen-stations", any(native_parity_handler))
@@ -165,8 +92,6 @@ pub fn build_parity_router() -> Router<AppState> {
         .route("/api/license/renewal-banner", any(native_parity_handler))
         .route("/api/license/revoke", post(license_revoke_handler))
         .route("/api/menu-csv/import/{p0}", any(native_parity_handler))
-        .route("/api/mobile/devices", any(native_parity_handler))
-        .route("/api/mobile/rotate-code", any(native_parity_handler))
         .route("/api/orders/{p0}", any(native_parity_handler))
         .route(
             "/api/orders/{p0}/convert-to-takeaway",
@@ -202,20 +127,6 @@ pub fn build_parity_router() -> Router<AppState> {
             any(native_parity_handler),
         )
         .route("/api/orders/export", any(native_parity_handler))
-        .route("/api/owner-assist/diagnostics", any(native_parity_handler))
-        .route("/api/owner-pulse/live", any(native_parity_handler))
-        .route("/api/owner-pulse/quick-action", any(native_parity_handler))
-        .route("/api/payment-methods", any(native_parity_handler))
-        .route("/api/payment-methods/{p0}", any(native_parity_handler))
-        .route(
-            "/api/payment-methods/{p0}/merge",
-            any(native_parity_handler),
-        )
-        .route(
-            "/api/payment-methods/merge-history",
-            any(native_parity_handler),
-        )
-        .route("/api/pos-info", get(server_app_info_handler))
         .route("/api/printers", any(native_parity_handler))
         .route("/api/printers/{p0}", any(native_parity_handler))
         .route("/api/printers/{p0}/set-default", any(native_parity_handler))
@@ -231,10 +142,6 @@ pub fn build_parity_router() -> Router<AppState> {
         .route("/api/products", any(native_parity_handler))
         .route("/api/products/{p0}", any(native_parity_handler))
         .route("/api/products/fetch-url", any(native_parity_handler))
-        .route(
-            "/api/products/loyalty/apply-global-rate",
-            any(native_parity_handler),
-        )
         .route("/api/purchasing/credit-notes", any(native_parity_handler))
         .route(
             "/api/purchasing/orders/{p0}/payments",
@@ -269,111 +176,10 @@ pub fn build_parity_router() -> Router<AppState> {
         .route("/api/recipes/product/{p0}", any(native_parity_handler))
         .route("/api/reports/x-report", any(native_parity_handler))
         .route("/api/reports/z-report", any(native_parity_handler))
-        .route("/api/server-app-info", get(server_app_info_handler))
-        .route("/api/server-app/info", get(server_app_info_handler))
-        .route("/api/settings", any(native_parity_handler))
-        .route("/api/settings/{p0}", any(native_parity_handler))
-        .route(
-            "/api/settings/bill_footer_message",
-            any(native_parity_handler),
-        )
-        .route("/api/settings/bill_template", any(native_parity_handler))
-        .route("/api/settings/business", any(native_parity_handler))
-        .route("/api/settings/cloud", any(native_parity_handler))
-        .route("/api/settings/cloud/account", any(native_parity_handler))
-        .route(
-            "/api/settings/cloud/account/preferences",
-            any(native_parity_handler),
-        )
-        .route(
-            "/api/settings/cloud/account/verification",
-            any(native_parity_handler),
-        )
-        .route(
-            "/api/settings/cloud/delete-data",
-            any(native_parity_handler),
-        )
-        .route(
-            "/api/settings/cloud/delete-data/cancel",
-            any(native_parity_handler),
-        )
-        .route(
-            "/api/settings/cloud/delete-data/status",
-            any(native_parity_handler),
-        )
-        .route("/api/settings/cloud/register", any(native_parity_handler))
-        .route("/api/settings/cloud/stop-all", any(native_parity_handler))
-        .route(
-            "/api/settings/diagnostics_consent",
-            any(native_parity_handler),
-        )
-        .route("/api/settings/discount", any(native_parity_handler))
-        .route("/api/settings/google-drive", any(native_parity_handler))
-        .route(
-            "/api/settings/google-drive/backup-now",
-            any(native_parity_handler),
-        )
-        .route(
-            "/api/settings/google-drive/backups",
-            any(native_parity_handler),
-        )
-        .route(
-            "/api/settings/google-drive/connect",
-            any(native_parity_handler),
-        )
-        .route(
-            "/api/settings/google-drive/destinations",
-            any(native_parity_handler),
-        )
-        .route(
-            "/api/settings/google-drive/disconnect",
-            any(native_parity_handler),
-        )
-        .route(
-            "/api/settings/google-drive/jobs/{p0}",
-            any(native_parity_handler),
-        )
-        .route(
-            "/api/settings/google-drive/restore",
-            any(native_parity_handler),
-        )
-        .route("/api/settings/kds", any(native_parity_handler))
-        .route("/api/settings/kds_enabled", any(native_parity_handler))
-        .route(
-            "/api/settings/kot_printing_enabled",
-            any(native_parity_handler),
-        )
-        .route("/api/settings/language", any(native_parity_handler))
-        .route("/api/settings/legacy_code_page", any(native_parity_handler))
-        .route("/api/settings/loyalty", any(native_parity_handler))
-        .route("/api/settings/order-numbering", any(native_parity_handler))
-        .route("/api/settings/printing", any(native_parity_handler))
-        .route("/api/settings/receipt-logo", any(native_parity_handler))
         .route(
             "/api/settings/receipt-logo/image",
             get(receipt_logo_image_handler),
         )
-        .route("/api/settings/receipt-preview", any(native_parity_handler))
-        .route(
-            "/api/settings/server_app_bill_printing_enabled",
-            any(native_parity_handler),
-        )
-        .route(
-            "/api/settings/server_app_enabled",
-            any(native_parity_handler),
-        )
-        .route(
-            "/api/settings/split_checks_enabled",
-            any(native_parity_handler),
-        )
-        .route("/api/settings/taxes_enabled", any(native_parity_handler))
-        .route(
-            "/api/settings/telemetry_enabled",
-            any(native_parity_handler),
-        )
-        .route("/api/settings/theme_mode", any(native_parity_handler))
-        .route("/api/staff", any(native_parity_handler))
-        .route("/api/staff/{p0}", any(native_parity_handler))
         .route("/api/stocktakes", any(native_parity_handler))
         .route("/api/stocktakes/{p0}", any(native_parity_handler))
         .route("/api/stocktakes/{p0}/finalize", any(native_parity_handler))
@@ -383,11 +189,6 @@ pub fn build_parity_router() -> Router<AppState> {
         .route("/api/supplies/{p0}", any(native_parity_handler))
         .route("/api/supplies/{p0}/movements", any(native_parity_handler))
         .route("/api/supplies/movements", any(native_parity_handler))
-        .route("/api/support-ticket", any(native_parity_handler))
-        .route(
-            "/api/support-ticket/diagnostics-preview",
-            any(native_parity_handler),
-        )
         .route("/api/tables", any(native_parity_handler))
         .route("/api/tables/{p0}", any(native_parity_handler))
         .route(
@@ -419,26 +220,9 @@ pub fn build_parity_router() -> Router<AppState> {
         )
         .route("/api/tax-packs/updates", any(native_parity_handler))
         .route("/api/tax/categories", any(native_parity_handler))
-        .route("/api/whatsapp/blocklist", any(native_parity_handler))
-        .route("/api/whatsapp/blocklist/{p0}", any(native_parity_handler))
-        .route("/api/whatsapp/connect", any(native_parity_handler))
-        .route("/api/whatsapp/disable", any(native_parity_handler))
-        .route("/api/whatsapp/disconnect", any(native_parity_handler))
-        .route("/api/whatsapp/enable", any(native_parity_handler))
-        .route("/api/whatsapp/inbox", any(native_parity_handler))
-        .route("/api/whatsapp/messages", any(native_parity_handler))
-        .route("/api/whatsapp/pairing-code", any(native_parity_handler))
-        .route("/api/whatsapp/qr", any(native_parity_handler))
-        .route("/api/whatsapp/send", any(native_parity_handler))
-        .route("/api/whatsapp/settings", any(native_parity_handler))
-        .route("/api/whatsapp/status", any(native_parity_handler))
-        .route(
-            "/api/whatsapp/winback/candidates",
-            any(native_parity_handler),
-        )
-        .route("/api/whatsapp/winback/run", any(native_parity_handler))
-        .route("/api/whatsapp/winback/settings", any(native_parity_handler))
-        .route("/api/whatsapp/winback/vouchers", any(native_parity_handler))
+        .merge(crate::routes_finance::router())
+        .merge(crate::routes_hr::router())
+        .merge(crate::routes_integrations::router())
 }
 
 fn query_rows_json(conn: &rusqlite::Connection, sql: &str) -> Vec<Value> {
@@ -1527,19 +1311,6 @@ async fn print_kot_handler(body: Option<Json<Value>>) -> impl IntoResponse {
             "ok": true,
             "printed": true,
             "bytes_len": bytes.len()
-        })),
-    )
-}
-
-async fn server_app_info_handler() -> impl IntoResponse {
-    (
-        StatusCode::OK,
-        Json(json!({
-            "ok": true,
-            "service": "orderix-core",
-            "version": env!("CARGO_PKG_VERSION"),
-            "language": "en",
-            "serverAppEnabled": true
         })),
     )
 }

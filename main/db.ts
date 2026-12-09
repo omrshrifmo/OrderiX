@@ -6794,6 +6794,7 @@ export const MIGRATIONS: { version: number; name: string; up: () => void }[] = [
     },
   },
   {
+<<<<<<< HEAD
     version: 117,
     name: 'v117_o4_integer_money_qty_tax',
     up: () => {
@@ -6907,6 +6908,74 @@ export const MIGRATIONS: { version: number; name: string; up: () => void }[] = [
 
       addCol('hr_employee_profiles', 'tax_rate_bps', 'INTEGER NOT NULL DEFAULT 0');
       backfill('hr_employee_profiles', 'tax_rate_bps', 'tax_rate_pct', 100.0);
+    },
+  },
+  {
+    version: 118,
+    name: 'v118_w2b_statutory_payroll_and_ibans',
+    up: () => {
+      db.exec(`
+        CREATE TABLE IF NOT EXISTS employee_ibans (
+          employee_id TEXT PRIMARY KEY,
+          iban TEXT NOT NULL,
+          bank_code TEXT NOT NULL DEFAULT '',
+          account_holder_name TEXT,
+          verified INTEGER NOT NULL DEFAULT 0,
+          updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+        );
+
+        CREATE TABLE IF NOT EXISTS statutory_payroll_configs (
+          country_code TEXT PRIMARY KEY,
+          social_ins_employee_bps INTEGER NOT NULL,
+          social_ins_employer_bps INTEGER NOT NULL,
+          insurable_wage_floor_minor INTEGER NOT NULL,
+          insurable_wage_cap_minor INTEGER NOT NULL,
+          annual_personal_exemption_minor INTEGER NOT NULL DEFAULT 0,
+          currency_code TEXT NOT NULL DEFAULT 'EGP',
+          updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+        );
+
+        INSERT OR IGNORE INTO statutory_payroll_configs
+          (country_code, social_ins_employee_bps, social_ins_employer_bps, insurable_wage_floor_minor, insurable_wage_cap_minor, annual_personal_exemption_minor, currency_code)
+        VALUES
+          ('EG', 1100, 1875, 230000, 1450000, 2000000, 'EGP'),
+          ('SA', 975, 1175, 0, 4500000, 0, 'SAR');
+
+        CREATE TABLE IF NOT EXISTS statutory_tax_brackets (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          country_code TEXT NOT NULL,
+          bracket_order INTEGER NOT NULL,
+          min_annual_minor INTEGER NOT NULL,
+          max_annual_minor INTEGER,
+          rate_bps INTEGER NOT NULL,
+          UNIQUE(country_code, bracket_order)
+        );
+
+        INSERT OR IGNORE INTO statutory_tax_brackets (country_code, bracket_order, min_annual_minor, max_annual_minor, rate_bps) VALUES
+          ('EG', 1, 0, 4000000, 0),
+          ('EG', 2, 4000000, 5500000, 1000),
+          ('EG', 3, 5500000, 7000000, 1500),
+          ('EG', 4, 7000000, 20000000, 2000),
+          ('EG', 5, 20000000, 40000000, 2250),
+          ('EG', 6, 40000000, 120000000, 2500),
+          ('EG', 7, 120000000, NULL, 2750);
+
+        CREATE TABLE IF NOT EXISTS statutory_payroll_runs (
+          run_id TEXT PRIMARY KEY,
+          period_label TEXT NOT NULL,
+          country_code TEXT NOT NULL,
+          employee_count INTEGER NOT NULL,
+          total_gross_minor INTEGER NOT NULL,
+          total_social_ins_minor INTEGER NOT NULL,
+          total_employer_social_ins_minor INTEGER NOT NULL,
+          total_income_tax_minor INTEGER NOT NULL,
+          total_advances_minor INTEGER NOT NULL DEFAULT 0,
+          net_pay_minor INTEGER NOT NULL,
+          journal_entry_id TEXT,
+          slips_json TEXT NOT NULL DEFAULT '[]',
+          created_at TEXT NOT NULL DEFAULT (datetime('now'))
+        );
+      `);
     },
   },
 ];
