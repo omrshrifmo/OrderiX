@@ -6794,7 +6794,6 @@ export const MIGRATIONS: { version: number; name: string; up: () => void }[] = [
     },
   },
   {
-<<<<<<< HEAD
     version: 117,
     name: 'v117_o4_integer_money_qty_tax',
     up: () => {
