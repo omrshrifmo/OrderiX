@@ -36,6 +36,10 @@
 
 @custom-variant dark (&:is(.dark *));
 
+html[lang^="ar"] {
+  --font-sans: "Cairo", "Almarai", var(--font-cairo), "Segoe UI", Tahoma, system-ui, sans-serif;
+}
+
 :root {
   --font-sans: "Geist", "Noto Sans Devanagari", "Nirmala UI", "Kohinoor Devanagari", "Devanagari Sangam MN", system-ui, sans-serif;
   --font-mono: "Geist Mono", monospace;

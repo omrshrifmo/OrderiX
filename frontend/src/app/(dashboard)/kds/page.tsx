@@ -84,17 +84,23 @@ export default function KdsPage() {
   return (
     <div className="flex flex-col h-full">
       <div className="flex items-center gap-2 px-4 py-2 bg-[#121521] border-b border-[#1E2438]">
-        {(['ALL', 'KITCHEN', 'BARISTA', 'SHISHA', 'RUNNER'] as const).map((lane) => (
+        {([
+          { id: 'ALL', labelKey: 'laneAll' },
+          { id: 'KITCHEN', labelKey: 'laneKitchen' },
+          { id: 'BARISTA', labelKey: 'laneBarista' },
+          { id: 'SHISHA', labelKey: 'laneShisha' },
+          { id: 'RUNNER', labelKey: 'laneRunner' },
+        ] as const).map(({ id, labelKey }) => (
           <button
-            key={lane}
-            onClick={() => setStationLane(lane)}
+            key={id}
+            onClick={() => setStationLane(id)}
             className={`px-3 py-1 rounded text-xs font-semibold ${
-              stationLane === lane
+              stationLane === id
                 ? 'bg-[#00F0FF] text-[#090A0F]'
                 : 'bg-[#090A0F] text-[#8A93B2] border border-[#1E2438]'
             }`}
           >
-            {lane}
+            {t(labelKey)}
           </button>
         ))}
       </div>

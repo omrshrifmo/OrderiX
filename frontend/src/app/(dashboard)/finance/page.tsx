@@ -117,7 +117,8 @@ interface OperatingExpense {
 export default function FinancePage() {
   const t = useTranslations('finance');
   const tCommon = useTranslations('common');
-  const { tr } = useAppLanguage();
+  const tSettings = useTranslations('settings');
+  const tPos = useTranslations('pos');
   const fmtCurrency = useFormatCurrency();
   const { formatDate } = useFormatDate();
 
@@ -261,20 +262,20 @@ export default function FinancePage() {
       setMultibranchLogs(res.data?.logs || []);
       setMultibranchSummary(res.data?.summary || null);
     } catch {
-      toast.error('Failed to load multi-branch EOD sync logs');
+      toast.error(t('toastEodLoadError'));
     } finally {
       setLoadingMultibranch(false);
     }
-  }, []);
+  }, [t]);
 
   const handleTriggerEodSync = async () => {
     try {
       setSyncingEod(true);
       const res = await api.post('/finance/multibranch-eod/trigger');
-      toast.success(res.data?.message || 'EOD sync bundle created and queued for cloud upload!');
+      toast.success(res.data?.message || t('toastEodSynced'));
       void loadMultibranchEod();
     } catch (err: unknown) {
-      const errorMsg = (err as { response?: { data?: { error?: string } } })?.response?.data?.error || 'Failed to trigger EOD sync';
+      const errorMsg = (err as { response?: { data?: { error?: string } } })?.response?.data?.error || t('toastEodSyncError');
       toast.error(errorMsg);
     } finally {
       setSyncingEod(false);
@@ -300,11 +301,11 @@ export default function FinancePage() {
       const res = await api.get('/orders/courier-unsettled');
       setUnsettledOrders(res.data?.unsettled_orders || []);
     } catch {
-      toast.error('Failed to load unsettled courier orders');
+      toast.error(t('toastCourierLoadError'));
     } finally {
       setLoadingCourier(false);
     }
-  }, []);
+  }, [t]);
 
   useEffect(() => {
     if (activeTab === 'courier') {
@@ -330,11 +331,11 @@ export default function FinancePage() {
         order_ids: orderIds,
         shift_id: activeShiftId,
       });
-      toast.success(res.data?.message || 'Driver cash successfully settled into drawer!');
+      toast.success(res.data?.message || t('toastCourierSettled'));
       void loadUnsettledOrders();
     } catch (err: unknown) {
       const msg = (err as { response?: { data?: { error?: string } } })?.response?.data?.error;
-      toast.error(msg || 'Failed to settle courier cash');
+      toast.error(msg || t('toastCourierSettleError'));
     } finally {
       setSettlingCourier(false);
     }
@@ -445,11 +446,11 @@ export default function FinancePage() {
       const res = await api.get('/finance/pnl', { params });
       setPnlData(res.data?.pnl || null);
     } catch {
-      toast.error('Failed to load Income Statement');
+      toast.error(t('toastIncomeStmtError'));
     } finally {
       setLoadingPnl(false);
     }
-  }, [pnlStartDate, pnlEndDate]);
+  }, [pnlStartDate, pnlEndDate, t]);
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -463,11 +464,11 @@ export default function FinancePage() {
       const res = await api.get('/finance/cash-movements');
       setCashMovements(res.data?.cash_movements || []);
     } catch {
-      toast.error('Failed to load cash movements');
+      toast.error(t('toastMovementsError'));
     } finally {
       setLoadingMovements(false);
     }
-  }, []);
+  }, [t]);
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -484,11 +485,11 @@ export default function FinancePage() {
       const res = await api.get('/finance/expenses', { params });
       setExpenses(res.data?.expenses || []);
     } catch {
-      toast.error('Failed to load operating expenses');
+      toast.error(t('toastExpensesError'));
     } finally {
       setLoadingExpenses(false);
     }
-  }, [expenseFilterCategory, expenseFilterCostType]);
+  }, [expenseFilterCategory, expenseFilterCostType, t]);
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -500,17 +501,17 @@ export default function FinancePage() {
     e.preventDefault();
     const amt = parseFloat(safeTxForm.amount);
     if (isNaN(amt) || amt <= 0) {
-      toast.error(tr('Please enter a valid amount', 'يرجى إدخال مبلغ صحيح'));
+      toast.error(t('toastVaultInvalidAmount'));
       return;
     }
     try {
       await api.post('/finance/safe-vault/transaction', safeTxForm);
-      toast.success(tr('Vault transaction recorded', 'تم تسجيل حركة الخزنة بنجاح'));
+      toast.success(t('toastVaultRecorded'));
       setShowSafeTxModal(false);
       setSafeTxForm({ type: 'deposit', amount: '', category: 'General', reference_no: '', notes: '' });
       loadSafeVault();
     } catch {
-      toast.error(tr('Failed to record vault transaction', 'فشل في تسجيل حركة الخزنة'));
+      toast.error(t('toastVaultRecordFailed'));
     }
   };
 
@@ -555,7 +556,7 @@ export default function FinancePage() {
     e.preventDefault();
     const amt = Number(movementForm.amount);
     if (!Number.isFinite(amt) || amt <= 0) {
-      toast.error('Please enter a valid amount');
+      toast.error(t('toastInvalidAmount'));
       return;
     }
     try {
@@ -566,7 +567,7 @@ export default function FinancePage() {
         payment_method: movementForm.payment_method,
         notes: movementForm.notes || null,
       });
-      toast.success('Cash movement recorded successfully');
+      toast.success(t('toastMovementSaved'));
       setShowMovementModal(false);
       setMovementForm({
         movement_type: 'petty_expense',
@@ -577,7 +578,7 @@ export default function FinancePage() {
       void loadCashMovements();
     } catch (err: unknown) {
       const errResp = err as { response?: { data?: { error?: string } } };
-      toast.error(errResp.response?.data?.error || 'Failed to record movement');
+      toast.error(errResp.response?.data?.error || t('toastMovementError'));
     } finally {
       setSubmitting(false);
     }
@@ -587,11 +588,11 @@ export default function FinancePage() {
     e.preventDefault();
     const amt = Number(expenseForm.amount);
     if (!Number.isFinite(amt) || amt <= 0) {
-      toast.error('Please enter a valid amount');
+      toast.error(t('toastInvalidAmount'));
       return;
     }
     if (!expenseForm.title.trim()) {
-      toast.error('Expense title or vendor name is required');
+      toast.error(t('toastExpenseTitleRequired'));
       return;
     }
     try {
@@ -604,7 +605,7 @@ export default function FinancePage() {
         payment_method: expenseForm.payment_method,
         notes: expenseForm.notes.trim() || null,
       });
-      toast.success('Operating expense added');
+      toast.success(t('toastExpenseAdded'));
       setShowExpenseModal(false);
       setExpenseForm({
         category: 'Store Supplies & Ice',
@@ -617,21 +618,21 @@ export default function FinancePage() {
       void loadOperatingExpenses();
     } catch (err: unknown) {
       const errResp = err as { response?: { data?: { error?: string } } };
-      toast.error(errResp.response?.data?.error || 'Failed to add operating expense');
+      toast.error(errResp.response?.data?.error || t('toastExpenseAddError'));
     } finally {
       setSubmitting(false);
     }
   };
 
   const handleDeleteExpense = async (id: string) => {
-    if (!confirm('Are you sure you want to delete this expense?')) return;
+    if (!confirm(t('confirmDeleteExpense'))) return;
     try {
       await api.delete(`/finance/expenses/${id}`);
-      toast.success('Expense deleted');
+      toast.success(t('toastExpenseDeleted'));
       void loadOperatingExpenses();
     } catch (err: unknown) {
       const errResp = err as { response?: { data?: { error?: string } } };
-      toast.error(errResp.response?.data?.error || 'Failed to delete expense');
+      toast.error(errResp.response?.data?.error || t('toastExpenseDeleteError'));
     }
   };
 
@@ -695,13 +696,13 @@ export default function FinancePage() {
           {activeTab === 'movements' && (
             <Button onClick={() => setShowMovementModal(true)} className="gap-1.5">
               <Plus className="h-4 w-4" />
-              Record Cash Movement
+              {t('recordMovementBtn')}
             </Button>
           )}
           {activeTab === 'expenses' && (
             <Button onClick={() => setShowExpenseModal(true)} className="gap-1.5">
               <Plus className="h-4 w-4" />
-              Add Operating Expense
+              {t('addOperatingExpenseTitle')}
             </Button>
           )}
         </div>
@@ -718,7 +719,7 @@ export default function FinancePage() {
               : 'text-muted-foreground hover:text-foreground hover:bg-muted/50'
           }`}
         >
-          {tr('Overview & Ledger', 'نظرة عامة وسجل العمليات')}
+          {t('tabOverviewLedger')}
         </button>
         <button
           type="button"
@@ -730,7 +731,7 @@ export default function FinancePage() {
           }`}
         >
           <TrendingUp className="h-4 w-4" />
-          {tr('Live Income Statement (P&L)', 'قائمة الدخل والأرباح (P&L)')}
+          {t('tabIncomeStatement')}
         </button>
         <button
           type="button"
@@ -742,7 +743,7 @@ export default function FinancePage() {
           }`}
         >
           <DollarSign className="h-4 w-4" />
-          {tr('Cash Movements Ledger', 'سجل حركات نقدية الدرج')}
+          {t('tabCashMovements')}
         </button>
         <button
           type="button"
@@ -754,7 +755,7 @@ export default function FinancePage() {
           }`}
         >
           <Receipt className="h-4 w-4" />
-          {tr('Operating Expenses Manager', 'إدارة المصروفات التشغيلية')}
+          {t('tabOperatingExpenses')}
         </button>
         <button
           type="button"
@@ -766,7 +767,7 @@ export default function FinancePage() {
           }`}
         >
           <Truck className="h-4 w-4" />
-          {tr('Courier COD Settlement', 'تسوية تحصيلات الدليفري')}
+          {t('tabCourierCod')}
         </button>
         <button
           type="button"
@@ -778,7 +779,7 @@ export default function FinancePage() {
           }`}
         >
           <Building className="h-4 w-4" />
-          {tr('Multi-Branch EOD Sync', 'مزامنة الفروع ونهاية اليوم')}
+          {t('tabMultiBranch')}
         </button>
         <button
           type="button"
@@ -790,7 +791,7 @@ export default function FinancePage() {
           }`}
         >
           <ArrowDownCircle className="h-4 w-4" />
-          {tr('Main Safe Vault', 'الخزنة الرئيسية والتوريدات')}
+          {t('tabSafeVault')}
         </button>
         <button
           type="button"
@@ -802,7 +803,7 @@ export default function FinancePage() {
           }`}
         >
           <ShieldAlert className="h-4 w-4" />
-          {tr('Anti-Theft Scorecard', 'مؤشر نزاهة الكاشير والتلاعب')}
+          {t('tabAntiTheft')}
         </button>
       </div>
 
@@ -987,7 +988,7 @@ export default function FinancePage() {
                           <td className="py-3.5 px-4">
                             <div className="font-medium text-foreground">{tx.category}</div>
                             {tx.description && <div className="text-xs text-muted-foreground truncate max-w-xs">{tx.description}</div>}
-                            {tx.reference_no && <div className="text-xs text-muted-foreground font-mono">Ref: {tx.reference_no}</div>}
+                            {tx.reference_no && <div className="text-xs text-muted-foreground font-mono">{t('refPrefix')} {tx.reference_no}</div>}
                           </td>
                           <td className="py-3.5 px-4 text-xs text-muted-foreground capitalize">
                             {tx.payment_method}
@@ -1014,10 +1015,10 @@ export default function FinancePage() {
           <div className="flex flex-col sm:flex-row items-center justify-between gap-4 bg-card p-4 rounded-xl border border-border">
             <div>
               <h2 className="text-lg font-bold text-foreground">
-                {tr('Income Statement (Profit & Loss)', 'قائمة الدخل والأرباح (P&L)')}
+                {t('pnlTitle')}
               </h2>
               <p className="text-xs text-muted-foreground">
-                {tr('Direct COGS from recipe BOMs, operating expenses, and staff payroll', 'تكلفة خامات الوصفات، المصروفات التشغيلية، ومسير الرواتب')}
+                {t('pnlSubtitle')}
               </p>
             </div>
 
@@ -1032,7 +1033,7 @@ export default function FinancePage() {
                     : 'text-muted-foreground hover:text-foreground'
                 }`}
               >
-                {tr('Full ERP P&L (With Inventory, Waste & Expenses)', 'قائمة الدخل الشاملة (مع المخزون والهدر والمصروفات)')}
+                {t('pnlModeFullErp')}
               </button>
               <button
                 type="button"
@@ -1043,7 +1044,7 @@ export default function FinancePage() {
                     : 'text-muted-foreground hover:text-foreground'
                 }`}
               >
-                {tr('Standalone BOM Expected Profit', 'الربح المتوقع للمبيعات والخامات بدون مخزون')}
+                {t('pnlModeStandaloneBom')}
               </button>
             </div>
 
@@ -1062,36 +1063,36 @@ export default function FinancePage() {
                 className="px-2.5 py-1.5 bg-background border border-border rounded-lg text-xs"
               />
               <Button size="sm" onClick={() => void loadPnl()} disabled={loadingPnl}>
-                {tr('Recalculate', 'إعادة احتساب')}
+                {t('btnRecalculate')}
               </Button>
             </div>
           </div>
 
           {loadingPnl ? (
-            <div className="py-16 text-center text-muted-foreground">{tr('Calculating live Income Statement...', 'جاري احتساب قائمة الدخل المباشرة...')}</div>
+            <div className="py-16 text-center text-muted-foreground">{t('loadingPnl')}</div>
           ) : !pnlData ? (
-            <div className="py-16 text-center text-muted-foreground">{tr('No P&L data available for selected period.', 'لا توجد بيانات متاحة للفترة المحددة.')}</div>
+            <div className="py-16 text-center text-muted-foreground">{t('noPnlData')}</div>
           ) : pnlMode === 'standalone_bom' ? (
             /* Standalone BOM View */
             <div className="space-y-6">
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <div className="p-4 rounded-2xl bg-card border border-border space-y-1">
-                  <span className="text-xs font-medium text-muted-foreground block">{tr('Net Sales Revenue', 'صافي إيرادات المبيعات')}</span>
+                  <span className="text-xs font-medium text-muted-foreground block">{t('netSalesRevenue')}</span>
                   <div className="text-2xl font-black text-foreground">{fmtCurrency(pnlData.net_revenue)}</div>
-                  <span className="text-xs text-emerald-600 block">{tr('From paid customer orders', 'من طلبات العملاء المسددة')}</span>
+                  <span className="text-xs text-emerald-600 block">{t('fromPaidOrders')}</span>
                 </div>
                 <div className="p-4 rounded-2xl bg-card border border-border space-y-1">
-                  <span className="text-xs font-medium text-muted-foreground block">{tr('Expected BOM Materials Cost', 'تكلفة الخامات المتوقعة (BOM)')}</span>
+                  <span className="text-xs font-medium text-muted-foreground block">{t('expectedBomCost')}</span>
                   <div className="text-2xl font-black text-amber-600">{fmtCurrency(pnlData.expected_materials_cost ?? pnlData.direct_cogs)}</div>
-                  <span className="text-xs text-muted-foreground block">{tr('Works with or without inventory', 'يعمل بوجود مخزون أو بدونه')}</span>
+                  <span className="text-xs text-muted-foreground block">{t('worksWithOrWithoutInv')}</span>
                 </div>
                 <div className="p-4 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 space-y-1">
-                  <span className="text-xs font-bold text-emerald-800 dark:text-emerald-300 block">{tr('Standalone BOM Expected Profit', 'الربح المتوقع للمبيعات والخامات')}</span>
+                  <span className="text-xs font-bold text-emerald-800 dark:text-emerald-300 block">{t('pnlModeStandaloneBom')}</span>
                   <div className="text-2xl font-black text-emerald-600">
                     {fmtCurrency(pnlData.standalone_bom_profit ?? (pnlData.net_revenue - (pnlData.expected_materials_cost ?? pnlData.direct_cogs)))}
                   </div>
                   <span className="text-xs font-bold text-emerald-700 dark:text-emerald-400 block">
-                    {tr('Margin: ', 'هامش الربح: ')}{(pnlData.standalone_bom_margin_pct ?? 0).toFixed(1)}%
+                    {t('marginLabel')}{(pnlData.standalone_bom_margin_pct ?? 0).toFixed(1)}%
                   </span>
                 </div>
               </div>
@@ -1101,31 +1102,31 @@ export default function FinancePage() {
                 <div className="p-4 border-b border-border flex items-center justify-between">
                   <div>
                     <h3 className="text-base font-bold text-foreground">
-                      {tr('Top Expected Materials Used by Sold Items', 'أعلى الخامات والمواد المستهلكة بالطلبات المباعة')}
+                      {t('topExpectedMaterials')}
                     </h3>
                     <p className="text-xs text-muted-foreground">
-                      {tr('Calculated directly from product BOM recipes', 'محسوبة مباشرة من وصفات ومعايير الـ BOM')}
+                      {t('bomCalculatedNote')}
                     </p>
                   </div>
                   <Badge variant="outline" className="text-xs">
-                    {(pnlData.expected_materials_used_summary || []).length} {tr('materials', 'مادة خام')}
+                    {(pnlData.expected_materials_used_summary || []).length} {t('materialsCountUnit')}
                   </Badge>
                 </div>
                 <div className="overflow-x-auto">
                   <table className="w-full text-sm">
                     <thead className="bg-muted/50 text-xs text-muted-foreground uppercase border-b border-border">
                       <tr>
-                        <th className="py-3 px-4 text-start font-medium">{tr('Material Name', 'اسم الخامة')}</th>
-                        <th className="py-3 px-4 text-center font-medium">{tr('Expected Quantity Used', 'الكمية المستهلكة المتوقعة')}</th>
-                        <th className="py-3 px-4 text-center font-medium">{tr('Cost Source', 'مصدر التكلفة')}</th>
-                        <th className="py-3 px-4 text-end font-medium">{tr('Total Expected Cost', 'إجمالي التكلفة المتوقعة')}</th>
+                        <th className="py-3 px-4 text-start font-medium">{t('colMaterialName')}</th>
+                        <th className="py-3 px-4 text-center font-medium">{t('colExpectedQtyUsed')}</th>
+                        <th className="py-3 px-4 text-center font-medium">{t('colCostSource')}</th>
+                        <th className="py-3 px-4 text-end font-medium">{t('colTotalExpectedCost')}</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-border">
                       {(!pnlData.expected_materials_used_summary || pnlData.expected_materials_used_summary.length === 0) ? (
                         <tr>
                           <td colSpan={4} className="py-12 text-center text-muted-foreground">
-                            {tr('No materials recorded for sold items in this period.', 'لا توجد خامات مسجلة للطلبات المباعة في هذه الفترة.')}
+                            {t('noMaterialsForSold')}
                           </td>
                         </tr>
                       ) : (
@@ -1137,7 +1138,7 @@ export default function FinancePage() {
                             </td>
                             <td className="py-3.5 px-4 text-center">
                               <Badge variant="secondary" className="text-xs capitalize">
-                                {mat.cost_source === 'manual' || mat.cost_source === 'custom' ? tr('Custom Inline', 'مخصص يدوي') : mat.cost_source}
+                                {mat.cost_source === 'manual' || mat.cost_source === 'custom' ? t('customInline') : mat.cost_source}
                               </Badge>
                             </td>
                             <td className="py-3.5 px-4 text-end font-bold text-amber-600 font-mono">
@@ -1157,55 +1158,55 @@ export default function FinancePage() {
               {/* Left Column: Revenue & Gross Margin */}
               <div className="bg-card p-5 rounded-2xl border border-border space-y-4">
                 <h3 className="text-base font-semibold text-foreground border-b border-border pb-2">
-                  {tr('Trading Performance', 'أداء المبيعات والتداول')}
+                  {t('tradingPerformance')}
                 </h3>
                 <div className="space-y-3">
                   <div className="flex justify-between text-sm">
-                    <span className="text-muted-foreground">{tr('Gross Sales', 'إجمالي المبيعات')}</span>
+                    <span className="text-muted-foreground">{t('grossSalesLabel')}</span>
                     <span className="font-medium text-foreground">{fmtCurrency(pnlData.gross_sales)}</span>
                   </div>
                   <div className="flex justify-between text-sm">
-                    <span className="text-muted-foreground">{tr('Discounts Given', 'الخصومات الممنوحة')}</span>
+                    <span className="text-muted-foreground">{t('discountsGiven')}</span>
                     <span className="text-rose-600">-{fmtCurrency(pnlData.discounts)}</span>
                   </div>
                   <div className="flex justify-between text-sm">
-                    <span className="text-muted-foreground">{tr('Customer Refunds', 'المرتجعات')}</span>
+                    <span className="text-muted-foreground">{t('customerRefunds')}</span>
                     <span className="text-rose-600">-{fmtCurrency(pnlData.refunds)}</span>
                   </div>
                   <div className="flex justify-between text-sm font-semibold pt-2 border-t border-border">
-                    <span>{tr('Net Sales Revenue', 'صافي إيرادات المبيعات')}</span>
+                    <span>{t('netSalesRevenue')}</span>
                     <span className="text-emerald-600">{fmtCurrency(pnlData.net_revenue)}</span>
                   </div>
                   <div className="flex justify-between text-sm">
-                    <span className="text-muted-foreground">{tr('Direct Recipe COGS (BOM Standard)', 'تكلفة خامات الوصفات المباشرة (BOM)')}</span>
+                    <span className="text-muted-foreground">{t('directRecipeCogs')}</span>
                     <span className="text-amber-600">-{fmtCurrency(pnlData.direct_cogs)}</span>
                   </div>
                   {Number(pnlData.authorized_waste_cost || 0) > 0 && (
                     <div className="flex justify-between text-xs ps-3">
-                      <span className="text-muted-foreground">↳ {tr('Spoilage / Expired Waste', 'الهدر المعتمد / التالف')}</span>
+                      <span className="text-muted-foreground">↳ {t('spoilageWaste')}</span>
                       <span className="text-amber-600">-{fmtCurrency(pnlData.authorized_waste_cost || 0)}</span>
                     </div>
                   )}
                   {Number(pnlData.barista_calibration_cost || 0) > 0 && (
                     <div className="flex justify-between text-xs ps-3">
-                      <span className="text-muted-foreground">↳ {tr('Morning Espresso Dial-In / Calibration', 'معايرة المطحنة الصباحية')}</span>
+                      <span className="text-muted-foreground">↳ {t('morningDialIn')}</span>
                       <span className="text-amber-600">-{fmtCurrency(pnlData.barista_calibration_cost || 0)}</span>
                     </div>
                   )}
                   {Number(pnlData.staff_meals_cost || 0) > 0 && (
                     <div className="flex justify-between text-xs ps-3">
-                      <span className="text-muted-foreground">↳ {tr('Staff Shift Meals', 'وجبات ومشروبات الموظفين')}</span>
+                      <span className="text-muted-foreground">↳ {t('staffShiftMeals')}</span>
                       <span className="text-amber-600">-{fmtCurrency(pnlData.staff_meals_cost || 0)}</span>
                     </div>
                   )}
                   {Number(pnlData.unexplained_shrinkage_cost || 0) > 0 && (
                     <div className="flex justify-between text-xs ps-3">
-                      <span className="text-rose-500 font-medium">↳ {tr('Unexplained Stocktake Shrinkage', 'عجز الجرد الفعلي للمخزون')}</span>
+                      <span className="text-rose-500 font-medium">↳ {t('stocktakeShrinkage')}</span>
                       <span className="text-rose-600">-{fmtCurrency(pnlData.unexplained_shrinkage_cost || 0)}</span>
                     </div>
                   )}
                   <div className="flex justify-between text-base font-bold pt-2 border-t border-border">
-                    <span>{tr('Gross Profit', 'مجمل الربح')}</span>
+                    <span>{t('grossProfitLabel')}</span>
                     <span className={pnlData.gross_profit >= 0 ? 'text-emerald-600' : 'text-rose-600'}>
                       {fmtCurrency(pnlData.gross_profit)} ({pnlData.gross_margin_pct.toFixed(1)}%)
                     </span>
@@ -1216,29 +1217,29 @@ export default function FinancePage() {
               {/* Right Column: Operating Expenses & EBITDA */}
               <div className="bg-card p-5 rounded-2xl border border-border space-y-4">
                 <h3 className="text-base font-semibold text-foreground border-b border-border pb-2">
-                  {tr('Operating Expenses & Profitability', 'المصروفات التشغيلية وصافي الربح')}
+                  {t('opExProfitability')}
                 </h3>
                 <div className="space-y-3">
                   <div className="flex justify-between text-sm">
-                    <span className="text-muted-foreground">{tr('Direct Operating Expenses', 'مصروفات تشغيلية مباشرة')}</span>
+                    <span className="text-muted-foreground">{t('directOpEx')}</span>
                     <span className="text-foreground">{fmtCurrency(pnlData.direct_operating_expenses)}</span>
                   </div>
                   <div className="flex justify-between text-sm">
-                    <span className="text-muted-foreground">{tr('Indirect Overhead Expenses', 'مصروفات غير مباشرة وعامة')}</span>
+                    <span className="text-muted-foreground">{t('indirectOverhead')}</span>
                     <span className="text-foreground">{fmtCurrency(pnlData.indirect_operating_expenses)}</span>
                   </div>
                   <div className="flex justify-between text-sm">
-                    <span className="text-muted-foreground">{tr('HRM Staff Payroll', 'مسير رواتب الموظفين')}</span>
+                    <span className="text-muted-foreground">{t('hrmStaffPayroll')}</span>
                     <span className="text-foreground">{fmtCurrency(pnlData.payroll_expense)}</span>
                   </div>
                   <div className="flex justify-between text-sm font-semibold pt-2 border-t border-border">
-                    <span>{tr('Total Operating Costs', 'إجمالي التكاليف التشغيلية')}</span>
+                    <span>{t('totalOperatingCosts')}</span>
                     <span className="text-rose-600">
                       -{fmtCurrency(pnlData.total_operating_expenses + pnlData.payroll_expense)}
                     </span>
                   </div>
                   <div className="flex justify-between text-lg font-extrabold pt-3 border-t border-border">
-                    <span>{tr('Net Operating Profit (EBITDA)', 'صافي الربح التشغيلي (EBITDA)')}</span>
+                    <span>{t('netOperatingProfitEbitda')}</span>
                     <span className={pnlData.net_operating_profit_ebitda >= 0 ? 'text-emerald-600' : 'text-rose-600'}>
                       {fmtCurrency(pnlData.net_operating_profit_ebitda)} ({pnlData.ebitda_margin_pct.toFixed(1)}%)
                     </span>
@@ -1249,7 +1250,7 @@ export default function FinancePage() {
                 {Object.keys(pnlData.expense_breakdown || {}).length > 0 && (
                   <div className="pt-3 border-t border-border">
                     <h4 className="text-xs font-semibold text-muted-foreground uppercase mb-2">
-                      {tr('Expense Category Breakdown', 'تفصيل فئات المصروفات')}
+                      {t('expenseCategoryBreakdown')}
                     </h4>
                     <div className="space-y-1.5">
                       {Object.entries(pnlData.expense_breakdown).map(([cat, amt]) => (
@@ -1266,20 +1267,20 @@ export default function FinancePage() {
               {/* Aggregator & Delivery Platform Performance */}
               <div className="md:col-span-2 bg-card p-5 rounded-2xl border border-border space-y-4">
                 <h3 className="text-base font-semibold text-foreground border-b border-border pb-2 flex items-center justify-between">
-                  <span>{tr('Delivery Aggregators & Channels', 'تطبيقات التوصيل والمنصات الخارجية')}</span>
-                  <span className="text-xs text-muted-foreground font-normal">Talabat, Elmenus, Hungerstation, Jahez, etc.</span>
+                  <span>{t('deliveryAggregators')}</span>
+                  <span className="text-xs text-muted-foreground font-normal">{t('aggregatorsSublabel')}</span>
                 </h3>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                   <div className="p-3 bg-muted/40 rounded-xl border border-border">
-                    <span className="text-xs text-muted-foreground block">{tr('Gross Aggregator Sales', 'مبيعات تطبيقات التوصيل')}</span>
+                    <span className="text-xs text-muted-foreground block">{t('grossAggregatorSales')}</span>
                     <span className="text-base font-bold text-foreground">{fmtCurrency(pnlData.gross_aggregator_revenue || 0)}</span>
                   </div>
                   <div className="p-3 bg-rose-500/10 rounded-xl border border-rose-500/20">
-                    <span className="text-xs text-rose-700 dark:text-rose-300 block">{tr('Platform Commissions', 'عمولات المنصات والتطبيقات')}</span>
+                    <span className="text-xs text-rose-700 dark:text-rose-300 block">{t('platformCommissions')}</span>
                     <span className="text-base font-bold text-rose-600 dark:text-rose-400">-{fmtCurrency(pnlData.aggregator_commissions || 0)}</span>
                   </div>
                   <div className="p-3 bg-emerald-500/10 rounded-xl border border-emerald-500/20">
-                    <span className="text-xs text-emerald-700 dark:text-emerald-300 block">{tr('Net Platform Receivable', 'صافي مستحقات التطبيقات')}</span>
+                    <span className="text-xs text-emerald-700 dark:text-emerald-300 block">{t('netPlatformReceivable')}</span>
                     <span className="text-base font-bold text-emerald-600 dark:text-emerald-400">{fmtCurrency(pnlData.net_aggregator_receivable || 0)}</span>
                   </div>
                 </div>
@@ -1294,28 +1295,28 @@ export default function FinancePage() {
         <div className="bg-card rounded-2xl border border-border overflow-hidden">
           <div className="p-4 border-b border-border flex items-center justify-between">
             <div>
-              <h2 className="text-base font-semibold text-foreground">Cash Drawer Movements Ledger</h2>
-              <p className="text-xs text-muted-foreground">All cash injections, petty expenses, owner withdrawals, and POS drawer settlements</p>
+              <h2 className="text-base font-semibold text-foreground">{t('cashLedgerTitle')}</h2>
+              <p className="text-xs text-muted-foreground">{t('cashLedgerSubtitle')}</p>
             </div>
-            <span className="text-xs text-muted-foreground">{cashMovements.length} movements</span>
+            <span className="text-xs text-muted-foreground">{t('movementsCount', { count: cashMovements.length })}</span>
           </div>
 
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead className="bg-muted/50 text-xs text-muted-foreground uppercase border-b border-border">
                 <tr>
-                  <th className="py-3 px-4 text-start font-medium">Date & Time</th>
-                  <th className="py-3 px-4 text-start font-medium">Movement Type</th>
-                  <th className="py-3 px-4 text-start font-medium">Notes & Reference</th>
-                  <th className="py-3 px-4 text-start font-medium">Staff</th>
-                  <th className="py-3 px-4 text-end font-medium">Amount</th>
+                  <th className="py-3 px-4 text-start font-medium">{t('colDate')}</th>
+                  <th className="py-3 px-4 text-start font-medium">{t('colMovementType')}</th>
+                  <th className="py-3 px-4 text-start font-medium">{t('colNotesRef')}</th>
+                  <th className="py-3 px-4 text-start font-medium">{t('colStaff')}</th>
+                  <th className="py-3 px-4 text-end font-medium">{t('colAmount')}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
                 {loadingMovements ? (
-                  <tr><td colSpan={5} className="py-12 text-center text-muted-foreground">Loading movements...</td></tr>
+                  <tr><td colSpan={5} className="py-12 text-center text-muted-foreground">{t('loadingMovements')}</td></tr>
                 ) : cashMovements.length === 0 ? (
-                  <tr><td colSpan={5} className="py-12 text-center text-muted-foreground">No cash movements recorded.</td></tr>
+                  <tr><td colSpan={5} className="py-12 text-center text-muted-foreground">{t('noMovements')}</td></tr>
                 ) : (
                   cashMovements.map((m) => (
                     <tr key={m.id} className="hover:bg-muted/30 transition-colors">
@@ -1324,15 +1325,21 @@ export default function FinancePage() {
                       </td>
                       <td className="py-3.5 px-4 whitespace-nowrap">
                         <Badge variant="outline" className="capitalize">
-                          {m.movement_type.replace(/_/g, ' ')}
+                          {m.movement_type === 'petty_expense' ? t('movementPettyOut')
+                            : m.movement_type === 'capital_injection' ? t('movementCapitalIn')
+                            : m.movement_type === 'owner_draw' ? t('movementOwnerOut')
+                            : m.movement_type === 'bank_deposit' ? t('movementBankDeposit')
+                            : m.movement_type === 'bank_withdrawal' ? t('movementBankWithdrawal')
+                            : m.movement_type === 'supplier_payment' ? t('movementSupplierOut')
+                            : m.movement_type.replace(/_/g, ' ')}
                         </Badge>
                       </td>
                       <td className="py-3.5 px-4 text-xs">
                         <div className="text-foreground">{m.notes || '—'}</div>
-                        {m.reference_id && <div className="text-muted-foreground font-mono">Ref: {m.reference_id}</div>}
+                        {m.reference_id && <div className="text-muted-foreground font-mono">{t('refPrefix', { ref: m.reference_id })}</div>}
                       </td>
                       <td className="py-3.5 px-4 text-xs text-muted-foreground">
-                        {m.created_by_name || 'System'}
+                        {m.created_by_name || t('systemActor')}
                       </td>
                       <td className="py-3.5 px-4 text-end font-semibold whitespace-nowrap">
                         {fmtCurrency(m.amount)}
@@ -1352,67 +1359,67 @@ export default function FinancePage() {
           <div className="flex flex-wrap items-center justify-between gap-4 bg-card p-4 rounded-xl border border-border">
             <div className="flex items-center gap-3">
               <div>
-                <label className="block text-xs text-muted-foreground mb-1">Category</label>
+                <label className="block text-xs text-muted-foreground mb-1">{t('colCategory')}</label>
                 <select
                   value={expenseFilterCategory}
                   onChange={(e) => setExpenseFilterCategory(e.target.value)}
                   className="px-3 py-1.5 bg-background border border-border rounded-lg text-xs"
                 >
-                  <option value="all">{tr('All Categories', 'جميع الفئات')}</option>
-                  <option value="Store Supplies & Ice">{tr('Store Supplies & Ice', 'خامات ومستلزمات وثلوج')}</option>
-                  <option value="Utilities">{tr('Utilities (Electricity, Water, Gas)', 'كهرباء ومرافق')}</option>
-                  <option value="Maintenance">{tr('Maintenance & Repairs', 'صيانة وإصلاحات')}</option>
-                  <option value="Packaging">{tr('Packaging & Disposables', 'تعبئة وتغليف واستهلاكات')}</option>
-                  <option value="Transport">{tr('Transport & Fuel', 'نقل ومواصلات')}</option>
-                  <option value="Marketing">{tr('Marketing & Ads', 'تسويق وإعلانات')}</option>
-                  <option value="Rent">{tr('Rent', 'إيجار')}</option>
-                  <option value="Other">{tr('Other Operating Expenses', 'أخرى')}</option>
+                  <option value="all">{t('allCategories')}</option>
+                  <option value="Store Supplies & Ice">{t('catStoreSupplies')}</option>
+                  <option value="Utilities">{t('catUtilitiesLong')}</option>
+                  <option value="Maintenance">{t('catMaintenanceLong')}</option>
+                  <option value="Packaging">{t('catPackagingLong')}</option>
+                  <option value="Transport">{t('catTransportLong')}</option>
+                  <option value="Marketing">{t('catMarketingLong')}</option>
+                  <option value="Rent">{t('catRent')}</option>
+                  <option value="Other">{t('catOtherLong')}</option>
                 </select>
               </div>
 
               <div>
-                <label className="block text-xs text-muted-foreground mb-1">{tr('Cost Type', 'نوع التكلفة')}</label>
+                <label className="block text-xs text-muted-foreground mb-1">{t('costTypeLabel')}</label>
                 <select
                   value={expenseFilterCostType}
                   onChange={(e) => setExpenseFilterCostType(e.target.value)}
                   className="px-3 py-1.5 bg-background border border-border rounded-lg text-xs"
                 >
-                  <option value="all">{tr('All Cost Types', 'كافة الأنواع')}</option>
-                  <option value="direct">{tr('Direct (Cost of Operations)', 'مباشر (تكلفة تشغيل)')}</option>
-                  <option value="indirect">{tr('Indirect (Overhead)', 'غير مباشر (مصاريف عامة)')}</option>
+                  <option value="all">{t('allCostTypes')}</option>
+                  <option value="direct">{t('costTypeDirect')}</option>
+                  <option value="indirect">{t('costTypeIndirect')}</option>
                 </select>
               </div>
             </div>
 
             <Button size="sm" onClick={() => void loadOperatingExpenses()}>
-              {tr('Refresh', 'تحديث')}
+              {t('refreshBtn')}
             </Button>
           </div>
 
           <div className="bg-card rounded-2xl border border-border overflow-hidden">
             <div className="p-4 border-b border-border flex items-center justify-between">
-              <h2 className="text-base font-semibold text-foreground">{tr('Operating Expenses', 'المصروفات التشغيلية')}</h2>
-              <span className="text-xs text-muted-foreground">{expenses.length} {tr('records', 'سجل')}</span>
+              <h2 className="text-base font-semibold text-foreground">{t('operatingExpensesHeading')}</h2>
+              <span className="text-xs text-muted-foreground">{expenses.length} {t('recordsCountUnit')}</span>
             </div>
 
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
                 <thead className="bg-muted/50 text-xs text-muted-foreground uppercase border-b border-border">
                   <tr>
-                    <th className="py-3 px-4 text-start font-medium">{tr('Business Date', 'تاريخ اليوم')}</th>
-                    <th className="py-3 px-4 text-start font-medium">{tr('Title / Vendor', 'البيان / المورد')}</th>
-                    <th className="py-3 px-4 text-start font-medium">{tr('Category', 'الفئة')}</th>
-                    <th className="py-3 px-4 text-start font-medium">{tr('Cost Type', 'النوع')}</th>
-                    <th className="py-3 px-4 text-start font-medium">{tr('Payment', 'طريقة الدفع')}</th>
-                    <th className="py-3 px-4 text-end font-medium">{tr('Amount', 'المبلغ')}</th>
-                    <th className="py-3 px-4 text-center font-medium">{tr('Action', 'إجراء')}</th>
+                    <th className="py-3 px-4 text-start font-medium">{t('colBusinessDate')}</th>
+                    <th className="py-3 px-4 text-start font-medium">{t('colTitleVendor')}</th>
+                    <th className="py-3 px-4 text-start font-medium">{t('colCategory')}</th>
+                    <th className="py-3 px-4 text-start font-medium">{t('colCostType')}</th>
+                    <th className="py-3 px-4 text-start font-medium">{t('colPaymentShort')}</th>
+                    <th className="py-3 px-4 text-end font-medium">{t('colAmount')}</th>
+                    <th className="py-3 px-4 text-center font-medium">{t('colAction')}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border">
                   {loadingExpenses ? (
-                    <tr><td colSpan={7} className="py-12 text-center text-muted-foreground">Loading expenses...</td></tr>
+                    <tr><td colSpan={7} className="py-12 text-center text-muted-foreground">{t('loadingExpenses')}</td></tr>
                   ) : expenses.length === 0 ? (
-                    <tr><td colSpan={7} className="py-12 text-center text-muted-foreground">No operating expenses found.</td></tr>
+                    <tr><td colSpan={7} className="py-12 text-center text-muted-foreground">{t('noExpenses')}</td></tr>
                   ) : (
                     expenses.map((exp) => (
                       <tr key={exp.id} className="hover:bg-muted/30 transition-colors">
@@ -1462,12 +1469,12 @@ export default function FinancePage() {
         <div className="space-y-4">
           <div className="flex flex-col sm:flex-row items-center justify-between gap-4 bg-card p-4 rounded-xl border border-border">
             <div>
-              <h2 className="text-lg font-bold text-foreground">In-House Courier COD Cash Settlement</h2>
-              <p className="text-xs text-muted-foreground">Reconcile cash-on-delivery payments from drivers directly into active POS cash drawer</p>
+              <h2 className="text-lg font-bold text-foreground">{t('courierCodTitle')}</h2>
+              <p className="text-xs text-muted-foreground">{t('courierCodSubtitle')}</p>
             </div>
             <div className="flex items-center gap-2">
               <Button size="sm" variant="outline" onClick={() => void loadUnsettledOrders()} disabled={loadingCourier}>
-                Refresh
+                {tSettings('refresh')}
               </Button>
               {unsettledOrders.length > 0 && (
                 <Button
@@ -1477,7 +1484,7 @@ export default function FinancePage() {
                   className="bg-brand hover:bg-brand/90"
                 >
                   <CheckCircle2 className="h-4 w-4 me-1.5" />
-                  Settle All ({fmtCurrency(unsettledOrders.reduce((s, o) => s + (Number(o.total) || 0), 0))})
+                  {t('settleAllBtn', { amount: fmtCurrency(unsettledOrders.reduce((s, o) => s + (Number(o.total) || 0), 0)) })}
                 </Button>
               )}
             </div>
@@ -1488,20 +1495,20 @@ export default function FinancePage() {
               <table className="w-full text-xs">
                 <thead className="bg-muted text-muted-foreground font-semibold">
                   <tr>
-                    <th className="p-3 text-start">Order #</th>
-                    <th className="p-3 text-start">Courier / Driver</th>
-                    <th className="p-3 text-start">Delivery Channel</th>
-                    <th className="p-3 text-start">Order Date</th>
-                    <th className="p-3 text-end">COD Amount</th>
-                    <th className="p-3 text-end">Action</th>
+                    <th className="p-3 text-start">{t('colOrderNumber')}</th>
+                    <th className="p-3 text-start">{t('colCourierDriver')}</th>
+                    <th className="p-3 text-start">{t('colDeliveryChannel')}</th>
+                    <th className="p-3 text-start">{t('colOrderDate')}</th>
+                    <th className="p-3 text-end">{t('colCodAmount')}</th>
+                    <th className="p-3 text-end">{t('colAction')}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border">
                   {unsettledOrders.map((ord) => (
                     <tr key={ord.id} className="hover:bg-muted/20">
                       <td className="p-3 font-mono font-bold text-foreground">#{ord.order_number}</td>
-                      <td className="p-3 font-semibold text-foreground">{ord.courier_name || 'Driver (Unassigned)'}</td>
-                      <td className="p-3 text-muted-foreground">{ord.delivery_channel_name || 'In-House'}</td>
+                      <td className="p-3 font-semibold text-foreground">{ord.courier_name || t('driverUnassigned')}</td>
+                      <td className="p-3 text-muted-foreground">{ord.delivery_channel_name || t('channelInHouse')}</td>
                       <td className="p-3 text-muted-foreground">{formatDate(ord.created_at)}</td>
                       <td className="p-3 text-end font-mono font-bold text-foreground">{fmtCurrency(ord.total)}</td>
                       <td className="p-3 text-end">
@@ -1512,7 +1519,7 @@ export default function FinancePage() {
                           disabled={settlingCourier}
                           className="h-7 text-[11px]"
                         >
-                          Settle to Drawer
+                          {t('settleToDrawerBtn')}
                         </Button>
                       </td>
                     </tr>
@@ -1520,7 +1527,7 @@ export default function FinancePage() {
                   {unsettledOrders.length === 0 && (
                     <tr>
                       <td colSpan={6} className="p-8 text-center text-muted-foreground">
-                        {loadingCourier ? 'Loading courier orders...' : 'All courier deliveries are fully settled!'}
+                        {loadingCourier ? t('loadingCourierOrders') : t('allCourierSettled')}
                       </td>
                     </tr>
                   )}
@@ -1531,17 +1538,17 @@ export default function FinancePage() {
         </div>
       )}
 
-      {/* TAB 6: MULTI-BRANCH EOD Z-REPORTS & CONSOLIDATION */}
+      {/* TAB 6: MULTI-BRANCH EOD Z-CLOSURES & CONSOLIDATION */}
       {activeTab === 'multibranch' && (
         <div className="space-y-6">
           <div className="flex flex-col sm:flex-row items-center justify-between gap-4 bg-card p-4 rounded-xl border border-border">
             <div>
-              <h2 className="text-lg font-bold text-foreground">Multi-Branch EOD Z-Reports &amp; Cloud Sync</h2>
-              <p className="text-xs text-muted-foreground">Consolidated cross-branch P&amp;L metrics, shift closures, and encrypted Google Drive sync bundles</p>
+              <h2 className="text-lg font-bold text-foreground">{t('multibranchTitle')}</h2>
+              <p className="text-xs text-muted-foreground">{t('multibranchSubtitle')}</p>
             </div>
             <div className="flex items-center gap-2">
               <Button size="sm" variant="outline" onClick={() => void loadMultibranchEod()} disabled={loadingMultibranch}>
-                Refresh
+                {tSettings('refresh')}
               </Button>
               <Button
                 size="sm"
@@ -1550,7 +1557,7 @@ export default function FinancePage() {
                 className="bg-brand hover:bg-brand/90"
               >
                 <Download className="h-4 w-4 me-1.5" />
-                {syncingEod ? 'Syncing...' : 'Sync Local EOD Bundle Now'}
+                {syncingEod ? t('syncingBtn') : t('syncEodBundleBtn')}
               </Button>
             </div>
           </div>
@@ -1559,38 +1566,38 @@ export default function FinancePage() {
           {multibranchSummary && (
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
               <div className="bg-card p-4 rounded-xl border border-border">
-                <span className="text-xs text-muted-foreground block font-medium">Synced Branches</span>
+                <span className="text-xs text-muted-foreground block font-medium">{t('kpiSyncedBranches')}</span>
                 <span className="text-2xl font-bold text-foreground font-mono mt-1 block">
                   {multibranchSummary.branches_count || 1}
                 </span>
                 <span className="text-[11px] text-muted-foreground mt-1 block">
-                  {multibranchSummary.total_syncs || multibranchLogs.length} closure bundles recorded
+                  {t('closureBundlesCount', { count: multibranchSummary.total_syncs || multibranchLogs.length })}
                 </span>
               </div>
               <div className="bg-card p-4 rounded-xl border border-border">
-                <span className="text-xs text-muted-foreground block font-medium">Consolidated Net Sales</span>
+                <span className="text-xs text-muted-foreground block font-medium">{t('kpiConsolidatedSales')}</span>
                 <span className="text-2xl font-bold text-emerald-600 font-mono mt-1 block">
                   {fmtCurrency(multibranchSummary.total_revenue || 0)}
                 </span>
-                <span className="text-[11px] text-muted-foreground mt-1 block">Across all branch shifts</span>
+                <span className="text-[11px] text-muted-foreground mt-1 block">{t('acrossBranchShifts')}</span>
               </div>
               <div className="bg-card p-4 rounded-xl border border-border">
-                <span className="text-xs text-muted-foreground block font-medium">Total COGS &amp; Waste</span>
+                <span className="text-xs text-muted-foreground block font-medium">{t('kpiTotalCogsWaste')}</span>
                 <span className="text-2xl font-bold text-amber-600 font-mono mt-1 block">
                   {fmtCurrency((multibranchSummary.total_direct_cogs || 0) + (multibranchSummary.total_waste || 0))}
                 </span>
                 <span className="text-[11px] text-muted-foreground mt-1 block">
-                  Waste: {fmtCurrency(multibranchSummary.total_waste || 0)}
+                  {t('wastePrefix', { amount: fmtCurrency(multibranchSummary.total_waste || 0) })}
                 </span>
               </div>
               <div className="bg-card p-4 rounded-xl border border-border">
-                <span className="text-xs text-muted-foreground block font-medium">Consolidated Net Profit</span>
+                <span className="text-xs text-muted-foreground block font-medium">{t('kpiConsolidatedProfit')}</span>
                 <span className={`text-2xl font-bold font-mono mt-1 block ${
                   (multibranchSummary.total_net_profit || 0) >= 0 ? 'text-emerald-600' : 'text-rose-600'
                 }`}>
                   {fmtCurrency(multibranchSummary.total_net_profit || 0)}
                 </span>
-                <span className="text-[11px] text-muted-foreground mt-1 block">Post COGS &amp; expenses</span>
+                <span className="text-[11px] text-muted-foreground mt-1 block">{t('postCogsExpenses')}</span>
               </div>
             </div>
           )}
@@ -1599,32 +1606,32 @@ export default function FinancePage() {
           <div className="bg-card rounded-2xl border border-border overflow-hidden">
             <div className="p-4 border-b border-border flex items-center justify-between">
               <div>
-                <h3 className="text-sm font-semibold text-foreground">Branch End-of-Day (EOD) Z-Reports</h3>
-                <p className="text-xs text-muted-foreground">Detailed logs of branch shift closures and GDrive sync status</p>
+                <h3 className="text-sm font-semibold text-foreground">{t('branchClosuresTitle')}</h3>
+                <p className="text-xs text-muted-foreground">{t('branchClosuresSubtitle')}</p>
               </div>
-              <span className="text-xs text-muted-foreground font-mono">{multibranchLogs.length} sync bundles</span>
+              <span className="text-xs text-muted-foreground font-mono">{t('syncBundlesCount', { count: multibranchLogs.length })}</span>
             </div>
 
             <div className="overflow-x-auto">
               <table className="w-full text-xs">
                 <thead className="bg-muted text-muted-foreground font-semibold">
                   <tr>
-                    <th className="p-3 text-start">Branch</th>
-                    <th className="p-3 text-start">Business Date</th>
-                    <th className="p-3 text-start">Z-Report #</th>
-                    <th className="p-3 text-end">Gross Sales</th>
-                    <th className="p-3 text-end">Net Sales</th>
-                    <th className="p-3 text-end">Cash In Drawer</th>
-                    <th className="p-3 text-end">Cash Variance</th>
-                    <th className="p-3 text-center">GDrive Sync</th>
-                    <th className="p-3 text-end">Synced At</th>
+                    <th className="p-3 text-start">{t('colBranch')}</th>
+                    <th className="p-3 text-start">{t('colBusinessDate')}</th>
+                    <th className="p-3 text-start">{t('colZClosureNo')}</th>
+                    <th className="p-3 text-end">{t('colGrossSales')}</th>
+                    <th className="p-3 text-end">{t('colNetSales')}</th>
+                    <th className="p-3 text-end">{t('colCashInDrawer')}</th>
+                    <th className="p-3 text-end">{t('colCashVariance')}</th>
+                    <th className="p-3 text-center">{t('colGdriveSync')}</th>
+                    <th className="p-3 text-end">{t('colSyncedAt')}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border">
                   {multibranchLogs.map((log) => (
                     <tr key={log.id} className="hover:bg-muted/20">
                       <td className="p-3 font-semibold text-foreground">
-                        {log.branch_name || 'Main Branch'}
+                        {log.branch_name || t('mainBranchFallback')}
                         {log.branch_code && (
                           <span className="text-[10px] text-muted-foreground ms-1 font-mono">({log.branch_code})</span>
                         )}
@@ -1650,11 +1657,11 @@ export default function FinancePage() {
                               : 'bg-amber-500/10 text-amber-600 border-amber-500/30'
                           }
                         >
-                          {log.gdrive_status === 'synced' ? '✓ Synced' : log.gdrive_status}
+                          {log.gdrive_status === 'synced' ? t('statusSyncedBadge') : log.gdrive_status}
                         </Badge>
                       </td>
                       <td className="p-3 text-end text-muted-foreground font-mono">
-                        {log.synced_at ? formatDate(log.synced_at) : 'Local only'}
+                        {log.synced_at ? formatDate(log.synced_at) : t('localOnly')}
                       </td>
                     </tr>
                   ))}
@@ -1662,8 +1669,8 @@ export default function FinancePage() {
                     <tr>
                       <td colSpan={9} className="p-8 text-center text-muted-foreground">
                         {loadingMultibranch
-                          ? 'Loading multi-branch EOD sync logs...'
-                          : 'No EOD sync logs recorded yet. Complete a shift closure or click "Sync Local EOD Bundle Now".'}
+                          ? t('loadingMultibranch')
+                          : t('noMultibranchLogs')}
                       </td>
                     </tr>
                   )}
@@ -1680,19 +1687,16 @@ export default function FinancePage() {
           <div className="flex flex-col sm:flex-row items-center justify-between gap-4 bg-card p-4 rounded-xl border border-border">
             <div>
               <h2 className="text-lg font-bold text-foreground">
-                {tr('Main Store Safe Vault & Mid-Shift Drops', 'الخزنة الرئيسية للمحل وتوريدات الورديات')}
+                {t('safeVaultTitle')}
               </h2>
               <p className="text-xs text-muted-foreground">
-                {tr(
-                  'Independent secure vault ledger tracking mid-shift cashier skim drops, bank transfers, and cash settlements',
-                  'سجل مستقل للخزنة الرئيسية لتتبع توريدات الدرج النقدية والتحويلات البنكية والمصروفات'
-                )}
+                {t('safeVaultSubtitle')}
               </p>
             </div>
             <div className="flex items-center gap-2">
               <Button onClick={() => setShowSafeTxModal(true)} className="gap-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold">
                 <Plus className="h-4 w-4" />
-                {tr('Record Vault Transaction', 'تسجيل حركة بالخزنة')}
+                {t('recordVaultTxBtn')}
               </Button>
             </div>
           </div>
@@ -1701,7 +1705,7 @@ export default function FinancePage() {
             <div className="bg-card p-5 rounded-2xl border border-emerald-500/30 shadow-xs">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-semibold text-emerald-600 uppercase tracking-wider">
-                  {tr('Current Main Safe Balance', 'رصيد الخزنة الرئيسية الفعلي')}
+                  {t('currentSafeBalance')}
                 </span>
                 <ArrowDownCircle className="h-5 w-5 text-emerald-500" />
               </div>
@@ -1713,7 +1717,7 @@ export default function FinancePage() {
             <div className="bg-card p-5 rounded-2xl border border-blue-500/30 shadow-xs">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-semibold text-blue-600 uppercase tracking-wider">
-                  {tr('Drops Received Today', 'توريدات مستلمة اليوم')}
+                  {t('dropsReceivedToday')}
                 </span>
                 <ArrowUpRight className="h-5 w-5 text-blue-500" />
               </div>
@@ -1725,7 +1729,7 @@ export default function FinancePage() {
             <div className="bg-card p-5 rounded-2xl border border-amber-500/30 shadow-xs">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-semibold text-amber-600 uppercase tracking-wider">
-                  {tr('Vault Payouts Today', 'مسحوبات الخزنة اليوم')}
+                  {t('vaultPayoutsToday')}
                 </span>
                 <ArrowDownRight className="h-5 w-5 text-amber-500" />
               </div>
@@ -1738,24 +1742,24 @@ export default function FinancePage() {
           <div className="bg-card rounded-xl border border-border overflow-hidden">
             <div className="p-4 border-b border-border flex items-center justify-between">
               <h3 className="font-bold text-sm text-foreground">
-                {tr('Vault Ledger & Audit Trail', 'سجل حركات الخزنة الرئيسية')}
+                {t('vaultLedgerTitle')}
               </h3>
               <Button variant="outline" size="sm" onClick={loadSafeVault} disabled={loadingSafeVault}>
-                {loadingSafeVault ? tr('Refreshing...', 'جاري التحديث...') : tr('Refresh', 'تحديث')}
+                {loadingSafeVault ? t('refreshingBtn') : t('refreshBtn')}
               </Button>
             </div>
             <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs">
+              <table className="w-full text-start text-xs">
                 <thead className="bg-muted/50 border-b border-border text-muted-foreground uppercase text-[10px]">
                   <tr>
-                    <th className="p-3">{tr('Date / Time', 'التاريخ والوقت')}</th>
-                    <th className="p-3">{tr('Entry Type', 'نوع الحركة')}</th>
-                    <th className="p-3">{tr('Category', 'التصنيف')}</th>
-                    <th className="p-3">{tr('Amount', 'المبلغ')}</th>
-                    <th className="p-3">{tr('Safe Balance', 'رصيد الخزنة')}</th>
-                    <th className="p-3">{tr('Reference / Slip', 'المرجع / رقم المظروف')}</th>
-                    <th className="p-3">{tr('Actor', 'المسؤول')}</th>
-                    <th className="p-3">{tr('Notes', 'ملاحظات')}</th>
+                    <th className="p-3">{t('colDateTime')}</th>
+                    <th className="p-3">{t('colEntryType')}</th>
+                    <th className="p-3">{t('colCategory')}</th>
+                    <th className="p-3">{t('colAmount')}</th>
+                    <th className="p-3">{t('colSafeBalance')}</th>
+                    <th className="p-3">{t('colRefSlip')}</th>
+                    <th className="p-3">{t('colActor')}</th>
+                    <th className="p-3">{t('colNotes')}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border">
@@ -1786,8 +1790,8 @@ export default function FinancePage() {
                     <tr>
                       <td colSpan={8} className="p-8 text-center text-muted-foreground">
                         {loadingSafeVault
-                          ? tr('Loading safe vault ledger...', 'جاري تحميل سجل الخزنة...')
-                          : tr('No vault transactions recorded yet. Drops from the POS will appear here.', 'لا توجد حركات بالخزنة بعد. توريدات نقاط البيع ستظهر هنا مباشرة.')}
+                          ? t('loadingSafeVault')
+                          : t('noVaultTx')}
                       </td>
                     </tr>
                   )}
@@ -1804,24 +1808,21 @@ export default function FinancePage() {
           <div className="flex flex-col sm:flex-row items-center justify-between gap-4 bg-card p-4 rounded-xl border border-border">
             <div>
               <h2 className="text-lg font-bold text-foreground">
-                {tr('Cashier Anti-Theft & Integrity Audit Scorecard', 'مؤشر نزاهة الكاشير وكاشف التلاعب والأنماط المشبوهة')}
+                {t('antiTheftTitle')}
               </h2>
               <p className="text-xs text-muted-foreground">
-                {tr(
-                  'Automated anomaly detector monitoring post-print deletions, unauthorized drawer opens, and suspicious discounts',
-                  'نظام ذكي يرصد حذف الأصناف بعد تسليم الفاتورة المبدئية، فتح الدرج بدون بيع، والتلاعب بالأسعار والخصومات'
-                )}
+                {t('antiTheftSubtitle')}
               </p>
             </div>
             <Button variant="outline" size="sm" onClick={loadAntiTheft} disabled={loadingAntiTheft}>
-              {loadingAntiTheft ? tr('Refreshing...', 'جاري التحديث...') : tr('Refresh Scorecard', 'تحديث المؤشر')}
+              {loadingAntiTheft ? t('refreshingBtn') : t('refreshScorecardBtn')}
             </Button>
           </div>
 
           <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
             <div className="bg-card p-4 rounded-xl border border-red-500/30 shadow-xs">
               <span className="text-[11px] font-semibold text-red-600 block uppercase">
-                {tr('Overall Risk Score', 'مؤشر الخطورة الإجمالي')}
+                {t('overallRiskScore')}
               </span>
               <div className="text-2xl font-black text-red-600 mt-1">
                 {antiTheftData.overall_risk_score}
@@ -1829,7 +1830,7 @@ export default function FinancePage() {
             </div>
             <div className="bg-card p-4 rounded-xl border border-border shadow-xs">
               <span className="text-[11px] font-semibold text-muted-foreground block uppercase">
-                {tr('Total Anomalies', 'إجمالي الأنماط المشبوهة')}
+                {t('totalAnomalies')}
               </span>
               <div className="text-2xl font-black text-foreground mt-1">
                 {antiTheftData.total_anomalies}
@@ -1837,7 +1838,7 @@ export default function FinancePage() {
             </div>
             <div className="bg-card p-4 rounded-xl border border-amber-500/30 shadow-xs">
               <span className="text-[11px] font-semibold text-amber-600 block uppercase">
-                {tr('Post-Print Deletions', 'حذف بعد المبدئية')}
+                {t('postPrintDeletions')}
               </span>
               <div className="text-2xl font-black text-amber-600 mt-1">
                 {antiTheftData.post_print_deletions}
@@ -1845,7 +1846,7 @@ export default function FinancePage() {
             </div>
             <div className="bg-card p-4 rounded-xl border border-border shadow-xs">
               <span className="text-[11px] font-semibold text-muted-foreground block uppercase">
-                {tr('No-Sale Drawer Opens', 'فتح الدرج بدون بيع')}
+                {t('noSaleDrawerOpens')}
               </span>
               <div className="text-2xl font-black text-foreground mt-1">
                 {antiTheftData.no_sale_drawer_opens}
@@ -1853,7 +1854,7 @@ export default function FinancePage() {
             </div>
             <div className="bg-card p-4 rounded-xl border border-border shadow-xs">
               <span className="text-[11px] font-semibold text-muted-foreground block uppercase">
-                {tr('Excessive Discounts', 'خصومات مرتفعة >= 20%')}
+                {t('excessiveDiscounts')}
               </span>
               <div className="text-2xl font-black text-foreground mt-1">
                 {antiTheftData.excessive_discounts}
@@ -1866,17 +1867,17 @@ export default function FinancePage() {
             <div className="bg-card rounded-xl border border-border overflow-hidden">
               <div className="p-4 border-b border-border">
                 <h3 className="font-bold text-sm text-foreground">
-                  {tr('Cashier Risk Rankings', 'تصنيف الكاشير حسب مؤشر الخطورة')}
+                  {t('cashierRiskRankings')}
                 </h3>
               </div>
               <div className="overflow-x-auto">
-                <table className="w-full text-left text-xs">
+                <table className="w-full text-start text-xs">
                   <thead className="bg-muted/50 border-b border-border text-muted-foreground uppercase text-[10px]">
                     <tr>
-                      <th className="p-3">{tr('Cashier', 'الكاشير')}</th>
-                      <th className="p-3">{tr('Anomalies', 'الأنماط')}</th>
-                      <th className="p-3">{tr('Risk Score', 'نقاط الخطورة')}</th>
-                      <th className="p-3">{tr('Status', 'الحالة')}</th>
+                      <th className="p-3">{t('colCashier')}</th>
+                      <th className="p-3">{t('colAnomalies')}</th>
+                      <th className="p-3">{t('colRiskScore')}</th>
+                      <th className="p-3">{t('colStatus')}</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-border">
@@ -1892,7 +1893,7 @@ export default function FinancePage() {
                             <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
                               isHigh ? 'bg-red-500/10 text-red-600' : isMed ? 'bg-amber-500/10 text-amber-600' : 'bg-emerald-500/10 text-emerald-600'
                             }`}>
-                              {isHigh ? tr('High Risk', 'خطر مرتفع') : isMed ? tr('Moderate', 'متوسط') : tr('Clean', 'سليم')}
+                              {isHigh ? t('riskHigh') : isMed ? t('riskModerate') : t('riskClean')}
                             </span>
                           </td>
                         </tr>
@@ -1901,7 +1902,7 @@ export default function FinancePage() {
                     {antiTheftData.cashier_rankings.length === 0 && (
                       <tr>
                         <td colSpan={4} className="p-6 text-center text-muted-foreground">
-                          {tr('No cashier anomalies recorded.', 'لا توجد أنماط خطورة مسجلة لأي كاشير.')}
+                          {t('noCashierAnomalies')}
                         </td>
                       </tr>
                     )}
@@ -1914,7 +1915,7 @@ export default function FinancePage() {
             <div className="bg-card rounded-xl border border-border overflow-hidden">
               <div className="p-4 border-b border-border">
                 <h3 className="font-bold text-sm text-foreground">
-                  {tr('Recent Suspicious Events', 'أحدث الأنماط المشبوهة المرصودة')}
+                  {t('recentSuspiciousEvents')}
                 </h3>
               </div>
               <div className="max-h-96 overflow-y-auto divide-y divide-border">
@@ -1924,24 +1925,24 @@ export default function FinancePage() {
                       <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
                         a.severity === 'critical' ? 'bg-red-500/10 text-red-600' : 'bg-amber-500/10 text-amber-600'
                       }`}>
-                        {a.severity.toUpperCase()} (+{a.risk_points} pts)
+                        {a.severity.toUpperCase()} ({t('riskPointsBadge', { points: a.risk_points })})
                       </span>
                       <span className="text-[10px] text-muted-foreground font-mono">
                         {formatDate(a.created_at)}
                       </span>
                     </div>
                     <div className="font-semibold text-foreground">
-                      {a.event_type} {a.order_number ? `• Order #${a.order_number}` : ''}
+                      {a.event_type} {a.order_number ? t('orderRefBullet', { number: a.order_number }) : ''}
                     </div>
                     <div className="text-[11px] text-muted-foreground">
-                      {tr('Cashier', 'الكاشير')}: <strong>{a.cashier_name || 'Staff'}</strong>
+                      {t('colCashier')}: <strong>{a.cashier_name || t('staffFallback')}</strong>
                       {a.details ? ` | ${a.details}` : ''}
                     </div>
                   </div>
                 ))}
                 {antiTheftData.recent_anomalies.length === 0 && (
                   <div className="p-8 text-center text-muted-foreground text-xs">
-                    {tr('Zero suspicious anomalies detected. Clean operational record!', 'لم يتم رصد أي تلاعب أو عمليات مشبوهة. سجل العمليات نظيف تماماً!')}
+                    {t('noSuspiciousEvents')}
                   </div>
                 )}
               </div>
@@ -1988,7 +1989,7 @@ export default function FinancePage() {
                     type="text"
                     value={formData.category}
                     onChange={(e) => setFormData({ ...formData, category: e.target.value })}
-                    placeholder="Operations"
+                    placeholder={t('categoryPlaceholder')}
                     className="w-full px-3 py-2 bg-background border border-border rounded-lg text-sm"
                     required
                   />
@@ -2032,10 +2033,10 @@ export default function FinancePage() {
                     onChange={(e) => setFormData({ ...formData, payment_method: e.target.value })}
                     className="w-full px-3 py-2 bg-background border border-border rounded-lg text-sm"
                   >
-                    <option value="cash">Cash</option>
-                    <option value="card">Card</option>
-                    <option value="bank_transfer">Bank Transfer</option>
-                    <option value="check">Check</option>
+                    <option value="cash">{tPos('methodCash')}</option>
+                    <option value="card">{tPos('methodCard')}</option>
+                    <option value="bank_transfer">{t('methodBankTransfer')}</option>
+                    <option value="check">{t('methodCheck')}</option>
                   </select>
                 </div>
 
@@ -2045,7 +2046,7 @@ export default function FinancePage() {
                     type="text"
                     value={formData.reference_no}
                     onChange={(e) => setFormData({ ...formData, reference_no: e.target.value })}
-                    placeholder="INV-2026-001"
+                    placeholder={t('referencePlaceholder')}
                     className="w-full px-3 py-2 bg-background border border-border rounded-lg text-sm"
                   />
                 </div>
@@ -2080,7 +2081,7 @@ export default function FinancePage() {
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4">
           <div className="bg-card rounded-2xl border border-border shadow-2xl w-full max-w-md overflow-hidden animate-in fade-in zoom-in-95 duration-150">
             <div className="px-6 py-4 border-b border-border flex items-center justify-between">
-              <h3 className="text-lg font-bold text-foreground">Record Cash Movement</h3>
+              <h3 className="text-lg font-bold text-foreground">{t('btnNewTransaction')}</h3>
               <button
                 type="button"
                 onClick={() => setShowMovementModal(false)}
@@ -2092,24 +2093,24 @@ export default function FinancePage() {
 
             <form onSubmit={handleCreateCashMovement} className="p-6 space-y-4">
               <div>
-                <label className="block text-xs font-medium text-muted-foreground mb-1">Movement Type</label>
+                <label className="block text-xs font-medium text-muted-foreground mb-1">{t('colMovementType')}</label>
                 <select
                   value={movementForm.movement_type}
                   onChange={(e) => setMovementForm({ ...movementForm, movement_type: e.target.value })}
                   className="w-full px-3 py-2 bg-background border border-border rounded-lg text-sm"
                 >
-                  <option value="petty_expense">Petty Expense (Out)</option>
-                  <option value="capital_injection">Capital Injection (In)</option>
-                  <option value="owner_draw">Owner Withdrawal (Out)</option>
-                  <option value="bank_deposit">Bank Deposit (Out)</option>
-                  <option value="bank_withdrawal">Bank Withdrawal (In)</option>
-                  <option value="supplier_payment">Supplier Payment (Out)</option>
-                  <option value="other">Other Movement</option>
+                  <option value="petty_expense">{t('movementPettyOut')}</option>
+                  <option value="capital_injection">{t('movementCapitalIn')}</option>
+                  <option value="owner_draw">{t('movementOwnerOut')}</option>
+                  <option value="bank_deposit">{t('movementBankDeposit')}</option>
+                  <option value="bank_withdrawal">{t('movementBankWithdrawal')}</option>
+                  <option value="supplier_payment">{t('movementSupplierOut')}</option>
+                  <option value="other">{t('movementOther')}</option>
                 </select>
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-muted-foreground mb-1">Amount</label>
+                <label className="block text-xs font-medium text-muted-foreground mb-1">{t('formAmount')}</label>
                 <input
                   type="number"
                   step="0.01"
@@ -2123,24 +2124,24 @@ export default function FinancePage() {
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-muted-foreground mb-1">Payment Method</label>
+                <label className="block text-xs font-medium text-muted-foreground mb-1">{t('formPaymentMethod')}</label>
                 <select
                   value={movementForm.payment_method}
                   onChange={(e) => setMovementForm({ ...movementForm, payment_method: e.target.value })}
                   className="w-full px-3 py-2 bg-background border border-border rounded-lg text-sm"
                 >
-                  <option value="cash">Cash (Active Drawer)</option>
-                  <option value="bank_transfer">Bank Transfer</option>
-                  <option value="card">Card / POS Terminal</option>
+                  <option value="cash">{t('methodCashDrawer')}</option>
+                  <option value="bank_transfer">{t('methodBankTransfer')}</option>
+                  <option value="card">{t('methodCardTerminal')}</option>
                 </select>
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-muted-foreground mb-1">Notes / Description</label>
+                <label className="block text-xs font-medium text-muted-foreground mb-1">{t('movementNotesLabel')}</label>
                 <textarea
                   value={movementForm.notes}
                   onChange={(e) => setMovementForm({ ...movementForm, notes: e.target.value })}
-                  placeholder="Reason for cash movement"
+                  placeholder={t('movementNotesPlaceholder')}
                   rows={2}
                   className="w-full px-3 py-2 bg-background border border-border rounded-lg text-sm"
                 />
@@ -2148,10 +2149,10 @@ export default function FinancePage() {
 
               <div className="pt-2 flex items-center justify-end gap-3 border-t border-border">
                 <Button type="button" variant="outline" onClick={() => setShowMovementModal(false)}>
-                  Cancel
+                  {t('btnCancel')}
                 </Button>
                 <Button type="submit" disabled={submitting}>
-                  {submitting ? 'Saving...' : 'Record Movement'}
+                  {submitting ? t('saving') : t('recordMovementBtn')}
                 </Button>
               </div>
             </form>
@@ -2164,7 +2165,7 @@ export default function FinancePage() {
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4">
           <div className="bg-card rounded-2xl border border-border shadow-2xl w-full max-w-lg overflow-hidden animate-in fade-in zoom-in-95 duration-150">
             <div className="px-6 py-4 border-b border-border flex items-center justify-between">
-              <h3 className="text-lg font-bold text-foreground">Add Operating Expense</h3>
+              <h3 className="text-lg font-bold text-foreground">{t('addOperatingExpenseTitle')}</h3>
               <button
                 type="button"
                 onClick={() => setShowExpenseModal(false)}
@@ -2177,52 +2178,52 @@ export default function FinancePage() {
             <form onSubmit={handleCreateExpense} className="p-6 space-y-4">
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-medium text-muted-foreground mb-1">{tr('Category', 'فئة المصروف')}</label>
+                  <label className="block text-xs font-medium text-muted-foreground mb-1">{t('colCategory')}</label>
                   <select
                     value={expenseForm.category}
                     onChange={(e) => setExpenseForm({ ...expenseForm, category: e.target.value })}
                     className="w-full px-3 py-2 bg-background border border-border rounded-lg text-sm"
                   >
-                    <option value="Store Supplies & Ice">{tr('Store Supplies & Ice', 'خامات ومستلزمات وثلوج')}</option>
-                    <option value="Utilities">{tr('Utilities', 'كهرباء ومرافق')}</option>
-                    <option value="Maintenance">{tr('Maintenance', 'صيانة وإصلاحات')}</option>
-                    <option value="Packaging">{tr('Packaging', 'تعبئة وتغليف واستهلاكات')}</option>
-                    <option value="Transport">{tr('Transport', 'نقل ومواصلات')}</option>
-                    <option value="Marketing">{tr('Marketing', 'تسويق وإعلانات')}</option>
-                    <option value="Rent">{tr('Rent', 'إيجار')}</option>
-                    <option value="Licenses">{tr('Licenses & Permits', 'تراخيص ورسوم حكومية')}</option>
-                    <option value="Other">{tr('Other Operating Expense', 'مصروفات تشغيلية أخرى')}</option>
+                    <option value="Store Supplies & Ice">{t('catStoreSupplies')}</option>
+                    <option value="Utilities">{t('catUtilities')}</option>
+                    <option value="Maintenance">{t('catMaintenance')}</option>
+                    <option value="Packaging">{t('catPackaging')}</option>
+                    <option value="Transport">{t('catTransport')}</option>
+                    <option value="Marketing">{t('catMarketing')}</option>
+                    <option value="Rent">{t('catRent')}</option>
+                    <option value="Licenses">{t('catLicenses')}</option>
+                    <option value="Other">{t('catOtherExpense')}</option>
                   </select>
                 </div>
 
                 <div>
-                  <label className="block text-xs font-medium text-muted-foreground mb-1">{tr('Cost Type', 'نوع التكلفة')}</label>
+                  <label className="block text-xs font-medium text-muted-foreground mb-1">{t('costTypeLabel')}</label>
                   <select
                     value={expenseForm.cost_type}
                     onChange={(e) => setExpenseForm({ ...expenseForm, cost_type: e.target.value as 'direct' | 'indirect' })}
                     className="w-full px-3 py-2 bg-background border border-border rounded-lg text-sm"
                   >
-                    <option value="direct">{tr('Direct (Cost of Operations)', 'مباشر (تكلفة تشغيل)')}</option>
-                    <option value="indirect">{tr('Indirect (Overhead)', 'غير مباشر (مصاريف عامة)')}</option>
+                    <option value="direct">{t('costTypeDirect')}</option>
+                    <option value="indirect">{t('costTypeIndirect')}</option>
                   </select>
                 </div>
               </div>
 
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-medium text-muted-foreground mb-1">{tr('Title / Vendor *', 'البيان / المورد *')}</label>
+                  <label className="block text-xs font-medium text-muted-foreground mb-1">{t('expenseTitleVendorReq')}</label>
                   <input
                     type="text"
                     value={expenseForm.title}
                     onChange={(e) => setExpenseForm({ ...expenseForm, title: e.target.value })}
-                    placeholder={tr('e.g. Electricity bill / Plumbing', 'مثال: فاتورة كهرباء / صيانة سباكة')}
+                    placeholder={t('expenseTitlePlaceholder')}
                     className="w-full px-3 py-2 bg-background border border-border rounded-lg text-sm"
                     required
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs font-medium text-muted-foreground mb-1">{tr('Amount *', 'المبلغ *')}</label>
+                  <label className="block text-xs font-medium text-muted-foreground mb-1">{t('amountRequired')}</label>
                   <input
                     type="number"
                     step="0.01"
@@ -2237,25 +2238,25 @@ export default function FinancePage() {
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-muted-foreground mb-1">{tr('Payment Method', 'طريقة الدفع')}</label>
+                <label className="block text-xs font-medium text-muted-foreground mb-1">{t('formPaymentMethod')}</label>
                 <select
                   value={expenseForm.payment_method}
                   onChange={(e) => setExpenseForm({ ...expenseForm, payment_method: e.target.value })}
                   className="w-full px-3 py-2 bg-background border border-border rounded-lg text-sm"
                 >
-                  <option value="cash">{tr('Cash (Auto-deduct from open shift drawer)', 'نقدية (خصم تلقائي من درج الوردية المفتوحة)')}</option>
-                  <option value="bank_transfer">{tr('Bank Transfer', 'تحويل بنكي')}</option>
-                  <option value="card">{tr('Card / Company Credit', 'بطاقة / فيزا')}</option>
-                  <option value="petty_cash">{tr('Separate Petty Cash Vault', 'عهدة نقدية منفصلة')}</option>
+                  <option value="cash">{t('paymentCashAutoDeduct')}</option>
+                  <option value="bank_transfer">{t('methodBankTransfer')}</option>
+                  <option value="card">{t('paymentCardCredit')}</option>
+                  <option value="petty_cash">{t('paymentPettyCashVault')}</option>
                 </select>
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-muted-foreground mb-1">{tr('Notes / Receipt Number', 'ملاحظات / رقم الإيصال')}</label>
+                <label className="block text-xs font-medium text-muted-foreground mb-1">{t('notesReceiptNumLabel')}</label>
                 <textarea
                   value={expenseForm.notes}
                   onChange={(e) => setExpenseForm({ ...expenseForm, notes: e.target.value })}
-                  placeholder="Receipt #, invoice ref, or memo"
+                  placeholder={t('expenseMemoPlaceholder')}
                   rows={2}
                   className="w-full px-3 py-2 bg-background border border-border rounded-lg text-sm"
                 />
@@ -2263,10 +2264,10 @@ export default function FinancePage() {
 
               <div className="pt-2 flex items-center justify-end gap-3 border-t border-border">
                 <Button type="button" variant="outline" onClick={() => setShowExpenseModal(false)}>
-                  Cancel
+                  {t('btnCancel')}
                 </Button>
                 <Button type="submit" disabled={submitting}>
-                  {submitting ? 'Adding...' : 'Add Expense'}
+                  {submitting ? t('addingBtn') : t('addExpenseBtn')}
                 </Button>
               </div>
             </form>
@@ -2280,7 +2281,7 @@ export default function FinancePage() {
           <div className="bg-card rounded-2xl border border-border shadow-2xl w-full max-w-md overflow-hidden animate-in fade-in zoom-in-95 duration-150">
             <div className="px-6 py-4 border-b border-border flex items-center justify-between">
               <h3 className="text-lg font-bold text-foreground">
-                {tr('Record Main Vault Transaction', 'تسجيل حركة بالخزنة الرئيسية')}
+                {t('modalSafeTxTitle')}
               </h3>
               <button
                 type="button"
@@ -2294,23 +2295,23 @@ export default function FinancePage() {
             <form onSubmit={handleCreateSafeTx} className="p-6 space-y-4">
               <div>
                 <label className="block text-xs font-semibold text-muted-foreground mb-1 uppercase">
-                  {tr('Transaction Type', 'نوع الحركة')}
+                  {t('txTypeLabel')}
                 </label>
                 <select
                   value={safeTxForm.type}
                   onChange={(e) => setSafeTxForm({ ...safeTxForm, type: e.target.value as 'deposit' | 'withdrawal' | 'bank_transfer' | 'supplier_payout' })}
                   className="w-full px-3 py-2 bg-background border border-border rounded-lg text-sm font-semibold"
                 >
-                  <option value="deposit">{tr('Deposit into Vault (إيداع بالخزنة)', 'إيداع بالخزنة')}</option>
-                  <option value="withdrawal">{tr('Withdrawal from Vault (سحب من الخزنة)', 'سحب من الخزنة')}</option>
-                  <option value="bank_transfer">{tr('Transfer to Bank Account (توريد بنكي)', 'توريد بنكي')}</option>
-                  <option value="supplier_payout">{tr('Supplier / AP Cash Payout (سداد موردين)', 'سداد موردين كاش')}</option>
+                  <option value="deposit">{t('vaultDeposit')}</option>
+                  <option value="withdrawal">{t('vaultWithdrawal')}</option>
+                  <option value="bank_transfer">{t('vaultBankTransfer')}</option>
+                  <option value="supplier_payout">{t('vaultSupplierPayout')}</option>
                 </select>
               </div>
 
               <div>
                 <label className="block text-xs font-semibold text-muted-foreground mb-1 uppercase">
-                  {tr('Amount', 'المبلغ')}
+                  {t('colAmount')}
                 </label>
                 <input
                   type="number"
@@ -2327,13 +2328,13 @@ export default function FinancePage() {
 
               <div>
                 <label className="block text-xs font-semibold text-muted-foreground mb-1 uppercase">
-                  {tr('Category / Reason', 'التصنيف / السبب')}
+                  {t('categoryReasonLabel')}
                 </label>
                 <input
                   type="text"
                   value={safeTxForm.category}
                   onChange={(e) => setSafeTxForm({ ...safeTxForm, category: e.target.value })}
-                  placeholder={tr('e.g. Bank Deposit, Supplier Payment', 'مثال: إيداع بنكي، سداد مورد')}
+                  placeholder={t('categoryReasonPlaceholder')}
                   className="w-full px-3 py-2 bg-background border border-border rounded-lg text-sm"
                   required
                 />
@@ -2341,25 +2342,25 @@ export default function FinancePage() {
 
               <div>
                 <label className="block text-xs font-semibold text-muted-foreground mb-1 uppercase">
-                  {tr('Reference / Receipt #', 'المرجع / رقم الإيصال')}
+                  {t('refReceiptLabel')}
                 </label>
                 <input
                   type="text"
                   value={safeTxForm.reference_no}
                   onChange={(e) => setSafeTxForm({ ...safeTxForm, reference_no: e.target.value })}
-                  placeholder={tr('Bank slip #, supplier voucher #', 'رقم إشعار الإيداع، سند الصرف')}
+                  placeholder={t('refReceiptPlaceholder')}
                   className="w-full px-3 py-2 bg-background border border-border rounded-lg text-sm"
                 />
               </div>
 
               <div>
                 <label className="block text-xs font-semibold text-muted-foreground mb-1 uppercase">
-                  {tr('Notes', 'ملاحظات')}
+                  {t('colNotes')}
                 </label>
                 <textarea
                   value={safeTxForm.notes}
                   onChange={(e) => setSafeTxForm({ ...safeTxForm, notes: e.target.value })}
-                  placeholder={tr('Optional details', 'تفاصيل إضافية')}
+                  placeholder={t('optionalDetailsPlaceholder')}
                   rows={2}
                   className="w-full px-3 py-2 bg-background border border-border rounded-lg text-sm"
                 />
@@ -2367,10 +2368,10 @@ export default function FinancePage() {
 
               <div className="pt-2 flex items-center justify-end gap-3 border-t border-border">
                 <Button type="button" variant="outline" onClick={() => setShowSafeTxModal(false)}>
-                  {tr('Cancel', 'إلغاء')}
+                  {t('btnCancel')}
                 </Button>
                 <Button type="submit" className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold">
-                  {tr('Save Transaction', 'حفظ الحركة')}
+                  {t('btnSaveTransaction')}
                 </Button>
               </div>
             </form>

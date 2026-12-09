@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
+import { useTranslations } from 'use-intl';
 import { AlertTriangle, AlertCircle, Info, X } from 'lucide-react';
 import api from '@/lib/api';
 
@@ -15,6 +16,7 @@ export interface RenewalBannerData {
 }
 
 export default function LicenseRenewalBanner() {
+  const t = useTranslations('license');
   const [banner, setBanner] = useState<RenewalBannerData | null>(null);
   const [dismissed, setDismissed] = useState(false);
 
@@ -64,23 +66,23 @@ export default function LicenseRenewalBanner() {
     >
       <div className="flex items-center gap-2.5 overflow-hidden">
         <Icon className="size-4 shrink-0" />
-        <span className="truncate">{banner.message || 'License Renewal Notice'}</span>
+        <span className="truncate">{banner.message || t('renewalNoticeFallback')}</span>
         {banner.action_url && (
           <a
             href={banner.action_url}
             target="_blank"
             rel="noopener noreferrer"
-            className="underline underline-offset-2 font-semibold ml-2 hover:opacity-80 transition-opacity"
+            className="underline underline-offset-2 font-semibold ms-2 hover:opacity-80 transition-opacity"
           >
-            Renew Now
+            {t('renewNow')}
           </a>
         )}
       </div>
       {banner.dismissible && (
         <button
           onClick={() => setDismissed(true)}
-          className="p-1 rounded hover:bg-black/10 transition-colors ml-4 shrink-0 focus:outline-none focus:ring-2 focus:ring-offset-1 focus:ring-white"
-          aria-label="Dismiss banner"
+          className="p-1 rounded hover:bg-black/10 transition-colors ms-4 shrink-0 focus:outline-none focus:ring-2 focus:ring-offset-1 focus:ring-white"
+          aria-label={t('dismissBannerAria')}
         >
           <X className="size-4" />
         </button>

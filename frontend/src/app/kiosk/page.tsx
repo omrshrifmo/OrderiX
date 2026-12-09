@@ -22,6 +22,8 @@ interface KioskCartItem {
 
 export default function KioskPresetPage() {
   const t = useTranslations('v6Suite');
+  const tCommon = useTranslations('common');
+  const tOrders = useTranslations('orders');
   const [mode, setMode] = useState<'self_ordering_kiosk' | 'qr_pay_at_table'>('self_ordering_kiosk');
   const [locked, setLocked] = useState(true);
   const [tableId, setTableId] = useState('T1');
@@ -61,10 +63,10 @@ export default function KioskPresetPage() {
         body: JSON.stringify({ preset: nextMode, locked }),
       });
       if (res.ok) {
-        setStatus(`${nextMode} (${locked ? 'LOCKED' : 'UNLOCKED'})`);
+        setStatus(`${nextMode === 'qr_pay_at_table' ? t('kioskModeQrPay') : t('kioskModeSelfOrder')} (${locked ? t('kioskLocked') : t('kioskUnlocked')})`);
       }
     } catch {
-      setStatus(nextMode);
+      setStatus(nextMode === 'qr_pay_at_table' ? t('kioskModeQrPay') : t('kioskModeSelfOrder'));
     }
   };
 
@@ -142,7 +144,7 @@ export default function KioskPresetPage() {
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <button
             onClick={() => applyPreset('self_ordering_kiosk')}
-            className={`p-5 rounded-xl border text-left space-y-1 ${
+            className={`p-5 rounded-xl border text-start space-y-1 ${
               mode === 'self_ordering_kiosk'
                 ? 'bg-[#121521] border-[#00F0FF]'
                 : 'bg-[#121521] border-[#1E2438]'
@@ -154,7 +156,7 @@ export default function KioskPresetPage() {
 
           <button
             onClick={() => applyPreset('qr_pay_at_table')}
-            className={`p-5 rounded-xl border text-left space-y-1 ${
+            className={`p-5 rounded-xl border text-start space-y-1 ${
               mode === 'qr_pay_at_table'
                 ? 'bg-[#121521] border-[#10B981]'
                 : 'bg-[#121521] border-[#1E2438]'
@@ -181,14 +183,14 @@ export default function KioskPresetPage() {
               href={`/pay-at-table?table=${encodeURIComponent(tableId)}`}
               className="ms-auto px-3 py-1.5 rounded bg-[#10B981] text-[#090A0F] text-xs font-bold"
             >
-              Open /pay-at-table
+              {t('kioskOpenPayAtTable')}
             </a>
           </div>
         ) : submittedOrderNo ? (
           <section className="rounded-2xl bg-[#121521] border border-[#10B981] p-8 text-center space-y-3">
-            <div className="text-xs uppercase tracking-widest text-[#10B981]">Order Confirmed</div>
+            <div className="text-xs uppercase tracking-widest text-[#10B981]">{t('kioskOrderConfirmed')}</div>
             <div className="text-5xl font-black text-white">#{submittedOrderNo}</div>
-            <p className="text-sm text-[#8A93B2]">Please proceed to pickup counter. Screen resets automatically.</p>
+            <p className="text-sm text-[#8A93B2]">{t('kioskPickupNotice')}</p>
           </section>
         ) : (
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
@@ -201,7 +203,7 @@ export default function KioskPresetPage() {
                     selectedCat === 'all' ? 'border-[#00F0FF] text-[#00F0FF]' : 'border-[#1E2438] text-[#8A93B2]'
                   }`}
                 >
-                  All
+                  {tOrders('all')}
                 </button>
                 {categories.map((cat) => (
                   <button
@@ -231,17 +233,17 @@ export default function KioskPresetPage() {
                 ))}
                 {visibleProducts.length === 0 && (
                   <div className="col-span-full text-sm text-[#8A93B2] py-8 text-center">
-                    Kiosk ready — tap items to start your order.
+                    {t('kioskReadyEmpty')}
                   </div>
                 )}
               </div>
             </div>
 
             <aside className="rounded-xl bg-[#121521] border border-[#1E2438] p-4 flex flex-col gap-3">
-              <div className="font-bold text-sm text-[#00F0FF]">Your Kiosk Order</div>
+              <div className="font-bold text-sm text-[#00F0FF]">{t('kioskYourOrder')}</div>
               <div className="flex-1 space-y-2 max-h-72 overflow-y-auto">
                 {cart.length === 0 ? (
-                  <div className="text-xs text-[#8A93B2]">Tap menu items to add to order.</div>
+                  <div className="text-xs text-[#8A93B2]">{t('kioskTapToAdd')}</div>
                 ) : (
                   cart.map((item) => (
                     <div key={item.product.id} className="flex items-center justify-between gap-2 text-xs border-b border-[#1E2438] pb-2">
@@ -256,7 +258,7 @@ export default function KioskPresetPage() {
                 )}
               </div>
               <div className="border-t border-[#1E2438] pt-3 flex items-center justify-between font-bold">
-                <span>Total</span>
+                <span>{tCommon('total')}</span>
                 <span className="font-mono text-[#00F0FF]">{cartTotal.toFixed(2)}</span>
               </div>
               <button
@@ -265,7 +267,7 @@ export default function KioskPresetPage() {
                 onClick={placeKioskOrder}
                 className="w-full py-3 rounded-xl bg-[#00F0FF] text-[#090A0F] font-bold text-sm disabled:opacity-40"
               >
-                {submitting ? 'Submitting...' : 'Submit Kiosk Order'}
+                {submitting ? t('kioskSubmitting') : t('kioskSubmitOrder')}
               </button>
             </aside>
           </div>

@@ -287,12 +287,12 @@ export function ShiftCloseModal({ model, mode = 'pre_blind_cashier', onModeChang
                 <span className="size-5 rounded-full bg-muted flex items-center justify-center text-[10px]">1</span>
                 <span>{tr('Count & Slips', 'عد النقدية والإيصالات')}</span>
               </span>
-              <span className="text-muted-foreground">→</span>
+              <span className="text-muted-foreground rtl-flip inline-block">→</span>
               <span className={`flex items-center gap-1 ${wizardStep === 2 ? 'text-brand font-bold' : 'text-muted-foreground'}`}>
                 <span className="size-5 rounded-full bg-muted flex items-center justify-center text-[10px]">2</span>
                 <span>{tr('Driver COD', 'تسوية المناديب')}</span>
               </span>
-              <span className="text-muted-foreground">→</span>
+              <span className="text-muted-foreground rtl-flip inline-block">→</span>
               <span className={`flex items-center gap-1 ${wizardStep === 3 ? 'text-brand font-bold' : 'text-muted-foreground'}`}>
                 <span className="size-5 rounded-full bg-muted flex items-center justify-center text-[10px]">3</span>
                 <span>{tr('Review & Print', 'المراجعة والطباعة')}</span>
@@ -664,7 +664,7 @@ export function ShiftCloseModal({ model, mode = 'pre_blind_cashier', onModeChang
                   className="bg-brand text-white font-bold"
                 >
                   <span>{tr('Next: Driver COD', 'التالي: تسوية المناديب')}</span>
-                  <ArrowRight size={14} className="ms-1" />
+                  <ArrowRight size={14} className="ms-1 rtl-flip" />
                 </Button>
               </>
             )}
@@ -672,7 +672,7 @@ export function ShiftCloseModal({ model, mode = 'pre_blind_cashier', onModeChang
             {wizardStep === 2 && (
               <>
                 <Button variant="outline" onClick={() => setWizardStep(1)}>
-                  <ArrowLeft size={14} className="me-1" />
+                  <ArrowLeft size={14} className="me-1 rtl-flip" />
                   <span>{tr('Back', 'رجوع')}</span>
                 </Button>
                 <Button
@@ -680,7 +680,7 @@ export function ShiftCloseModal({ model, mode = 'pre_blind_cashier', onModeChang
                   className="bg-brand text-white font-bold"
                 >
                   <span>{tr('Next: Review & Close', 'التالي: المراجعة والإغلاق')}</span>
-                  <ArrowRight size={14} className="ms-1" />
+                  <ArrowRight size={14} className="ms-1 rtl-flip" />
                 </Button>
               </>
             )}
@@ -688,7 +688,7 @@ export function ShiftCloseModal({ model, mode = 'pre_blind_cashier', onModeChang
             {wizardStep === 3 && (
               <>
                 <Button variant="outline" onClick={() => setWizardStep(2)} disabled={submitting}>
-                  <ArrowLeft size={14} className="me-1" />
+                  <ArrowLeft size={14} className="me-1 rtl-flip" />
                   <span>{tr('Back', 'رجوع')}</span>
                 </Button>
                 <Button

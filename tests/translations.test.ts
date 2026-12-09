@@ -396,6 +396,71 @@ function tagParityErrors(enFlat: Record<string, string>, localeFlat: Record<stri
   return errors;
 }
 
+/** ar.json keys whose value is intentionally identical to en.json. These are
+ * brand names, pure format strings, technical identifiers, example inputs,
+ * and measurements — translating them would be wrong or meaningless.
+ * Anything else that equals its English value is an untranslated string and
+ * must be fixed (or added here with a comment explaining why it is shared).
+ */
+const AR_INTENTIONAL_IDENTICAL: ReadonlySet<string> = new Set([
+  'auth.emailPlaceholder', // example email
+  'dashboard.exportCsv', // format label "CSV (.csv)"
+  'dashboard.ticketMethodCount', // pure format: {count} ×
+  'finance.referencePlaceholder', // example invoice ref INV-2026-001
+  'kds.emptyColumn', // em dash
+  'nav.kds', // technical acronym
+  'pos.addonPrice', // pure format: +{currency}{price}
+  'pos.loadingEllipsis', // ellipsis
+  'pos.tagCount', // pure format: {tag} ×{count}
+  'pos.taxLine', // pure format: {title} @{rate}%
+  'printTest.escpos', // technical acronym
+  'print.hsn', // tax code acronym
+  'print.zReport.paymentCount', // pure format: x{count}
+  'products.addonSelectionRange', // pure format: {min} – {max}
+  'products.saleUnitCl', // metric unit symbol
+  'products.saleUnitG', // metric unit symbol
+  'products.saleUnitL', // metric unit symbol
+  'serverApp.emailPlaceholder', // example email
+  'settings.apiKeyInputPlaceholder', // example API key
+  'settings.connectionUsb', // technical acronym
+  'settings.paymentMethodUpi', // technical acronym (payment rail name)
+  'settings.instagramPlaceholder', // example handle
+  'settings.ipAddressPlaceholder', // example IP
+  'settings.kds', // technical acronym
+  'settings.portPlaceholder', // example port
+  'settings.registrationEmailPlaceholder', // example email
+  'settings.registrationLastError', // pure placeholder: {error}
+  'settings.revflo', // brand
+  'setup.finedineLabel', // brand mode name
+  'setup.ownerEmailPlaceholder', // example email
+  'setup.qsrLabel', // service mode acronym
+  'tax.auditCreateOverride', // pure format: {entityType} {entityId} → {categoryId}
+  'tax.auditUpdateOverride', // pure format: {entityType} {entityId}: {before} → {after}
+  'update.downloadingBadge', // pure format: ↓ {percent}%
+  'whatsapp.connect.pairingPhonePlaceholder', // pure format: {dialCode}XXXXXXXXXX
+]);
+
+function arFallbackErrors(arFlat: Record<string, string>, enFlat: Record<string, string>): string[] {
+  const errors: string[] = [];
+  for (const k of Object.keys(enFlat)) {
+    const arVal = arFlat[k];
+    if (arVal === undefined) continue; // reported by key parity
+    if (arVal === enFlat[k] && !AR_INTENTIONAL_IDENTICAL.has(k)) {
+      errors.push(`ar.json ${k} — identical to English value (renders as English for Arabic users)`);
+    }
+    if (/[٠-٩]/.test(arVal)) {
+      errors.push(`ar.json ${k} — contains Eastern Arabic digits (٠-٩); Western digits (0-9) are required`);
+    }
+    if (arVal.includes('تناول الطعام في المطعم')) {
+      errors.push(`ar.json ${k} — contains awkward literal dine-in wording; use "صالة"`);
+    }
+    if (arVal.includes('فتتحديث')) {
+      errors.push(`ar.json ${k} — contains typo "فتتحديث"; use "فتتحدث"`);
+    }
+  }
+  return errors;
+}
+
 /** fa.json keys whose value is intentionally identical to en.json. These are
  * brand names, pure format strings, technical identifiers, example inputs,
  * and measurements — translating them would be wrong or meaningless.
@@ -2217,6 +2282,21 @@ async function run(): Promise<void> {
   assert(Object.values(neMessages).some((v) => v.includes('पुनः')), 'ne.json must contain the visarga spelling of पुनः');
   console.log(`  ✓ no untranslated ne.json values (${NE_INTENTIONAL_IDENTICAL.size} intentional shared values; NFC verified)`);
 
+  // 24. ar.json values must not silently fall back to English, use Eastern Arabic digits, or regress W5 terminology.
+  const arMessages = loadedStrings.get('ar');
+  if (!arMessages) throw new Error('languages registry must include the maintained ar locale');
+  const arErrors = arFallbackErrors(arMessages, loadedStrings.get('en')!);
+  if (arErrors.length) {
+    console.error(`\nar.json errors (${arErrors.length}):`);
+    for (const e of arErrors.slice(0, 100)) console.error(`  - ${e}`);
+    assert(false, 'ar.json contains untranslated, Eastern-digit, or disallowed terminology values');
+  }
+  assert(arMessages['pos.orderTypeDineIn'] === 'صالة' && arMessages['orders.dineIn'] === 'صالة', 'ar.json dine-in labels must use "صالة"');
+  assert(arMessages['common.timeMinutes'].includes('د') && arMessages['dashboard.minutesValue'].includes('د'), 'ar.json minute formatters must use "د"');
+  assert(!arMessages['settings.fixesApplied'].toLowerCase().includes('fixes applied'), 'ar.json settings.fixesApplied must be translated');
+  assert(!Object.entries(arMessages).filter(([k]) => k.startsWith('tables.') || k === 'pos.selectTables' || k === 'pos.table').some(([, v]) => /الجداول|الجدول/.test(v)), 'ar.json dining-table keys must use طاولة/طاولات rather than جدول/جداول');
+  console.log(`  ✓ ar.json verified (${AR_INTENTIONAL_IDENTICAL.size} intentional shared values, Western digits, canonical hospitality terms)`);
+
   // 25. No locale may weld an order number onto a word. Devanagari, Arabic, and
   // Cyrillic are all verb-final, so a trailing "{number}" reads as part of the
   // word. This covers every registered locale, not only Nepali.
@@ -2341,7 +2421,19 @@ function runNegativeTests(): void {
     tagParityErrors({ 'a.b': 'Click <bold>here</bold>' }, { 'a.b': 'Click here' }, 'es'),
   );
 
-  // 7. Language safeguards (fa, fr, tr, fil, de, it, ru, ur, ja, zh, ko, id, nl, hi, bn, sq, vi, th).
+  // 7. Language safeguards (ar, fa, fr, tr, fil, de, it, ru, ur, ja, zh, ko, id, nl, hi, bn, sq, vi, th).
+  expectDetected(
+    'ar: English-identical value',
+    arFallbackErrors({ 'a.b': 'Same value' }, { 'a.b': 'Same value' }),
+  );
+  expectDetected(
+    'ar: Eastern Arabic digits',
+    arFallbackErrors({ 'a.b': 'طلب رقم ١٢٣' }, { 'a.b': 'Order #123' }),
+  );
+  expectDetected(
+    'ar: disallowed dine-in literal',
+    arFallbackErrors({ 'a.b': 'تناول الطعام في المطعم' }, { 'a.b': 'Dine-in' }),
+  );
   expectDetected(
     'fa: English-identical value',
     faFallbackErrors({ 'a.b': 'Same value' }, { 'a.b': 'Same value' }),

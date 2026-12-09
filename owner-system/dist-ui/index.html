@@ -8,6 +8,9 @@
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
 <title>OrderiX Owner Control v5.0.0</title>
+<script>
+(function(){try{var l=new URLSearchParams(location.search).get('lang')||localStorage.getItem('orderix-owner-lang')||(navigator.language||'');var c=String(l).toLowerCase().split(/[-_]/)[0];if(c==='ar'){document.documentElement.lang='ar';document.documentElement.dir='rtl';}else{document.documentElement.lang='en';document.documentElement.dir='ltr';}}catch(e){}})();
+</script>
 <link rel="manifest" href="/owner-app/manifest.json" />
 <meta name="description" content="Standalone native remote fleet management for OrderiX POS — Windows, Linux, Android." />
 <style>
@@ -16,6 +19,9 @@
   --accent:#0F766E;--accent2:#B45309;--text:#e8eaf0;--muted:#7b8196;
   --success:#22c55e;--warning:#f59e0b;--danger:#ef4444;--radius:12px;
   --font:'Segoe UI',system-ui,-apple-system,sans-serif;
+}
+html[lang^="ar"] {
+  --font:'Cairo','Almarai','Segoe UI',Tahoma,system-ui,sans-serif;
 }
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
 html{font-size:16px;scroll-behavior:smooth}
@@ -50,7 +56,7 @@ input,textarea,select{font-family:var(--font)}
   padding:5px 10px;font-size:.75rem;font-weight:700;cursor:pointer}
 #body{display:grid;grid-template-columns:280px 1fr;height:calc(100vh - 65px);overflow:hidden}
 @media(max-width:780px){#body{grid-template-columns:1fr;grid-template-rows:auto 1fr;height:auto;overflow:visible}}
-#fleet-panel{background:var(--surface);border-right:1px solid var(--border);
+#fleet-panel{background:var(--surface);border-inline-end:1px solid var(--border);
   display:flex;flex-direction:column;overflow:hidden}
 #fleet-header{padding:14px 16px 10px;border-bottom:1px solid var(--border);
   display:flex;align-items:center;justify-content:space-between}
@@ -122,9 +128,9 @@ input,textarea,select{font-family:var(--font)}
   padding:6px 0;border-bottom:1px solid var(--border);font-size:.8rem}
 .info-row:last-child{border:none}
 .info-row .lbl{color:var(--muted)}
-.info-row .val{color:var(--text);font-weight:500;text-align:right;max-width:65%}
+.info-row .val{color:var(--text);font-weight:500;text-align:end;max-width:65%}
 .ip-pill{background:rgba(15,118,110,.12);border:1px solid rgba(15,118,110,.25);
-  color:#a78bfa;padding:2px 7px;border-radius:10px;font-size:.72rem;margin-left:4px;display:inline-block}
+  color:#a78bfa;padding:2px 7px;border-radius:10px;font-size:.72rem;margin-inline-start:4px;display:inline-block}
 .tag-ok{color:var(--success);font-weight:700}
 .tag-no{color:var(--danger);font-weight:700}
 .tag-warn{color:var(--warning);font-weight:700}
@@ -160,7 +166,7 @@ input,textarea,select{font-family:var(--font)}
 #sql-results{margin-top:12px;overflow-x:auto}
 #sql-results table{width:100%;border-collapse:collapse;font-size:.75rem}
 #sql-results th{background:var(--surface);color:var(--muted);padding:6px 10px;
-  text-align:left;border-bottom:1px solid var(--border);font-weight:600}
+  text-align:start;border-bottom:1px solid var(--border);font-weight:600}
 #sql-results td{padding:6px 10px;border-bottom:1px solid rgba(42,49,72,.5);
   max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #sql-results tr:hover td{background:rgba(15,118,110,.05)}
@@ -229,12 +235,13 @@ input,textarea,select{font-family:var(--font)}
     <label>&#128273; Owner Key:</label>
     <button id="key-file-btn" onclick="loadKeyFile()">Load .orxkey</button>
     <span id="key-status" class="ks-no">No key loaded</span>
-    <button id="vault-import-btn" class="btn btn-ghost btn-sm" onclick="openVaultModal()" style="margin-left:6px">&#128229; Import Vault</button>
-    <button id="vault-export-btn" class="btn btn-ghost btn-sm" onclick="exportVaultBundle()" style="margin-left:4px">&#128228; Export Vault</button>
-    <span id="vault-status" class="badge b-nogui" style="margin-left:4px">Vault: 0</span>
-    <label style="margin-left:8px">Password:</label>
+    <button id="vault-import-btn" class="btn btn-ghost btn-sm" onclick="openVaultModal()" style="margin-inline-start:6px">&#128229; Import Vault</button>
+    <button id="vault-export-btn" class="btn btn-ghost btn-sm" onclick="exportVaultBundle()" style="margin-inline-start:4px">&#128228; Export Vault</button>
+    <span id="vault-status" class="badge b-nogui" style="margin-inline-start:4px">Vault: 0</span>
+    <label style="margin-inline-start:8px">Password:</label>
     <input type="password" id="pw-input" value="" placeholder="Owner password" autocomplete="current-password" />
     <button id="vault-lock-btn" onclick="pingAll()">&#128260; Ping All</button>
+    <button id="lang-toggle-btn" class="btn btn-ghost btn-sm" style="margin-inline-start:auto" onclick="toggleOwnerLang()">العربية</button>
   </div>
 </header>
 <div id="body">
@@ -421,7 +428,7 @@ input,textarea,select{font-family:var(--font)}
           <div class="autorenew-row">
             <label class="toggle"><input type="checkbox" id="autorenew-toggle" onchange="setAutoRenew(this.checked)"/><span class="slider"></span></label>
             <span style="font-size:.82rem">Auto-Renew enabled</span>
-            <span style="font-size:.75rem;color:var(--muted);margin-left:4px">(Daemon auto-extends before expiry)</span>
+            <span style="font-size:.75rem;color:var(--muted);margin-inline-start:4px">(Daemon auto-extends before expiry)</span>
           </div>
         </div>
         <div class="card">
@@ -1275,6 +1282,127 @@ if ('serviceWorker' in navigator) {
 load();updateKeyStatus();renderMcp();
 setInterval(()=>{if(document.visibilityState==='visible')pingAll();},60000);
 setTimeout(pingAll,500);
+
+// Arabic & RTL localization layer
+const OWNER_AR_MAP = {
+  'OrderiX Owner Control': 'تحكم المالك OrderiX',
+  'Load .orxkey': 'تحميل .orxkey',
+  'No key loaded': 'لا يوجد مفتاح محمّل',
+  'Cancel': 'إلغاء',
+  'Add Node': 'إضافة نقطة',
+  '+ Add': '+ إضافة',
+  'Overview': 'نظرة عامة',
+  'Analytics': 'التحليلات',
+  'SQL Explorer': 'مستكشف SQL',
+  'Terminal': 'الطرفية',
+  'App Control': 'تحكم التطبيق',
+  'Tunnel': 'النفق الآمن',
+  'License': 'الترخيص',
+  'Update': 'التحديث',
+  'MCP Bridge': 'جسر MCP',
+  'Select a node from the fleet list to begin.': 'اختر جهازاً من قائمة الفروع للبدء.',
+  'Node Status': 'حالة الجهاز',
+  'Network': 'الشبكة',
+  'System Resources': 'موارد النظام',
+  'Live POS Screen Snapshot': 'لقطة شاشة الكاشير الحية',
+  'Refresh Live View': 'تحديث العرض المباشر',
+  'Start OrderiX': 'تشغيل OrderiX',
+  'Stop OrderiX': 'إيقاف OrderiX',
+  'Restart OrderiX': 'إعادة تشغيل OrderiX',
+  'Database Maintenance': 'صيانة قاعدة البيانات',
+  'Backup DB (VACUUM INTO)': 'نسخة احتياطية (VACUUM INTO)',
+  'Run Safe Fixes': 'تشغيل الإصلاحات الآمنة',
+  'Zero-Cost Internet Tunnel': 'نفق إنترنت مجاني',
+  'Start Tunnel (Auto)': 'تشغيل النفق (تلقائي)',
+  'Stop': 'إيقاف',
+  'Copy URL': 'نسخ الرابط',
+  'Current License State': 'حالة الترخيص الحالية',
+  'Activate / Switch Tier': 'تفعيل / تغيير الباقة',
+  'Forever': 'دائم',
+  '1 Year': 'سنة واحدة',
+  '6 Months': '6 أشهر',
+  '3 Months': '3 أشهر',
+  '1 Month': 'شهر واحد',
+  '1 Week': 'أسبوع واحد',
+  '3 Days': '3 أيام',
+  '24 Hours': '24 ساعة',
+  'Load Specific Tier .orxkey File': 'تحميل ملف باقة محدد (.orxkey)',
+  'Auto-Renewal Policy': 'سياسة التجديد التلقائي',
+  'Auto-Renew enabled': 'التجديد التلقائي مفعل',
+  'Danger Zone': 'منطقة الخطر',
+  'Revoke & Lock Node': 'سحب الترخيص وقفل الجهاز',
+  'Remote Software Update': 'تحديث البرنامج عن بُعد',
+  'Update Mode': 'وضع التحديث',
+  'Trigger Silent Update': 'بدء التحديث الصامت',
+  'Copy Config': 'نسخ الإعدادات',
+  'Close': 'إغلاق',
+  'Add nodes above or scan LAN to discover OrderiX installations.': 'أضف جهازاً أعلاه أو امسح الشبكة المحلية لاكتشاف أجهزة OrderiX.',
+  'Password:': 'كلمة المرور:',
+  'Owner Key:': 'مفتاح المالك:',
+};
+const OWNER_ORIG_TEXT = new WeakMap();
+const OWNER_ORIG_PLACEHOLDER = new WeakMap();
+let ownerI18nApplying = false;
+function getOwnerLang() {
+  return document.documentElement.lang && document.documentElement.lang.startsWith('ar') ? 'ar' : 'en';
+}
+function applyOwnerI18n() {
+  if (ownerI18nApplying) return;
+  ownerI18nApplying = true;
+  try {
+    const lang = getOwnerLang();
+    const isAr = lang === 'ar';
+    document.documentElement.lang = isAr ? 'ar' : 'en';
+    document.documentElement.dir = isAr ? 'rtl' : 'ltr';
+    const langBtn = document.getElementById('lang-toggle-btn');
+    if (langBtn) langBtn.textContent = isAr ? 'EN' : 'العربية';
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    let n;
+    while ((n = walker.nextNode())) {
+      if (n.parentElement && (n.parentElement.id === 'lang-toggle-btn' || n.parentElement.tagName === 'SCRIPT' || n.parentElement.tagName === 'STYLE')) continue;
+      if (!OWNER_ORIG_TEXT.has(n)) OWNER_ORIG_TEXT.set(n, n.nodeValue);
+      const orig = OWNER_ORIG_TEXT.get(n);
+      const trimmed = String(orig || '').trim();
+      if (!trimmed) continue;
+      if (isAr) {
+        if (OWNER_AR_MAP[trimmed]) {
+          n.nodeValue = orig.replace(trimmed, OWNER_AR_MAP[trimmed]);
+        } else {
+          for (const [enKey, arVal] of Object.entries(OWNER_AR_MAP)) {
+            if (trimmed.includes(enKey)) {
+              n.nodeValue = orig.replace(enKey, arVal);
+              break;
+            }
+          }
+        }
+      } else if (n.nodeValue !== orig) {
+        n.nodeValue = orig;
+      }
+    }
+    document.querySelectorAll('input[placeholder],textarea[placeholder]').forEach((el) => {
+      if (!OWNER_ORIG_PLACEHOLDER.has(el)) OWNER_ORIG_PLACEHOLDER.set(el, el.getAttribute('placeholder') || '');
+      const origP = OWNER_ORIG_PLACEHOLDER.get(el);
+      if (isAr && origP === 'Owner password') el.setAttribute('placeholder', 'كلمة مرور المالك');
+      else if (isAr && origP.startsWith('Friendly name')) el.setAttribute('placeholder', 'اسم الجهاز (مثال: الفرع الرئيسي)');
+      else if (isAr && origP.startsWith('URL (')) el.setAttribute('placeholder', 'الرابط (مثال: http://192.168.1.50:3009)');
+      else if (!isAr) el.setAttribute('placeholder', origP);
+    });
+  } finally {
+    ownerI18nApplying = false;
+  }
+}
+function toggleOwnerLang() {
+  const next = getOwnerLang() === 'ar' ? 'en' : 'ar';
+  try { localStorage.setItem('orderix-owner-lang', next); } catch {}
+  document.documentElement.lang = next;
+  document.documentElement.dir = next === 'ar' ? 'rtl' : 'ltr';
+  applyOwnerI18n();
+}
+const ownerObserver = new MutationObserver(() => {
+  if (getOwnerLang() === 'ar') applyOwnerI18n();
+});
+ownerObserver.observe(document.body, { childList: true, subtree: true });
+applyOwnerI18n();
 </script>
 </body>
 </html>

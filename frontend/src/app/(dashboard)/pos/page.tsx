@@ -109,6 +109,7 @@ export default function POSPage() {
   const locale = useLocale();
   const isArabic = locale.startsWith('ar');
   const tOrders = useTranslations('orders');
+  const tSettings = useTranslations('settings');
   const tSupport = useTranslations('support');
   const currencyFmt = useFormatCurrency();
   const { confirm, ConfirmDialog } = useConfirm();
@@ -1478,7 +1479,7 @@ export default function POSPage() {
             ))}
           </div>
           <div className="border-t pt-2.5">
-            <div className="text-[11px] font-medium text-muted-foreground mb-1.5">Theme</div>
+            <div className="text-[11px] font-medium text-muted-foreground mb-1.5">{tSettings('themeTitle')}</div>
             <div className="flex items-center gap-1.5">
               {[
                 { id: 'default', color: '#3248FF' },

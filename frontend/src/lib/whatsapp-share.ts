@@ -1,7 +1,7 @@
 /** Generates WhatsApp share links for bills using wa.me API. */
 
 import type { Bill, Tenant, Customer } from '@/lib/types';
-import { getCountryByCode, getCurrencyFractionDigits } from '@/lib/countries';
+import { enforceLatnLocale, getCountryByCode, getCurrencyFractionDigits } from '@/lib/countries';
 import { formatDate } from './printer/format-date';
 import api from './api';
 import toast from 'react-hot-toast';
@@ -134,11 +134,13 @@ export function getWhatsAppMessage(
 function formatAmount(value: number | string, currencyCode: string, locale: string): string {
   const amount = Number(value);
   const safeAmount = Number.isFinite(amount) ? amount : 0;
+  const latnLocale = enforceLatnLocale(locale);
   try {
     const decimals = getCurrencyFractionDigits(currencyCode);
-    return new Intl.NumberFormat(locale, {
+    return new Intl.NumberFormat(latnLocale, {
       style: 'currency',
       currency: currencyCode,
+      numberingSystem: 'latn',
       minimumFractionDigits: decimals,
       maximumFractionDigits: decimals,
     }).format(safeAmount);
@@ -146,7 +148,7 @@ function formatAmount(value: number | string, currencyCode: string, locale: stri
     // currencyCode empty/invalid (e.g. tenant regional snapshot not resolved
     // yet) — Intl throws for an empty/invalid currency. Plain number, no
     // symbol, rather than crashing or guessing a currency (never restore INR).
-    return new Intl.NumberFormat(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(safeAmount);
+    return new Intl.NumberFormat(latnLocale, { numberingSystem: 'latn', minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(safeAmount);
   }
 }
 

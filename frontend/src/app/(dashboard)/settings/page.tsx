@@ -2972,8 +2972,8 @@ export default function SettingsPage() {
                 const hit = jumpMap.find(([, words]) => words.some((w) => w.includes(norm) || norm.includes(w)));
                 if (hit) handleSettingsTabChange(hit[0]);
               }}
-              placeholder="Jump..."
-              aria-label="Settings search jump bar"
+              placeholder={t('searchJumpPlaceholder')}
+              aria-label={t('searchJumpPlaceholder')}
               className="w-full rounded-md border border-border bg-background px-2.5 py-1.5 text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-brand"
             />
           </div>

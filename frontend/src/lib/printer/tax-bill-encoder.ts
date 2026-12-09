@@ -3,7 +3,7 @@ import ReceiptPrinterEncoder from '@point-of-sale/receipt-printer-encoder';
 import type { Bill, Tenant } from '@/lib/types';
 import { normalizeCurrencyToAscii, normalizeThermalText, padCurrencyPrefix } from './unicode';
 import { columnsForReceiptPaperSize, displayCellWidth, fitThermalLine, graphemeSegments, truncateToDisplayCells, truncateToDisplayCellsFromEnd } from '@print/width';
-import { getCountryByCode, getCurrencyFractionDigits, getCurrencySymbol, resolveTenantCurrency } from '@/lib/countries';
+import { enforceLatnLocale, getCountryByCode, getCurrencyFractionDigits, getCurrencySymbol, resolveTenantCurrency } from '@/lib/countries';
 import { formatDate } from './format-date';
 import { formatTaxComponentLabel, resolveTaxComponents } from './tax-components';
 import { hasUnsupportedPrinterChars, isArabicShapingSafeLine, safePrinterText as writeSafePrinterText, type PrintWarning } from './warnings';
@@ -386,7 +386,8 @@ function formatAmount(value: number | string, currency: string, locale: string, 
   const decimals = getCurrencyFractionDigits(currency);
   const factor = 10 ** decimals;
   const hasDecimals = decimals > 0 && Math.round(numeric * factor) % factor !== 0;
-  const formattedNum = numeric.toLocaleString(locale, {
+  const formattedNum = numeric.toLocaleString(enforceLatnLocale(locale), {
+    numberingSystem: 'latn',
     minimumFractionDigits: trimDecimals && !hasDecimals ? 0 : decimals,
     maximumFractionDigits: decimals,
   });

@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { useTranslations } from 'use-intl';
 import { ArrowDownToLine, ArrowUpFromLine, Banknote, Loader2, Shield, ShoppingCart, Receipt, X } from 'lucide-react';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
@@ -10,6 +11,7 @@ import { tenantCan } from '@/lib/permissions';
 import type { CashDrawerMovementType, CashDrawerMovementsModel } from '@/hooks/useCashDrawerMovements';
 
 export function CashDrawerMovementModal({ model }: { model: CashDrawerMovementsModel }) {
+  const tDrawer = useTranslations('cashDrawer');
   const { currentTenant } = useAuthStore();
   const canVoid = tenantCan(currentTenant, 'cash.movements.void');
   const {
@@ -31,8 +33,8 @@ export function CashDrawerMovementModal({ model }: { model: CashDrawerMovementsM
     if (type === 'pay_in') return t('payIn');
     if (type === 'pay_out') return t('payOut');
     if (type === 'safe_drop') return t('safeDrop');
-    if (type === 'expense') return 'Direct Expense';
-    if (type === 'purchase') return 'COD Purchase';
+    if (type === 'expense') return tDrawer('optionDirectExpense');
+    if (type === 'purchase') return tDrawer('optionPurchaseCod');
     return type;
   };
 
@@ -49,7 +51,7 @@ export function CashDrawerMovementModal({ model }: { model: CashDrawerMovementsM
           <DialogDescription>{t('cashMovementHint')}</DialogDescription>
         </DialogHeader>
 
-        <div className="flex-1 overflow-y-auto space-y-4 pr-1">
+        <div className="flex-1 overflow-y-auto space-y-4 pe-1">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label htmlFor="movement-business-date" className="block text-sm text-muted-foreground mb-1">
@@ -84,8 +86,8 @@ export function CashDrawerMovementModal({ model }: { model: CashDrawerMovementsM
               >
                 <option value="pay_in">{t('payIn')}</option>
                 <option value="pay_out">{t('payOut')}</option>
-                <option value="expense">Direct Expense (Petty Cash)</option>
-                <option value="purchase">Purchase (Cash on Delivery)</option>
+                <option value="expense">{tDrawer('optionDirectExpense')}</option>
+                <option value="purchase">{tDrawer('optionPurchaseCod')}</option>
                 <option value="safe_drop">{t('safeDrop')}</option>
                 <option value="opening_float">{t('openingFloat')}</option>
               </select>
@@ -97,12 +99,12 @@ export function CashDrawerMovementModal({ model }: { model: CashDrawerMovementsM
             <div className="p-3 border border-border rounded-lg bg-muted/20 space-y-3">
               <div className="flex items-center gap-2 text-sm font-semibold text-foreground">
                 <Receipt size={16} className="text-amber-500" />
-                <span>Operating Expense from Drawer</span>
+                <span>{tDrawer('expenseSectionTitle')}</span>
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label htmlFor="expense-category" className="block text-xs text-muted-foreground mb-1">
-                    Expense Category
+                    {tDrawer('expenseCategoryLabel')}
                   </label>
                   <select
                     id="expense-category"
@@ -110,18 +112,18 @@ export function CashDrawerMovementModal({ model }: { model: CashDrawerMovementsM
                     onChange={(e) => setExpenseCategory(e.target.value)}
                     className="w-full px-3 py-2 text-sm border border-border rounded-lg bg-background text-foreground outline-none focus:ring-2 focus:ring-brand/30"
                   >
-                    <option value="Store Supplies & Ice">Store Supplies & Ice</option>
-                    <option value="Utilities">Utilities (Water, Power, Net)</option>
-                    <option value="Maintenance">Maintenance & Repairs</option>
-                    <option value="Packaging">Packaging & Consumables</option>
-                    <option value="Transport">Transport / Delivery Fuel</option>
-                    <option value="Marketing">Marketing / Local Promo</option>
-                    <option value="Other">Other Operating Expense</option>
+                    <option value="Store Supplies & Ice">{tDrawer('catSuppliesIce')}</option>
+                    <option value="Utilities">{tDrawer('catUtilities')}</option>
+                    <option value="Maintenance">{tDrawer('catMaintenance')}</option>
+                    <option value="Packaging">{tDrawer('catPackaging')}</option>
+                    <option value="Transport">{tDrawer('catTransport')}</option>
+                    <option value="Marketing">{tDrawer('catMarketing')}</option>
+                    <option value="Other">{tDrawer('catOther')}</option>
                   </select>
                 </div>
                 <div>
                   <label htmlFor="cost-type" className="block text-xs text-muted-foreground mb-1">
-                    Cost Type
+                    {tDrawer('costTypeLabel')}
                   </label>
                   <select
                     id="cost-type"
@@ -129,8 +131,8 @@ export function CashDrawerMovementModal({ model }: { model: CashDrawerMovementsM
                     onChange={(e) => setCostType(e.target.value as 'direct' | 'indirect')}
                     className="w-full px-3 py-2 text-sm border border-border rounded-lg bg-background text-foreground outline-none focus:ring-2 focus:ring-brand/30"
                   >
-                    <option value="direct">Direct (Cost of Operations)</option>
-                    <option value="indirect">Indirect (General Overhead)</option>
+                    <option value="direct">{tDrawer('costDirect')}</option>
+                    <option value="indirect">{tDrawer('costIndirect')}</option>
                   </select>
                 </div>
               </div>
@@ -138,12 +140,12 @@ export function CashDrawerMovementModal({ model }: { model: CashDrawerMovementsM
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div className="sm:col-span-2">
                   <label htmlFor="expense-title" className="block text-xs text-muted-foreground mb-1">
-                    Title / Vendor Name *
+                    {tDrawer('expenseTitleLabel')}
                   </label>
                   <input
                     id="expense-title"
                     type="text"
-                    placeholder="e.g. 5 bags of ice / Electric bill / Plumber"
+                    placeholder={tDrawer('expenseTitlePlaceholder')}
                     value={expenseTitle}
                     onChange={(e) => setExpenseTitle(e.target.value)}
                     className="w-full px-3 py-2 text-sm border border-border rounded-lg bg-background text-foreground outline-none focus:ring-2 focus:ring-brand/30"
@@ -151,7 +153,7 @@ export function CashDrawerMovementModal({ model }: { model: CashDrawerMovementsM
                 </div>
                 <div>
                   <label htmlFor="expense-amount" className="block text-xs text-muted-foreground mb-1">
-                    Amount Paid *
+                    {tDrawer('amountPaidLabel')}
                   </label>
                   <input
                     id="expense-amount"
@@ -169,12 +171,12 @@ export function CashDrawerMovementModal({ model }: { model: CashDrawerMovementsM
 
               <div>
                 <label htmlFor="expense-notes" className="block text-xs text-muted-foreground mb-1">
-                  Notes / Receipt # (Optional)
+                  {tDrawer('notesReceiptLabel')}
                 </label>
                 <input
                   id="expense-notes"
                   type="text"
-                  placeholder="Receipt number or specific details"
+                  placeholder={tDrawer('notesReceiptPlaceholder')}
                   value={expenseNotes}
                   onChange={(e) => setExpenseNotes(e.target.value)}
                   className="w-full px-3 py-2 text-sm border border-border rounded-lg bg-background text-foreground outline-none focus:ring-2 focus:ring-brand/30"
@@ -189,7 +191,7 @@ export function CashDrawerMovementModal({ model }: { model: CashDrawerMovementsM
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2 text-sm font-semibold text-foreground">
                   <ShoppingCart size={16} className="text-emerald-500" />
-                  <span>Receive & Pay Stock (COD)</span>
+                  <span>{tDrawer('purchaseSectionTitle')}</span>
                 </div>
                 <div className="flex items-center gap-1 bg-background border border-border rounded-lg p-0.5 text-xs">
                   <button
@@ -199,7 +201,7 @@ export function CashDrawerMovementModal({ model }: { model: CashDrawerMovementsM
                       purchaseMode === 'po' ? 'bg-brand text-brand-foreground font-medium' : 'text-muted-foreground hover:text-foreground'
                     }`}
                   >
-                    Receive Open PO
+                    {tDrawer('modeReceivePo')}
                   </button>
                   <button
                     type="button"
@@ -208,7 +210,7 @@ export function CashDrawerMovementModal({ model }: { model: CashDrawerMovementsM
                       purchaseMode === 'direct' ? 'bg-brand text-brand-foreground font-medium' : 'text-muted-foreground hover:text-foreground'
                     }`}
                   >
-                    Quick Walk-in Purchase
+                    {tDrawer('modeQuickDirect')}
                   </button>
                 </div>
               </div>
@@ -217,15 +219,15 @@ export function CashDrawerMovementModal({ model }: { model: CashDrawerMovementsM
                 <div className="space-y-3">
                   <div>
                     <label htmlFor="po-select" className="block text-xs text-muted-foreground mb-1">
-                      Select Open Purchase Order *
+                      {tDrawer('selectPoLabel')}
                     </label>
                     {loadingOptions ? (
                       <div className="text-xs text-muted-foreground flex items-center gap-1.5 py-2">
-                        <Loader2 size={12} className="animate-spin" /> Loading open POs...
+                        <Loader2 size={12} className="animate-spin" /> {tDrawer('loadingOpenPos')}
                       </div>
                     ) : openPurchaseOrders.length === 0 ? (
                       <div className="text-xs text-muted-foreground p-2 border border-border rounded-lg bg-background">
-                        No pending purchase orders awaiting receiving. Switch to Quick Walk-in Purchase.
+                        {tDrawer('noPendingPos')}
                       </div>
                     ) : (
                       <select
@@ -242,10 +244,10 @@ export function CashDrawerMovementModal({ model }: { model: CashDrawerMovementsM
                         }}
                         className="w-full px-3 py-2 text-sm border border-border rounded-lg bg-background text-foreground outline-none focus:ring-2 focus:ring-brand/30"
                       >
-                        <option value="">-- Choose Purchase Order --</option>
+                        <option value="">{tDrawer('choosePoOption')}</option>
                         {openPurchaseOrders.map((po) => (
                           <option key={po.id} value={po.id}>
-                            #{po.po_number} · {po.supplier_name} · Total: {po.total_amount} {po.currency}
+                            #{po.po_number} · {po.supplier_name} · {tCommon('total')}: {po.total_amount} {po.currency}
                           </option>
                         ))}
                       </select>
@@ -254,7 +256,7 @@ export function CashDrawerMovementModal({ model }: { model: CashDrawerMovementsM
 
                   <div>
                     <label htmlFor="po-amount" className="block text-xs text-muted-foreground mb-1">
-                      Cash Deducted from Drawer *
+                      {tDrawer('cashDeductedLabel')}
                     </label>
                     <input
                       id="po-amount"
@@ -274,7 +276,7 @@ export function CashDrawerMovementModal({ model }: { model: CashDrawerMovementsM
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
                       <label htmlFor="purchase-target-type" className="block text-xs text-muted-foreground mb-1">
-                        Stock Type
+                        {tDrawer('stockTypeLabel')}
                       </label>
                       <select
                         id="purchase-target-type"
@@ -285,14 +287,14 @@ export function CashDrawerMovementModal({ model }: { model: CashDrawerMovementsM
                         }}
                         className="w-full px-3 py-2 text-sm border border-border rounded-lg bg-background text-foreground outline-none focus:ring-2 focus:ring-brand/30"
                       >
-                        <option value="inventory">Finished Goods / Merchandise</option>
-                        <option value="supplies">Raw Material / Store Supply</option>
+                        <option value="inventory">{tDrawer('stockInventory')}</option>
+                        <option value="supplies">{tDrawer('stockSupplies')}</option>
                       </select>
                     </div>
 
                     <div>
                       <label htmlFor="purchase-supplier" className="block text-xs text-muted-foreground mb-1">
-                        Supplier (Optional)
+                        {tDrawer('supplierOptionalLabel')}
                       </label>
                       <select
                         id="purchase-supplier"
@@ -300,7 +302,7 @@ export function CashDrawerMovementModal({ model }: { model: CashDrawerMovementsM
                         onChange={(e) => setPurchaseSupplierId(e.target.value)}
                         className="w-full px-3 py-2 text-sm border border-border rounded-lg bg-background text-foreground outline-none focus:ring-2 focus:ring-brand/30"
                       >
-                        <option value="">-- Direct Local Vendor --</option>
+                        <option value="">{tDrawer('directLocalVendorOption')}</option>
                         {suppliers.map((s) => (
                           <option key={s.id} value={s.id}>{s.name}</option>
                         ))}
@@ -310,7 +312,7 @@ export function CashDrawerMovementModal({ model }: { model: CashDrawerMovementsM
 
                   <div>
                     <label htmlFor="purchase-item" className="block text-xs text-muted-foreground mb-1">
-                      Select Item to Restock *
+                      {tDrawer('selectItemLabel')}
                     </label>
                     <select
                       id="purchase-item"
@@ -320,15 +322,15 @@ export function CashDrawerMovementModal({ model }: { model: CashDrawerMovementsM
                         setPurchaseTargetId(id || null);
                         const itm = filteredItems.find((i) => i.id === id);
                         if (itm) {
-                          setReason(`Quick restock: ${itm.name}`);
+                          setReason(`${itm.name}`);
                         }
                       }}
                       className="w-full px-3 py-2 text-sm border border-border rounded-lg bg-background text-foreground outline-none focus:ring-2 focus:ring-brand/30"
                     >
-                      <option value="">-- Choose Stock Item --</option>
+                      <option value="">{tDrawer('chooseItemOption')}</option>
                       {filteredItems.map((itm) => (
                         <option key={itm.id} value={itm.id}>
-                          {itm.name} ({itm.unit || 'unit'}) · Current: {itm.quantity} · Avg Cost: {itm.cost_per_unit}
+                          {itm.name} ({itm.unit || '-'}) · {itm.quantity} · {itm.cost_per_unit}
                         </option>
                       ))}
                     </select>
@@ -337,14 +339,14 @@ export function CashDrawerMovementModal({ model }: { model: CashDrawerMovementsM
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
                       <label htmlFor="purchase-qty" className="block text-xs text-muted-foreground mb-1">
-                        Received Quantity *
+                        {tDrawer('receivedQtyLabel')}
                       </label>
                       <input
                         id="purchase-qty"
                         type="number"
                         min={0.01}
                         step="any"
-                        placeholder="e.g. 10"
+                        placeholder="10"
                         value={purchaseQuantity}
                         onChange={(e) => setPurchaseQuantity(e.target.value)}
                         className="w-full px-3 py-2 text-sm border border-border rounded-lg bg-background text-foreground outline-none focus:ring-2 focus:ring-brand/30"
@@ -352,7 +354,7 @@ export function CashDrawerMovementModal({ model }: { model: CashDrawerMovementsM
                     </div>
                     <div>
                       <label htmlFor="purchase-cash" className="block text-xs text-muted-foreground mb-1">
-                        Total Cash Paid from Drawer *
+                        {tDrawer('totalCashPaidLabel')}
                       </label>
                       <input
                         id="purchase-cash"
