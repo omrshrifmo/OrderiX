@@ -24,6 +24,8 @@ pub mod loyalty;
 pub mod messaging_omnichannel;
 pub mod migration;
 pub mod replication;
+pub mod routes_kds_public;
+pub mod routes_orders_cash;
 pub mod routes_v6_ext;
 pub mod schema;
 pub mod schema_health;
