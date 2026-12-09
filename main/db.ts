@@ -6793,6 +6793,122 @@ export const MIGRATIONS: { version: number; name: string; up: () => void }[] = [
       `);
     },
   },
+  {
+    version: 117,
+    name: 'v117_o4_integer_money_qty_tax',
+    up: () => {
+      const addCol = (table: string, col: string, def: string) => {
+        const cols = getColumns(db, table);
+        if (cols.length > 0 && !cols.includes(col)) {
+          db.exec(`ALTER TABLE "${table}" ADD COLUMN ${col} ${def}`);
+        }
+        return cols.length > 0 ? getColumns(db, table) : cols;
+      };
+      const backfill = (table: string, dst: string, src: string, scale: number) => {
+        const cols = getColumns(db, table);
+        if (cols.includes(dst) && cols.includes(src)) {
+          db.exec(
+            `UPDATE "${table}" SET ${dst} = CAST(ROUND(COALESCE(${src}, 0.0) * ${scale.toFixed(1)}) AS INTEGER) WHERE (${dst} IS NULL OR ${dst} = 0) AND ${src} IS NOT NULL`,
+          );
+        }
+      };
+
+      // products
+      addCol('products', 'unit_deduction_micro', 'INTEGER NOT NULL DEFAULT 1000000');
+      addCol('products', 'tax_rate_bps', 'INTEGER NOT NULL DEFAULT 0');
+      addCol('products', 'price_minor', 'INTEGER NOT NULL DEFAULT 0');
+      addCol('products', 'cost_minor', 'INTEGER NOT NULL DEFAULT 0');
+      addCol('products', 'quantity_micro', 'INTEGER NOT NULL DEFAULT 0');
+      const prodCols = getColumns(db, 'products');
+      if (prodCols.includes('inventory_deduction_quantity')) {
+        db.exec(
+          `UPDATE products SET unit_deduction_micro = CAST(ROUND(COALESCE(inventory_deduction_quantity, 1.0) * 1000000.0) AS INTEGER) WHERE inventory_deduction_quantity IS NOT NULL AND unit_deduction_micro = 1000000 AND ABS(inventory_deduction_quantity - 1.0) > 1e-9`,
+        );
+      }
+      backfill('products', 'tax_rate_bps', 'tax_rate', 100.0);
+      backfill('products', 'price_minor', 'price', 100.0);
+      backfill('products', 'cost_minor', 'cost', 100.0);
+      backfill('products', 'quantity_micro', 'stock_quantity', 1000000.0);
+
+      // inventory_items & supplies
+      addCol('inventory_items', 'quantity_micro', 'INTEGER NOT NULL DEFAULT 0');
+      addCol('inventory_items', 'price_minor', 'INTEGER NOT NULL DEFAULT 0');
+      addCol('inventory_items', 'last_counted_micro', 'INTEGER');
+      addCol('inventory_items', 'reorder_level_micro', 'INTEGER NOT NULL DEFAULT 0');
+      addCol('inventory_items', 'critical_level_micro', 'INTEGER NOT NULL DEFAULT 0');
+      addCol('inventory_items', 'min_par_level_micro', 'INTEGER NOT NULL DEFAULT 0');
+      addCol('inventory_items', 'max_par_level_micro', 'INTEGER NOT NULL DEFAULT 0');
+      backfill('inventory_items', 'quantity_micro', 'quantity', 1000000.0);
+      backfill('inventory_items', 'price_minor', 'cost_per_unit', 100.0);
+      backfill('inventory_items', 'last_counted_micro', 'last_counted_qty', 1000000.0);
+      backfill('inventory_items', 'reorder_level_micro', 'reorder_level', 1000000.0);
+      backfill('inventory_items', 'critical_level_micro', 'critical_level', 1000000.0);
+      backfill('inventory_items', 'min_par_level_micro', 'min_par_level', 1000000.0);
+      backfill('inventory_items', 'max_par_level_micro', 'max_par_level', 1000000.0);
+
+      addCol('supplies', 'quantity_micro', 'INTEGER NOT NULL DEFAULT 0');
+      addCol('supplies', 'price_minor', 'INTEGER NOT NULL DEFAULT 0');
+      addCol('supplies', 'last_counted_micro', 'INTEGER');
+      addCol('supplies', 'low_stock_threshold_micro', 'INTEGER NOT NULL DEFAULT 0');
+      addCol('supplies', 'critical_level_micro', 'INTEGER NOT NULL DEFAULT 0');
+      addCol('supplies', 'min_par_level_micro', 'INTEGER NOT NULL DEFAULT 0');
+      addCol('supplies', 'max_par_level_micro', 'INTEGER NOT NULL DEFAULT 0');
+      backfill('supplies', 'quantity_micro', 'stock_quantity', 1000000.0);
+      backfill('supplies', 'quantity_micro', 'quantity', 1000000.0);
+      backfill('supplies', 'price_minor', 'cost_cents', 1.0);
+      backfill('supplies', 'last_counted_micro', 'last_counted_qty', 1000000.0);
+      backfill('supplies', 'low_stock_threshold_micro', 'low_stock_threshold', 1000000.0);
+      backfill('supplies', 'critical_level_micro', 'critical_level', 1000000.0);
+      backfill('supplies', 'min_par_level_micro', 'min_par_level', 1000000.0);
+      backfill('supplies', 'max_par_level_micro', 'max_par_level', 1000000.0);
+
+      // orders, order_items, bills, refunds, cash_movements, operating_expenses, hr_employee_profiles
+      for (const [dst, src] of [
+        ['subtotal_minor', 'subtotal'],
+        ['discount_amount_minor', 'discount_amount'],
+        ['tax_amount_minor', 'tax_amount'],
+        ['total_minor', 'total'],
+      ] as const) {
+        addCol('orders', dst, 'INTEGER NOT NULL DEFAULT 0');
+        backfill('orders', dst, src, 100.0);
+        addCol('bills', dst, 'INTEGER NOT NULL DEFAULT 0');
+        backfill('bills', dst, src, 100.0);
+      }
+      addCol('bills', 'paid_amount_minor', 'INTEGER NOT NULL DEFAULT 0');
+      addCol('bills', 'balance_minor', 'INTEGER NOT NULL DEFAULT 0');
+      backfill('bills', 'paid_amount_minor', 'paid_amount', 100.0);
+      backfill('bills', 'balance_minor', 'balance', 100.0);
+
+      addCol('order_items', 'quantity_micro', 'INTEGER NOT NULL DEFAULT 1000000');
+      addCol('order_items', 'unit_price_minor', 'INTEGER NOT NULL DEFAULT 0');
+      addCol('order_items', 'subtotal_minor', 'INTEGER NOT NULL DEFAULT 0');
+      addCol('order_items', 'tax_amount_minor', 'INTEGER NOT NULL DEFAULT 0');
+      addCol('order_items', 'total_minor', 'INTEGER NOT NULL DEFAULT 0');
+      const oiCols = getColumns(db, 'order_items');
+      if (oiCols.includes('quantity')) {
+        db.exec(
+          `UPDATE order_items SET quantity_micro = CAST(ROUND(COALESCE(quantity, 1.0) * 1000000.0) AS INTEGER) WHERE quantity IS NOT NULL AND quantity_micro = 1000000 AND ABS(quantity - 1.0) > 1e-9`,
+        );
+      }
+      backfill('order_items', 'unit_price_minor', 'unit_price', 100.0);
+      backfill('order_items', 'subtotal_minor', 'subtotal', 100.0);
+      backfill('order_items', 'tax_amount_minor', 'tax_amount', 100.0);
+      backfill('order_items', 'total_minor', 'total', 100.0);
+
+      addCol('refunds', 'amount_minor', 'INTEGER NOT NULL DEFAULT 0');
+      backfill('refunds', 'amount_minor', 'amount_cents', 1.0);
+      backfill('refunds', 'amount_minor', 'amount', 100.0);
+
+      addCol('cash_movements', 'amount_minor', 'INTEGER NOT NULL DEFAULT 0');
+      backfill('cash_movements', 'amount_minor', 'amount', 100.0);
+
+      addCol('operating_expenses', 'amount_minor', 'INTEGER NOT NULL DEFAULT 0');
+      backfill('operating_expenses', 'amount_minor', 'amount', 100.0);
+
+      addCol('hr_employee_profiles', 'tax_rate_bps', 'INTEGER NOT NULL DEFAULT 0');
+      backfill('hr_employee_profiles', 'tax_rate_bps', 'tax_rate_pct', 100.0);
+    },
+  },
 ];
 
 function syncBackupBeforeMigration(fromVersion: number, toVersion: number): void {

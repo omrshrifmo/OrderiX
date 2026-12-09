@@ -17,3 +17,6 @@ tracing.workspace = true
 tracing-subscriber.workspace = true
 tauri = { version = "2", features = [] }
 orderix-iroh = { path = "../../crates/orderix-iroh" }
+
+[lints]
+workspace = true

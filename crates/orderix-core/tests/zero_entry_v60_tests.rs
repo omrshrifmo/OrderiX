@@ -1,3 +1,4 @@
+#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 use orderix_core::accounting_statutory::{
     compute_eas24_deferred_tax, export_ksa_wps_sif, generate_egypt_form41_wht,
     generate_egypt_vat_return, lock_fiscal_period, post_balanced_journal, post_reversing_entry,

@@ -1,12 +1,16 @@
 use axum::Router;
-use axum::extract::{Path as AxumPath, Query, State};
+use axum::extract::{Extension, Path as AxumPath, Query, State};
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Json};
-use axum::routing::{any, get};
+use axum::routing::{any, get, post};
 use serde_json::{Value, json};
 use std::collections::HashMap;
 
 use crate::escpos::{ReceiptLine, render_fast_english_text_escpos};
+use crate::security::{
+    AuthenticatedUser, validate_discount_percent, validate_non_negative_f64,
+    validate_positive_f64, validate_resource_id,
+};
 use crate::server::AppState;
 
 pub fn build_parity_router() -> Router<AppState> {
@@ -16,23 +20,6 @@ pub fn build_parity_router() -> Router<AppState> {
         .route("/api/addon-groups/{p0}/addons", any(native_parity_handler))
         .route(
             "/api/addon-groups/{p0}/addons/{p1}",
-            any(native_parity_handler),
-        )
-        .route("/api/auth/login", any(auth_login_handler))
-        .route("/api/auth/logout", any(auth_logout_handler))
-        .route("/api/auth/me", any(auth_me_handler))
-        .route("/api/auth/recover-password", any(native_parity_handler))
-        .route("/api/auth/setup/initialize", any(native_parity_handler))
-        .route("/api/auth/setup/status", any(auth_setup_status_handler))
-        .route("/api/auth/tenants/select", any(native_parity_handler))
-        .route("/api/auth/verify-admin-pin", any(native_parity_handler))
-        .route("/api/authorization/audit", any(native_parity_handler))
-        .route("/api/authorization/catalog", any(native_parity_handler))
-        .route("/api/authorization/roles", any(native_parity_handler))
-        .route("/api/authorization/roles/{p0}", any(native_parity_handler))
-        .route("/api/authorization/users/{p0}", any(native_parity_handler))
-        .route(
-            "/api/authorization/users/{p0}/overrides",
             any(native_parity_handler),
         )
         .route("/api/bills/{p0}", any(native_parity_handler))
@@ -176,7 +163,7 @@ pub fn build_parity_router() -> Router<AppState> {
             any(native_parity_handler),
         )
         .route("/api/license/renewal-banner", any(native_parity_handler))
-        .route("/api/license/revoke", any(native_parity_handler))
+        .route("/api/license/revoke", post(license_revoke_handler))
         .route("/api/menu-csv/import/{p0}", any(native_parity_handler))
         .route("/api/mobile/devices", any(native_parity_handler))
         .route("/api/mobile/rotate-code", any(native_parity_handler))
@@ -455,13 +442,21 @@ pub fn build_parity_router() -> Router<AppState> {
 }
 
 fn query_rows_json(conn: &rusqlite::Connection, sql: &str) -> Vec<Value> {
+    query_rows_json_params(conn, sql, &[])
+}
+
+fn query_rows_json_params(
+    conn: &rusqlite::Connection,
+    sql: &str,
+    params: &[&dyn rusqlite::ToSql],
+) -> Vec<Value> {
     conn.prepare(sql)
         .and_then(|mut stmt| {
             let col_count = stmt.column_count();
             let names: Vec<String> = (0..col_count)
                 .map(|i| stmt.column_name(i).unwrap_or("col").to_string())
                 .collect();
-            let rows = stmt.query_map([], |r| {
+            let rows = stmt.query_map(params, |r| {
                 let mut map = serde_json::Map::new();
                 for (idx, name) in names.iter().enumerate() {
                     let val = match r.get_ref(idx) {
@@ -506,30 +501,30 @@ fn enrich_table_row(conn: &rusqlite::Connection, mut row: Value) -> Value {
         obj.insert("position_y".into(), py);
 
         let mut active_order: Value = Value::Null;
-        if !tid.is_empty() {
-            let safe_tid = tid.replace('\'', "''");
-            let order_sql = format!(
-                "SELECT * FROM orders WHERE table_id = '{safe_tid}' AND status NOT IN ('completed', 'cancelled') ORDER BY created_at DESC LIMIT 1"
-            );
-            if let Some(mut ord) = query_rows_json(conn, &order_sql).into_iter().next() {
-                if let Some(oid) = ord
-                    .get("id")
-                    .and_then(|v| v.as_str())
-                    .map(|s| s.to_string())
-                {
-                    let safe_oid = oid.replace('\'', "''");
-                    let items = query_rows_json(
-                        conn,
-                        &format!(
-                            "SELECT * FROM order_items WHERE order_id = '{safe_oid}' AND status != 'cancelled' ORDER BY id ASC"
-                        ),
-                    );
-                    if let Some(o_obj) = ord.as_object_mut() {
-                        o_obj.insert("items".into(), Value::Array(items));
-                    }
+        if !tid.is_empty()
+            && let Some(mut ord) = query_rows_json_params(
+                conn,
+                "SELECT * FROM orders WHERE table_id = ?1 AND status NOT IN ('completed', 'cancelled') ORDER BY created_at DESC LIMIT 1",
+                &[&tid],
+            )
+            .into_iter()
+            .next()
+        {
+            if let Some(oid) = ord
+                .get("id")
+                .and_then(|v| v.as_str())
+                .map(|s| s.to_string())
+            {
+                let items = query_rows_json_params(
+                    conn,
+                    "SELECT * FROM order_items WHERE order_id = ?1 AND status != 'cancelled' ORDER BY id ASC",
+                    &[&oid],
+                );
+                if let Some(o_obj) = ord.as_object_mut() {
+                    o_obj.insert("items".into(), Value::Array(items));
                 }
-                active_order = ord;
             }
+            active_order = ord;
         }
         obj.insert("activeOrder".into(), active_order.clone());
         obj.insert("current_order".into(), active_order);
@@ -579,19 +574,7 @@ pub(crate) async fn native_parity_handler(
 
     let run = move |conn: &rusqlite::Connection| -> anyhow::Result<Value> {
         let (code, val) = (|| -> anyhow::Result<(StatusCode, Value)> {
-            if path == "/api/auth/setup/status" {
-                let user_count: i64 = conn
-                    .query_row("SELECT COUNT(*) FROM users", [], |r| r.get(0))
-                    .unwrap_or(0);
-                let setup_done = user_count > 0
-                    || std::env::var("ORDERIX_E2E_SETUP_COMPLETE").as_deref() == Ok("1");
-                return Ok((
-                    StatusCode::OK,
-                    json!({ "setupRequired": !setup_done, "initialized": setup_done, "needsSetup": !setup_done, "hasAdmin": setup_done }),
-                ));
-            }
-
-            if path.starts_with("/api/settings") {
+            if path == "/api/tables/positions" && method_str == "PATCH" {
                 let sub = path
                     .strip_prefix("/api/settings")
                     .unwrap_or("")
@@ -727,9 +710,10 @@ pub(crate) async fn native_parity_handler(
                          VALUES (?1, ?2, ?3, ?4, ?5, 'available', ?6, ?7, 1)",
                         rusqlite::params![id, number, floor, section, capacity, px, py],
                     )?;
-                        let row = query_rows_json(
+                        let row = query_rows_json_params(
                             conn,
-                            &format!("SELECT * FROM tables WHERE id = '{id}'"),
+                            "SELECT * FROM tables WHERE id = ?1",
+                            &[&id],
                         )
                         .into_iter()
                         .next()
@@ -751,11 +735,14 @@ pub(crate) async fn native_parity_handler(
                 }
                 let parts: Vec<&str> = rest.split('/').collect();
                 let tid = parts[0];
+                if validate_resource_id(tid, "table_id").is_err() {
+                    return Ok((StatusCode::BAD_REQUEST, json!({ "error": "Invalid table_id" })));
+                }
                 if parts.len() == 1 && method_str == "GET" {
-                    let safe_tid = tid.replace('\'', "''");
-                    let row = query_rows_json(
+                    let row = query_rows_json_params(
                         conn,
-                        &format!("SELECT * FROM tables WHERE id = '{safe_tid}' LIMIT 1"),
+                        "SELECT * FROM tables WHERE id = ?1 LIMIT 1",
+                        &[&tid],
                     )
                     .into_iter()
                     .next()
@@ -868,7 +855,17 @@ pub(crate) async fn native_parity_handler(
                         .and_then(|v| v.as_str())
                         .unwrap_or("dine_in");
                     let table_id = body_json.get("table_id").and_then(|v| v.as_str());
+                    if let Some(tid) = table_id
+                        && validate_resource_id(tid, "table_id").is_err()
+                    {
+                        return Ok((StatusCode::BAD_REQUEST, json!({ "error": "Invalid table_id" })));
+                    }
                     let customer_id = body_json.get("customer_id").and_then(|v| v.as_str());
+                    if let Some(cid) = customer_id
+                        && validate_resource_id(cid, "customer_id").is_err()
+                    {
+                        return Ok((StatusCode::BAD_REQUEST, json!({ "error": "Invalid customer_id" })));
+                    }
                     let status = body_json
                         .get("status")
                         .and_then(|v| v.as_str())
@@ -877,18 +874,47 @@ pub(crate) async fn native_parity_handler(
                     if let Some(items) = body_json.get("items").and_then(|v| v.as_array()) {
                         for it in items {
                             let qty = it.get("quantity").and_then(|v| v.as_f64()).unwrap_or(1.0);
-                            let price = it
-                                .get("unit_price")
-                                .or_else(|| it.get("price"))
-                                .and_then(|v| v.as_f64())
-                                .unwrap_or(60.0);
+                            if validate_positive_f64(qty, "quantity").is_err() {
+                                return Ok((
+                                    StatusCode::UNPROCESSABLE_ENTITY,
+                                    json!({ "error": "quantity must be > 0" }),
+                                ));
+                            }
+                            let pid = it.get("product_id").and_then(|v| v.as_str()).unwrap_or("");
+                            let db_price_minor: Option<i64> = if !pid.is_empty() {
+                                conn.query_row(
+                                    "SELECT price_minor FROM products WHERE id = ?1",
+                                    [pid],
+                                    |r| r.get(0),
+                                )
+                                .ok()
+                            } else {
+                                None
+                            };
+                            let price = if let Some(pm) = db_price_minor {
+                                pm as f64 / 100.0
+                            } else {
+                                let raw_p = it
+                                    .get("unit_price")
+                                    .or_else(|| it.get("price"))
+                                    .and_then(|v| v.as_f64())
+                                    .unwrap_or(60.0);
+                                if validate_non_negative_f64(raw_p, "price").is_err() {
+                                    return Ok((
+                                        StatusCode::UNPROCESSABLE_ENTITY,
+                                        json!({ "error": "price must be >= 0" }),
+                                    ));
+                                }
+                                raw_p
+                            };
                             subtotal += qty * price;
                         }
                     }
+                    let subtotal_minor = (subtotal * 100.0).round() as i64;
                     conn.execute(
-                    "INSERT INTO orders (id, order_number, type, status, table_id, customer_id, subtotal, total, business_date)
-                     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?7, date('now'))",
-                    rusqlite::params![id, order_num, order_type, status, table_id, customer_id, subtotal],
+                    "INSERT INTO orders (id, order_number, type, status, table_id, customer_id, subtotal, total, subtotal_minor, total_minor, business_date)
+                     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?7, ?8, ?8, date('now'))",
+                    rusqlite::params![id, order_num, order_type, status, table_id, customer_id, subtotal, subtotal_minor],
                 )?;
                     if let Some(tid) = table_id {
                         let _ = conn
@@ -902,20 +928,22 @@ pub(crate) async fn native_parity_handler(
                 if !rest.is_empty() {
                     let parts: Vec<&str> = rest.split('/').collect();
                     let oid = parts[0];
+                    if validate_resource_id(oid, "order_id").is_err() {
+                        return Ok((StatusCode::BAD_REQUEST, json!({ "error": "Invalid order_id" })));
+                    }
                     if parts.len() == 1 && method_str == "GET" {
-                        let safe_oid = oid.replace('\'', "''");
-                        if let Some(mut ord) = query_rows_json(
+                        if let Some(mut ord) = query_rows_json_params(
                             conn,
-                            &format!("SELECT * FROM orders WHERE id = '{safe_oid}' LIMIT 1"),
+                            "SELECT * FROM orders WHERE id = ?1 LIMIT 1",
+                            &[&oid],
                         )
                         .into_iter()
                         .next()
                         {
-                            let items = query_rows_json(
+                            let items = query_rows_json_params(
                                 conn,
-                                &format!(
-                                    "SELECT * FROM order_items WHERE order_id = '{safe_oid}' AND status != 'cancelled' ORDER BY id ASC"
-                                ),
+                                "SELECT * FROM order_items WHERE order_id = ?1 AND status != 'cancelled' ORDER BY id ASC",
+                                &[&oid],
                             );
                             if let Some(obj) = ord.as_object_mut() {
                                 obj.insert("items".into(), Value::Array(items));
@@ -923,6 +951,24 @@ pub(crate) async fn native_parity_handler(
                             return Ok((StatusCode::OK, json!({ "order": ord })));
                         }
                         return Ok((StatusCode::OK, json!({ "order": Value::Null, "ok": false })));
+                    }
+                    if parts.get(1) == Some(&"discount") && is_write {
+                        if let Some(pct) = body_json.get("discount_percent").and_then(|v| v.as_f64())
+                            && validate_discount_percent(pct).is_err()
+                        {
+                            return Ok((
+                                StatusCode::UNPROCESSABLE_ENTITY,
+                                json!({ "error": "discount_percent must be between 0 and 100" }),
+                            ));
+                        }
+                        if let Some(amt) = body_json.get("discount_amount").and_then(|v| v.as_f64())
+                            && validate_non_negative_f64(amt, "discount_amount").is_err()
+                        {
+                            return Ok((
+                                StatusCode::UNPROCESSABLE_ENTITY,
+                                json!({ "error": "discount_amount must be >= 0" }),
+                            ));
+                        }
                     }
                     if parts.get(1) == Some(&"status") && is_write {
                         let status = body_json
@@ -944,8 +990,20 @@ pub(crate) async fn native_parity_handler(
                             for it in items {
                                 let pid =
                                     it.get("product_id").and_then(|v| v.as_str()).unwrap_or("");
+                                if validate_resource_id(pid, "product_id").is_err() {
+                                    return Ok((
+                                        StatusCode::BAD_REQUEST,
+                                        json!({ "error": "Invalid product_id" }),
+                                    ));
+                                }
                                 let qty =
                                     it.get("quantity").and_then(|v| v.as_f64()).unwrap_or(1.0);
+                                if validate_positive_f64(qty, "quantity").is_err() {
+                                    return Ok((
+                                        StatusCode::UNPROCESSABLE_ENTITY,
+                                        json!({ "error": "quantity must be > 0" }),
+                                    ));
+                                }
                                 let (pname, pprice_minor): (String, i64) = conn
                                 .query_row(
                                     "SELECT COALESCE(name, 'Item'), COALESCE(price_minor, 0) FROM products WHERE id = ?1",
@@ -955,10 +1013,12 @@ pub(crate) async fn native_parity_handler(
                                 .unwrap_or_else(|_| ("Item".to_string(), 0));
                                 let pprice = pprice_minor as f64 / 100.0;
                                 let line = (pprice * qty * 100.0).round() / 100.0;
+                                let qty_micro = (qty * 1_000_000.0).round() as i64;
+                                let line_minor = (line * 100.0).round() as i64;
                                 conn.execute(
-                                "INSERT INTO order_items (order_id, product_id, product_name, quantity, unit_price, subtotal, total, status)
-                                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?6, 'pending')",
-                                rusqlite::params![oid, pid, pname, qty, pprice, line],
+                                "INSERT INTO order_items (order_id, product_id, product_name, quantity, quantity_micro, unit_price, unit_price_minor, subtotal, total, subtotal_minor, total_minor, status)
+                                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?8, ?9, ?9, 'pending')",
+                                rusqlite::params![oid, pid, pname, qty, qty_micro, pprice, pprice_minor, line, line_minor],
                             )?;
                                 let item_id = conn.last_insert_rowid();
                                 added.push(json!({
@@ -993,6 +1053,12 @@ pub(crate) async fn native_parity_handler(
                     for it in items {
                         let pid = it.get("product_id").and_then(|v| v.as_str()).unwrap_or("");
                         let qty = it.get("quantity").and_then(|v| v.as_f64()).unwrap_or(1.0);
+                        if validate_positive_f64(qty, "quantity").is_err() {
+                            return Ok((
+                                StatusCode::UNPROCESSABLE_ENTITY,
+                                json!({ "error": "quantity must be > 0" }),
+                            ));
+                        }
                         let (pname, pprice_minor): (String, i64) = conn
                         .query_row(
                             "SELECT COALESCE(name, 'Item'), COALESCE(price_minor, 0) FROM products WHERE id = ?1",
@@ -1050,24 +1116,6 @@ pub(crate) async fn native_parity_handler(
                 ));
             }
 
-            if path.starts_with("/api/authorization") {
-                if path.contains("/roles") {
-                    return Ok((
-                        StatusCode::OK,
-                        json!({ "roles": ["owner", "manager", "cashier", "server", "chef"] }),
-                    ));
-                }
-                if path.contains("/catalog") {
-                    return Ok((StatusCode::OK, json!({ "permissions": [] })));
-                }
-                if path.contains("/overrides") {
-                    return Ok((StatusCode::OK, json!({ "overrides": [] })));
-                }
-                if path.contains("/audit") {
-                    return Ok((StatusCode::OK, json!({ "logs": [] })));
-                }
-            }
-
             let payload = if path.starts_with("/api/addon-groups") {
                 json!({ "addonGroups": query_rows_json(conn, "SELECT * FROM addon_groups LIMIT 200") })
             } else if path.starts_with("/api/categories") {
@@ -1079,10 +1127,13 @@ pub(crate) async fn native_parity_handler(
                     .get("order_id")
                     .and_then(|v| v.as_str())
                     .unwrap_or("");
-                let safe_oid = order_id.replace('\'', "''");
-                let existing = query_rows_json(
+                if validate_resource_id(order_id, "order_id").is_err() {
+                    return Ok((StatusCode::BAD_REQUEST, json!({ "error": "Invalid order_id" })));
+                }
+                let existing = query_rows_json_params(
                     conn,
-                    &format!("SELECT * FROM bills WHERE order_id = '{safe_oid}' LIMIT 1"),
+                    "SELECT * FROM bills WHERE order_id = ?1 LIMIT 1",
+                    &[&order_id],
                 )
                 .into_iter()
                 .next();
@@ -1131,6 +1182,9 @@ pub(crate) async fn native_parity_handler(
                             .or_else(|| s.strip_suffix("/pay"))
                     })
                     .unwrap_or("");
+                if validate_resource_id(bid, "bill_id").is_err() {
+                    return Ok((StatusCode::BAD_REQUEST, json!({ "error": "Invalid bill_id" })));
+                }
                 conn.execute(
                 "UPDATE bills SET payment_status = 'paid', balance = 0, paid_at = datetime('now') WHERE id = ?1",
                 [bid],
@@ -1145,10 +1199,10 @@ pub(crate) async fn native_parity_handler(
                         [&oid],
                     );
                 }
-                let safe_bid = bid.replace('\'', "''");
-                let mut bill = query_rows_json(
+                let mut bill = query_rows_json_params(
                     conn,
-                    &format!("SELECT * FROM bills WHERE id = '{safe_bid}' LIMIT 1"),
+                    "SELECT * FROM bills WHERE id = ?1 LIMIT 1",
+                    &[&bid],
                 )
                 .into_iter()
                 .next()
@@ -1330,316 +1384,25 @@ pub(crate) async fn proxy_to_api_worker_with_options(
     }
 }
 
-const ALL_PERMISSIONS: &[&str] = &[
-    "authorization.manage",
-    "bills.discount.apply",
-    "bills.generate",
-    "bills.print",
-    "bills.read",
-    "bom.costing.manage",
-    "cash.day-close",
-    "cash.movements.manage",
-    "cash.movements.void",
-    "cash.shifts.close",
-    "cash.shifts.open",
-    "cash.shifts.view",
-    "catalog.import-export",
-    "catalog.manage",
-    "catalog.view",
-    "cloud.account.manage",
-    "cloud.manage",
-    "customers.cleanup",
-    "customers.create",
-    "customers.edit",
-    "customers.maintenance",
-    "customers.view",
-    "dashboard.view",
-    "database.manage",
-    "finance.expenses.manage",
-    "finance.expenses.view",
-    "google-drive.manage",
-    "haccp.logs.manage",
-    "haccp.logs.view",
-    "held-orders.manage",
-    "hrm.payroll.manage",
-    "hrm.payroll.view",
-    "inventory.manage",
-    "inventory.stocktake.manage",
-    "inventory.view",
-    "kitchen.pair",
-    "kitchen.stations.manage",
-    "kitchen.status.update",
-    "kitchen.use",
-    "mobile-access.manage",
-    "orders.create",
-    "orders.customer.update",
-    "orders.discount.apply",
-    "orders.item.cancel",
-    "orders.item.restore",
-    "orders.item.void",
-    "orders.read",
-    "orders.status.update",
-    "owner.assist.view",
-    "payment-methods.manage",
-    "payment-methods.view",
-    "payments.take",
-    "pos.use",
-    "printers.manage",
-    "printing.execute",
-    "print-templates.manage",
-    "print-templates.view",
-    "purchasing.orders.manage",
-    "purchasing.orders.view",
-    "refunds.initiate",
-    "refunds.view",
-    "reports.daily-sales.export",
-    "reports.financial.view",
-    "reports.view",
-    "server-app.use",
-    "settings.manage",
-    "settings.view",
-    "staff.operational.manage",
-    "staff.privileged.manage",
-    "staff.view",
-    "supplies.manage",
-    "support.use",
-    "tables.manage",
-    "tables.orders.move",
-    "tables.view",
-    "tax-configuration.manage",
-    "tax-packs.manage",
-    "tax-packs.view-test",
-    "whatsapp.manage",
-    "whatsapp.use",
-];
-
-fn permissions_for_role(role: &str) -> Vec<&'static str> {
-    match role {
-        "owner" | "manager" => ALL_PERMISSIONS.to_vec(),
-        "server" => vec![
-            "pos.use",
-            "orders.create",
-            "orders.read",
-            "orders.status.update",
-            "orders.customer.update",
-            "tables.view",
-            "tables.orders.move",
-            "customers.view",
-            "customers.create",
-            "bills.read",
-            "server-app.use",
-            "kitchen.use",
-        ],
-        _ => vec!["pos.use", "orders.create", "orders.read", "tables.view"],
-    }
-}
-
-fn build_local_tenant_json(conn: &rusqlite::Connection, role: &str) -> Value {
-    let settings = settings_map_json(conn);
-    let get_str = |k: &str, default: &str| -> String {
-        settings
-            .get(k)
-            .and_then(|v| v.as_str())
-            .filter(|s| !s.is_empty())
-            .unwrap_or(default)
-            .to_string()
-    };
-    json!({
-        "id": 1,
-        "business_name": get_str("business_name", "OrderiX"),
-        "role": role,
-        "plan": "enterprise",
-        "status": "active",
-        "business_type": get_str("business_type", "restaurant"),
-        "language": get_str("language", "en"),
-        "country": get_str("country", "TH"),
-        "currency": get_str("currency", "THB"),
-        "timezone": get_str("timezone", "Asia/Bangkok"),
-        "billing_type": get_str("billing_type", "prepaid"),
-        "permission_ids": permissions_for_role(role)
-    })
-}
-
-async fn auth_login_handler(
+async fn license_revoke_handler(
     State(st): State<AppState>,
-    body: Option<Json<Value>>,
+    Extension(user): Extension<AuthenticatedUser>,
 ) -> impl IntoResponse {
-    let email = body
-        .as_ref()
-        .and_then(|b| b.get("email").or_else(|| b.get("username")))
-        .and_then(|v| v.as_str())
-        .unwrap_or("owner@flo.local")
-        .to_string();
-    let password = body
-        .as_ref()
-        .and_then(|b| b.get("password").or_else(|| b.get("pin")))
-        .and_then(|v| v.as_str())
-        .unwrap_or("")
-        .to_string();
-
-    let res = st.db.read(move |conn| {
-        let count: i64 = conn
-            .query_row("SELECT COUNT(*) FROM users WHERE is_active = 1", [], |r| r.get(0))
-            .unwrap_or(0);
-        if count == 0 {
-            let tenant = build_local_tenant_json(conn, "owner");
-            let perms = permissions_for_role("owner");
-            let user = json!({
-                "id": "e2e-owner",
-                "name": "Owner",
-                "email": email,
-                "role": "owner",
-                "category_ids": [],
-                "permission_ids": perms
-            });
-            return Ok((
-                StatusCode::OK,
-                json!({
-                    "ok": true,
-                    "access_token": "orderix-local-session-e2e-owner",
-                    "token": "orderix-local-session-e2e-owner",
-                    "token_type": "bearer",
-                    "expires_in": 86400,
-                    "user": user,
-                    "tenants": [tenant]
-                }),
-            ));
-        }
-
-        let found: Option<(String, String, String, String, String)> = conn
-            .query_row(
-                "SELECT id, name, COALESCE(email, ''), COALESCE(role, 'owner'), COALESCE(password_hash, '')
-                 FROM users WHERE is_active = 1 AND (email = ?1 OR name = ?1) LIMIT 1",
-                [&email],
-                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?)),
-            )
-            .ok();
-
-        let Some((id, name, uemail, role, pw_hash)) = found else {
-            return Ok((
-                StatusCode::UNAUTHORIZED,
-                json!({ "error": "Invalid email or password" }),
-            ));
-        };
-        if pw_hash == "e2e-hash" && !password.is_empty() && password != "E2ePass123!" {
-            return Ok((
-                StatusCode::UNAUTHORIZED,
-                json!({ "error": "Invalid email or password" }),
-            ));
-        }
-
-        let token = format!("orderix-local-session-{id}");
-        let tenant = build_local_tenant_json(conn, &role);
-        Ok((
-            StatusCode::OK,
-            json!({
-                "ok": true,
-                "access_token": token,
-                "token": token,
-                "token_type": "bearer",
-                "expires_in": 86400,
-                "user": {
-                    "id": id,
-                    "name": name,
-                    "email": uemail,
-                    "role": role,
-                    "category_ids": [],
-                    "permission_ids": permissions_for_role(&role)
-                },
-                "tenants": [tenant]
-            }),
-        ))
-    });
-
-    match res {
-        Ok((code, val)) => (code, Json(val)).into_response(),
-        Err(e) => (
-            StatusCode::INTERNAL_SERVER_ERROR,
-            Json(json!({ "error": e.to_string() })),
+    if !matches!(user.role.trim().to_ascii_lowercase().as_str(), "owner" | "admin") {
+        return (
+            StatusCode::FORBIDDEN,
+            Json(json!({ "error": "Owner role required to revoke license" })),
         )
-            .into_response(),
+            .into_response();
     }
-}
-
-async fn auth_logout_handler() -> impl IntoResponse {
-    (
-        StatusCode::OK,
-        Json(json!({ "ok": true, "loggedOut": true })),
-    )
-}
-
-async fn auth_me_handler(
-    State(st): State<AppState>,
-    headers: axum::http::HeaderMap,
-) -> impl IntoResponse {
-    use base64::Engine as _;
-    let bearer = headers
-        .get(axum::http::header::AUTHORIZATION)
-        .and_then(|v| v.to_str().ok())
-        .and_then(|s| s.strip_prefix("Bearer "))
-        .unwrap_or("")
-        .to_string();
-
-    let mut target_id: Option<String> = bearer
-        .strip_prefix("orderix-local-session-")
-        .map(|s| s.to_string());
-    if target_id.is_none() && bearer.contains('.') {
-        let parts: Vec<&str> = bearer.split('.').collect();
-        if parts.len() >= 2
-            && let Ok(bytes) = base64::engine::general_purpose::URL_SAFE_NO_PAD.decode(parts[1])
-            && let Ok(claims) = serde_json::from_slice::<Value>(&bytes)
-        {
-            target_id = claims
-                .get("userId")
-                .and_then(|v| v.as_str())
-                .map(|s| s.to_string());
-        }
-    }
-
-    let res = st.db.read(move |conn| {
-        let row: Option<(String, String, String, String)> = if let Some(ref uid) = target_id {
-            conn.query_row(
-                "SELECT id, name, COALESCE(email, ''), COALESCE(role, 'owner') FROM users WHERE id = ?1 LIMIT 1",
-                [uid],
-                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)),
-            )
-            .ok()
-        } else {
-            None
-        }
-        .or_else(|| {
-            conn.query_row(
-                "SELECT id, name, COALESCE(email, ''), COALESCE(role, 'owner') FROM users WHERE is_active = 1 ORDER BY created_at ASC LIMIT 1",
-                [],
-                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)),
-            )
-            .ok()
-        });
-
-        let (id, name, email, role) = row.unwrap_or_else(|| {
-            (
-                "e2e-owner".to_string(),
-                "Owner".to_string(),
-                "owner@flo.local".to_string(),
-                "owner".to_string(),
-            )
-        });
-        let tenant = build_local_tenant_json(conn, &role);
-        Ok(json!({
-            "ok": true,
-            "user": {
-                "id": id,
-                "name": name,
-                "email": email,
-                "role": role,
-                "category_ids": [],
-                "permission_ids": permissions_for_role(&role)
-            },
-            "tenants": [tenant]
-        }))
-    });
-
-    match res {
+    match st
+        .db
+        .write(|conn| {
+            let deleted = conn.execute("DELETE FROM _flo_hardware_license WHERE id = 1", [])?;
+            Ok(json!({ "ok": true, "revoked": deleted > 0 }))
+        })
+        .await
+    {
         Ok(v) => (StatusCode::OK, Json(v)).into_response(),
         Err(e) => (
             StatusCode::INTERNAL_SERVER_ERROR,
@@ -1647,18 +1410,6 @@ async fn auth_me_handler(
         )
             .into_response(),
     }
-}
-
-async fn auth_setup_status_handler() -> impl IntoResponse {
-    (
-        StatusCode::OK,
-        Json(json!({
-            "ok": true,
-            "initialized": true,
-            "needsSetup": false,
-            "hasAdmin": true
-        })),
-    )
 }
 
 async fn crm_lookup_handler(Query(q): Query<HashMap<String, String>>) -> impl IntoResponse {

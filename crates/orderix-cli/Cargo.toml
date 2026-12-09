@@ -20,3 +20,6 @@ serde_json.workspace = true
 tokio.workspace = true
 orderix-core = { path = "../orderix-core" }
 orderix-db = { path = "../orderix-db" }
+
+[lints]
+workspace = true

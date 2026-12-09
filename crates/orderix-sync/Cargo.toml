@@ -13,3 +13,6 @@ orderix-iroh = { path = "../orderix-iroh" }
 
 [dev-dependencies]
 tokio.workspace = true
+
+[lints]
+workspace = true

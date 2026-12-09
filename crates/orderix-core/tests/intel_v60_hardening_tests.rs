@@ -1,3 +1,4 @@
+#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 use orderix_core::intelligence::{
     reconcile_di_decision_ledger, run_all_five_or_solvers, run_bizarch_snapshot,
 };
