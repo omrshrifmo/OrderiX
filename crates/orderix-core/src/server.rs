@@ -396,6 +396,10 @@ pub fn build_api_router(state: AppState) -> Router {
         .merge(crate::routes_auth::auth_router())
         .merge(crate::frontend_parity::build_parity_router())
         .merge(crate::routes_v6_ext::v6_ext_router())
+        .merge(crate::routes_catalog::build_catalog_router())
+        .merge(crate::routes_inventory::build_inventory_router())
+        .merge(crate::routes_printers_assets::build_printers_assets_router())
+        .merge(crate::routes_tax::build_tax_router())
         .fallback_service(
             tower_http::services::ServeDir::new(resolve_frontend_out_dir())
                 .append_index_html_on_directories(true),
