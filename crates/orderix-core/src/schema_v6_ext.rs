@@ -363,5 +363,6 @@ pub fn ensure_v6_extended_tables(conn: &Connection) -> Result<()> {
             [],
         );
     }
+    crate::routes_orders_cash::ensure_w3_schema(conn)?;
     Ok(())
 }

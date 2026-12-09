@@ -121,9 +121,9 @@ pub fn build_shift_z_report(
         });
     }
 
-    // 2. Scoped order IDs
+    // 2. Scoped order IDs (handles both TEXT UUIDs and INTEGER Node rowids)
     let orders_sql =
-        format!("SELECT o.id FROM orders o WHERE {scope_sql} ORDER BY o.created_at ASC");
+        format!("SELECT CAST(o.id AS TEXT) FROM orders o WHERE {scope_sql} ORDER BY o.created_at ASC");
     let mut o_stmt = conn.prepare(&orders_sql)?;
     let order_ids: Vec<String> = o_stmt
         .query_map(rusqlite::params_from_iter(scope_params.iter()), |r| {
@@ -363,6 +363,348 @@ pub fn build_blind_shift_z_report(
         "deficit_amount": if manager_or_owner { serde_json::json!(deficit_minor as f64 / 100.0) } else { serde_json::Value::Null },
         "surplus_amount": if manager_or_owner { serde_json::json!(surplus_minor as f64 / 100.0) } else { serde_json::Value::Null },
     }))
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct DetailedPeriodAggregates {
+    pub business_date: String,
+    pub period_start: String,
+    pub period_end: String,
+    pub opening_float_cents: i64,
+    pub cash_sales_cents: i64,
+    pub card_sales_cents: i64,
+    pub wallet_sales_cents: i64,
+    pub cash_refunds_cents: i64,
+    pub other_refunds_cents: i64,
+    pub cash_in_cents: i64,
+    pub cash_out_cents: i64,
+    pub expected_cash_cents: i64,
+    pub total_sales_cents: i64,
+    pub total_orders_count: i64,
+    pub dine_in_sales: f64,
+    pub takeaway_sales: f64,
+    pub delivery_sales: f64,
+    pub expected_bom_cost: f64,
+    pub expected_gross_profit: f64,
+    pub expected_net_profit: f64,
+    pub summary: ShiftZReportSummary,
+}
+
+fn table_exists(conn: &Connection, table: &str) -> bool {
+    conn.query_row(
+        "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?1 LIMIT 1",
+        [table],
+        |_| Ok(()),
+    )
+    .is_ok()
+}
+
+/// Computes expected cash (cents) for a `cash_sessions` shift using opening float +
+/// session-scoped cash payments/bills - cash refunds + drawer cash_in - cash_out.
+pub fn compute_cash_session_expected_cash_cents(
+    conn: &Connection,
+    session_id: &str,
+    opening_float_cents: i64,
+    opened_at: &str,
+    as_of: &str,
+) -> Result<i64> {
+    let mut cash_sales_cents: i64 = 0;
+    if table_exists(conn, "payments") {
+        let p_cash: i64 = conn.query_row(
+            "SELECT COALESCE(SUM(amount_minor), 0)
+             FROM payments
+             WHERE shift_id = ?1 AND UPPER(tender_type) = 'CASH'",
+            [session_id],
+            |r| r.get(0),
+        )?;
+        cash_sales_cents += p_cash;
+    }
+    if cash_sales_cents == 0 {
+        let b_cash: i64 = conn.query_row(
+            "SELECT CAST(ROUND(COALESCE(SUM(COALESCE(b.paid_amount, b.total)), 0) * 100.0) AS INTEGER)
+             FROM bills b
+             LEFT JOIN orders o ON CAST(o.id AS TEXT) = CAST(b.order_id AS TEXT)
+             WHERE (CAST(b.shift_id AS TEXT) = ?1 OR CAST(o.shift_id AS TEXT) = ?1 OR (b.paid_at >= ?2 AND b.paid_at <= ?3))
+               AND b.payment_status IN ('paid', 'partially_refunded')
+               AND LOWER(COALESCE(b.payment_method, 'cash')) = 'cash'
+               AND NOT EXISTS (SELECT 1 FROM payments p WHERE CAST(p.order_id AS TEXT) = CAST(b.order_id AS TEXT))",
+            rusqlite::params![session_id, opened_at, as_of],
+            |r| r.get(0),
+        )?;
+        cash_sales_cents += b_cash;
+    }
+
+    let mut cash_refunds_cents: i64 = 0;
+    if table_exists(conn, "payment_reversals") && table_exists(conn, "payments") {
+        let rev_cash: i64 = conn.query_row(
+            "SELECT COALESCE(SUM(pr.amount_minor), 0)
+             FROM payment_reversals pr
+             JOIN payments p ON p.payment_id = pr.payment_id
+             WHERE CAST(p.shift_id AS TEXT) = ?1 AND UPPER(pr.refund_tender) = 'CASH'",
+            [session_id],
+            |r| r.get(0),
+        )?;
+        cash_refunds_cents += rev_cash;
+    }
+    if cash_refunds_cents == 0 {
+        let ref_cash: i64 = conn.query_row(
+            "SELECT CAST(ROUND(COALESCE(SUM(amount), 0) * 100.0) AS INTEGER)
+             FROM refunds
+             WHERE (CAST(shift_id AS TEXT) = ?1 OR (created_at >= ?2 AND created_at <= ?3))
+               AND LOWER(COALESCE(method, 'cash')) = 'cash'",
+            rusqlite::params![session_id, opened_at, as_of],
+            |r| r.get(0),
+        )?;
+        cash_refunds_cents += ref_cash;
+    }
+
+    let mut cash_in_cents: i64 = 0;
+    let mut cash_out_cents: i64 = 0;
+    if table_exists(conn, "cash_drawer_movements") {
+        let mut stmt = conn.prepare(
+            "SELECT movement_type, amount_cents
+             FROM cash_drawer_movements
+             WHERE voided_at IS NULL
+               AND (CAST(cash_session_id AS TEXT) = ?1 OR (cash_session_id IS NULL AND created_at >= ?2 AND created_at <= ?3))",
+        )?;
+        let rows = stmt.query_map(rusqlite::params![session_id, opened_at, as_of], |r| {
+            Ok((r.get::<_, String>(0)?, r.get::<_, i64>(1)?))
+        })?;
+        for row in rows {
+            let (kind, amt) = row?;
+            match kind.as_str() {
+                "cash_in" | "in" | "safe_drop_return" => cash_in_cents += amt,
+                "cash_out" | "out" | "expense" | "supplier_payout" | "safe_drop" => {
+                    cash_out_cents += amt
+                }
+                _ => {}
+            }
+        }
+    }
+    if table_exists(conn, "cash_movements") {
+        let mut stmt = conn.prepare(
+            "SELECT type, CAST(ROUND(amount * 100.0) AS INTEGER)
+             FROM cash_movements
+             WHERE CAST(shift_id AS TEXT) = ?1",
+        )?;
+        let rows = stmt.query_map([session_id], |r| {
+            Ok((r.get::<_, String>(0)?, r.get::<_, i64>(1)?))
+        })?;
+        for row in rows {
+            let (kind, amt) = row?;
+            match kind.as_str() {
+                "in" | "cash_in" => cash_in_cents += amt,
+                "out" | "cash_out" | "expense" => cash_out_cents += amt,
+                _ => {}
+            }
+        }
+    }
+
+    let (expected, _, _, _) = reconcile_shift_cash_minor(
+        opening_float_cents,
+        cash_sales_cents,
+        cash_refunds_cents,
+        cash_in_cents,
+        cash_out_cents,
+        0,
+    );
+    Ok(expected)
+}
+
+/// Computes full X/Z/Day-close aggregates over either a shift or a business period.
+pub fn compute_detailed_period_aggregates(
+    conn: &Connection,
+    shift_id: Option<&str>,
+    business_date: &str,
+    period_start: &str,
+    period_end: &str,
+    opening_float_cents: i64,
+    actual_cash_cents: i64,
+) -> Result<DetailedPeriodAggregates> {
+    let mut summary = build_shift_z_report(
+        conn,
+        shift_id,
+        business_date,
+        period_start,
+        period_end,
+        opening_float_cents,
+        actual_cash_cents,
+    )?;
+
+    // Merge cash_drawer_movements into cash_in / cash_out & detailed movements
+    let mut extra_in_cents: i64 = 0;
+    let mut extra_out_cents: i64 = 0;
+    if table_exists(conn, "cash_drawer_movements") {
+        let (sql, params): (&str, Vec<String>) =
+            if let Some(sid) = shift_id.filter(|s| !s.trim().is_empty()) {
+                (
+                    "SELECT movement_type, amount_cents, COALESCE(reason, '')
+                     FROM cash_drawer_movements
+                     WHERE voided_at IS NULL AND (CAST(cash_session_id AS TEXT) = ?1 OR business_date = ?2)
+                     ORDER BY created_at ASC",
+                    vec![sid.to_string(), business_date.to_string()],
+                )
+            } else {
+                (
+                    "SELECT movement_type, amount_cents, COALESCE(reason, '')
+                     FROM cash_drawer_movements
+                     WHERE voided_at IS NULL AND (business_date = ?1 OR (created_at >= ?2 AND created_at <= ?3))
+                     ORDER BY created_at ASC",
+                    vec![
+                        business_date.to_string(),
+                        period_start.to_string(),
+                        period_end.to_string(),
+                    ],
+                )
+            };
+        let mut stmt = conn.prepare(sql)?;
+        let rows = stmt.query_map(rusqlite::params_from_iter(params.iter()), |r| {
+            Ok((
+                r.get::<_, String>(0)?,
+                r.get::<_, i64>(1)?,
+                r.get::<_, String>(2)?,
+            ))
+        })?;
+        for row in rows {
+            let (kind, amt, reason) = row?;
+            match kind.as_str() {
+                "cash_in" | "in" => extra_in_cents += amt,
+                "cash_out" | "out" | "expense" | "supplier_payout" | "safe_drop" => {
+                    extra_out_cents += amt
+                }
+                _ => {}
+            }
+            summary.cash_movements_detailed.push(ZCashMovementLine {
+                kind,
+                amount: amt as f64 / 100.0,
+                reason,
+            });
+        }
+    }
+
+    if extra_in_cents != 0 || extra_out_cents != 0 {
+        summary.expected_cash_minor += extra_in_cents - extra_out_cents;
+        summary.variance_minor = summary.actual_cash_minor - summary.expected_cash_minor;
+        summary.deficit_minor = if summary.variance_minor < 0 {
+            -summary.variance_minor
+        } else {
+            0
+        };
+        summary.surplus_minor = if summary.variance_minor > 0 {
+            summary.variance_minor
+        } else {
+            0
+        };
+    }
+
+    let mut cash_sales_cents: i64 = 0;
+    let mut card_sales_cents: i64 = 0;
+    let mut wallet_sales_cents: i64 = 0;
+    for pm in &summary.payment_methods_detailed {
+        let c = (pm.total * 100.0).round() as i64;
+        match pm.label.to_ascii_lowercase().as_str() {
+            "cash" => cash_sales_cents += c,
+            "card" | "visa" | "mastercard" => card_sales_cents += c,
+            _ => wallet_sales_cents += c,
+        }
+    }
+
+    let (scope_sql, scope_params): (&str, Vec<String>) =
+        if let Some(sid) = shift_id.filter(|s| !s.trim().is_empty()) {
+            ("CAST(o.shift_id AS TEXT) = ?1", vec![sid.to_string()])
+        } else {
+            (
+                "(o.business_date = ?1 OR (o.created_at >= ?2 AND o.created_at <= ?3))",
+                vec![
+                    business_date.to_string(),
+                    period_start.to_string(),
+                    period_end.to_string(),
+                ],
+            )
+        };
+
+    let channel_sql = format!(
+        "SELECT
+            COUNT(*),
+            COALESCE(SUM(CASE WHEN LOWER(COALESCE(o.type, 'dine_in')) IN ('dine_in', 'dine-in') THEN o.total ELSE 0 END), 0),
+            COALESCE(SUM(CASE WHEN LOWER(COALESCE(o.type, '')) IN ('takeaway', 'pickup', 'kiosk') THEN o.total ELSE 0 END), 0),
+            COALESCE(SUM(CASE WHEN LOWER(COALESCE(o.type, '')) IN ('delivery', 'call_center', 'aggregator') THEN o.total ELSE 0 END), 0)
+         FROM orders o
+         WHERE {scope_sql} AND COALESCE(o.status, '') NOT IN ('cancelled', 'voided')"
+    );
+    let (total_orders_count, dine_in_sales, takeaway_sales, delivery_sales): (
+        i64,
+        f64,
+        f64,
+        f64,
+    ) = conn.query_row(
+        &channel_sql,
+        rusqlite::params_from_iter(scope_params.iter()),
+        |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)),
+    )?;
+
+    let period_start_ms = chrono::NaiveDateTime::parse_from_str(period_start, "%Y-%m-%d %H:%M:%S")
+        .map(|dt| dt.and_utc().timestamp_millis())
+        .unwrap_or(0);
+    let period_end_ms = chrono::NaiveDateTime::parse_from_str(period_end, "%Y-%m-%d %H:%M:%S")
+        .map(|dt| dt.and_utc().timestamp_millis())
+        .unwrap_or(i64::MAX);
+    let bom_sql = "SELECT COALESCE(SUM((ABS(il.delta_micro) / 1000000.0) * (il.unit_cost_minor / 100.0)), 0)
+         FROM inventory_ledger il
+         WHERE il.reason_code IN ('pos_sale', 'POS_SALE')
+           AND il.created_at_ms >= ?1 AND il.created_at_ms <= ?2";
+    let expected_bom_cost: f64 = conn
+        .query_row(bom_sql, [period_start_ms, period_end_ms], |r| r.get(0))
+        .unwrap_or(0.0);
+
+    let cash_refunds_cents: i64 = conn
+        .query_row(
+            "SELECT CAST(ROUND(COALESCE(SUM(amount), 0) * 100.0) AS INTEGER)
+             FROM refunds
+             WHERE (created_at >= ?1 AND created_at <= ?2) AND LOWER(COALESCE(method, 'cash')) = 'cash'",
+            [period_start, period_end],
+            |r| r.get(0),
+        )
+        .unwrap_or(0);
+    let other_refunds_cents: i64 = conn
+        .query_row(
+            "SELECT CAST(ROUND(COALESCE(SUM(amount), 0) * 100.0) AS INTEGER)
+             FROM refunds
+             WHERE (created_at >= ?1 AND created_at <= ?2) AND LOWER(COALESCE(method, 'cash')) != 'cash'",
+            [period_start, period_end],
+            |r| r.get(0),
+        )
+        .unwrap_or(0);
+
+    let total_sales_cents = cash_sales_cents + card_sales_cents + wallet_sales_cents;
+    let total_sales_major = total_sales_cents as f64 / 100.0;
+    let expected_gross_profit = ((total_sales_major - expected_bom_cost) * 100.0).round() / 100.0;
+    let expected_net_profit =
+        ((expected_gross_profit - (extra_out_cents as f64 / 100.0)) * 100.0).round() / 100.0;
+
+    Ok(DetailedPeriodAggregates {
+        business_date: business_date.to_string(),
+        period_start: period_start.to_string(),
+        period_end: period_end.to_string(),
+        opening_float_cents,
+        cash_sales_cents,
+        card_sales_cents,
+        wallet_sales_cents,
+        cash_refunds_cents,
+        other_refunds_cents,
+        cash_in_cents: extra_in_cents,
+        cash_out_cents: extra_out_cents,
+        expected_cash_cents: summary.expected_cash_minor,
+        total_sales_cents,
+        total_orders_count,
+        dine_in_sales,
+        takeaway_sales,
+        delivery_sales,
+        expected_bom_cost: (expected_bom_cost * 100.0).round() / 100.0,
+        expected_gross_profit,
+        expected_net_profit,
+        summary,
+    })
 }
 
 #[cfg(test)]
