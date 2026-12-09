@@ -1,6 +1,7 @@
 use std::io::{Read, Write};
-use std::net::{Shutdown, SocketAddr, TcpStream};
+use std::net::{Shutdown, SocketAddr, TcpStream, ToSocketAddrs};
 use std::path::PathBuf;
+use std::process::{Command, Stdio};
 use std::time::Duration;
 
 use rusqlite::{Connection, OptionalExtension};
@@ -105,8 +106,25 @@ pub fn apply_training_watermark(receipt_text: &str, training_mode: bool) -> Stri
 pub enum PrinterTransportKind {
     Tcp9100,
     UsbDevice,
+    #[serde(alias = "SPOOLER", alias = "CUPS", alias = "WINSPOOL")]
+    OsSpooler,
     BluetoothSpp,
     LoopbackDryRun,
+}
+
+impl PrinterTransportKind {
+    pub fn from_str_loose(raw: &str) -> Option<Self> {
+        match raw.trim().to_ascii_lowercase().as_str() {
+            "tcp" | "network" | "tcp9100" | "tcp_9100" | "raw9100" => Some(Self::Tcp9100),
+            "usb" | "usb_device" | "usbdevice" => Some(Self::UsbDevice),
+            "spooler" | "os_spooler" | "osspooler" | "cups" | "winspool" | "lp" => {
+                Some(Self::OsSpooler)
+            }
+            "bluetooth" | "bluetooth_spp" | "bluetoothspp" => Some(Self::BluetoothSpp),
+            "loopback" | "loopback_dry_run" | "loopbackdryrun" => Some(Self::LoopbackDryRun),
+            _ => None,
+        }
+    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -134,11 +152,37 @@ pub struct TcpEscPosTransport {
     pub timeout_ms: u64,
 }
 
+fn resolve_tcp_endpoint(endpoint: &str) -> PrintResult<SocketAddr> {
+    let trimmed = endpoint.trim();
+    if trimmed.is_empty() {
+        return Err(PrintError::Transport("empty tcp printer endpoint".into()));
+    }
+    let normalized = if trimmed.starts_with('[') {
+        if trimmed.contains("]:") {
+            trimmed.to_string()
+        } else {
+            format!("{trimmed}:9100")
+        }
+    } else if trimmed.contains(':') {
+        trimmed.to_string()
+    } else {
+        format!("{trimmed}:9100")
+    };
+    if let Ok(addr) = normalized.parse::<SocketAddr>() {
+        return Ok(addr);
+    }
+    normalized
+        .to_socket_addrs()
+        .map_err(|e| PrintError::Transport(format!("invalid tcp endpoint {endpoint}: {e}")))?
+        .next()
+        .ok_or_else(|| {
+            PrintError::Transport(format!("tcp endpoint {endpoint} resolved to no addresses"))
+        })
+}
+
 impl EscPosTransport for TcpEscPosTransport {
     fn send_bytes(&self, endpoint: &str, bytes: &[u8]) -> PrintResult<()> {
-        let addr: SocketAddr = endpoint
-            .parse()
-            .map_err(|e| PrintError::Transport(format!("invalid tcp endpoint {endpoint}: {e}")))?;
+        let addr = resolve_tcp_endpoint(endpoint)?;
         let mut stream = TcpStream::connect_timeout(&addr, Duration::from_millis(self.timeout_ms))
             .map_err(|e| PrintError::Transport(format!("connect {endpoint}: {e}")))?;
         let _ = stream.set_write_timeout(Some(Duration::from_millis(self.timeout_ms)));
@@ -154,6 +198,241 @@ impl EscPosTransport for TcpEscPosTransport {
         let mut drain_buf = [0u8; 64];
         while matches!(stream.read(&mut drain_buf), Ok(n) if n > 0) {}
         Ok(())
+    }
+}
+
+/// Raw USB / device-node ESC/POS transport (`/dev/usb/lp0`, `\\.\USB001`, UNC share, or file path).
+pub struct UsbEscPosTransport;
+
+impl EscPosTransport for UsbEscPosTransport {
+    fn send_bytes(&self, endpoint: &str, bytes: &[u8]) -> PrintResult<()> {
+        let trimmed = endpoint.trim();
+        if trimmed.is_empty() {
+            return Err(PrintError::Transport("empty USB device endpoint".into()));
+        }
+        let path = std::path::Path::new(trimmed);
+        // On Unix, reject non-existent device nodes explicitly instead of creating a regular file.
+        if !trimmed.starts_with(r"\\.\") && !trimmed.starts_with(r"\\?\") && !path.exists() {
+            return Err(PrintError::Transport(format!(
+                "USB printer device {trimmed} not found"
+            )));
+        }
+        let mut file = std::fs::OpenOptions::new()
+            .write(true)
+            .open(path)
+            .map_err(|e| PrintError::Transport(format!("open USB device {trimmed}: {e}")))?;
+        file.write_all(bytes)
+            .map_err(|e| PrintError::Transport(format!("write USB device {trimmed}: {e}")))?;
+        file.flush()
+            .map_err(|e| PrintError::Transport(format!("flush USB device {trimmed}: {e}")))?;
+        Ok(())
+    }
+}
+
+/// OS Print Spooler transport: CUPS `lp -o raw` on Unix, Win32 `winspool` RAW job on Windows.
+#[derive(Debug, Clone, Default)]
+pub struct OsSpoolerTransport {
+    pub command_override: Option<String>,
+}
+
+impl EscPosTransport for OsSpoolerTransport {
+    fn send_bytes(&self, endpoint: &str, bytes: &[u8]) -> PrintResult<()> {
+        let queue = endpoint.trim();
+        if self.command_override.is_some() || cfg!(not(target_os = "windows")) {
+            let bin = self.command_override.as_deref().unwrap_or("lp");
+            let mut cmd = Command::new(bin);
+            if !queue.is_empty()
+                && !queue.eq_ignore_ascii_case("default")
+                && !queue.eq_ignore_ascii_case("spooler")
+                && !queue.eq_ignore_ascii_case("cups")
+            {
+                cmd.arg("-d").arg(queue);
+            }
+            cmd.arg("-o")
+                .arg("raw")
+                .arg("-")
+                .stdin(Stdio::piped())
+                .stdout(Stdio::piped())
+                .stderr(Stdio::piped());
+            let mut child = cmd.spawn().map_err(|e| {
+                PrintError::Transport(format!("failed launching OS spooler `{bin}`: {e}"))
+            })?;
+            if let Some(mut stdin) = child.stdin.take() {
+                stdin.write_all(bytes).map_err(|e| {
+                    PrintError::Transport(format!("spooler stdin write failed: {e}"))
+                })?;
+            }
+            let output = child
+                .wait_with_output()
+                .map_err(|e| PrintError::Transport(format!("spooler wait failed: {e}")))?;
+            if !output.status.success() {
+                let stderr = String::from_utf8_lossy(&output.stderr).trim().to_string();
+                let detail = if stderr.is_empty() {
+                    format!("exit status {}", output.status)
+                } else {
+                    stderr
+                };
+                return Err(PrintError::Transport(format!(
+                    "OS spooler rejected print job for `{queue}`: {detail}"
+                )));
+            }
+            return Ok(());
+        }
+
+        #[cfg(target_os = "windows")]
+        {
+            return send_winspool_raw(queue, bytes);
+        }
+
+        #[cfg(not(target_os = "windows"))]
+        {
+            Err(PrintError::Transport(
+                "OS spooler unsupported on this platform".into(),
+            ))
+        }
+    }
+}
+
+#[cfg(target_os = "windows")]
+fn send_winspool_raw(printer_name: &str, bytes: &[u8]) -> PrintResult<()> {
+    use std::ffi::c_void;
+    use std::os::windows::ffi::OsStrExt;
+
+    if printer_name.trim().is_empty() {
+        return Err(PrintError::Transport(
+            "Windows spooler requires a printer queue name".into(),
+        ));
+    }
+
+    #[repr(C)]
+    struct DocInfo1W {
+        p_doc_name: *const u16,
+        p_output_file: *const u16,
+        p_datatype: *const u16,
+    }
+
+    #[link(name = "winspool")]
+    unsafe extern "system" {
+        fn OpenPrinterW(pPrinterName: *const u16, phPrinter: *mut *mut c_void, pDefault: *mut c_void) -> i32;
+        fn ClosePrinter(hPrinter: *mut c_void) -> i32;
+        fn StartDocPrinterW(hPrinter: *mut c_void, Level: u32, pDocInfo: *const DocInfo1W) -> u32;
+        fn EndDocPrinter(hPrinter: *mut c_void) -> i32;
+        fn StartPagePrinter(hPrinter: *mut c_void) -> i32;
+        fn EndPagePrinter(hPrinter: *mut c_void) -> i32;
+        fn WritePrinter(
+            hPrinter: *mut c_void,
+            pBuf: *const u8,
+            cbBuf: u32,
+            pcWritten: *mut u32,
+        ) -> i32;
+    }
+
+    fn to_wide(s: &str) -> Vec<u16> {
+        std::ffi::OsStr::new(s)
+            .encode_wide()
+            .chain(std::iter::once(0))
+            .collect()
+    }
+
+    let wide_name = to_wide(printer_name);
+    let wide_doc = to_wide("OrderiX ESC/POS Receipt");
+    let wide_raw = to_wide("RAW");
+    let mut handle: *mut c_void = std::ptr::null_mut();
+
+    // SAFETY: Valid null-terminated UTF-16 printer name and output handle pointer.
+    let opened = unsafe { OpenPrinterW(wide_name.as_ptr(), &mut handle, std::ptr::null_mut()) };
+    if opened == 0 || handle.is_null() {
+        return Err(PrintError::Transport(format!(
+            "OpenPrinterW failed for `{printer_name}`: {}",
+            std::io::Error::last_os_error()
+        )));
+    }
+
+    let doc_info = DocInfo1W {
+        p_doc_name: wide_doc.as_ptr(),
+        p_output_file: std::ptr::null(),
+        p_datatype: wide_raw.as_ptr(),
+    };
+
+    let result = (|| -> PrintResult<()> {
+        // SAFETY: `handle` is open and `doc_info` points to valid UTF-16 buffers for this call.
+        let job_id = unsafe { StartDocPrinterW(handle, 1, &doc_info) };
+        if job_id == 0 {
+            return Err(PrintError::Transport(format!(
+                "StartDocPrinterW failed: {}",
+                std::io::Error::last_os_error()
+            )));
+        }
+        // SAFETY: Active print document on `handle`.
+        if unsafe { StartPagePrinter(handle) } == 0 {
+            let err = std::io::Error::last_os_error();
+            unsafe {
+                EndDocPrinter(handle);
+            }
+            return Err(PrintError::Transport(format!("StartPagePrinter failed: {err}")));
+        }
+
+        let mut written_total = 0usize;
+        while written_total < bytes.len() {
+            let chunk = &bytes[written_total..];
+            let len = u32::try_from(chunk.len()).unwrap_or(u32::MAX);
+            let mut written: u32 = 0;
+            // SAFETY: `handle` has an active page and `chunk` is readable for `len` bytes.
+            let ok = unsafe { WritePrinter(handle, chunk.as_ptr(), len, &mut written) };
+            if ok == 0 || written == 0 {
+                let err = std::io::Error::last_os_error();
+                unsafe {
+                    EndPagePrinter(handle);
+                    EndDocPrinter(handle);
+                }
+                return Err(PrintError::Transport(format!("WritePrinter failed: {err}")));
+            }
+            written_total += written as usize;
+        }
+
+        // SAFETY: End active page and doc on valid handle.
+        unsafe {
+            EndPagePrinter(handle);
+            EndDocPrinter(handle);
+        }
+        Ok(())
+    })();
+
+    // SAFETY: `handle` was successfully opened via `OpenPrinterW`.
+    unsafe {
+        ClosePrinter(handle);
+    }
+    result
+}
+
+/// Dispatches raw ESC/POS bytes to the configured printer transport.
+pub fn dispatch_escpos_bytes(
+    transport: PrinterTransportKind,
+    endpoint: &str,
+    bytes: &[u8],
+    timeout_ms: u64,
+) -> PrintResult<()> {
+    match transport {
+        PrinterTransportKind::Tcp9100 => TcpEscPosTransport { timeout_ms }.send_bytes(endpoint, bytes),
+        PrinterTransportKind::UsbDevice => {
+            let trimmed = endpoint.trim();
+            let looks_like_path = trimmed.starts_with('/')
+                || trimmed.starts_with(r"\\")
+                || trimmed.contains(':')
+                || std::path::Path::new(trimmed).exists();
+            if looks_like_path {
+                UsbEscPosTransport.send_bytes(trimmed, bytes)
+            } else if !trimmed.is_empty() {
+                OsSpoolerTransport::default().send_bytes(trimmed, bytes)
+            } else {
+                Err(PrintError::Transport(
+                    "USB printer requires a device path or OS queue name".into(),
+                ))
+            }
+        }
+        PrinterTransportKind::OsSpooler => OsSpoolerTransport::default().send_bytes(endpoint, bytes),
+        PrinterTransportKind::BluetoothSpp => UsbEscPosTransport.send_bytes(endpoint, bytes),
+        PrinterTransportKind::LoopbackDryRun => Ok(()),
     }
 }
 
@@ -498,6 +777,95 @@ pub fn process_print_jobs_once(
     Ok(stats)
 }
 
+/// Processes due `print_jobs` once using each route's configured transport (`TCP_9100`, `USB_DEVICE`, `OS_SPOOLER`, etc.).
+pub fn process_print_jobs_routed_once(
+    conn: &Connection,
+    now_ms: i64,
+    limit: usize,
+    timeout_ms: u64,
+) -> PrintResult<PrintBatchStats> {
+    let due = list_due_print_jobs(conn, now_ms, limit)?;
+    let mut stats = PrintBatchStats {
+        processed: due.len(),
+        printed: 0,
+        failed_requeued: 0,
+        dead_printer_alerts: 0,
+        failovers_triggered: 0,
+    };
+
+    for job in due {
+        let route: Option<(String, String, Option<String>)> = conn
+            .query_row(
+                "SELECT transport, endpoint, failover_printer_id FROM printer_routes WHERE printer_id = ?1",
+                [&job.printer_id],
+                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+            )
+            .optional()?;
+
+        let (transport_kind, endpoint, failover_id) = match route {
+            Some((t, ep, fb)) => (
+                PrinterTransportKind::from_str_loose(&t).unwrap_or(PrinterTransportKind::Tcp9100),
+                ep,
+                fb,
+            ),
+            None => (
+                PrinterTransportKind::Tcp9100,
+                job.printer_id.clone(),
+                None,
+            ),
+        };
+
+        match dispatch_escpos_bytes(transport_kind, &endpoint, &job.payload_bytes, timeout_ms) {
+            Ok(()) => {
+                conn.execute(
+                    "UPDATE print_jobs SET status = 'PRINTED', last_error = NULL WHERE job_id = ?1",
+                    [job.job_id],
+                )?;
+                let _ = conn.execute(
+                    "UPDATE printer_routes SET health_status = 'ONLINE', last_error = NULL WHERE printer_id = ?1",
+                    [&job.printer_id],
+                );
+                stats.printed += 1;
+            }
+            Err(err) => {
+                let next_attempts = job.attempts + 1;
+                let err_msg = err.to_string();
+
+                if let Some(ref fb) = failover_id
+                    && next_attempts == 2
+                {
+                    conn.execute(
+                        "UPDATE print_jobs SET printer_id = ?1, attempts = ?2, next_retry_ms = ?3, status = 'QUEUED', last_error = ?4 WHERE job_id = ?5",
+                        rusqlite::params![fb, next_attempts, now_ms + 500, err_msg, job.job_id],
+                    )?;
+                    stats.failovers_triggered += 1;
+                    continue;
+                }
+
+                if next_attempts >= 10 {
+                    conn.execute(
+                        "UPDATE print_jobs SET status = 'DEAD_LETTER', attempts = ?1, last_error = ?2 WHERE job_id = ?3",
+                        rusqlite::params![next_attempts, err_msg, job.job_id],
+                    )?;
+                    let _ = conn.execute(
+                        "UPDATE printer_routes SET health_status = 'DEAD', last_error = ?1 WHERE printer_id = ?2",
+                        rusqlite::params![err_msg, job.printer_id],
+                    );
+                    stats.dead_printer_alerts += 1;
+                } else {
+                    let retry_at = now_ms + compute_backoff_ms(next_attempts);
+                    conn.execute(
+                        "UPDATE print_jobs SET status = 'FAILED', attempts = ?1, next_retry_ms = ?2, last_error = ?3 WHERE job_id = ?4",
+                        rusqlite::params![next_attempts, retry_at, err_msg, job.job_id],
+                    )?;
+                    stats.failed_requeued += 1;
+                }
+            }
+        }
+    }
+    Ok(stats)
+}
+
 /// Spawns the live background Tokio `print_jobs` retry & failover worker.
 pub fn spawn_print_jobs_worker(db_path: PathBuf) -> tokio::task::JoinHandle<()> {
     tokio::spawn(async move {
@@ -506,11 +874,10 @@ pub fn spawn_print_jobs_worker(db_path: PathBuf) -> tokio::task::JoinHandle<()> 
             ticker.tick().await;
             let path = db_path.clone();
             let res = tokio::task::spawn_blocking(move || -> PrintResult<PrintBatchStats> {
-                let transport = TcpEscPosTransport { timeout_ms: 1500 };
                 let conn = Connection::open(path)?;
                 let _ = conn.busy_timeout(Duration::from_millis(2000));
                 let now_ms = chrono::Utc::now().timestamp_millis();
-                process_print_jobs_once(&conn, &transport, now_ms, 20)
+                process_print_jobs_routed_once(&conn, now_ms, 20, 1500)
             })
             .await;
             if let Ok(Ok(stats)) = res
@@ -548,6 +915,125 @@ mod tests {
 
         let received = handle.join().unwrap();
         assert_eq!(received, payload);
+    }
+
+    #[test]
+    fn test_tcp_unreachable_printer_returns_error() {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let addr = listener.local_addr().unwrap();
+        drop(listener);
+
+        let res = dispatch_escpos_bytes(
+            PrinterTransportKind::Tcp9100,
+            &addr.to_string(),
+            b"\x1B@Test",
+            250,
+        );
+        assert!(res.is_err());
+    }
+
+    #[test]
+    fn test_usb_transport_writes_real_bytes_and_rejects_missing_device() {
+        let tmp = std::env::temp_dir().join(format!(
+            "orderix-usb-write-{}-{}.bin",
+            std::process::id(),
+            chrono::Utc::now().timestamp_nanos_opt().unwrap_or(0)
+        ));
+        std::fs::write(&tmp, b"").unwrap();
+        let payload = b"\x1B@USB Receipt\n\x1DV\x41\x03";
+        dispatch_escpos_bytes(
+            PrinterTransportKind::UsbDevice,
+            tmp.to_str().unwrap(),
+            payload,
+            500,
+        )
+        .unwrap();
+        assert_eq!(std::fs::read(&tmp).unwrap(), payload);
+        let _ = std::fs::remove_file(&tmp);
+
+        let err = dispatch_escpos_bytes(
+            PrinterTransportKind::UsbDevice,
+            "/dev/usb/orderix-nonexistent-lp99",
+            payload,
+            500,
+        )
+        .unwrap_err();
+        assert!(err.to_string().contains("not found"));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn test_os_spooler_transport_pipes_raw_bytes_and_propagates_failure() {
+        use std::os::unix::fs::PermissionsExt;
+
+        let dir = std::env::temp_dir().join(format!(
+            "orderix-spooler-test-{}-{}",
+            std::process::id(),
+            chrono::Utc::now().timestamp_nanos_opt().unwrap_or(0)
+        ));
+        std::fs::create_dir_all(&dir).unwrap();
+        let script = dir.join("mock-lp.sh");
+        let args_out = dir.join("args.txt");
+        let bytes_out = dir.join("stdin.bin");
+        std::fs::write(
+            &script,
+            format!(
+                "#!/bin/sh\nprintf '%s\\n' \"$*\" > \"{}\"\ncat > \"{}\"\n",
+                args_out.display(),
+                bytes_out.display()
+            ),
+        )
+        .unwrap();
+        let mut perms = std::fs::metadata(&script).unwrap().permissions();
+        perms.set_mode(0o755);
+        std::fs::set_permissions(&script, perms).unwrap();
+
+        let ok_transport = OsSpoolerTransport {
+            command_override: Some(script.to_string_lossy().to_string()),
+        };
+        let payload = b"\x1B@Spooler Receipt\n\x1DV\x41\x03";
+        ok_transport.send_bytes("KitchenQueue", payload).unwrap();
+        assert_eq!(std::fs::read(&bytes_out).unwrap(), payload);
+        let recorded_args = std::fs::read_to_string(&args_out).unwrap();
+        assert!(recorded_args.contains("-d KitchenQueue -o raw -"));
+
+        let _ = std::fs::remove_dir_all(&dir);
+
+        let fail_transport = OsSpoolerTransport {
+            command_override: Some("false".to_string()),
+        };
+        let err = fail_transport
+            .send_bytes("KitchenQueue", b"\x1B@FAIL")
+            .unwrap_err();
+        assert!(
+            err.to_string().contains("rejected print job")
+                || err.to_string().contains("stdin write failed")
+        );
+
+        let missing_bin = OsSpoolerTransport {
+            command_override: Some("/nonexistent/orderix-lp-binary".to_string()),
+        };
+        assert!(missing_bin.send_bytes("KitchenQueue", b"\x1B@ERR").is_err());
+    }
+
+    #[test]
+    fn test_transport_kind_from_str_loose() {
+        assert_eq!(
+            PrinterTransportKind::from_str_loose("network"),
+            Some(PrinterTransportKind::Tcp9100)
+        );
+        assert_eq!(
+            PrinterTransportKind::from_str_loose("usb"),
+            Some(PrinterTransportKind::UsbDevice)
+        );
+        assert_eq!(
+            PrinterTransportKind::from_str_loose("spooler"),
+            Some(PrinterTransportKind::OsSpooler)
+        );
+        assert_eq!(
+            PrinterTransportKind::from_str_loose("winspool"),
+            Some(PrinterTransportKind::OsSpooler)
+        );
     }
 
     #[test]

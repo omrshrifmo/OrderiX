@@ -23,6 +23,7 @@ pub mod license;
 pub mod loyalty;
 pub mod messaging_omnichannel;
 pub mod migration;
+pub mod print_routes;
 pub mod replication;
 pub mod routes_auth;
 pub mod routes_catalog;

@@ -138,8 +138,8 @@ pub fn build_parity_router() -> Router<AppState> {
             "/api/printers/diagnostic-branded",
             any(native_parity_handler),
         )
-        .route("/api/printers/print-bill", any(print_bill_handler))
-        .route("/api/printers/print-kot", any(print_kot_handler))
+        .route("/api/printers/print-bill", any(crate::print_routes::print_bill_handler))
+        .route("/api/printers/print-kot", any(crate::print_routes::print_kot_handler))
         .route("/api/products", any(native_parity_handler))
         .route("/api/products/{p0}", any(native_parity_handler))
         .route("/api/products/fetch-url", any(native_parity_handler))
@@ -1272,46 +1272,15 @@ async fn kds_item_status_handler(
     )
 }
 
-async fn print_bill_handler(body: Option<Json<Value>>) -> impl IntoResponse {
-    let text = body
-        .as_ref()
-        .and_then(|b| b.get("text"))
-        .and_then(|v| v.as_str())
-        .unwrap_or("OrderiX Bill");
-    let lines = vec![ReceiptLine {
-        text: text.to_string(),
-        bold: false,
-        double_size: false,
-    }];
-    let bytes = render_fast_english_text_escpos(&lines, false);
+async fn server_app_info_handler() -> impl IntoResponse {
     (
         StatusCode::OK,
         Json(json!({
             "ok": true,
-            "printed": true,
-            "bytes_len": bytes.len()
-        })),
-    )
-}
-
-async fn print_kot_handler(body: Option<Json<Value>>) -> impl IntoResponse {
-    let text = body
-        .as_ref()
-        .and_then(|b| b.get("text"))
-        .and_then(|v| v.as_str())
-        .unwrap_or("OrderiX KOT");
-    let lines = vec![ReceiptLine {
-        text: text.to_string(),
-        bold: false,
-        double_size: false,
-    }];
-    let bytes = render_fast_english_text_escpos(&lines, false);
-    (
-        StatusCode::OK,
-        Json(json!({
-            "ok": true,
-            "printed": true,
-            "bytes_len": bytes.len()
+            "service": "orderix-core",
+            "version": env!("CARGO_PKG_VERSION"),
+            "language": "en",
+            "serverAppEnabled": true
         })),
     )
 }
