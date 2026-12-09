@@ -1,11 +1,38 @@
 'use client';
 
 import React, { useState } from 'react';
+import { usePathname } from 'next/navigation';
 import { useTranslations } from 'use-intl';
 
-export default function OperationsV6Page() {
+export type OperationsV6Tab =
+  | 'all'
+  | 'aggregators'
+  | 'entertainment'
+  | 'menu-engineering'
+  | 'reservations'
+  | 'unified-inbox';
+
+interface OperationsV6PageProps {
+  activeTab?: OperationsV6Tab;
+}
+
+export default function OperationsV6Page({ activeTab }: OperationsV6PageProps) {
+  const pathname = usePathname();
+  const resolvedTab: OperationsV6Tab =
+    activeTab ??
+    (pathname?.includes('/aggregators')
+      ? 'aggregators'
+      : pathname?.includes('/entertainment')
+        ? 'entertainment'
+        : pathname?.includes('/menu-engineering')
+          ? 'menu-engineering'
+          : pathname?.includes('/reservations')
+            ? 'reservations'
+            : pathname?.includes('/unified-inbox')
+              ? 'unified-inbox'
+              : 'all');
   const t = useTranslations('v6Suite');
-  const [log, setLog] = useState<string>('');
+  const [lastResult, setLastResult] = useState<{ label: string; status: number; data: Record<string, unknown> } | null>(null);
   const [sessionId, setSessionId] = useState<string>('');
   const [sku, setSku] = useState<string>('SHIRT');
   const [kdsLane, setKdsLane] = useState<string>('SHISHA');
@@ -19,32 +46,41 @@ export default function OperationsV6Page() {
     });
     const data = await res.json();
     if (data?.session_id) setSessionId(data.session_id);
-    setLog(`${label} (${res.status}): ${JSON.stringify(data, null, 2)}`);
+    setLastResult({ label, status: res.status, data: typeof data === 'object' && data !== null ? data : { value: data } });
+  };
+
+  const tabTitle: Record<OperationsV6Tab, string> = {
+    all: t('opsTitle'),
+    aggregators: 'Aggregators & Delivery',
+    entertainment: 'Entertainment & KDS Lanes',
+    'menu-engineering': 'Menu Engineering & Variants',
+    reservations: 'Reservations & Tables',
+    'unified-inbox': 'Unified Inbox',
   };
 
   return (
-    <main className="min-h-screen bg-[#090A0F] text-[#F0F4FF] p-6">
+    <main className="min-h-screen bg-background text-foreground p-6">
       <div className="max-w-5xl mx-auto space-y-6">
-        <header className="flex flex-wrap items-center justify-between gap-4 border-b border-[#1E2438] pb-4">
+        <header className="flex flex-wrap items-center justify-between gap-4 border-b border-border pb-4">
           <div>
-            <h1 className="text-2xl font-bold text-[#00F0FF]">{t('opsTitle')}</h1>
-            <p className="text-sm text-[#8A93B2]">{t('opsSubtitle')}</p>
+            <h1 className="text-2xl font-bold text-primary">{tabTitle[resolvedTab]}</h1>
+            <p className="text-sm text-muted-foreground">{t('opsSubtitle')}</p>
           </div>
           <button
             onClick={() => callEndpoint('Profit Autopilot', '/api/workforce/profit-autopilot', 'GET')}
-            className="px-4 py-2 rounded bg-[#10B981] text-[#090A0F] font-semibold"
+            className="px-4 py-2 rounded bg-[#10B981] text-primary-foreground font-semibold"
           >
             {t('scanAutopilot')}
           </button>
         </header>
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          <div className="p-4 rounded-lg bg-[#121521] border border-[#1E2438] space-y-2">
-            <div className="font-semibold text-[#00F0FF]">{t('opsKdsEntertainmentTitle')}</div>
+          <div className="p-4 rounded-lg bg-card border border-border space-y-2">
+            <div className="font-semibold text-primary">{t('opsKdsEntertainmentTitle')}</div>
             <select
               value={kdsLane}
               onChange={(e) => setKdsLane(e.target.value)}
-              className="w-full bg-[#090A0F] border border-[#1E2438] rounded px-2 py-1 text-sm"
+              className="w-full bg-background border border-border rounded px-2 py-1 text-sm"
             >
               <option value="KITCHEN">KITCHEN</option>
               <option value="BARISTA">BARISTA</option>
@@ -60,7 +96,7 @@ export default function OperationsV6Page() {
                     item_name: 'Double Mint Mix',
                   })
                 }
-                className="px-3 py-1 rounded bg-[#3BA1E3] text-[#090A0F] text-xs font-semibold"
+                className="px-3 py-1 rounded bg-[#3BA1E3] text-primary-foreground text-xs font-semibold"
               >
                 {t('opsRouteKds')}
               </button>
@@ -83,7 +119,7 @@ export default function OperationsV6Page() {
                       session_id: sessionId,
                     })
                   }
-                  className="px-3 py-1 rounded bg-[#F59E0B] text-[#090A0F] text-xs font-semibold"
+                  className="px-3 py-1 rounded bg-[#F59E0B] text-primary-foreground text-xs font-semibold"
                 >
                   {t('opsStopBill')}
                 </button>
@@ -91,8 +127,8 @@ export default function OperationsV6Page() {
             </div>
           </div>
 
-          <div className="p-4 rounded-lg bg-[#121521] border border-[#1E2438] space-y-2">
-            <div className="font-semibold text-[#00F0FF]">{t('opsWorkforceTitle')}</div>
+          <div className="p-4 rounded-lg bg-card border border-border space-y-2">
+            <div className="font-semibold text-primary">{t('opsWorkforceTitle')}</div>
             <div className="flex flex-wrap gap-2">
               <button
                 onClick={() =>
@@ -103,7 +139,7 @@ export default function OperationsV6Page() {
                     employee_id: 'emp-1',
                   })
                 }
-                className="px-3 py-1 rounded bg-[#10B981] text-[#090A0F] text-xs font-semibold"
+                className="px-3 py-1 rounded bg-[#10B981] text-primary-foreground text-xs font-semibold"
               >
                 {t('opsCompleteSop')}
               </button>
@@ -115,7 +151,7 @@ export default function OperationsV6Page() {
                     score: 95,
                   })
                 }
-                className="px-3 py-1 rounded bg-[#3BA1E3] text-[#090A0F] text-xs font-semibold"
+                className="px-3 py-1 rounded bg-[#3BA1E3] text-primary-foreground text-xs font-semibold"
               >
                 {t('opsLmsLesson')}
               </button>
@@ -133,19 +169,19 @@ export default function OperationsV6Page() {
             </div>
           </div>
 
-          <div className="p-4 rounded-lg bg-[#121521] border border-[#1E2438] space-y-2">
-            <div className="font-semibold text-[#00F0FF]">{t('opsRetailAggTitle')}</div>
+          <div className="p-4 rounded-lg bg-card border border-border space-y-2">
+            <div className="font-semibold text-primary">{t('opsRetailAggTitle')}</div>
             <div className="flex gap-2">
               <input
                 type="text"
                 value={sku}
                 onChange={(e) => setSku(e.target.value)}
-                className="bg-[#090A0F] border border-[#1E2438] rounded px-2 py-1 text-xs w-24"
+                className="bg-background border border-border rounded px-2 py-1 text-xs w-24"
               />
               <select
                 value={aggPlatform}
                 onChange={(e) => setAggPlatform(e.target.value)}
-                className="bg-[#090A0F] border border-[#1E2438] rounded px-2 py-1 text-xs flex-1"
+                className="bg-background border border-border rounded px-2 py-1 text-xs flex-1"
               >
                 <option value="TALABAT">TALABAT</option>
                 <option value="ELMENUS">ELMENUS</option>
@@ -164,13 +200,13 @@ export default function OperationsV6Page() {
                     price_minor: 45000,
                   })
                 }
-                className="px-3 py-1 rounded bg-[#3BA1E3] text-[#090A0F] text-xs font-semibold"
+                className="px-3 py-1 rounded bg-[#3BA1E3] text-primary-foreground text-xs font-semibold"
               >
                 {t('opsEanLabel')}
               </button>
               <button
                 onClick={() => callEndpoint('FEFO Alerts', '/api/verticals/fefo-alerts', 'GET')}
-                className="px-3 py-1 rounded bg-[#F59E0B] text-[#090A0F] text-xs font-semibold"
+                className="px-3 py-1 rounded bg-[#F59E0B] text-primary-foreground text-xs font-semibold"
               >
                 {t('opsFefo30d')}
               </button>
@@ -185,7 +221,7 @@ export default function OperationsV6Page() {
                     commission_minor: 3750,
                   })
                 }
-                className="px-3 py-1 rounded bg-[#10B981] text-[#090A0F] text-xs font-semibold"
+                className="px-3 py-1 rounded bg-[#10B981] text-primary-foreground text-xs font-semibold"
               >
                 {t('opsAggregator')}
               </button>
@@ -214,7 +250,7 @@ export default function OperationsV6Page() {
                 landed_cost_minor: 1500,
               })
             }
-            className="p-3 rounded-lg bg-[#121521] border border-[#3BA1E3] text-left text-sm"
+            className="p-3 rounded-lg bg-card border border-[#3BA1E3] text-left text-sm"
           >
             {t('opsThreeWayMatch')}
           </button>
@@ -229,22 +265,37 @@ export default function OperationsV6Page() {
                 retention_days: 14,
               })
             }
-            className="p-3 rounded-lg bg-[#121521] border border-[#3BA1E3] text-left text-sm"
+            className="p-3 rounded-lg bg-card border border-[#3BA1E3] text-left text-sm"
           >
             {t('opsBookmarkCctv')}
           </button>
           <button
             onClick={() => callEndpoint('Diagnostics', '/api/diagnostics/scrubbed-bundle', 'GET')}
-            className="p-3 rounded-lg bg-[#121521] border border-[#8B5CF6] text-left text-sm"
+            className="p-3 rounded-lg bg-card border border-[#8B5CF6] text-left text-sm"
           >
             {t('opsExportDiagnostics')}
           </button>
         </div>
 
-        {log && (
-          <pre className="bg-[#121521] p-4 rounded-lg border border-[#1E2438] text-xs text-[#10B981] overflow-x-auto">
-            {log}
-          </pre>
+        {lastResult && (
+          <div className="bg-card p-4 rounded-lg border border-border space-y-2">
+            <div className="flex items-center justify-between text-xs">
+              <span className="font-semibold text-foreground">{lastResult.label}</span>
+              <span className="rounded bg-emerald-500/15 px-2 py-0.5 font-mono text-emerald-600 dark:text-emerald-400">
+                HTTP {lastResult.status}
+              </span>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2 text-xs">
+              {Object.entries(lastResult.data).map(([k, v]) => (
+                <div key={k} className="rounded bg-muted/50 px-2.5 py-1.5">
+                  <div className="text-[10px] uppercase tracking-wide text-muted-foreground">{k.replace(/_/g, ' ')}</div>
+                  <div className="font-medium text-foreground break-all">
+                    {typeof v === 'object' && v !== null ? JSON.stringify(v) : String(v ?? '—')}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
         )}
       </div>
     </main>

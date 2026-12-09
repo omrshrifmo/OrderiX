@@ -26,6 +26,9 @@ import {
   ShieldCheck,
   Sparkles,
   Building2,
+  TrendingUp,
+  Brain,
+  Activity,
   type LucideIcon,
 } from 'lucide-react';
 import { useTranslations, type AppConfig } from 'use-intl';
@@ -112,12 +115,15 @@ const ALL_NAV_ITEMS: NavItem[] = [
   { workspace: 'inventory-bom', href: '/inventory', labelKey: 'inventory', icon: Boxes, permission: 'inventory.view', businessTypes: null },
   // 4. Finance & P&L
   { workspace: 'finance-pnl', href: '/finance', label: 'Finance & P&L', icon: DollarSign, permission: 'finance.expenses.view', businessTypes: null },
+  { workspace: 'finance-pnl', href: '/finance-pulse', label: 'Finance Pulse', icon: TrendingUp, permission: 'finance.expenses.view', businessTypes: null },
   // 5. Team & Safety
   { workspace: 'team-safety', href: '/staff', labelKey: 'staff', icon: UserCog, permission: 'staff.view', businessTypes: null },
   { workspace: 'team-safety', href: '/customers', labelKey: 'customers', icon: Users, permission: 'customers.view', businessTypes: null },
   { workspace: 'team-safety', href: '/haccp', labelKey: 'haccpSafety', icon: ShieldCheck, permission: 'haccp.logs.view', businessTypes: null },
   // 6. Owner Pulse & System
   { workspace: 'owner-pulse', href: '/owner-pulse', label: 'Owner Pulse', icon: Sparkles, permission: 'dashboard.view', businessTypes: null },
+  { workspace: 'owner-pulse', href: '/intelligence', label: 'Intelligence', icon: Brain, permission: 'dashboard.view', businessTypes: null },
+  { workspace: 'owner-pulse', href: '/operations-v6', label: 'Operations v6', icon: Activity, permission: 'dashboard.view', businessTypes: null },
   { workspace: 'owner-pulse', href: '/whatsapp', labelKey: 'whatsapp', icon: MessageCircle, permission: 'whatsapp.use', businessTypes: null },
   { workspace: 'owner-pulse', href: '/settings', labelKey: 'settings', icon: Settings, permission: 'settings.view', businessTypes: null },
 ];
@@ -263,7 +269,7 @@ export default function AppSidebar() {
         </SidebarMenu>
       </SidebarHeader>
 
-      <SidebarContent>
+      <SidebarContent className="min-h-0 flex-1 overflow-y-auto pb-6">
         {WORKSPACE_GROUPS.map((group) => {
           const groupItems = navItems.filter((item) => item.workspace === group.id);
           if (groupItems.length === 0) return null;
@@ -299,7 +305,7 @@ export default function AppSidebar() {
         })}
       </SidebarContent>
 
-      <SidebarFooter>
+      <SidebarFooter className="shrink-0">
         <SidebarMenu>
           <SidebarMenuItem>
             <SidebarMenuButton

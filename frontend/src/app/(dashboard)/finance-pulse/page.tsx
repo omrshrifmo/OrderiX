@@ -272,18 +272,18 @@ export default function FinancePulsePage() {
   };
 
   return (
-    <main className="min-h-screen bg-[#090A0F] text-[#F0F4FF] p-6">
+    <main className="min-h-screen bg-background text-foreground p-6">
       <div className="max-w-5xl mx-auto space-y-6">
-        <header className="flex flex-wrap items-center justify-between gap-4 border-b border-[#1E2438] pb-4">
+        <header className="flex flex-wrap items-center justify-between gap-4 border-b border-border pb-4">
           <div>
-            <h1 className="text-2xl font-bold text-[#00F0FF]">{t('financeTitle')}</h1>
-            <p className="text-sm text-[#8A93B2]">{t('financeSubtitle')}</p>
+            <h1 className="text-2xl font-bold text-primary">{t('financeTitle')}</h1>
+            <p className="text-sm text-muted-foreground">{t('financeSubtitle')}</p>
           </div>
           <div className="flex flex-wrap gap-2">
-            <button onClick={runWizard} className="px-4 py-2 rounded bg-[#3BA1E3] text-[#090A0F] font-semibold">
+            <button onClick={runWizard} className="px-4 py-2 rounded bg-[#3BA1E3] text-primary-foreground font-semibold">
               {t('runWizard')}
             </button>
-            <button onClick={exportCpa} className="px-4 py-2 rounded bg-[#10B981] text-[#090A0F] font-semibold">
+            <button onClick={exportCpa} className="px-4 py-2 rounded bg-[#10B981] text-primary-foreground font-semibold">
               {t('downloadCpaZip')}
             </button>
             <a
@@ -299,33 +299,33 @@ export default function FinancePulsePage() {
 
         {pulse && (
           <section className="grid grid-cols-1 md:grid-cols-4 gap-4">
-            <div className="bg-[#121521] p-4 rounded-lg border border-[#1E2438]">
-              <div className="text-xs text-[#8A93B2]">{t('finRealCash')}</div>
-              <div className="text-2xl font-bold text-[#00F0FF]">{fmtMinor(pulse.real_cash_now_minor)}</div>
+            <div className="bg-card p-4 rounded-lg border border-border">
+              <div className="text-xs text-muted-foreground">{t('finRealCash')}</div>
+              <div className="text-2xl font-bold text-primary">{fmtMinor(pulse.real_cash_now_minor)}</div>
             </div>
-            <div className="bg-[#121521] p-4 rounded-lg border border-[#1E2438]">
-              <div className="text-xs text-[#8A93B2]">{t('finBankWallets')}</div>
+            <div className="bg-card p-4 rounded-lg border border-border">
+              <div className="text-xs text-muted-foreground">{t('finBankWallets')}</div>
               <div className="text-2xl font-bold text-[#3BA1E3]">{fmtMinor(pulse.bank_and_wallets_minor)}</div>
             </div>
-            <div className="bg-[#121521] p-4 rounded-lg border border-[#1E2438]">
-              <div className="text-xs text-[#8A93B2]">{t('finNetProfitToday')}</div>
+            <div className="bg-card p-4 rounded-lg border border-border">
+              <div className="text-xs text-muted-foreground">{t('finNetProfitToday')}</div>
               <div className="text-2xl font-bold text-[#10B981]">{fmtMinor(pulse.true_net_profit_today_minor)}</div>
             </div>
-            <div className="bg-[#121521] p-4 rounded-lg border border-[#1E2438]">
-              <div className="text-xs text-[#8A93B2]">{t('finRunway')}</div>
+            <div className="bg-card p-4 rounded-lg border border-border">
+              <div className="text-xs text-muted-foreground">{t('finRunway')}</div>
               <div className="text-2xl font-bold text-[#F59E0B]">{pulse.cash_runway_days}d</div>
             </div>
           </section>
         )}
 
         <section className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <div className="bg-[#121521] p-4 rounded-lg border border-[#1E2438] space-y-3">
-            <div className="font-semibold text-[#00F0FF]">{t('generateQr')}</div>
+          <div className="bg-card p-4 rounded-lg border border-border space-y-3">
+            <div className="font-semibold text-primary">{t('generateQr')}</div>
             <div className="flex flex-wrap gap-2">
               <select
                 value={qrLayer}
                 onChange={(e) => setQrLayer(e.target.value)}
-                className="bg-[#090A0F] border border-[#1E2438] rounded px-2 py-1 text-sm"
+                className="bg-background border border-border rounded px-2 py-1 text-sm"
               >
                 <option value="INSTAPAY_QR">InstaPay QR (0% MDR)</option>
                 <option value="MEEZA_QR">Meeza QR</option>
@@ -333,17 +333,22 @@ export default function FinancePulsePage() {
                 <option value="WALLET_QR">Mobile Wallet QR</option>
                 <option value="PAY_LINK">Payment Link</option>
               </select>
-              <input
-                type="number"
-                value={qrAmountMinor}
-                onChange={(e) => setQrAmountMinor(Number(e.target.value))}
-                className="bg-[#090A0F] border border-[#1E2438] rounded px-2 py-1 text-sm w-28"
-              />
+              <label className="flex flex-col gap-1 text-xs text-muted-foreground">
+                <span>Amount (EGP)</span>
+                <input
+                  type="number"
+                  step="0.01"
+                  value={qrAmountMinor / 100}
+                  onChange={(e) => setQrAmountMinor(Math.round((Number(e.target.value) || 0) * 100))}
+                  aria-label="QR amount (EGP)"
+                  className="bg-background text-foreground border border-input rounded px-2 py-1 text-sm w-28"
+                />
+              </label>
               <input
                 type="text"
                 value={qrAlias}
                 onChange={(e) => setQrAlias(e.target.value)}
-                className="bg-[#090A0F] border border-[#1E2438] rounded px-2 py-1 text-sm flex-1"
+                className="bg-background border border-border rounded px-2 py-1 text-sm flex-1"
               />
               <button onClick={generateQr} className="px-3 py-1 rounded bg-[#8B5CF6] text-white text-sm font-semibold">
                 {t('generateQr')}
@@ -352,44 +357,61 @@ export default function FinancePulsePage() {
             {qrResult && <div className="font-mono text-xs break-all text-[#10B981]">{qrResult}</div>}
           </div>
 
-          <div className="bg-[#121521] p-4 rounded-lg border border-[#1E2438] space-y-3">
-            <div className="font-semibold text-[#00F0FF]">{t('finEas10Title')}</div>
+          <div className="bg-card p-4 rounded-lg border border-border space-y-3">
+            <div className="font-semibold text-primary">{t('finEas10Title')}</div>
             <div className="flex flex-wrap gap-2">
-              <input
-                type="number"
-                value={rentMinor}
-                onChange={(e) => setRentMinor(Number(e.target.value))}
-                aria-label="Rent minor"
-                className="bg-[#090A0F] border border-[#1E2438] rounded px-2 py-1 text-sm w-28"
-              />
-              <input
-                type="number"
-                value={salariesMinor}
-                onChange={(e) => setSalariesMinor(Number(e.target.value))}
-                aria-label="Salaries minor"
-                className="bg-[#090A0F] border border-[#1E2438] rounded px-2 py-1 text-sm w-28"
-              />
-              <input
-                type="text"
-                value={assetName}
-                onChange={(e) => setAssetName(e.target.value)}
-                className="bg-[#090A0F] border border-[#1E2438] rounded px-2 py-1 text-sm flex-1"
-              />
-              <input
-                type="number"
-                value={assetCostMinor}
-                onChange={(e) => setAssetCostMinor(Number(e.target.value))}
-                className="bg-[#090A0F] border border-[#1E2438] rounded px-2 py-1 text-sm w-28"
-              />
+              <label className="flex flex-col gap-1 text-xs text-muted-foreground">
+                <span>Monthly Rent (EGP)</span>
+                <input
+                  type="number"
+                  step="0.01"
+                  value={rentMinor / 100}
+                  onChange={(e) => setRentMinor(Math.round((Number(e.target.value) || 0) * 100))}
+                  aria-label="Monthly Rent (EGP)"
+                  className="bg-background text-foreground border border-input rounded px-2 py-1 text-sm w-28"
+                />
+              </label>
+              <label className="flex flex-col gap-1 text-xs text-muted-foreground">
+                <span>Monthly Salaries (EGP)</span>
+                <input
+                  type="number"
+                  step="0.01"
+                  value={salariesMinor / 100}
+                  onChange={(e) => setSalariesMinor(Math.round((Number(e.target.value) || 0) * 100))}
+                  aria-label="Monthly Salaries (EGP)"
+                  className="bg-background text-foreground border border-input rounded px-2 py-1 text-sm w-28"
+                />
+              </label>
+              <label className="flex flex-col gap-1 text-xs text-muted-foreground flex-1">
+                <span>Asset Name</span>
+                <input
+                  type="text"
+                  value={assetName}
+                  onChange={(e) => setAssetName(e.target.value)}
+                  aria-label="Asset Name"
+                  className="bg-background text-foreground border border-input rounded px-2 py-1 text-sm w-full"
+                />
+              </label>
+              <label className="flex flex-col gap-1 text-xs text-muted-foreground">
+                <span>Asset Cost (EGP)</span>
+                <input
+                  type="number"
+                  step="0.01"
+                  value={assetCostMinor / 100}
+                  onChange={(e) => setAssetCostMinor(Math.round((Number(e.target.value) || 0) * 100))}
+                  aria-label="Asset Cost (EGP)"
+                  className="bg-background text-foreground border border-input rounded px-2 py-1 text-sm w-28"
+                />
+              </label>
             </div>
             <div className="flex flex-wrap gap-2">
-              <button onClick={registerAsset} className="px-3 py-1 rounded bg-[#3BA1E3] text-[#090A0F] text-sm font-semibold">
+              <button onClick={registerAsset} className="px-3 py-1 rounded bg-[#3BA1E3] text-primary-foreground text-sm font-semibold">
                 {t('finRegisterAsset')}
               </button>
-              <button onClick={runDepreciation} className="px-3 py-1 rounded bg-[#F59E0B] text-[#090A0F] text-sm font-semibold">
+              <button onClick={runDepreciation} className="px-3 py-1 rounded bg-[#F59E0B] text-primary-foreground text-sm font-semibold">
                 {t('finDepreciate')}
               </button>
-              <button onClick={reconcileBank} className="px-3 py-1 rounded bg-[#10B981] text-[#090A0F] text-sm font-semibold">
+              <button onClick={reconcileBank} className="px-3 py-1 rounded bg-[#10B981] text-primary-foreground text-sm font-semibold">
                 {t('finBankMatch')}
               </button>
             </div>
@@ -397,14 +419,14 @@ export default function FinancePulsePage() {
         </section>
 
         {vault && (
-          <section className="bg-[#121521] p-4 rounded-lg border border-[#10B981]">
+          <section className="bg-card p-4 rounded-lg border border-[#10B981]">
             <div className="font-semibold">{t('finCpaVaultIntegrity')}: {vault.balanced ? 'BALANCED' : 'UNBALANCED'}</div>
-            <div className="text-xs text-[#8A93B2] break-all">SHA-256: {vault.sha256_integrity_hash}</div>
+            <div className="text-xs text-muted-foreground break-all">SHA-256: {vault.sha256_integrity_hash}</div>
           </section>
         )}
 
-        <section className="bg-[#121521] p-4 rounded-lg border border-[#1E2438] space-y-4">
-          <div className="font-semibold text-[#00F0FF]">{t('finZeroEntryTitle')}</div>
+        <section className="bg-card p-4 rounded-lg border border-border space-y-4">
+          <div className="font-semibold text-primary">{t('finZeroEntryTitle')}</div>
           <div className="flex flex-wrap gap-2">
             <button
               onClick={async () => {
@@ -414,7 +436,7 @@ export default function FinancePulsePage() {
                   await loadZeroEntryData();
                 }
               }}
-              className="px-3 py-1 rounded bg-[#3BA1E3] text-[#090A0F] text-sm font-semibold"
+              className="px-3 py-1 rounded bg-[#3BA1E3] text-primary-foreground text-sm font-semibold"
             >
               {t('finAccrueOverheads')}
             </button>
@@ -423,7 +445,7 @@ export default function FinancePulsePage() {
                 const r = await fetch('/api/v6/finance/egypt-vat');
                 if (r.ok) setStatus(`Egypt VAT: ${await r.text()}`);
               }}
-              className="px-3 py-1 rounded bg-[#10B981] text-[#090A0F] text-sm font-semibold"
+              className="px-3 py-1 rounded bg-[#10B981] text-primary-foreground text-sm font-semibold"
             >
               {t('finEgyptVat')}
             </button>
@@ -432,7 +454,7 @@ export default function FinancePulsePage() {
                 const r = await fetch('/api/v6/finance/egypt-form41');
                 if (r.ok) setStatus(`Form 41 WHT: ${await r.text()}`);
               }}
-              className="px-3 py-1 rounded bg-[#8B5CF6] text-[#F0F4FF] text-sm font-semibold"
+              className="px-3 py-1 rounded bg-[#8B5CF6] text-foreground text-sm font-semibold"
             >
               {t('finForm41Wht')}
             </button>
@@ -441,16 +463,16 @@ export default function FinancePulsePage() {
                 const r = await fetch('/api/v6/finance/eas24-deferred-tax');
                 if (r.ok) setStatus(`EAS 24 Deferred Tax: ${await r.text()}`);
               }}
-              className="px-3 py-1 rounded bg-[#F59E0B] text-[#090A0F] text-sm font-semibold"
+              className="px-3 py-1 rounded bg-[#F59E0B] text-primary-foreground text-sm font-semibold"
             >
               {t('finEas24Deferred')}
             </button>
           </div>
 
           {overheads.length > 0 && (
-            <div className="text-xs text-[#8A93B2] space-y-1">
+            <div className="text-xs text-muted-foreground space-y-1">
               {overheads.map((o) => (
-                <div key={o.overhead_id} className="flex justify-between border-b border-[#1E2438] py-1">
+                <div key={o.overhead_id} className="flex justify-between border-b border-border py-1">
                   <span>{o.name} ({o.category})</span>
                   <span>{fmtMinor(o.monthly_amount_minor)}/mo · Last: {o.last_accrued_date ?? 'Pending'}</span>
                 </div>
@@ -459,7 +481,7 @@ export default function FinancePulsePage() {
           )}
 
           {/* Hard Fiscal Period Locks */}
-          <div className="border-t border-[#1E2438] pt-3 space-y-2">
+          <div className="border-t border-border pt-3 space-y-2">
             <div className="text-sm font-semibold text-[#F59E0B]">Hard Fiscal Period Locks</div>
             <div className="flex flex-wrap gap-2">
               <input
@@ -468,7 +490,7 @@ export default function FinancePulsePage() {
                 onChange={(e) => setLockPeriodLabel(e.target.value)}
                 aria-label="Fiscal period label"
                 placeholder="YYYY-MM"
-                className="bg-[#090A0F] border border-[#1E2438] rounded px-2 py-1 text-sm w-28"
+                className="bg-background border border-border rounded px-2 py-1 text-sm w-28"
               />
               <input
                 type="text"
@@ -476,7 +498,7 @@ export default function FinancePulsePage() {
                 onChange={(e) => setLockReason(e.target.value)}
                 aria-label="Period lock reason"
                 placeholder="Reason"
-                className="bg-[#090A0F] border border-[#1E2438] rounded px-2 py-1 text-sm flex-1"
+                className="bg-background border border-border rounded px-2 py-1 text-sm flex-1"
               />
               <button
                 onClick={async () => {
@@ -498,7 +520,7 @@ export default function FinancePulsePage() {
             {periodLocks.length > 0 && (
               <div className="flex flex-wrap gap-2 text-xs">
                 {periodLocks.map((lk) => (
-                  <span key={lk.period_label} className="px-2 py-0.5 rounded bg-[#090A0F] border border-[#EF4444]/40 text-[#EF4444]">
+                  <span key={lk.period_label} className="px-2 py-0.5 rounded bg-background border border-[#EF4444]/40 text-[#EF4444]">
                     {lk.period_label} ({lk.reason ?? 'Locked'})
                   </span>
                 ))}
@@ -508,14 +530,14 @@ export default function FinancePulsePage() {
         </section>
 
         {/* Camera / WhatsApp Supplier Receipt OCR Inbox */}
-        <section className="bg-[#121521] p-4 rounded-lg border border-[#1E2438] space-y-3">
-          <div className="font-semibold text-[#00F0FF]">Supplier Receipt OCR Inbox (Camera / WhatsApp)</div>
+        <section className="bg-card p-4 rounded-lg border border-border space-y-3">
+          <div className="font-semibold text-primary">Supplier Receipt OCR Inbox (Camera / WhatsApp)</div>
           <div className="flex flex-wrap gap-2">
             <select
               value={rcptChannel}
               onChange={(e) => setRcptChannel(e.target.value)}
               aria-label="Receipt channel"
-              className="bg-[#090A0F] border border-[#1E2438] rounded px-2 py-1 text-sm"
+              className="bg-background border border-border rounded px-2 py-1 text-sm"
             >
               <option value="WHATSAPP_OCR">WhatsApp OCR</option>
               <option value="CAMERA_OCR">Camera OCR</option>
@@ -525,27 +547,35 @@ export default function FinancePulsePage() {
               value={rcptSupplier}
               onChange={(e) => setRcptSupplier(e.target.value)}
               aria-label="Supplier name"
-              className="bg-[#090A0F] border border-[#1E2438] rounded px-2 py-1 text-sm flex-1"
+              className="bg-background border border-border rounded px-2 py-1 text-sm flex-1"
             />
-            <input
-              type="number"
-              value={rcptGrossMinor}
-              onChange={(e) => setRcptGrossMinor(Number(e.target.value))}
-              aria-label="Receipt gross minor"
-              className="bg-[#090A0F] border border-[#1E2438] rounded px-2 py-1 text-sm w-28"
-            />
-            <input
-              type="number"
-              value={rcptVatMinor}
-              onChange={(e) => setRcptVatMinor(Number(e.target.value))}
-              aria-label="Receipt VAT minor"
-              className="bg-[#090A0F] border border-[#1E2438] rounded px-2 py-1 text-sm w-24"
-            />
+            <label className="flex flex-col gap-1 text-xs text-muted-foreground">
+              <span>Gross (EGP)</span>
+              <input
+                type="number"
+                step="0.01"
+                value={rcptGrossMinor / 100}
+                onChange={(e) => setRcptGrossMinor(Math.round((Number(e.target.value) || 0) * 100))}
+                aria-label="Receipt gross (EGP)"
+                className="bg-background text-foreground border border-input rounded px-2 py-1 text-sm w-28"
+              />
+            </label>
+            <label className="flex flex-col gap-1 text-xs text-muted-foreground">
+              <span>VAT (EGP)</span>
+              <input
+                type="number"
+                step="0.01"
+                value={rcptVatMinor / 100}
+                onChange={(e) => setRcptVatMinor(Math.round((Number(e.target.value) || 0) * 100))}
+                aria-label="Receipt VAT (EGP)"
+                className="bg-background text-foreground border border-input rounded px-2 py-1 text-sm w-24"
+              />
+            </label>
             <select
               value={rcptCreditAcct}
               onChange={(e) => setRcptCreditAcct(e.target.value)}
               aria-label="Settlement account"
-              className="bg-[#090A0F] border border-[#1E2438] rounded px-2 py-1 text-sm"
+              className="bg-background border border-border rounded px-2 py-1 text-sm"
             >
               <option value="2010">Cr Accounts Payable (2010)</option>
               <option value="1010">Cr Cash (1010)</option>
@@ -568,7 +598,7 @@ export default function FinancePulsePage() {
                   await loadZeroEntryData();
                 }
               }}
-              className="px-3 py-1 rounded bg-[#3BA1E3] text-[#090A0F] text-sm font-semibold"
+              className="px-3 py-1 rounded bg-[#3BA1E3] text-primary-foreground text-sm font-semibold"
             >
               Ingest Receipt
             </button>
@@ -576,7 +606,7 @@ export default function FinancePulsePage() {
           <div className="overflow-x-auto">
             <table className="w-full text-xs">
               <thead>
-                <tr className="text-[#8A93B2] border-b border-[#1E2438]">
+                <tr className="text-muted-foreground border-b border-border">
                   <th className="py-1.5 text-left">Supplier</th>
                   <th className="py-1.5 text-left">Channel</th>
                   <th className="py-1.5 text-right">Gross</th>
@@ -587,9 +617,9 @@ export default function FinancePulsePage() {
               </thead>
               <tbody>
                 {receipts.map((rc) => (
-                  <tr key={rc.receipt_id} className="border-b border-[#1E2438]/60">
+                  <tr key={rc.receipt_id} className="border-b border-border/60">
                     <td className="py-1.5">{rc.supplier_name}</td>
-                    <td className="py-1.5 text-[#8A93B2]">{rc.source_channel}</td>
+                    <td className="py-1.5 text-muted-foreground">{rc.source_channel}</td>
                     <td className="py-1.5 text-right">{fmtMinor(rc.gross_minor)}</td>
                     <td className="py-1.5 text-right">{fmtMinor(rc.vat_minor)}</td>
                     <td className="py-1.5">{rc.status}</td>
@@ -608,7 +638,7 @@ export default function FinancePulsePage() {
                               await loadPulse();
                             }
                           }}
-                          className="px-2 py-0.5 rounded bg-[#10B981] text-[#090A0F] font-semibold"
+                          className="px-2 py-0.5 rounded bg-[#10B981] text-primary-foreground font-semibold"
                         >
                           Confirm &amp; Post GL
                         </button>
@@ -625,13 +655,13 @@ export default function FinancePulsePage() {
 
         {/* Master Budget vs Actual Variance & 13-Week Cash Runway What-If Simulator */}
         <section className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <div className="bg-[#121521] p-4 rounded-lg border border-[#1E2438] space-y-3">
-            <div className="font-semibold text-[#00F0FF]">
+          <div className="bg-card p-4 rounded-lg border border-border space-y-3">
+            <div className="font-semibold text-primary">
               Master Budget vs. Actual ({flashReport?.period_label ?? 'Current'})
             </div>
             <table className="w-full text-xs">
               <thead>
-                <tr className="text-[#8A93B2] border-b border-[#1E2438]">
+                <tr className="text-muted-foreground border-b border-border">
                   <th className="py-1.5 text-left">Category</th>
                   <th className="py-1.5 text-right">Budget</th>
                   <th className="py-1.5 text-right">Actual</th>
@@ -640,7 +670,7 @@ export default function FinancePulsePage() {
               </thead>
               <tbody>
                 {(flashReport?.rows ?? []).map((row) => (
-                  <tr key={row.category} className="border-b border-[#1E2438]/60">
+                  <tr key={row.category} className="border-b border-border/60">
                     <td className="py-1.5 font-medium">{row.category}</td>
                     <td className="py-1.5 text-right">{fmtMinor(row.budget_minor)}</td>
                     <td className="py-1.5 text-right">{fmtMinor(row.actual_minor)}</td>
@@ -653,9 +683,9 @@ export default function FinancePulsePage() {
             </table>
           </div>
 
-          <div className="bg-[#121521] p-4 rounded-lg border border-[#1E2438] space-y-3">
+          <div className="bg-card p-4 rounded-lg border border-border space-y-3">
             <div className="flex items-center justify-between">
-              <div className="font-semibold text-[#00F0FF]">13-Week Cash Runway &quot;What-If&quot; Simulator</div>
+              <div className="font-semibold text-primary">13-Week Cash Runway &quot;What-If&quot; Simulator</div>
               <span className="text-xs font-bold text-[#F59E0B]">{runwaySim?.runway_weeks ?? 0}w runway</span>
             </div>
             <div className="grid grid-cols-2 gap-3 text-xs">
@@ -685,7 +715,7 @@ export default function FinancePulsePage() {
             <div className="max-h-40 overflow-y-auto text-xs">
               <table className="w-full">
                 <thead>
-                  <tr className="text-[#8A93B2] border-b border-[#1E2438]">
+                  <tr className="text-muted-foreground border-b border-border">
                     <th className="py-1 text-left">Week</th>
                     <th className="py-1 text-right">Burn</th>
                     <th className="py-1 text-right">Projected Cash</th>
@@ -693,9 +723,9 @@ export default function FinancePulsePage() {
                 </thead>
                 <tbody>
                   {(runwaySim?.projection_13_weeks ?? []).map((wk) => (
-                    <tr key={wk.week} className="border-b border-[#1E2438]/50">
+                    <tr key={wk.week} className="border-b border-border/50">
                       <td className="py-1">W{wk.week}</td>
-                      <td className="py-1 text-right text-[#8A93B2]">{fmtMinor(wk.weekly_burn_minor)}</td>
+                      <td className="py-1 text-right text-muted-foreground">{fmtMinor(wk.weekly_burn_minor)}</td>
                       <td className={`py-1 text-right ${wk.projected_cash_minor >= 0 ? 'text-[#10B981]' : 'text-[#EF4444]'}`}>
                         {fmtMinor(wk.projected_cash_minor)}
                       </td>

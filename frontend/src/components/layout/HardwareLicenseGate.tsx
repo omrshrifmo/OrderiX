@@ -254,13 +254,13 @@ export default function HardwareLicenseGate({ children }: { children: React.Reac
           {/* Primary Key File Picker */}
           <div className="space-y-2">
             <label className="block text-xs font-semibold text-slate-300 uppercase tracking-wider">
-              1. Load Duration License Key (.flokey)
+              1. Load Duration License Key (.orxlic / .orxkey — legacy import: .flokey)
             </label>
             <input
               type="file"
               ref={tierFileInputRef}
               onChange={handleTierKeySelected}
-              accept=".flokey,.json,.pem"
+              accept=".orxlic,.orxkey,.flokey,.json,.pem"
               className="hidden"
             />
             <div
@@ -280,7 +280,7 @@ export default function HardwareLicenseGate({ children }: { children: React.Reac
               ) : (
                 <div>
                   <p className="text-xs font-medium text-slate-300">Click to choose key file</p>
-                  <p className="text-[11px] text-slate-500">forever.flokey, 1y.flokey, 6m.flokey, 3m.flokey, 1m.flokey, 1w.flokey, 3d.flokey, 24h.flokey</p>
+                  <p className="text-[11px] text-slate-500">forever.orxkey, 1y.orxkey, 6m.orxkey, 3m.orxkey, 1m.orxkey, 1w.orxkey, 3d.orxkey, 24h.orxkey (legacy import: .flokey)</p>
                 </div>
               )}
             </div>
@@ -325,13 +325,13 @@ export default function HardwareLicenseGate({ children }: { children: React.Reac
               {/* Master Key File Picker */}
               <div className="space-y-1">
                 <label className="block text-[11px] font-semibold text-slate-300 uppercase tracking-wider">
-                  Owner Master Key (owner-reactivate-master.flokey)
+                  Owner Master Key (owner-reactivate-master.orxkey — legacy import: .flokey)
                 </label>
                 <input
                   type="file"
                   ref={masterFileInputRef}
                   onChange={handleMasterKeySelected}
-                  accept=".flokey,.json,.pem"
+                  accept=".orxlic,.orxkey,.flokey,.json,.pem"
                   className="hidden"
                 />
                 <button
@@ -340,7 +340,7 @@ export default function HardwareLicenseGate({ children }: { children: React.Reac
                   className="w-full inline-flex items-center justify-center gap-2 bg-slate-900 hover:bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-xs text-slate-200 transition-colors"
                 >
                   <Key className="size-3.5 text-amber-400" />
-                  <span className="truncate">{ownerMasterFileName || 'Select owner-reactivate-master.flokey'}</span>
+                  <span className="truncate">{ownerMasterFileName || 'Select owner-reactivate-master.orxkey'}</span>
                 </button>
               </div>
             </div>

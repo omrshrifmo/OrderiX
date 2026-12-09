@@ -331,7 +331,19 @@ export default function BomPage() {
         api.get('/inventory/items').catch(() => ({ data: { inventory_items: [], supplies: [] } })),
       ]);
 
-      const prods: ProductBom[] = bomRes.data?.products || [];
+      let prods: ProductBom[] = bomRes.data?.products || [];
+      if (prods.length === 0) {
+        const fallbackRes = await api.get('/products').catch(() => ({ data: { products: [] } }));
+        const rawProds = fallbackRes.data?.products || (Array.isArray(fallbackRes.data) ? fallbackRes.data : []);
+        prods = rawProds.map((p: Record<string, unknown>) => ({
+          id: String(p.id || ''),
+          name: String(p.name || ''),
+          price_minor: Number(p.price_minor ?? 0),
+          bom_cost_minor: 0,
+          category_name: String(p.category_name || ''),
+          ingredients: [],
+        }));
+      }
       setProducts(prods);
       setInventoryItems(invRes.data?.inventory_items || []);
       setSupplyItems(invRes.data?.supplies || []);
@@ -350,9 +362,21 @@ export default function BomPage() {
       api.get('/bom-costing/products'),
       api.get('/inventory/items').catch(() => ({ data: { inventory_items: [], supplies: [] } })),
     ])
-      .then(([bomRes, invRes]) => {
+      .then(async ([bomRes, invRes]) => {
         if (!active) return;
-        const prods: ProductBom[] = bomRes.data?.products || [];
+        let prods: ProductBom[] = bomRes.data?.products || [];
+      if (prods.length === 0) {
+        const fallbackRes = await api.get('/products').catch(() => ({ data: { products: [] } }));
+        const rawProds = fallbackRes.data?.products || (Array.isArray(fallbackRes.data) ? fallbackRes.data : []);
+        prods = rawProds.map((p: Record<string, unknown>) => ({
+          id: String(p.id || ''),
+          name: String(p.name || ''),
+          price_minor: Number(p.price_minor ?? 0),
+          bom_cost_minor: 0,
+          category_name: String(p.category_name || ''),
+          ingredients: [],
+        }));
+      }
         setProducts(prods);
         setInventoryItems(invRes.data?.inventory_items || []);
         setSupplyItems(invRes.data?.supplies || []);

@@ -64,21 +64,21 @@ export default function IntelligencePage() {
   };
 
   return (
-    <main className="min-h-screen bg-[#090A0F] text-[#F0F4FF] p-6">
+    <main className="min-h-screen bg-background text-foreground p-6">
       <div className="max-w-5xl mx-auto space-y-6">
-        <header className="flex flex-wrap items-center justify-between gap-4 border-b border-[#1E2438] pb-4">
+        <header className="flex flex-wrap items-center justify-between gap-4 border-b border-border pb-4">
           <div>
-            <h1 className="text-2xl font-bold text-[#00F0FF]">{t('intelTitle')}</h1>
-            <p className="text-sm text-[#8A93B2]">{t('intelSubtitle')}</p>
+            <h1 className="text-2xl font-bold text-primary">{t('intelTitle')}</h1>
+            <p className="text-sm text-muted-foreground">{t('intelSubtitle')}</p>
           </div>
           <div className="flex flex-wrap gap-2">
-            <button onClick={runSolvers} className="px-4 py-2 rounded bg-[#00F0FF] text-[#090A0F] font-semibold">
+            <button onClick={runSolvers} className="px-4 py-2 rounded bg-[#00F0FF] text-primary-foreground font-semibold">
               {t('runSolvers')}
             </button>
             <button onClick={loadGenui} className="px-4 py-2 rounded bg-[#8B5CF6] text-white font-semibold">
               {t('loadGenui')}
             </button>
-            <button onClick={approveLatestDecision} className="px-4 py-2 rounded bg-[#10B981] text-[#090A0F] font-semibold">
+            <button onClick={approveLatestDecision} className="px-4 py-2 rounded bg-[#10B981] text-primary-foreground font-semibold">
               {t('intelApprove')}
             </button>
           </div>
@@ -87,13 +87,13 @@ export default function IntelligencePage() {
         {status && <div className="text-sm text-[#10B981]">{status}</div>}
 
         {health !== null && (
-          <div className="bg-[#121521] p-4 rounded-lg border border-[#10B981]">
+          <div className="bg-card p-4 rounded-lg border border-[#10B981]">
             {t('intelHealthScore')}: <b>{health}/100</b>
           </div>
         )}
 
-        <div className="bg-[#121521] p-4 rounded-lg border border-[#1E2438] flex items-center gap-4">
-          <span className="text-xs text-[#8A93B2]">{t('intelWhatIfMargin')}: +{whatIfPct}%</span>
+        <div className="bg-card p-4 rounded-lg border border-border flex items-center gap-4">
+          <span className="text-xs text-muted-foreground">{t('intelWhatIfMargin')}: +{whatIfPct}%</span>
           <input
             type="range"
             min={1}
@@ -107,10 +107,17 @@ export default function IntelligencePage() {
         {cards.length > 0 && (
           <section className="grid grid-cols-1 md:grid-cols-3 gap-4">
             {cards.map((c) => (
-              <div key={c.component + c.title} className="bg-[#121521] p-4 rounded-lg border border-[#8B5CF6] space-y-1">
+              <div key={c.component + c.title} className="bg-card p-4 rounded-lg border border-[#8B5CF6] space-y-1">
                 <div className="text-xs font-mono text-[#8B5CF6]">{c.component}</div>
                 <div className="font-semibold">{c.title}</div>
-                <pre className="text-xs text-[#8A93B2] overflow-x-auto">{JSON.stringify(c.props, null, 2)}</pre>
+                <div className="grid grid-cols-2 gap-2 pt-2 text-xs">
+                  {Object.entries(c.props ?? {}).map(([k, v]) => (
+                    <div key={k} className="rounded bg-muted/50 px-2 py-1.5">
+                      <div className="text-[10px] uppercase tracking-wide text-muted-foreground">{k.replace(/_/g, ' ')}</div>
+                      <div className="font-medium text-foreground truncate">{typeof v === 'object' ? JSON.stringify(v) : String(v ?? '—')}</div>
+                    </div>
+                  ))}
+                </div>
               </div>
             ))}
           </section>
@@ -118,12 +125,12 @@ export default function IntelligencePage() {
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {recs.map((r) => (
-            <div key={r.solver_name} className="bg-[#121521] p-4 rounded-lg border border-[#1E2438] space-y-1">
+            <div key={r.solver_name} className="bg-card p-4 rounded-lg border border-border space-y-1">
               <div className="text-xs font-mono text-[#3BA1E3]">
                 {r.solver_name} · {r.solve_ms}ms
               </div>
               <div className="font-semibold">{r.summary_en}</div>
-              <div className="text-sm text-[#8A93B2]" dir="rtl">
+              <div className="text-sm text-muted-foreground" dir="rtl">
                 {r.summary_ar}
               </div>
               <div className="text-xs text-[#10B981]">
@@ -133,15 +140,15 @@ export default function IntelligencePage() {
           ))}
         </div>
 
-        <section className="bg-[#121521] p-4 rounded-lg border border-[#1E2438] space-y-2">
-          <div className="font-semibold text-[#00F0FF]">{t('intelCfoBiTitle')}</div>
+        <section className="bg-card p-4 rounded-lg border border-border space-y-2">
+          <div className="font-semibold text-primary">{t('intelCfoBiTitle')}</div>
           <div className="flex flex-wrap gap-2">
             <button
               onClick={async () => {
                 const r = await fetch('/api/v6/intelligence/breakeven-meter');
                 if (r.ok) setStatus(await r.text());
               }}
-              className="px-3 py-1 rounded bg-[#3BA1E3] text-[#090A0F] text-sm font-semibold"
+              className="px-3 py-1 rounded bg-[#3BA1E3] text-primary-foreground text-sm font-semibold"
             >
               {t('intelBreakevenMeter')}
             </button>
@@ -150,7 +157,7 @@ export default function IntelligencePage() {
                 const r = await fetch('/api/v6/intelligence/cost-shocks');
                 if (r.ok) setStatus(await r.text());
               }}
-              className="px-3 py-1 rounded bg-[#F59E0B] text-[#090A0F] text-sm font-semibold"
+              className="px-3 py-1 rounded bg-[#F59E0B] text-primary-foreground text-sm font-semibold"
             >
               {t('intelCostShocks')}
             </button>
@@ -159,7 +166,7 @@ export default function IntelligencePage() {
                 const r = await fetch('/api/v6/intelligence/runway-whatif');
                 if (r.ok) setStatus(await r.text());
               }}
-              className="px-3 py-1 rounded bg-[#10B981] text-[#090A0F] text-sm font-semibold"
+              className="px-3 py-1 rounded bg-[#10B981] text-primary-foreground text-sm font-semibold"
             >
               {t('intelRunway13w')}
             </button>
@@ -168,12 +175,12 @@ export default function IntelligencePage() {
                 const r = await fetch('/api/v6/intelligence/flash-report');
                 if (r.ok) setStatus(await r.text());
               }}
-              className="px-3 py-1 rounded bg-[#8B5CF6] text-[#F0F4FF] text-sm font-semibold"
+              className="px-3 py-1 rounded bg-[#8B5CF6] text-foreground text-sm font-semibold"
             >
               {t('intelFlashReport')}
             </button>
           </div>
-          {status && <div className="text-xs text-[#8A93B2] break-all">{status}</div>}
+          {status && <div className="text-xs text-muted-foreground break-all">{status}</div>}
         </section>
       </div>
     </main>
