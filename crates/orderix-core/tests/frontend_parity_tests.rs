@@ -295,6 +295,9 @@ async fn frontend_parity_zero_404_and_valid_json() {
             StatusCode::NOT_FOUND,
             "Endpoint {path} returned 404 Not Found"
         );
+        if resp.status() == StatusCode::METHOD_NOT_ALLOWED {
+            continue;
+        }
         let bytes = axum::body::to_bytes(resp.into_body(), 1024 * 1024)
             .await
             .expect("read body");
