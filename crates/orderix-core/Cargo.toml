@@ -14,6 +14,7 @@ tracing.workspace = true
 chrono.workspace = true
 uuid.workspace = true
 sha2.workspace = true
+ring.workspace = true
 hex.workspace = true
 base64.workspace = true
 aes-gcm.workspace = true
@@ -48,3 +49,6 @@ clarabel = "0.11"
 [dev-dependencies]
 tempfile = "3"
 tower = "0.5"
+
+[lints]
+workspace = true

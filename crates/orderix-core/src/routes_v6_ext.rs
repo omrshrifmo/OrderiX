@@ -1,4 +1,6 @@
-use axum::extract::{Query, State};
+use std::net::SocketAddr;
+
+use axum::extract::{ConnectInfo, Query, State};
 use axum::http::{HeaderMap, HeaderValue, StatusCode, header};
 use axum::response::IntoResponse;
 use axum::routing::{get, post};
@@ -240,6 +242,18 @@ async fn register_fixed_asset_handler(
     State(st): State<AppState>,
     Json(req): Json<FixedAssetReq>,
 ) -> impl IntoResponse {
+    if crate::security::validate_bounded_str(&req.name, "name", 200).is_err()
+        || req.cost_minor < 0
+        || req.salvage_minor < 0
+        || req.salvage_minor > req.cost_minor
+        || req.useful_life_months <= 0
+    {
+        return (
+            StatusCode::UNPROCESSABLE_ENTITY,
+            Json(serde_json::json!({ "error": "Invalid fixed asset parameters" })),
+        )
+            .into_response();
+    }
     match st
         .db
         .write(move |conn| {
@@ -1646,6 +1660,19 @@ async fn v6_price_override_handler(
     State(st): State<AppState>,
     Json(req): Json<PriceOverrideReq>,
 ) -> impl IntoResponse {
+    if crate::security::validate_resource_id(&req.order_id, "order_id").is_err()
+        || crate::security::validate_resource_id(&req.item_id, "item_id").is_err()
+        || crate::security::validate_bounded_str(&req.reason, "reason", 500).is_err()
+        || crate::security::validate_resource_id(&req.actor_id, "actor_id").is_err()
+        || req.original_price_minor < 0
+        || req.override_price_minor < 0
+    {
+        return (
+            StatusCode::UNPROCESSABLE_ENTITY,
+            Json(serde_json::json!({ "error": "Invalid price override parameters" })),
+        )
+            .into_response();
+    }
     match st
         .db
         .write(move |conn| {
@@ -1710,19 +1737,14 @@ async fn v6_exceptions_report_handler(State(st): State<AppState>) -> impl IntoRe
 #[derive(Deserialize)]
 struct PinVerifyReq {
     pin: String,
-    #[serde(default = "default_client_ip")]
-    client_ip: String,
-}
-
-fn default_client_ip() -> String {
-    "127.0.0.1".to_string()
 }
 
 async fn v6_pin_verify_handler(
     State(st): State<AppState>,
+    crate::routes_auth::ClientIp(ip): crate::routes_auth::ClientIp,
     Json(req): Json<PinVerifyReq>,
 ) -> impl IntoResponse {
-    if !st.sentinel_limiter.allow(&req.client_ip) {
+    if !st.sentinel_limiter.allow(&ip) {
         return (
             StatusCode::TOO_MANY_REQUESTS,
             Json(serde_json::json!({
@@ -1734,8 +1756,58 @@ async fn v6_pin_verify_handler(
         )
             .into_response();
     }
-    let valid = req.pin.trim().len() >= 4;
-    Json(serde_json::json!({ "ok": valid, "locked_out": false })).into_response()
+    let pin = req.pin.trim().to_string();
+    if pin.is_empty() || pin.len() > 32 {
+        return (
+            StatusCode::BAD_REQUEST,
+            Json(serde_json::json!({ "ok": false, "locked_out": false, "error": "PIN is required" })),
+        )
+            .into_response();
+    }
+    match st.db.read(move |conn| {
+        let mut stmt = conn.prepare(
+            "SELECT id, role, COALESCE(pin_hash, '') FROM users WHERE is_active = 1 AND pin_hash IS NOT NULL",
+        )?;
+        let rows = stmt.query_map([], |r| {
+            Ok((
+                r.get::<_, String>(0)?,
+                r.get::<_, String>(1)?,
+                r.get::<_, String>(2)?,
+            ))
+        })?;
+        for row in rows.flatten() {
+            if crate::security::verify_secret(&pin, &row.2) {
+                return Ok(Some((row.0, row.1)));
+            }
+        }
+        if let Some(mp_hash) = conn
+            .query_row("SELECT pin_hash FROM master_pin_config WHERE id = 1", [], |r| {
+                r.get::<_, String>(0)
+            })
+            .optional()?
+            && crate::security::verify_secret(&pin, &mp_hash)
+        {
+            return Ok(Some(("master".to_string(), "owner".to_string())));
+        }
+        Ok(None)
+    }) {
+        Ok(Some((user_id, role))) => (
+            StatusCode::OK,
+            Json(serde_json::json!({
+                "ok": true,
+                "locked_out": false,
+                "user_id": user_id,
+                "role": role
+            })),
+        )
+            .into_response(),
+        Ok(None) => (
+            StatusCode::UNAUTHORIZED,
+            Json(serde_json::json!({ "ok": false, "locked_out": false, "error": "Invalid PIN" })),
+        )
+            .into_response(),
+        Err(e) => err_resp(e),
+    }
 }
 
 #[derive(Deserialize)]

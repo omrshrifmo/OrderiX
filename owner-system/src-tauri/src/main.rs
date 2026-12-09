@@ -36,11 +36,14 @@ fn main() {
         .unwrap_or_else(|_| PathBuf::from(".orderix-owner"));
     let _ = std::fs::create_dir_all(&data_dir);
 
-    tauri::Builder::default()
+    if let Err(err) = tauri::Builder::default()
         .invoke_handler(tauri::generate_handler![
             get_owner_status,
             verify_iroh_ticket
         ])
         .run(tauri::generate_context!())
-        .expect("error running OrderiX Owner Desktop");
+    {
+        tracing::error!(error = %err, "error running OrderiX Owner Desktop");
+        std::process::exit(1);
+    }
 }

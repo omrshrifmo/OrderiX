@@ -17,3 +17,6 @@ wasmtime = { version = "51", default-features = false, features = ["runtime", "c
 
 [dev-dependencies]
 serde_json.workspace = true
+
+[lints]
+workspace = true

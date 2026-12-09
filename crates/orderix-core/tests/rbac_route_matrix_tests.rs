@@ -1,3 +1,4 @@
+#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 use orderix_core::security::{enforce_cafe_rbac, verify_ultimate_void_handshake};
 use orderix_core::workforce_cctv::is_role_authorized_for_route;
 

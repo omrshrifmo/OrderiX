@@ -1,3 +1,4 @@
+#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 use axum::body::Body;
 use axum::http::{Request, StatusCode};
 use orderix_core::accounting::{allocate_partial_refund_tenders, compute_egypt_compound_tax_minor};

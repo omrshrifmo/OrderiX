@@ -17,3 +17,6 @@ tracing.workspace = true
 tracing-subscriber.workspace = true
 tauri = { version = "2", features = ["tray-icon"] }
 orderix-core = { path = "../crates/orderix-core" }
+
+[lints]
+workspace = true

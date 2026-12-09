@@ -1,3 +1,4 @@
+#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 use ed25519_dalek::SigningKey;
 use orderix_abi::{OrxModManifest, execute_wasm_plugin_i32};
 use std::path::PathBuf;

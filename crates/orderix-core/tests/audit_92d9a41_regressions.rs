@@ -1,3 +1,4 @@
+#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 use rusqlite::Connection;
 
 fn setup_base_db() -> Connection {

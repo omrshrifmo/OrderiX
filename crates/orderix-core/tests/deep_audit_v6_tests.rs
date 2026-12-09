@@ -1,3 +1,4 @@
+#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 use orderix_core::accounting_statutory::{
     build_cpa_vault_zip_bytes, post_intercompany_elimination, reconcile_bank_statement_csv_or_ofx,
     register_fixed_asset, register_ifrs16_lease, run_eas10_monthly_depreciation,
@@ -165,11 +166,10 @@ fn deep_audit_all_v6_production_engines_end_to_end() -> anyhow::Result<()> {
     assert_eq!(run_eas10_monthly_depreciation(&conn, "acct-1")?, 50_000);
     let lease = register_ifrs16_lease(&conn, "Mall Co", 100_000, 12, 1200)?;
     assert!(lease.lease_liability_minor > 1_000_000);
-    let (total_lines, matched_lines) = reconcile_bank_statement_csv_or_ofx(
-        &conn,
-        "CSV",
-        "date,amount,ref\n2026-12-05,100.00,WALLET-REF\n",
-    )?;
+    let today = chrono::Utc::now().format("%Y-%m-%d").to_string();
+    let csv_payload = format!("date,amount,ref\n{today},100.00,WALLET-REF\n");
+    let (total_lines, matched_lines) =
+        reconcile_bank_statement_csv_or_ofx(&conn, "CSV", &csv_payload)?;
     assert_eq!(total_lines, 1);
     assert_eq!(matched_lines, 1);
     post_intercompany_elimination(&conn, "branch-1", "branch-2", 25_000, "IC adj", "acct-1")?;

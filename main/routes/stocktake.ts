@@ -320,18 +320,19 @@ const finalizeSessionHandler = (req: Request, res: Response) => {
       }>;
 
       for (const line of lines) {
+        const actualMicro = Math.round(Number(line.actual_qty || 0) * 1_000_000);
         if (line.target_type === 'inventory') {
           db.prepare(`
             UPDATE inventory_items
-            SET quantity = ?, last_counted_qty = ?, last_counted_at = ?, updated_at = ?
+            SET quantity = ?, quantity_micro = ?, last_counted_qty = ?, last_counted_micro = ?, last_counted_at = ?, updated_at = ?
             WHERE id = ?
-          `).run(line.actual_qty, line.actual_qty, timestamp, timestamp, line.target_id);
+          `).run(line.actual_qty, actualMicro, line.actual_qty, actualMicro, timestamp, timestamp, line.target_id);
         } else {
           db.prepare(`
             UPDATE supplies
-            SET stock_quantity = ?, quantity = ?, last_counted_qty = ?, last_counted_at = ?, updated_at = ?
+            SET stock_quantity = ?, quantity = ?, quantity_micro = ?, last_counted_qty = ?, last_counted_micro = ?, last_counted_at = ?, updated_at = ?
             WHERE id = ?
-          `).run(line.actual_qty, line.actual_qty, line.actual_qty, timestamp, timestamp, line.target_id);
+          `).run(line.actual_qty, line.actual_qty, actualMicro, line.actual_qty, actualMicro, timestamp, timestamp, line.target_id);
         }
 
         if (Math.abs(line.variance_qty) > 0.0001) {
@@ -430,11 +431,12 @@ stocktakeRoutes.post('/reconcile', requirePermission('inventory.stocktake.manage
             unitCost = Number(inv.cost_per_unit) || 0;
 
             // Update physical count
+            const actualMicro = Math.round(actualQty * 1_000_000);
             db.prepare(`
               UPDATE inventory_items
-              SET quantity = ?, last_counted_qty = ?, last_counted_at = ?, updated_at = ?
+              SET quantity = ?, quantity_micro = ?, last_counted_qty = ?, last_counted_micro = ?, last_counted_at = ?, updated_at = ?
               WHERE id = ?
-            `).run(actualQty, actualQty, timestamp, timestamp, inv.id);
+            `).run(actualQty, actualMicro, actualQty, actualMicro, timestamp, timestamp, inv.id);
           }
         } else {
           // targetType === 'supply'
@@ -453,11 +455,12 @@ stocktakeRoutes.post('/reconcile', requirePermission('inventory.stocktake.manage
             unitCost = Number(sup.cost_cents || 0) / 100;
 
             // Update physical count
+            const actualMicro = Math.round(actualQty * 1_000_000);
             db.prepare(`
               UPDATE supplies
-              SET stock_quantity = ?, quantity = ?, last_counted_qty = ?, last_counted_at = ?, updated_at = ?
+              SET stock_quantity = ?, quantity = ?, quantity_micro = ?, last_counted_qty = ?, last_counted_micro = ?, last_counted_at = ?, updated_at = ?
               WHERE id = ?
-            `).run(actualQty, actualQty, actualQty, timestamp, timestamp, sup.id);
+            `).run(actualQty, actualQty, actualMicro, actualQty, actualMicro, timestamp, timestamp, sup.id);
           }
         }
 

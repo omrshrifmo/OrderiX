@@ -78,8 +78,14 @@ pub fn ensure_forward_compatible_columns(conn: &Connection) -> Result<()> {
     ensure_column(
         conn,
         "products",
-        "unit_deduction_qty",
-        "REAL NOT NULL DEFAULT 1",
+        "unit_deduction_micro",
+        "INTEGER NOT NULL DEFAULT 1000000",
+    )?;
+    ensure_column(
+        conn,
+        "products",
+        "tax_rate_bps",
+        "INTEGER NOT NULL DEFAULT 0",
     )?;
 
     // Canonical i64 micro/minor columns on products, supplies, and inventory_items
@@ -111,15 +117,16 @@ pub fn ensure_forward_compatible_columns(conn: &Connection) -> Result<()> {
     ensure_column(
         conn,
         "supplies",
-        "low_stock_threshold",
-        "REAL NOT NULL DEFAULT 0",
+        "low_stock_threshold_micro",
+        "INTEGER NOT NULL DEFAULT 0",
     )?;
     ensure_column(
         conn,
         "supplies",
-        "critical_level",
-        "REAL NOT NULL DEFAULT 0",
+        "critical_level_micro",
+        "INTEGER NOT NULL DEFAULT 0",
     )?;
+    ensure_column(conn, "supplies", "last_counted_micro", "INTEGER")?;
     ensure_column(conn, "supplies", "supplier_id", "TEXT")?;
     ensure_column(conn, "supplies", "is_active", "INTEGER NOT NULL DEFAULT 1")?;
     ensure_column(conn, "supplies", "deleted_at", "TEXT")?;
@@ -135,10 +142,13 @@ pub fn ensure_forward_compatible_columns(conn: &Connection) -> Result<()> {
         "price_minor",
         "INTEGER NOT NULL DEFAULT 0",
     )?;
+    ensure_column(conn, "inventory_items", "last_counted_micro", "INTEGER")?;
 
     // Legacy drifted columns on users
     ensure_column(conn, "users", "email", "TEXT")?;
     ensure_column(conn, "users", "is_active", "INTEGER NOT NULL DEFAULT 1")?;
+    ensure_column(conn, "users", "tokens_valid_after", "TEXT")?;
+    ensure_column(conn, "users", "category_ids", "TEXT")?;
 
     // Reserved Egyptian Tax Authority (ETA) e-Receipt columns on bills
     ensure_column(conn, "bills", "receipt_uuid", "TEXT")?;
@@ -149,9 +159,19 @@ pub fn ensure_forward_compatible_columns(conn: &Connection) -> Result<()> {
     ensure_column(conn, "bills", "eta_status", "TEXT DEFAULT 'pending'")?;
     ensure_column(conn, "bills", "paid_at", "TEXT")?;
 
-    // OrderiX Unified BOM & Par-level columns
-    ensure_column(conn, "inventory_items", "min_par_level", "REAL DEFAULT 0")?;
-    ensure_column(conn, "inventory_items", "max_par_level", "REAL DEFAULT 0")?;
+    // OrderiX Unified BOM & Par-level integer micro columns
+    ensure_column(
+        conn,
+        "inventory_items",
+        "min_par_level_micro",
+        "INTEGER NOT NULL DEFAULT 0",
+    )?;
+    ensure_column(
+        conn,
+        "inventory_items",
+        "max_par_level_micro",
+        "INTEGER NOT NULL DEFAULT 0",
+    )?;
     ensure_column(conn, "inventory_items", "supplier_id", "TEXT")?;
     ensure_column(
         conn,
@@ -159,8 +179,18 @@ pub fn ensure_forward_compatible_columns(conn: &Connection) -> Result<()> {
         "is_active",
         "INTEGER NOT NULL DEFAULT 1",
     )?;
-    ensure_column(conn, "supplies", "min_par_level", "REAL DEFAULT 0")?;
-    ensure_column(conn, "supplies", "max_par_level", "REAL DEFAULT 0")?;
+    ensure_column(
+        conn,
+        "supplies",
+        "min_par_level_micro",
+        "INTEGER NOT NULL DEFAULT 0",
+    )?;
+    ensure_column(
+        conn,
+        "supplies",
+        "max_par_level_micro",
+        "INTEGER NOT NULL DEFAULT 0",
+    )?;
 
     // Shift-scoped Z-report & business_date indexing on orders
     ensure_column(conn, "orders", "shift_id", "TEXT")?;
@@ -215,6 +245,8 @@ CREATE TABLE IF NOT EXISTS users (
     password_hash TEXT,
     pin_hash TEXT,
     role TEXT NOT NULL DEFAULT 'cashier',
+    category_ids TEXT,
+    tokens_valid_after TEXT,
     is_active INTEGER NOT NULL DEFAULT 1,
     created_at TEXT DEFAULT (datetime('now')),
     updated_at TEXT DEFAULT (datetime('now'))
@@ -250,10 +282,11 @@ CREATE TABLE IF NOT EXISTS products (
     cost_minor INTEGER NOT NULL DEFAULT 0,
     track_inventory INTEGER NOT NULL DEFAULT 0,
     quantity_micro INTEGER NOT NULL DEFAULT 0,
+    unit_deduction_micro INTEGER NOT NULL DEFAULT 1000000,
     ready_made INTEGER NOT NULL DEFAULT 0,
     kitchen_station_id TEXT,
     tax_type TEXT DEFAULT 'inclusive',
-    tax_rate REAL DEFAULT 0,
+    tax_rate_bps INTEGER NOT NULL DEFAULT 0,
     tax_category_id TEXT,
     sort_order INTEGER NOT NULL DEFAULT 0,
     is_active INTEGER NOT NULL DEFAULT 1,
@@ -301,6 +334,7 @@ CREATE TABLE IF NOT EXISTS addons (
     addon_group_id TEXT NOT NULL,
     name TEXT NOT NULL,
     price REAL NOT NULL DEFAULT 0,
+    price_minor INTEGER NOT NULL DEFAULT 0,
     is_active INTEGER NOT NULL DEFAULT 1,
     created_at TEXT DEFAULT (datetime('now'))
 );
@@ -321,6 +355,7 @@ CREATE TABLE IF NOT EXISTS suppliers (
     payment_terms TEXT DEFAULT 'COD',
     lead_time_days INTEGER DEFAULT 1,
     balance_due REAL NOT NULL DEFAULT 0,
+    balance_due_minor INTEGER NOT NULL DEFAULT 0,
     is_active INTEGER NOT NULL DEFAULT 1,
     created_at TEXT DEFAULT (datetime('now')),
     updated_at TEXT DEFAULT (datetime('now'))
@@ -338,7 +373,11 @@ CREATE TABLE IF NOT EXISTS inventory_items (
     critical_level REAL NOT NULL DEFAULT 0,
     min_par_level REAL NOT NULL DEFAULT 0,
     max_par_level REAL NOT NULL DEFAULT 0,
-    last_counted_qty REAL,
+    reorder_level_micro INTEGER NOT NULL DEFAULT 0,
+    critical_level_micro INTEGER NOT NULL DEFAULT 0,
+    min_par_level_micro INTEGER NOT NULL DEFAULT 0,
+    max_par_level_micro INTEGER NOT NULL DEFAULT 0,
+    last_counted_micro INTEGER,
     supplier_id TEXT,
     is_active INTEGER NOT NULL DEFAULT 1,
     created_at TEXT DEFAULT (datetime('now')),
@@ -355,7 +394,11 @@ CREATE TABLE IF NOT EXISTS supplies (
     critical_level REAL NOT NULL DEFAULT 0,
     min_par_level REAL NOT NULL DEFAULT 0,
     max_par_level REAL NOT NULL DEFAULT 0,
-    last_counted_qty REAL,
+    low_stock_threshold_micro INTEGER NOT NULL DEFAULT 0,
+    critical_level_micro INTEGER NOT NULL DEFAULT 0,
+    min_par_level_micro INTEGER NOT NULL DEFAULT 0,
+    max_par_level_micro INTEGER NOT NULL DEFAULT 0,
+    last_counted_micro INTEGER,
     supplier_id TEXT,
     is_active INTEGER NOT NULL DEFAULT 1,
     deleted_at TEXT,
@@ -367,10 +410,15 @@ CREATE TABLE IF NOT EXISTS bom_headers (
     id TEXT PRIMARY KEY,
     product_id TEXT NOT NULL UNIQUE,
     yield_portions REAL NOT NULL DEFAULT 1,
+    yield_portions_micro INTEGER NOT NULL DEFAULT 1000000,
     prep_time_minutes REAL NOT NULL DEFAULT 0,
+    prep_time_seconds INTEGER NOT NULL DEFAULT 0,
     direct_labor_rate_per_hour REAL NOT NULL DEFAULT 60,
+    direct_labor_rate_per_hour_minor INTEGER NOT NULL DEFAULT 6000,
     target_food_cost_pct REAL NOT NULL DEFAULT 30,
+    target_food_cost_bps INTEGER NOT NULL DEFAULT 3000,
     indirect_overhead_override REAL,
+    indirect_overhead_override_minor INTEGER,
     notes TEXT,
     updated_at TEXT DEFAULT (datetime('now'))
 );
@@ -383,14 +431,19 @@ CREATE TABLE IF NOT EXISTS bom_components (
     component_name TEXT,
     unit TEXT NOT NULL DEFAULT 'g',
     net_quantity REAL NOT NULL DEFAULT 0,
+    net_quantity_micro INTEGER NOT NULL DEFAULT 0,
     waste_pct REAL NOT NULL DEFAULT 0,
+    waste_bps INTEGER NOT NULL DEFAULT 0,
     gross_quantity REAL NOT NULL DEFAULT 0,
+    gross_quantity_micro INTEGER NOT NULL DEFAULT 0,
     variant_id TEXT,
     addon_id TEXT,
     portion_multiplier REAL NOT NULL DEFAULT 1,
+    portion_multiplier_micro INTEGER NOT NULL DEFAULT 1000000,
     replaces_target_id TEXT,
     cost_source TEXT DEFAULT 'live',
     custom_unit_cost REAL,
+    custom_unit_cost_minor INTEGER,
     custom_material_name TEXT,
     custom_unit TEXT
 );
@@ -402,6 +455,9 @@ CREATE TABLE IF NOT EXISTS stock_logs (
     change_qty REAL NOT NULL,
     previous_qty REAL NOT NULL,
     new_qty REAL NOT NULL,
+    change_qty_micro INTEGER NOT NULL DEFAULT 0,
+    previous_qty_micro INTEGER NOT NULL DEFAULT 0,
+    new_qty_micro INTEGER NOT NULL DEFAULT 0,
     reason TEXT NOT NULL,
     reference_id TEXT,
     actor_user_id TEXT,
@@ -415,8 +471,10 @@ CREATE TABLE IF NOT EXISTS waste_logs (
     source_id TEXT NOT NULL,
     item_name TEXT NOT NULL DEFAULT 'Ingredient',
     quantity REAL NOT NULL,
+    quantity_micro INTEGER NOT NULL DEFAULT 0,
     unit TEXT NOT NULL DEFAULT 'g',
     total_cost REAL NOT NULL DEFAULT 0,
+    total_cost_minor INTEGER NOT NULL DEFAULT 0,
     shift_session_id TEXT,
     reason TEXT,
     logged_by TEXT NOT NULL DEFAULT 'system',
@@ -434,6 +492,11 @@ CREATE TABLE IF NOT EXISTS purchase_orders (
     shipping_cost REAL NOT NULL DEFAULT 0,
     total_amount REAL NOT NULL DEFAULT 0,
     paid_amount REAL NOT NULL DEFAULT 0,
+    subtotal_minor INTEGER NOT NULL DEFAULT 0,
+    tax_amount_minor INTEGER NOT NULL DEFAULT 0,
+    shipping_cost_minor INTEGER NOT NULL DEFAULT 0,
+    total_amount_minor INTEGER NOT NULL DEFAULT 0,
+    paid_amount_minor INTEGER NOT NULL DEFAULT 0,
     due_date TEXT,
     notes TEXT,
     created_by TEXT,
@@ -452,7 +515,11 @@ CREATE TABLE IF NOT EXISTS purchase_order_items (
     ordered_qty REAL NOT NULL DEFAULT 0,
     received_qty REAL NOT NULL DEFAULT 0,
     unit_cost REAL NOT NULL DEFAULT 0,
-    line_total REAL NOT NULL DEFAULT 0
+    line_total REAL NOT NULL DEFAULT 0,
+    ordered_qty_micro INTEGER NOT NULL DEFAULT 0,
+    received_qty_micro INTEGER NOT NULL DEFAULT 0,
+    unit_cost_minor INTEGER NOT NULL DEFAULT 0,
+    line_total_minor INTEGER NOT NULL DEFAULT 0
 );
 
 CREATE TABLE IF NOT EXISTS tables (
@@ -485,6 +552,9 @@ CREATE TABLE IF NOT EXISTS cash_sessions (
     opening_cash REAL NOT NULL DEFAULT 0,
     closing_cash REAL,
     expected_cash REAL,
+    opening_cash_minor INTEGER NOT NULL DEFAULT 0,
+    closing_cash_minor INTEGER,
+    expected_cash_minor INTEGER,
     business_date TEXT,
     opened_at TEXT DEFAULT (datetime('now')),
     closed_at TEXT
@@ -507,6 +577,14 @@ CREATE TABLE IF NOT EXISTS cash_closures (
     total_sales REAL NOT NULL DEFAULT 0,
     total_tax REAL NOT NULL DEFAULT 0,
     total_refunds REAL NOT NULL DEFAULT 0,
+    opening_cash_minor INTEGER NOT NULL DEFAULT 0,
+    expected_cash_minor INTEGER NOT NULL DEFAULT 0,
+    actual_cash_minor INTEGER NOT NULL DEFAULT 0,
+    deficit_amount_minor INTEGER NOT NULL DEFAULT 0,
+    surplus_amount_minor INTEGER NOT NULL DEFAULT 0,
+    total_sales_minor INTEGER NOT NULL DEFAULT 0,
+    total_tax_minor INTEGER NOT NULL DEFAULT 0,
+    total_refunds_minor INTEGER NOT NULL DEFAULT 0,
     report_json TEXT,
     closed_by TEXT,
     closed_by_name TEXT,
@@ -518,6 +596,7 @@ CREATE TABLE IF NOT EXISTS cash_movements (
     shift_id TEXT,
     type TEXT NOT NULL,
     amount REAL NOT NULL,
+    amount_minor INTEGER NOT NULL DEFAULT 0,
     reason TEXT,
     actor_user_id TEXT,
     created_at TEXT DEFAULT (datetime('now'))
@@ -529,6 +608,8 @@ CREATE TABLE IF NOT EXISTS safe_vault_ledger (
     direction TEXT NOT NULL,
     amount REAL NOT NULL,
     balance_after REAL NOT NULL DEFAULT 0,
+    amount_minor INTEGER NOT NULL DEFAULT 0,
+    balance_after_minor INTEGER NOT NULL DEFAULT 0,
     shift_id TEXT,
     closure_id TEXT,
     reference_note TEXT,
@@ -552,9 +633,14 @@ CREATE TABLE IF NOT EXISTS orders (
     discount_amount REAL NOT NULL DEFAULT 0,
     tax_amount REAL NOT NULL DEFAULT 0,
     total REAL NOT NULL DEFAULT 0,
+    subtotal_minor INTEGER NOT NULL DEFAULT 0,
+    discount_amount_minor INTEGER NOT NULL DEFAULT 0,
+    tax_amount_minor INTEGER NOT NULL DEFAULT 0,
+    total_minor INTEGER NOT NULL DEFAULT 0,
     payment_method TEXT,
     delivery_channel_id TEXT,
     aggregator_commission_rate REAL DEFAULT 0,
+    aggregator_commission_bps INTEGER NOT NULL DEFAULT 0,
     courier_staff_id TEXT,
     scheduled_release_at TEXT,
     notes TEXT,
@@ -570,11 +656,17 @@ CREATE TABLE IF NOT EXISTS order_items (
     variant_id TEXT,
     variant_name TEXT,
     quantity REAL NOT NULL DEFAULT 1,
+    quantity_micro INTEGER NOT NULL DEFAULT 1000000,
     unit_price REAL NOT NULL DEFAULT 0,
     discount_amount REAL NOT NULL DEFAULT 0,
     tax_amount REAL NOT NULL DEFAULT 0,
     subtotal REAL NOT NULL DEFAULT 0,
     total REAL NOT NULL DEFAULT 0,
+    unit_price_minor INTEGER NOT NULL DEFAULT 0,
+    discount_amount_minor INTEGER NOT NULL DEFAULT 0,
+    tax_amount_minor INTEGER NOT NULL DEFAULT 0,
+    subtotal_minor INTEGER NOT NULL DEFAULT 0,
+    total_minor INTEGER NOT NULL DEFAULT 0,
     modifier_selection TEXT,
     special_instructions TEXT,
     kitchen_station_id TEXT,
@@ -596,6 +688,14 @@ CREATE TABLE IF NOT EXISTS bills (
     tendered_amount REAL NOT NULL DEFAULT 0,
     change_amount REAL NOT NULL DEFAULT 0,
     balance REAL NOT NULL DEFAULT 0,
+    subtotal_minor INTEGER NOT NULL DEFAULT 0,
+    discount_amount_minor INTEGER NOT NULL DEFAULT 0,
+    tax_amount_minor INTEGER NOT NULL DEFAULT 0,
+    total_minor INTEGER NOT NULL DEFAULT 0,
+    paid_amount_minor INTEGER NOT NULL DEFAULT 0,
+    tendered_amount_minor INTEGER NOT NULL DEFAULT 0,
+    change_amount_minor INTEGER NOT NULL DEFAULT 0,
+    balance_minor INTEGER NOT NULL DEFAULT 0,
     payment_status TEXT NOT NULL DEFAULT 'unpaid',
     payment_method TEXT DEFAULT 'cash',
     payment_method_id TEXT,
@@ -616,6 +716,7 @@ CREATE TABLE IF NOT EXISTS refunds (
     order_id TEXT,
     order_item_id INTEGER,
     amount REAL NOT NULL,
+    amount_minor INTEGER NOT NULL DEFAULT 0,
     method TEXT NOT NULL DEFAULT 'cash',
     reason TEXT,
     bom_action TEXT NOT NULL DEFAULT 'return_to_stock',
@@ -639,7 +740,9 @@ CREATE TABLE IF NOT EXISTS pos_anomaly_logs (
     actor_role TEXT,
     item_name TEXT,
     quantity REAL DEFAULT 0,
+    quantity_micro INTEGER NOT NULL DEFAULT 0,
     amount_impact REAL DEFAULT 0,
+    amount_impact_minor INTEGER NOT NULL DEFAULT 0,
     reason TEXT,
     details_json TEXT,
     created_at TEXT DEFAULT (datetime('now'))
@@ -653,6 +756,7 @@ CREATE TABLE IF NOT EXISTS customers (
     email TEXT,
     loyalty_points INTEGER NOT NULL DEFAULT 0,
     wallet_balance REAL NOT NULL DEFAULT 0,
+    wallet_balance_minor INTEGER NOT NULL DEFAULT 0,
     tier TEXT NOT NULL DEFAULT 'bronze',
     last_visit_at TEXT,
     is_active INTEGER NOT NULL DEFAULT 1,
@@ -677,7 +781,9 @@ CREATE TABLE IF NOT EXISTS customer_winback_vouchers (
     code TEXT NOT NULL UNIQUE,
     discount_type TEXT NOT NULL DEFAULT 'percent',
     discount_value REAL NOT NULL DEFAULT 10,
+    discount_bps INTEGER NOT NULL DEFAULT 1000,
     min_order_total REAL NOT NULL DEFAULT 0,
+    min_order_total_minor INTEGER NOT NULL DEFAULT 0,
     signature_hex TEXT NOT NULL,
     expires_at TEXT NOT NULL,
     redeemed_at TEXT,
@@ -711,6 +817,7 @@ CREATE TABLE IF NOT EXISTS haccp_batches (
     batch_code TEXT NOT NULL,
     expiry_date TEXT NOT NULL,
     quantity REAL NOT NULL DEFAULT 0,
+    quantity_micro INTEGER NOT NULL DEFAULT 0,
     status TEXT NOT NULL DEFAULT 'active',
     created_at TEXT DEFAULT (datetime('now'))
 );
@@ -795,6 +902,7 @@ CREATE TABLE IF NOT EXISTS operating_expenses (
     category TEXT NOT NULL,
     cost_type TEXT NOT NULL DEFAULT 'direct',
     amount REAL NOT NULL DEFAULT 0,
+    amount_minor INTEGER NOT NULL DEFAULT 0,
     notes TEXT,
     business_date TEXT,
     actor_user_id TEXT,
@@ -808,6 +916,9 @@ CREATE TABLE IF NOT EXISTS hr_employee_profiles (
     role TEXT NOT NULL DEFAULT 'staff',
     hourly_rate REAL NOT NULL DEFAULT 0,
     monthly_salary REAL NOT NULL DEFAULT 0,
+    hourly_rate_minor INTEGER NOT NULL DEFAULT 0,
+    monthly_salary_minor INTEGER NOT NULL DEFAULT 0,
+    tax_rate_bps INTEGER NOT NULL DEFAULT 0,
     is_active INTEGER NOT NULL DEFAULT 1,
     created_at TEXT DEFAULT (datetime('now'))
 );
@@ -819,7 +930,8 @@ CREATE TABLE IF NOT EXISTS hr_attendance_summaries (
     business_date TEXT NOT NULL,
     clock_in TEXT,
     clock_out TEXT,
-    hours_worked REAL NOT NULL DEFAULT 0
+    hours_worked REAL NOT NULL DEFAULT 0,
+    hours_worked_micro INTEGER NOT NULL DEFAULT 0
 );
 
 CREATE TABLE IF NOT EXISTS hr_employee_loans (
@@ -828,6 +940,9 @@ CREATE TABLE IF NOT EXISTS hr_employee_loans (
     amount REAL NOT NULL,
     remaining_balance REAL NOT NULL,
     monthly_installment REAL NOT NULL DEFAULT 0,
+    amount_minor INTEGER NOT NULL DEFAULT 0,
+    remaining_balance_minor INTEGER NOT NULL DEFAULT 0,
+    monthly_installment_minor INTEGER NOT NULL DEFAULT 0,
     status TEXT NOT NULL DEFAULT 'active',
     created_at TEXT DEFAULT (datetime('now'))
 );
@@ -839,6 +954,9 @@ CREATE TABLE IF NOT EXISTS hr_payroll_runs (
     gross_pay REAL NOT NULL,
     loan_deduction REAL NOT NULL DEFAULT 0,
     net_payable REAL NOT NULL,
+    gross_pay_minor INTEGER NOT NULL DEFAULT 0,
+    loan_deduction_minor INTEGER NOT NULL DEFAULT 0,
+    net_payable_minor INTEGER NOT NULL DEFAULT 0,
     paid_at TEXT DEFAULT (datetime('now'))
 );
 

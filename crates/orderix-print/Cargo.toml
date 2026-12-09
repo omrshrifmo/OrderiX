@@ -13,3 +13,6 @@ chrono.workspace = true
 tokio.workspace = true
 tracing.workspace = true
 mdns-sd.workspace = true
+
+[lints]
+workspace = true

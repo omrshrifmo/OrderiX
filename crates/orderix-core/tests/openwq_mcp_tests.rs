@@ -1,3 +1,4 @@
+#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 use orderix_core::messaging_omnichannel::{
     GoogleBusinessReviewReq, GoogleLocalPostReq, LifecycleFlowKind, MetaCommentWebhookReq,
     TikTokActionReq, WaCloudActionReq, attribute_pos_campaign_roi, book_floor_plan_reservation,

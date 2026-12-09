@@ -517,11 +517,11 @@ function validateAddonGroupIds(db: ReturnType<typeof getDatabase>, rawIds: unkno
 router.get('/', requirePermission('catalog.view'), (req: Request, res: Response) => {
   try {
     const db = getDatabase();
-    let query = `SELECT p.id, p.category_id, p.name, p.description, p.price, p.cost, p.sku, p.barcode,
+    let query = `SELECT p.id, p.category_id, p.name, p.description, p.price, p.cost, p.price_minor, p.cost_minor, p.sku, p.barcode,
       p.sale_unit, p.allow_fractional_quantity, p.weight_precision,
-      p.inventory_product_id, p.inventory_deduction_quantity,
-      p.is_active, p.sort_order, p.track_inventory, p.stock_quantity, p.low_stock_threshold,
-      p.tax_type, p.tax_rate, p.tax_category_id, p.tax_behavior, p.cb_percent, p.tags, p.deleted_at, p.created_at, p.updated_at,
+      p.inventory_product_id, p.inventory_deduction_quantity, p.unit_deduction_micro,
+      p.is_active, p.sort_order, p.track_inventory, p.stock_quantity, p.quantity_micro, p.low_stock_threshold,
+      p.tax_type, p.tax_rate, p.tax_rate_bps, p.tax_category_id, p.tax_behavior, p.cb_percent, p.tags, p.deleted_at, p.created_at, p.updated_at,
       CASE WHEN p.image_url IS NULL OR p.image_url = '' THEN 0 ELSE 1 END AS has_image
       FROM products p 
       LEFT JOIN categories c ON p.category_id = c.id
@@ -850,24 +850,29 @@ router.post('/', requirePermission('catalog.manage'), (req: Request, res: Respon
     // Wrap product INSERT + addon_group INSERTs in a transaction
     // so a partial failure doesn't leave orphaned records
     const insertProduct = db.transaction(() => {
+      const unitDeductionQty = inventory_product_id
+        ? (typeof inventory_deduction_quantity === 'number' && Number.isFinite(inventory_deduction_quantity) && inventory_deduction_quantity > 0
+          ? inventory_deduction_quantity
+          : 1)
+        : null;
+      const priceMinor = Math.round(Number(price || 0) * 100);
+      const costMinor = Math.round(Number(cost_price || 0) * 100);
+      const unitDeductionMicro = unitDeductionQty !== null ? Math.round(unitDeductionQty * 1_000_000) : 1_000_000;
       db.prepare(`
-        INSERT INTO products (id, category_id, name, sku, barcode, description, price, cost,
+        INSERT INTO products (id, category_id, name, sku, barcode, description, price, cost, price_minor, cost_minor,
           sale_unit, allow_fractional_quantity, weight_precision,
-          inventory_product_id, inventory_deduction_quantity,
-          tax_type, tax_rate, tax_category_id, tax_behavior, track_inventory, stock_quantity, low_stock_threshold,
+          inventory_product_id, inventory_deduction_quantity, unit_deduction_micro,
+          tax_type, tax_rate, tax_rate_bps, tax_category_id, tax_behavior, track_inventory, stock_quantity, quantity_micro, low_stock_threshold,
           is_active, skip_kitchen, image_url, sort_order, cb_percent, tags, created_at, updated_at)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       `).run(
-        id, normalizeNullableString(category_id), productName, normalizeNullableString(sku), normalizedBarcode, normalizeNullableString(description), price, cost_price || 0,
+        id, normalizeNullableString(category_id), productName, normalizeNullableString(sku), normalizedBarcode, normalizeNullableString(description), price, cost_price || 0, priceMinor, costMinor,
         normalizeSaleUnit(sale_unit), allow_fractional_quantity ? 1 : 0, weight_precision ?? 3,
         inventory_product_id || null,
-        inventory_product_id
-          ? (typeof inventory_deduction_quantity === 'number' && Number.isFinite(inventory_deduction_quantity) && inventory_deduction_quantity > 0
-            ? inventory_deduction_quantity
-            : 1)
-          : null,
-        'none', 0, normalizeNullableString(tax_category_id), tax_behavior || 'country_default',
-        track_inventory ? 1 : 0, 0, low_stock_threshold || 0,
+        unitDeductionQty,
+        unitDeductionMicro,
+        'none', 0, 0, normalizeNullableString(tax_category_id), tax_behavior || 'country_default',
+        track_inventory ? 1 : 0, 0, 0, low_stock_threshold || 0,
         is_active !== false ? 1 : 0, skip_kitchen ? 1 : 0, normalizeNullableString(image_url),
         sort_order || 0, cb_percent !== undefined ? cb_percent : null, JSON.stringify(tags || []),
         now(), now()
@@ -1025,11 +1030,15 @@ router.put('/:id', requirePermission('catalog.manage'), (req: Request, res: Resp
           weight_precision = CASE WHEN @has_weight_precision = 1 THEN @weight_precision ELSE weight_precision END,
           inventory_product_id = CASE WHEN @has_inventory_product_id = 1 THEN @inventory_product_id ELSE inventory_product_id END,
           inventory_deduction_quantity = CASE WHEN @has_inventory_deduction_quantity = 1 THEN @inventory_deduction_quantity ELSE inventory_deduction_quantity END,
+          unit_deduction_micro = CASE WHEN @has_inventory_deduction_quantity = 1 THEN @unit_deduction_micro ELSE unit_deduction_micro END,
           description = CASE WHEN @has_description = 1 THEN @description ELSE description END,
           price = COALESCE(@price, price),
+          price_minor = COALESCE(@price_minor, price_minor),
           cost = CASE WHEN @has_cost = 1 THEN @cost ELSE cost END,
+          cost_minor = CASE WHEN @has_cost = 1 THEN @cost_minor ELSE cost_minor END,
           tax_type = 'none',
           tax_rate = 0,
+          tax_rate_bps = 0,
           tax_category_id = CASE WHEN @has_tax_category_id = 1 THEN @tax_category_id ELSE tax_category_id END,
           tax_behavior = COALESCE(@tax_behavior, tax_behavior),
           track_inventory = COALESCE(@track_inventory, track_inventory),
@@ -1063,11 +1072,14 @@ router.put('/:id', requirePermission('catalog.manage'), (req: Request, res: Resp
         inventory_product_id: hasInventoryProductId ? (inventory_product_id || null) : null,
         has_inventory_deduction_quantity: hasInventoryDeductionQuantity ? 1 : 0,
         inventory_deduction_quantity: normalizedInventoryDeductionQuantity,
+        unit_deduction_micro: normalizedInventoryDeductionQuantity != null ? Math.round(normalizedInventoryDeductionQuantity * 1_000_000) : 1_000_000,
         has_description: hasDescription ? 1 : 0,
         description: normalizeNullableString(description),
         price: price ?? null,
+        price_minor: price !== undefined && price !== null ? Math.round(Number(price) * 100) : null,
         has_cost: hasCostPrice ? 1 : 0,
         cost: cost_price ?? null,
+        cost_minor: hasCostPrice ? Math.round(Number(cost_price || 0) * 100) : null,
         tax_category_id: normalizeNullableString(tax_category_id),
         tax_behavior: tax_behavior ?? null,
         has_tax_category_id: hasTaxCategoryId ? 1 : 0,

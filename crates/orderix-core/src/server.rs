@@ -6,15 +6,17 @@ use std::time::Duration;
 use anyhow::Result;
 use axum::Router;
 use axum::extract::ws::{Message, WebSocket, WebSocketUpgrade};
-use axum::extract::{ConnectInfo, Path as AxumPath, Query, State};
-use axum::http::{HeaderMap, HeaderValue, Method, StatusCode};
+use axum::extract::{ConnectInfo, Extension, Path as AxumPath, Query, State};
+use axum::http::header::HeaderName;
+use axum::http::{HeaderValue, Method, StatusCode, header};
 use axum::response::{Html, IntoResponse, Json};
 use axum::routing::{any, get, post};
 use qrcode::QrCode;
 use qrcode::render::svg;
+use rusqlite::OptionalExtension as _;
 use serde::{Deserialize, Serialize};
 use tokio::sync::RwLock;
-use tower_http::cors::{Any, CorsLayer};
+use tower_http::cors::{AllowOrigin, CorsLayer};
 use uuid::Uuid;
 
 use crate::backup::{
@@ -39,7 +41,11 @@ use crate::migration::finalize_flocafe_migration;
 use crate::replication::{NodeTopologyRole, TopologyCoordinator};
 use crate::schema_health::run_safe_schema_health;
 use crate::search::CatalogSearchIndex;
-use crate::security::{IpRateLimiter, validate_image_magic, validate_outbound_url};
+use crate::security::{
+    AuthenticatedUser, IpRateLimiter, check_o1_rbac, is_o1_auth_exempt, load_or_init_jwt_secret,
+    sha256_hex, validate_bounded_str, validate_image_magic, validate_non_negative_f64,
+    validate_outbound_url, validate_positive_f64, validate_resource_id, verify_session_jwt,
+};
 use crate::z_report::build_shift_z_report;
 
 #[derive(Clone)]
@@ -55,6 +61,7 @@ pub struct AppState {
     pub wa_enabled: Arc<RwLock<bool>>,
     pub offline_mode: Arc<RwLock<bool>>,
     pub custom_license_pubkey_pem: Option<String>,
+    pub jwt_secret: [u8; 32],
 }
 
 impl AppState {
@@ -62,6 +69,7 @@ impl AppState {
         let search = CatalogSearchIndex::new();
         db.read(|conn| search.reload_from_db(conn))?;
         let lan_tls = generate_or_load_lan_tls(&data_dir.join("certs"), &[])?;
+        let jwt_secret = load_or_init_jwt_secret(&data_dir)?;
         Ok(Self {
             db,
             search,
@@ -74,21 +82,197 @@ impl AppState {
             wa_enabled: Arc::new(RwLock::new(false)),
             offline_mode: Arc::new(RwLock::new(false)),
             custom_license_pubkey_pem: None,
+            jwt_secret,
         })
     }
 }
 
-pub fn build_api_router(state: AppState) -> Router {
-    let cors = CorsLayer::new()
-        .allow_origin(Any)
+fn is_allowed_cors_origin(origin: &str) -> bool {
+    let lower = origin.trim().to_ascii_lowercase();
+    if lower == "http://localhost"
+        || lower.starts_with("http://localhost:")
+        || lower == "https://localhost"
+        || lower.starts_with("https://localhost:")
+        || lower == "http://127.0.0.1"
+        || lower.starts_with("http://127.0.0.1:")
+        || lower == "https://127.0.0.1"
+        || lower.starts_with("https://127.0.0.1:")
+        || lower == "tauri://localhost"
+        || lower == "http://tauri.localhost"
+        || lower == "https://tauri.localhost"
+    {
+        return true;
+    }
+    if let Ok(extra) = std::env::var("ORDERIX_CORS_ORIGINS") {
+        for allowed in extra.split(',').map(|s| s.trim().to_ascii_lowercase()) {
+            if !allowed.is_empty() && lower == allowed {
+                return true;
+            }
+        }
+    }
+    false
+}
+
+fn build_cors_layer() -> CorsLayer {
+    CorsLayer::new()
+        .allow_origin(AllowOrigin::predicate(|origin: &HeaderValue, _| {
+            origin.to_str().is_ok_and(is_allowed_cors_origin)
+        }))
         .allow_methods([
             Method::GET,
             Method::POST,
             Method::PUT,
             Method::PATCH,
             Method::DELETE,
+            Method::OPTIONS,
         ])
-        .allow_headers(Any);
+        .allow_headers([
+            header::CONTENT_TYPE,
+            header::AUTHORIZATION,
+            header::ACCEPT,
+            HeaderName::from_static("idempotency-key"),
+            HeaderName::from_static("x-requested-with"),
+        ])
+}
+
+async fn auth_and_rbac_middleware(
+    State(st): State<AppState>,
+    mut req: axum::extract::Request,
+    next: axum::middleware::Next,
+) -> axum::response::Response {
+    let method = req.method().clone();
+    let path = req.uri().path().to_string();
+
+    if method == Method::OPTIONS {
+        return next.run(req).await;
+    }
+
+    if path == "/api/license/activate" && method == Method::POST {
+        let pubkey = st.custom_license_pubkey_pem.clone();
+        let already_licensed = st
+            .db
+            .read(move |conn| verify_stored_license(conn, pubkey.as_deref()))
+            .map(|s| s.valid)
+            .unwrap_or(false);
+        if already_licensed {
+            let has_token = crate::routes_auth::extract_bearer_token(req.headers()).is_some();
+            let code = if has_token {
+                StatusCode::CONFLICT
+            } else {
+                StatusCode::FORBIDDEN
+            };
+            return (
+                code,
+                Json(serde_json::json!({ "error": "License already activated" })),
+            )
+                .into_response();
+        }
+        return next.run(req).await;
+    }
+
+    if is_o1_auth_exempt(&method, &path) {
+        return next.run(req).await;
+    }
+
+    let Some(token) = crate::routes_auth::extract_bearer_token(req.headers()) else {
+        return (
+            StatusCode::UNAUTHORIZED,
+            Json(serde_json::json!({ "error": "Authentication required" })),
+        )
+            .into_response();
+    };
+
+    let claims = match verify_session_jwt(&st.jwt_secret, &token) {
+        Ok(c) => c,
+        Err(_) => {
+            return (
+                StatusCode::UNAUTHORIZED,
+                Json(serde_json::json!({ "error": "Invalid or expired token" })),
+            )
+                .into_response();
+        }
+    };
+
+    let token_hash = sha256_hex(&token);
+    let jti = claims.jti.clone();
+    let uid = claims.user_id.clone();
+    let claims_iat = claims.iat;
+    let now_ms = chrono::Utc::now().timestamp_millis();
+
+    let auth_user_res = st.db.read(move |conn| {
+        let revoked: Option<i64> = conn
+            .query_row(
+                "SELECT 1 FROM revoked_tokens WHERE jti = ?1 LIMIT 1",
+                [&jti],
+                |r| r.get(0),
+            )
+            .optional()?;
+        if revoked.is_some() {
+            return Ok(None);
+        }
+
+        let session_row: Option<(Option<i64>, i64)> = conn
+            .query_row(
+                "SELECT revoked_at_ms, expires_at_ms FROM user_sessions WHERE token_hash = ?1 LIMIT 1",
+                [&token_hash],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )
+            .optional()?;
+        if let Some((rev_at, exp_ms)) = session_row
+            && (rev_at.is_some() || exp_ms <= now_ms)
+        {
+            return Ok(None);
+        }
+
+        let user_row: Option<(String, String, String, String, i64, Option<i64>)> = conn
+            .query_row(
+                "SELECT id, name, COALESCE(email, ''), role, is_active,
+                        CASE WHEN tokens_valid_after IS NOT NULL THEN CAST(strftime('%s', tokens_valid_after) AS INTEGER) ELSE NULL END
+                 FROM users WHERE id = ?1 LIMIT 1",
+                [&uid],
+                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?)),
+            )
+            .optional()?;
+        let Some((id, name, email, role, is_active, valid_after_sec)) = user_row else {
+            return Ok(None);
+        };
+        if is_active != 1 {
+            return Ok(None);
+        }
+        if let Some(va) = valid_after_sec
+            && claims_iat < va
+        {
+            return Ok(None);
+        }
+
+        Ok(Some(AuthenticatedUser {
+            user_id: id,
+            email,
+            name,
+            role,
+            tenant_id: claims.tenant_id,
+            jti: claims.jti,
+        }))
+    });
+
+    let Ok(Some(auth_user)) = auth_user_res else {
+        return (
+            StatusCode::UNAUTHORIZED,
+            Json(serde_json::json!({ "error": "Invalid or revoked session" })),
+        )
+            .into_response();
+    };
+
+    if let Err((status, msg)) = check_o1_rbac(&auth_user.role, &method, &path) {
+        return (status, Json(serde_json::json!({ "error": msg.to_string() }))).into_response();
+    }
+
+    req.extensions_mut().insert(auth_user);
+    next.run(req).await
+}
+
+pub fn build_api_router(state: AppState) -> Router {
+    let cors = build_cors_layer();
 
     Router::new()
         .route("/api/health", get(health_handler))
@@ -209,6 +393,7 @@ pub fn build_api_router(state: AppState) -> Router {
             get(scrubbed_bundle_handler),
         )
         .route("/lite", get(lite_pos_handler))
+        .merge(crate::routes_auth::auth_router())
         .merge(crate::frontend_parity::build_parity_router())
         .merge(crate::routes_v6_ext::v6_ext_router())
         .fallback_service(
@@ -218,6 +403,10 @@ pub fn build_api_router(state: AppState) -> Router {
         .layer(axum::middleware::from_fn_with_state(
             state.clone(),
             idempotency_dedup_middleware,
+        ))
+        .layer(axum::middleware::from_fn_with_state(
+            state.clone(),
+            auth_and_rbac_middleware,
         ))
         .layer(cors)
         .with_state(state)
@@ -345,6 +534,7 @@ fn resolve_frontend_out_dir() -> PathBuf {
 }
 
 pub fn build_kds_router(state: AppState) -> Router {
+    let cors = build_cors_layer();
     Router::new()
         .route("/health", get(health_handler))
         .route("/api/health", get(health_handler))
@@ -352,11 +542,17 @@ pub fn build_kds_router(state: AppState) -> Router {
         .route("/ws", get(ws_handler))
         .route("/api/kds/tickets", get(kds_tickets_handler))
         .route("/api/kds/tickets/{id}/stage", post(kds_bump_stage_handler))
+        .merge(crate::routes_auth::auth_router())
         .merge(crate::frontend_parity::build_parity_router())
         .fallback_service(
             tower_http::services::ServeDir::new(resolve_frontend_out_dir())
                 .append_index_html_on_directories(true),
         )
+        .layer(axum::middleware::from_fn_with_state(
+            state.clone(),
+            auth_and_rbac_middleware,
+        ))
+        .layer(cors)
         .with_state(state)
 }
 
@@ -691,6 +887,37 @@ async fn create_order_handler(
     State(st): State<AppState>,
     Json(req): Json<CreateOrderReq>,
 ) -> impl IntoResponse {
+    if req.items.is_empty() || req.items.len() > 200 {
+        return (
+            StatusCode::UNPROCESSABLE_ENTITY,
+            Json(serde_json::json!({ "error": "items must contain between 1 and 200 entries" })),
+        )
+            .into_response();
+    }
+    if let Some(ref tid) = req.table_id
+        && let Err(msg) = validate_resource_id(tid, "table_id")
+    {
+        return (StatusCode::BAD_REQUEST, Json(serde_json::json!({ "error": msg.to_string() }))).into_response();
+    }
+    if let Some(ref sid) = req.shift_id
+        && let Err(msg) = validate_resource_id(sid, "shift_id")
+    {
+        return (StatusCode::BAD_REQUEST, Json(serde_json::json!({ "error": msg.to_string() }))).into_response();
+    }
+    for item in &req.items {
+        if let Err(msg) = validate_resource_id(&item.product_id, "product_id") {
+            return (StatusCode::BAD_REQUEST, Json(serde_json::json!({ "error": msg.to_string() }))).into_response();
+        }
+        if let Err(msg) = validate_bounded_str(&item.product_name, "product_name", 256) {
+            return (StatusCode::UNPROCESSABLE_ENTITY, Json(serde_json::json!({ "error": msg.to_string() }))).into_response();
+        }
+        if let Err(msg) = validate_positive_f64(item.quantity, "quantity") {
+            return (StatusCode::UNPROCESSABLE_ENTITY, Json(serde_json::json!({ "error": msg.to_string() }))).into_response();
+        }
+        if let Err(msg) = validate_non_negative_f64(item.unit_price, "unit_price") {
+            return (StatusCode::UNPROCESSABLE_ENTITY, Json(serde_json::json!({ "error": msg.to_string() }))).into_response();
+        }
+    }
     let db_clone = st.db.clone();
     let res = st
         .db
@@ -715,23 +942,30 @@ async fn create_order_handler(
             let mut resolved_items: Vec<ResolvedOrderItem> =
                 Vec::with_capacity(req.items.len());
             for item in &req.items {
-                let (db_name, db_price_minor): (String, i64) = conn
+                let db_row: Option<(String, i64)> = conn
                     .query_row(
                         "SELECT COALESCE(name, ''), COALESCE(price_minor, 0) FROM products WHERE id = ?1",
                         [&item.product_id],
                         |r| Ok((r.get(0)?, r.get(1)?)),
                     )
-                    .unwrap_or_else(|_| ("Item".to_string(), 0));
-                let db_price = db_price_minor as f64 / 100.0;
-                let name = if item.product_name.is_empty() {
-                    db_name
-                } else {
-                    item.product_name.clone()
-                };
-                let price = if item.unit_price <= 0.0 {
-                    db_price
-                } else {
-                    item.unit_price
+                    .optional()?;
+                let (name, price) = match db_row {
+                    Some((db_name, db_price_minor)) => {
+                        let name = if item.product_name.is_empty() {
+                            db_name
+                        } else {
+                            item.product_name.clone()
+                        };
+                        (name, db_price_minor as f64 / 100.0)
+                    }
+                    None => {
+                        let name = if item.product_name.is_empty() {
+                            "Item".to_string()
+                        } else {
+                            item.product_name.clone()
+                        };
+                        (name, item.unit_price)
+                    }
                 };
                 subtotal += item.quantity * price;
                 resolved_items.push((
@@ -884,7 +1118,17 @@ async fn split_order_handler(
     AxumPath(order_id): AxumPath<String>,
     Json(req): Json<SplitOrderReq>,
 ) -> impl IntoResponse {
-    let ways = req.ways.clamp(2, 20);
+    if let Err(msg) = validate_resource_id(&order_id, "order_id") {
+        return (StatusCode::BAD_REQUEST, Json(serde_json::json!({ "error": msg.to_string() }))).into_response();
+    }
+    if req.ways < 2 || req.ways > 20 {
+        return (
+            StatusCode::UNPROCESSABLE_ENTITY,
+            Json(serde_json::json!({ "error": "ways must be between 2 and 20" })),
+        )
+            .into_response();
+    }
+    let ways = req.ways;
     let res = st
         .db
         .write(move |conn| {
@@ -894,6 +1138,7 @@ async fn split_order_handler(
                 })?;
             let per_share = round2(total / ways as f64);
             let mut bill_ids = Vec::new();
+            let prefix = order_id.get(..6).unwrap_or(order_id.as_str());
             for i in 0..ways {
                 let bid = Uuid::new_v4().to_string();
                 let share = if i == ways - 1 {
@@ -906,7 +1151,7 @@ async fn split_order_handler(
                      VALUES (?1, ?2, ?3, ?4, ?4, 'unpaid')",
                     rusqlite::params![
                         &bid,
-                        format!("SPL-{}-{}", &order_id[..6], i + 1),
+                        format!("SPL-{prefix}-{}", i + 1),
                         &order_id,
                         share
                     ],
@@ -938,6 +1183,18 @@ async fn settle_order_handler(
     AxumPath(order_id): AxumPath<String>,
     Json(req): Json<SettleOrderReq>,
 ) -> impl IntoResponse {
+    if let Err(msg) = validate_resource_id(&order_id, "order_id") {
+        return (StatusCode::BAD_REQUEST, Json(serde_json::json!({ "error": msg.to_string() }))).into_response();
+    }
+    if let Some(p) = req.paid_amount
+        && let Err(msg) = validate_non_negative_f64(p, "paid_amount")
+    {
+        return (
+            StatusCode::UNPROCESSABLE_ENTITY,
+            Json(serde_json::json!({ "error": msg.to_string() })),
+        )
+            .into_response();
+    }
     let res = st
         .db
         .write(move |conn| {
@@ -1002,6 +1259,34 @@ async fn create_refund_handler(
     State(st): State<AppState>,
     Json(req): Json<CreateRefundReq>,
 ) -> impl IntoResponse {
+    if let Err(msg) = validate_resource_id(&req.bill_id, "bill_id") {
+        return (StatusCode::BAD_REQUEST, Json(serde_json::json!({ "error": msg.to_string() }))).into_response();
+    }
+    if let Err(msg) = validate_positive_f64(req.amount, "amount") {
+        return (
+            StatusCode::UNPROCESSABLE_ENTITY,
+            Json(serde_json::json!({ "error": msg.to_string() })),
+        )
+            .into_response();
+    }
+    if let Some(q) = req.quantity
+        && let Err(msg) = validate_positive_f64(q, "quantity")
+    {
+        return (
+            StatusCode::UNPROCESSABLE_ENTITY,
+            Json(serde_json::json!({ "error": msg.to_string() })),
+        )
+            .into_response();
+    }
+    if let Some(ref reason) = req.reason
+        && let Err(msg) = validate_bounded_str(reason, "reason", 512)
+    {
+        return (
+            StatusCode::UNPROCESSABLE_ENTITY,
+            Json(serde_json::json!({ "error": msg.to_string() })),
+        )
+            .into_response();
+    }
     let res = st
         .db
         .write(move |conn| {
@@ -1114,15 +1399,11 @@ struct ZReportReq {
 
 async fn z_report_handler(
     State(st): State<AppState>,
-    headers: HeaderMap,
+    Extension(auth_user): Extension<AuthenticatedUser>,
     Json(req): Json<ZReportReq>,
 ) -> impl IntoResponse {
-    let role = headers
-        .get("x-orderix-role")
-        .and_then(|v| v.to_str().ok())
-        .map(str::to_string)
-        .or(req.role.clone())
-        .unwrap_or_else(|| "MANAGER".to_string());
+    let role = auth_user.role;
+    let _ = &req.role;
 
     let is_manager_or_owner = matches!(
         role.trim().to_ascii_uppercase().as_str(),
@@ -1844,11 +2125,11 @@ const LITE_POS_HTML: &str = r#"<!doctype html><html lang="en"><head><meta charse
 var cart=[];
 function req(m,u,b,cb){var x=new XMLHttpRequest();x.open(m,u,true);if(b){x.setRequestHeader("Content-Type","application/json");}x.onreadystatechange=function(){if(x.readyState===4){cb(x.status,x.responseText);}};x.send(b?JSON.stringify(b):null);}
 function toggleDir(){var d=document.documentElement;d.dir=d.dir==="rtl"?"ltr":"rtl";}
-function search(){var q=document.getElementById("q").value||"";req("GET","/api/catalog/search?q="+encodeURIComponent(q),null,function(s,t){if(s===200){var d=JSON.parse(t);var arr=d.items||d||[];var h="";for(var i=0;i<arr.length&&i<20;i++){var it=arr[i];h+="<div class='row'><span>"+(it.name||"")+" ("+(it.price||0)+")</span><button onclick='add("+i+")'>+</button></div>";}window._items=arr;document.getElementById("items").innerHTML=h;}});}
+function search(){var q=document.getElementById("q").value||"";req("GET","/api/catalog/search?q="+encodeURIComponent(q),null,function(s,t){if(s===200){var d=JSON.parse(t);var arr=d.items||d||[];var box=document.getElementById("items");while(box.firstChild){box.removeChild(box.firstChild);}window._items=arr;for(var i=0;i<arr.length&&i<20;i++){(function(idx,it){var row=document.createElement("div");row.className="row";var sp=document.createElement("span");sp.textContent=(it.name||"")+" ("+(it.price||0)+")";var btn=document.createElement("button");btn.textContent="+";btn.onclick=function(){add(idx);};row.appendChild(sp);row.appendChild(btn);box.appendChild(row);})(i,arr[i]);}}});}
 function add(i){var it=window._items[i];if(!it)return;cart.push(it);render();}
-function render(){var h="",tot=0;for(var i=0;i<cart.length;i++){tot+=Number(cart[i].price||0);h+="<div class='row'><span>"+cart[i].name+"</span><span>"+cart[i].price+"</span></div>";}document.getElementById("cart").innerHTML=h;document.getElementById("tot").innerHTML=tot.toFixed(2);}
-function pay(){if(!cart.length)return;document.getElementById("msg").innerHTML="Ready to settle "+cart.length+" item(s).";cart=[];render();}
-req("GET","/api/health",null,function(s){document.getElementById("st").innerHTML=s===200?"ONLINE":"OFFLINE";});
+function render(){var box=document.getElementById("cart");while(box.firstChild){box.removeChild(box.firstChild);}var tot=0;for(var i=0;i<cart.length;i++){tot+=Number(cart[i].price||0);var row=document.createElement("div");row.className="row";var s1=document.createElement("span");s1.textContent=cart[i].name||"";var s2=document.createElement("span");s2.textContent=String(cart[i].price||0);row.appendChild(s1);row.appendChild(s2);box.appendChild(row);}document.getElementById("tot").textContent=tot.toFixed(2);}
+function pay(){if(!cart.length)return;document.getElementById("msg").textContent="Ready to settle "+cart.length+" item(s).";cart=[];render();}
+req("GET","/api/health",null,function(s){document.getElementById("st").textContent=s===200?"ONLINE":"OFFLINE";});
 search();
 </script></body></html>"#;
 
@@ -1984,6 +2265,30 @@ async fn pos_checkout_v6_handler(
     State(st): State<AppState>,
     Json(req): Json<CheckoutV6Req>,
 ) -> impl IntoResponse {
+    if let Err(msg) = validate_resource_id(&req.order_id, "order_id") {
+        return (StatusCode::BAD_REQUEST, Json(serde_json::json!({ "error": msg.to_string() }))).into_response();
+    }
+    if req.net_subtotal_minor < 0 || req.tenders.is_empty() {
+        return (
+            StatusCode::UNPROCESSABLE_ENTITY,
+            Json(serde_json::json!({ "error": "net_subtotal_minor must be >= 0 and tenders non-empty" })),
+        )
+            .into_response();
+    }
+    if req.tenders.iter().any(|t| t.amount_minor <= 0 || t.mdr_fee_minor.unwrap_or(0) < 0) {
+        return (
+            StatusCode::UNPROCESSABLE_ENTITY,
+            Json(serde_json::json!({ "error": "each tender must have amount_minor > 0 and mdr_fee_minor >= 0" })),
+        )
+            .into_response();
+    }
+    if req.bom_deductions.iter().any(|b| b.unit_cost_minor < 0) {
+        return (
+            StatusCode::UNPROCESSABLE_ENTITY,
+            Json(serde_json::json!({ "error": "bom unit_cost_minor must be >= 0" })),
+        )
+            .into_response();
+    }
     match st
         .db
         .write(move |conn| {
@@ -2183,6 +2488,23 @@ async fn pos_partial_refund_v6_handler(
     State(st): State<AppState>,
     Json(req): Json<PartialRefundV6Req>,
 ) -> impl IntoResponse {
+    if let Err(msg) = validate_resource_id(&req.order_id, "order_id") {
+        return (StatusCode::BAD_REQUEST, Json(serde_json::json!({ "error": msg.to_string() }))).into_response();
+    }
+    if req.refund_amount_minor <= 0 {
+        return (
+            StatusCode::UNPROCESSABLE_ENTITY,
+            Json(serde_json::json!({ "error": "refund_amount_minor must be > 0" })),
+        )
+            .into_response();
+    }
+    if let Err(msg) = validate_bounded_str(&req.reason_code, "reason_code", 128) {
+        return (
+            StatusCode::UNPROCESSABLE_ENTITY,
+            Json(serde_json::json!({ "error": msg.to_string() })),
+        )
+            .into_response();
+    }
     match st
         .db
         .write(move |conn| {
@@ -2307,15 +2629,21 @@ struct BlindZReq {
 
 async fn pos_blind_z_report_handler(
     State(st): State<AppState>,
-    headers: HeaderMap,
+    Extension(auth_user): Extension<AuthenticatedUser>,
     Json(req): Json<BlindZReq>,
 ) -> impl IntoResponse {
-    let role = headers
-        .get("x-orderix-role")
-        .and_then(|v| v.to_str().ok())
-        .map(str::to_string)
-        .or(req.role.clone())
-        .unwrap_or_else(|| "MANAGER".to_string());
+    if let Err(msg) = validate_resource_id(&req.shift_id, "shift_id") {
+        return (StatusCode::BAD_REQUEST, Json(serde_json::json!({ "error": msg.to_string() }))).into_response();
+    }
+    if req.declared_cash_minor < 0 {
+        return (
+            StatusCode::UNPROCESSABLE_ENTITY,
+            Json(serde_json::json!({ "error": "declared_cash_minor must be >= 0" })),
+        )
+            .into_response();
+    }
+    let _ = &req.role;
+    let role = auth_user.role;
     let expose_variance = matches!(
         role.trim().to_ascii_uppercase().as_str(),
         "MANAGER" | "OWNER" | "ADMIN"
