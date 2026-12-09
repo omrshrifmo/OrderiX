@@ -12,12 +12,12 @@ function arg(argv, name) {
 function createSnapEvidence({ tag, channel, architecture }) {
   const evidence = {
     schemaVersion: 1,
-    type: 'flocafe-snap-publication',
+    type: 'orderix-snap-publication',
     tag,
     channel,
     architecture,
     status: 'published',
-    snapName: 'flocafe',
+    snapName: 'orderix',
     smartScreen: 'not-applicable',
   };
   assertSnapEvidence(evidence, { tag, channel });

@@ -11,7 +11,7 @@ BeforeAll {
   . $uninstallerPath
 }
 
-Describe 'Flo Cafe Windows uninstaller' {
+Describe 'OrderiX Windows uninstaller' {
   It 'resolves Keep/Delete before looking for a process to terminate' {
     $events = New-Object 'System.Collections.Generic.List[string]'
 
@@ -25,7 +25,7 @@ Describe 'Flo Cafe Windows uninstaller' {
     Mock Get-ItemProperty { @() }
     Mock Test-Path { $false }
 
-    $result = Invoke-FloCafeUninstall
+    $result = Invoke-OrderiXUninstall
 
     $events.IndexOf('data-decision') | Should -BeLessThan $events.IndexOf('process-lookup')
     $result.PurgeData | Should -BeFalse
@@ -46,7 +46,7 @@ Describe 'Flo Cafe Windows uninstaller' {
     }
 
     Mock Get-Process {
-      if ($Name -and $process.IsRunning) { return @($process) }
+      if ($Name -eq 'OrderiX' -and $process.IsRunning) { return @($process) }
       if ($Id -and $process.IsRunning) { return @($process) }
       return @()
     }
@@ -54,7 +54,7 @@ Describe 'Flo Cafe Windows uninstaller' {
     Mock Test-Path { $false }
     Mock Stop-Process {}
 
-    $result = Invoke-FloCafeUninstall
+    $result = Invoke-OrderiXUninstall
 
     $process.CloseCalls | Should -Be 1
     Should -Invoke Stop-Process -Times 0 -Exactly
@@ -62,17 +62,17 @@ Describe 'Flo Cafe Windows uninstaller' {
   }
 
   It 'bounds a hung child uninstaller and continues with manual cleanup' {
-    $uninstallerExe = 'C:\Flo Cafe\uninstall.exe'
-    $fallbackInstallPath = 'C:\Flo Cafe Fixture\Programs\Flo Cafe'
+    $uninstallerExe = 'C:\OrderiX\uninstall.exe'
+    $fallbackInstallPath = 'C:\OrderiX Fixture\Programs\OrderiX'
     $intermediateId = 9899
     $descendantId = 9900
     $lateDescendantId = 9902
     $entry = [pscustomobject]@{
-      DisplayName     = 'Flo Cafe'
-      PSChildName     = 'FloCafe'
-      PSPath          = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\FloCafe'
-      InstallLocation = 'C:\Flo Cafe'
-      UninstallString = '"C:\Flo Cafe\uninstall.exe" /D=C:\Flo Cafe'
+      DisplayName     = 'OrderiX'
+      PSChildName     = 'OrderiX'
+      PSPath          = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\OrderiX'
+      InstallLocation = 'C:\OrderiX'
+      UninstallString = '"C:\OrderiX\uninstall.exe" /D=C:\OrderiX'
     }
     $child = [pscustomobject]@{ Id = 9898; ExitCode = 0 }
     $child | Add-Member -MemberType ScriptMethod -Name WaitForExit -Value {
@@ -135,10 +135,10 @@ Describe 'Flo Cafe Windows uninstaller' {
     }
 
     try {
-      $env:LOCALAPPDATA = 'C:\Flo Cafe Fixture'
+      $env:LOCALAPPDATA = 'C:\OrderiX Fixture'
       $script:ChildUninstallerTimeoutSeconds = 1
 
-      $result = Invoke-FloCafeUninstall
+      $result = Invoke-OrderiXUninstall
 
       $result.Complete | Should -BeFalse
       ($result.Issues -join "`n") | Should -Match 'did not exit within'
@@ -155,13 +155,13 @@ Describe 'Flo Cafe Windows uninstaller' {
   }
 
   It 'blocks cleanup when child process inspection times out' {
-    $uninstallerExe = 'C:\Flo Cafe\uninstall.exe'
+    $uninstallerExe = 'C:\OrderiX\uninstall.exe'
     $entry = [pscustomobject]@{
-      DisplayName     = 'Flo Cafe'
-      PSChildName     = 'FloCafe'
-      PSPath          = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\FloCafe'
-      InstallLocation = 'C:\Flo Cafe'
-      UninstallString = '"C:\Flo Cafe\uninstall.exe"'
+      DisplayName     = 'OrderiX'
+      PSChildName     = 'OrderiX'
+      PSPath          = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\OrderiX'
+      InstallLocation = 'C:\OrderiX'
+      UninstallString = '"C:\OrderiX\uninstall.exe"'
     }
     $child = [pscustomobject]@{ Id = 9901; ExitCode = 0 }
     $child | Add-Member -MemberType ScriptMethod -Name WaitForExit -Value {
@@ -178,7 +178,7 @@ Describe 'Flo Cafe Windows uninstaller' {
     Mock Get-CimInstance { throw 'WMI operation timed out' }
     Mock Remove-Item {}
 
-    $result = Invoke-FloCafeUninstall
+    $result = Invoke-OrderiXUninstall
 
     $result.Complete | Should -BeFalse
     ($result.Issues -join "`n") | Should -Match 'could not inspect child processes'
@@ -216,13 +216,13 @@ Describe 'Flo Cafe Windows uninstaller' {
   }
 
   It 'reports partial cleanup when a completed child exit code cannot be read' {
-    $uninstallerExe = 'C:\Flo Cafe\uninstall.exe'
+    $uninstallerExe = 'C:\OrderiX\uninstall.exe'
     $entry = [pscustomobject]@{
-      DisplayName     = 'Flo Cafe'
-      PSChildName     = 'FloCafe'
-      PSPath          = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\FloCafe'
-      InstallLocation = 'C:\Flo Cafe'
-      UninstallString = '"C:\Flo Cafe\uninstall.exe"'
+      DisplayName     = 'OrderiX'
+      PSChildName     = 'OrderiX'
+      PSPath          = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\OrderiX'
+      InstallLocation = 'C:\OrderiX'
+      UninstallString = '"C:\OrderiX\uninstall.exe"'
     }
     $child = [pscustomobject]@{ Id = 9899 }
     $child | Add-Member -MemberType ScriptMethod -Name WaitForExit -Value {
@@ -241,7 +241,7 @@ Describe 'Flo Cafe Windows uninstaller' {
     Mock Start-Process { $child }
     Mock Get-CimInstance { return @() }
 
-    $result = Invoke-FloCafeUninstall
+    $result = Invoke-OrderiXUninstall
 
     $result.Complete | Should -BeFalse
     ($result.Issues -join "`n") | Should -Match "could not verify the app's own uninstaller exit code"
@@ -262,7 +262,7 @@ Describe 'Flo Cafe Windows uninstaller' {
       Mock Remove-Item { throw 'file is locked' }
       Mock Start-Sleep {}
 
-      $result = Invoke-Removal 'C:\Flo Cafe' 'install directory'
+      $result = Invoke-Removal 'C:\OrderiX' 'install directory'
 
       $result.Complete | Should -BeFalse
       $script:CleanupComplete | Should -BeFalse
@@ -278,8 +278,8 @@ Describe 'Flo Cafe Windows uninstaller' {
     $script:CleanupIssues = New-Object 'System.Collections.Generic.List[string]'
     $script:DryRun = $false
     $entry = [pscustomobject]@{
-      PSChildName = 'FloCafe'
-      PSPath      = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\FloCafe'
+      PSChildName = 'OrderiX'
+      PSPath      = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\OrderiX'
     }
 
     Mock Confirm-NoActiveUninstallWork { $true }
@@ -297,8 +297,8 @@ Describe 'Flo Cafe Windows uninstaller' {
     $script:CleanupIssues = New-Object 'System.Collections.Generic.List[string]'
     $script:DryRun = $false
     $entry = [pscustomobject]@{
-      PSChildName = 'FloCafe'
-      PSPath      = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\FloCafe'
+      PSChildName = 'OrderiX'
+      PSPath      = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\OrderiX'
     }
 
     Mock Confirm-NoActiveUninstallWork { $true }
@@ -312,24 +312,24 @@ Describe 'Flo Cafe Windows uninstaller' {
     Should -Invoke Remove-Item -Times 1 -Exactly -ParameterFilter { $LiteralPath -eq $entry.PSPath -and $Recurse -and $Force }
   }
 
-  It 'skips purge when Flo Cafe cannot be confirmed stopped' {
+  It 'skips purge when OrderiX cannot be confirmed stopped' {
     $entry = [pscustomobject]@{
-      DisplayName     = 'Flo Cafe'
-      PSChildName     = 'FloCafe'
-      PSPath          = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\FloCafe'
+      DisplayName     = 'OrderiX'
+      PSChildName     = 'OrderiX'
+      PSPath          = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\OrderiX'
       InstallLocation = ''
       UninstallString = ''
     }
 
     Mock Get-Process {
-      if ($Name) { return @([pscustomobject]@{ Id = 7777; MainWindowHandle = [IntPtr]0 }) }
+      if ($Name -eq 'OrderiX') { return @([pscustomobject]@{ Id = 7777; MainWindowHandle = [IntPtr]0 }) }
       return @()
     }
     Mock Get-ItemProperty { @($entry) }
     Mock Test-Path { $false }
     Mock Remove-Item {}
 
-    $result = Invoke-FloCafeUninstall -PurgeData
+    $result = Invoke-OrderiXUninstall -PurgeData
 
     $result.Complete | Should -BeFalse
     ($result.Issues -join "`n") | Should -Match 'still running'
@@ -338,9 +338,9 @@ Describe 'Flo Cafe Windows uninstaller' {
 
   It 'keeps readable registry results when another uninstall root is inaccessible' {
     $readableEntry = [pscustomobject]@{
-      DisplayName     = 'Flo Cafe'
-      PSChildName     = 'FloCafe'
-      PSPath          = 'HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\FloCafe'
+      DisplayName     = 'OrderiX'
+      PSChildName     = 'OrderiX'
+      PSPath          = 'HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\OrderiX'
       InstallLocation = ''
       UninstallString = ''
     }
@@ -359,7 +359,7 @@ Describe 'Flo Cafe Windows uninstaller' {
       if ($LiteralPath -eq $readableEntry.PSPath) { $state.RegistryExists = $false }
     }
 
-    $result = Invoke-FloCafeUninstall
+    $result = Invoke-OrderiXUninstall
 
     $result.Complete | Should -BeFalse
     ($result.Issues -join "`n") | Should -Match 'HKCU:.*access denied to HKCU'
@@ -369,15 +369,15 @@ Describe 'Flo Cafe Windows uninstaller' {
   }
 
   It 'processes and verifies every matching registry installation entry' {
-    $firstInstallPath = 'C:\Flo Cafe First'
-    $secondInstallPath = 'C:\Flo Cafe Second'
-    $firstUninstaller = 'C:\Flo Cafe First\uninstall.exe'
-    $secondUninstaller = 'C:\Flo Cafe Second\uninstall.exe'
+    $firstInstallPath = 'C:\OrderiX First'
+    $secondInstallPath = 'C:\OrderiX Second'
+    $firstUninstaller = 'C:\OrderiX First\uninstall.exe'
+    $secondUninstaller = 'C:\OrderiX Second\uninstall.exe'
     $testEntries = @(
       [pscustomobject]@{
-        DisplayName     = 'Flo Cafe'
-        PSChildName     = 'FloCafeFirst'
-        PSPath          = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\FloCafeFirst'
+        DisplayName     = 'OrderiX'
+        PSChildName     = 'OrderiXFirst'
+        PSPath          = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\OrderiXFirst'
         InstallLocation = $firstInstallPath
         UninstallString = "`"$firstUninstaller`""
       }
@@ -420,7 +420,7 @@ Describe 'Flo Cafe Windows uninstaller' {
       return $true
     }
 
-    $result = Invoke-FloCafeUninstall
+    $result = Invoke-OrderiXUninstall
 
     $result.Complete | Should -BeTrue
     Should -Invoke Start-Process -Times 2 -Exactly
@@ -433,10 +433,10 @@ Describe 'Flo Cafe Windows uninstaller' {
   It 'does not launch an uninstaller outside a known install location' {
     $outsideExe = 'C:\Users\attacker\uninstall.exe'
     $entry = [pscustomobject]@{
-      DisplayName     = 'Flo Cafe'
-      PSChildName     = 'FloCafe'
-      PSPath          = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\FloCafe'
-      InstallLocation = 'C:\Program Files\Flo Cafe'
+      DisplayName     = 'OrderiX'
+      PSChildName     = 'OrderiX'
+      PSPath          = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\OrderiX'
+      InstallLocation = 'C:\Program Files\OrderiX'
       UninstallString = "`"$outsideExe`""
     }
 
@@ -449,7 +449,7 @@ Describe 'Flo Cafe Windows uninstaller' {
     Mock Remove-Item {}
     Mock Invoke-RegistryRemoval { $true }
 
-    $result = Invoke-FloCafeUninstall
+    $result = Invoke-OrderiXUninstall
 
     $result.Complete | Should -BeTrue
     Should -Invoke Start-Process -Times 0 -Exactly

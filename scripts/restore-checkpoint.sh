@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# FloCafe Checkpoint Restore Utility
+# OrderiX Checkpoint Restore Utility
 # Restores the verified checkpoint database with safety auto-backup.
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -11,9 +11,9 @@ CHECKPOINT_DB="${CHECKPOINT_DIR}/flo.db"
 CHECKPOINT_CONFIG_DB="${CHECKPOINT_DIR}/config_flo_desktop/flo.db"
 
 TARGET_DB="${REPO_ROOT}/flo.db"
-CONFIG_DB="${HOME}/.config/flo-desktop/flo.db"
+CONFIG_DB="${HOME}/.config/orderix-desktop/flo.db"
 
-echo "=== FloCafe Checkpoint Restore ==="
+echo "=== OrderiX Checkpoint Restore ==="
 
 if [ ! -f "${CHECKPOINT_DB}" ]; then
   echo "Error: Checkpoint database not found at ${CHECKPOINT_DB}" >&2

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'flo-v19';
+const CACHE_NAME = 'orderix-__BUILD_HASH__';
 const PRECACHE_URLS = [
   '/dashboard',
   '/pos',
@@ -40,11 +40,19 @@ function normalizedUrlString(url) {
   return parsed.toString();
 }
 
+function normalizedPathString(url) {
+  const parsed = new URL(url);
+  if (parsed.pathname.length > 1 && parsed.pathname.endsWith('/')) {
+    return parsed.pathname.slice(0, -1);
+  }
+  return parsed.pathname;
+}
+
 function matchCached(request) {
+  const rawUrl = typeof request === 'string' ? request : request.url;
   return caches.match(request)
-    .then((match) => match || caches.match(normalizedUrlString(
-      typeof request === 'string' ? request : request.url
-    )))
+    .then((match) => match || caches.match(normalizedUrlString(rawUrl)))
+    .then((match) => match || (rawUrl.startsWith('http') ? caches.match(normalizedPathString(rawUrl)) : null))
     .catch(() => null);
 }
 
@@ -107,7 +115,6 @@ self.addEventListener('fetch', (event) => {
           return response;
         }
         return matchCached(event.request)
-          .then((cached) => cached || matchCached('/dashboard'))
           .then((cached) => cached || response);
       })
       .catch(() => matchCached(event.request)

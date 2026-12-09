@@ -34,10 +34,10 @@ export {
 
 export function startSentinelDaemon(port = Number(process.env.SENTINEL_PORT || 3009)) {
   process.on('unhandledRejection', (err) => {
-    console.error('[FloCafe Sentinel] Unhandled rejection (kept alive):', err);
+    console.error('[OrderiX Sentinel] Unhandled rejection (kept alive):', err);
   });
   process.on('uncaughtException', (err) => {
-    console.error('[FloCafe Sentinel] Uncaught exception (kept alive):', err);
+    console.error('[OrderiX Sentinel] Uncaught exception (kept alive):', err);
   });
 
   const app = express();
@@ -91,14 +91,14 @@ export function startSentinelDaemon(port = Number(process.env.SENTINEL_PORT || 3
       .then((result) => {
         if (result.url) {
           console.log(`[Sentinel] Outbound Internet Tunnel active: ${result.url}`);
-          publishFleetBeacon().catch((err) => console.warn('[FloCafe Sentinel] Background task warning:', err));
+          publishFleetBeacon().catch((err) => console.warn('[OrderiX Sentinel] Background task warning:', err));
         }
       })
-      .catch((err) => console.warn('[FloCafe Sentinel] Background task warning:', err));
+      .catch((err) => console.warn('[OrderiX Sentinel] Background task warning:', err));
 
-    publishFleetBeacon().catch((err) => console.warn('[FloCafe Sentinel] Background task warning:', err));
+    publishFleetBeacon().catch((err) => console.warn('[OrderiX Sentinel] Background task warning:', err));
     beaconTimer = setInterval(() => {
-      publishFleetBeacon().catch((err) => console.warn('[FloCafe Sentinel] Background task warning:', err));
+      publishFleetBeacon().catch((err) => console.warn('[OrderiX Sentinel] Background task warning:', err));
     }, 2 * 60 * 1000);
   }
 

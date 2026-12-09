@@ -218,7 +218,7 @@ export function renderPreBlindSlipHtml(data: PreBlindSlipData, language: 'ar' | 
 
   return `
   <div dir="${dir}" style="text-align: center; font-family: monospace, sans-serif; color: #000; width: 100%; max-width: 190px; margin: 0 auto; padding: 10px 28px; line-height: 1.35; font-size: 11px;">
-    <div style="font-size: 16px; font-weight: 900; margin-bottom: 2px; text-align: center;">${data.storeName || 'FloCafe'}</div>
+    <div style="font-size: 16px; font-weight: 900; margin-bottom: 2px; text-align: center;">${data.storeName || 'OrderiX'}</div>
     ${data.branchName ? `<div style="font-size: 12px; font-weight: bold; margin-bottom: 3px; text-align: center;">${data.branchName}</div>` : ''}
 
     <div style="border-top: 2px dashed #000; border-bottom: 2px dashed #000; padding: 5px 0; margin: 6px 0; text-align: center;">
@@ -323,7 +323,7 @@ export function renderFullZReportSlipHtml(data: FullZReportSlipData, language: '
   return `
   <div dir="${dir}" style="text-align: center; font-family: monospace, sans-serif; color: #000; width: 100%; max-width: 190px; margin: 0 auto; padding: 10px 28px; line-height: 1.35; font-size: 11px;">
     <!-- Section 1: Header & Period -->
-    <div style="font-size: 16px; font-weight: 900; margin-bottom: 2px; text-align: center;">${data.storeName || 'FloCafe'}</div>
+    <div style="font-size: 16px; font-weight: 900; margin-bottom: 2px; text-align: center;">${data.storeName || 'OrderiX'}</div>
     ${data.branchName ? `<div style="font-size: 12px; font-weight: bold; margin-bottom: 2px; text-align: center;">${data.branchName}</div>` : ''}
     ${data.taxNumber ? `<div style="font-size: 10px; text-align: center;">${isAr ? 'الرقم الضريبي' : 'Tax Reg #'}: ${data.taxNumber}</div>` : ''}
 

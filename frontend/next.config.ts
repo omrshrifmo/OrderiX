@@ -1,8 +1,8 @@
 import type { NextConfig } from "next";
 import path from "node:path";
 /**
- * NEXT_BUILD_MODE=desktop  →  static export for Electron (FloDesktop)
- * NEXT_BUILD_MODE unset    →  standard Next.js server mode (FloPOS cloud)
+ * NEXT_BUILD_MODE=desktop  →  static export for desktop (OrderiX Desktop)
+ * NEXT_BUILD_MODE unset    →  standard Next.js server mode (OrderiX Cloud)
  */
 const isDesktop = process.env.NEXT_BUILD_MODE === "desktop";
 

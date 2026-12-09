@@ -96,13 +96,13 @@ router.get('/export', requirePermission('database.manage'), (req: Request, res: 
     });
 
     const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
-    const filename = `flo-export-${timestamp}.json`;
+    const filename = `orderix-export-${timestamp}.json`;
 
     res.setHeader('Content-Type', 'application/json');
     res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
     res.json({
       version: 1,
-      app: 'FloDesktop',
+      app: 'OrderiX',
       exported_at: new Date().toISOString(),
       schema_version: String(getCurrentSchemaVersion()),
       redacted_fields: result.redactedFields,
@@ -561,10 +561,10 @@ router.get('/download', requirePermission('database.manage'), requireMasterPin, 
   let tempDir: string | null = null;
   try {
     const dbPath = getDbPath();
-    tempDir = fs.mkdtempSync(path.join(path.dirname(dbPath), '.flo-download-'));
-    const snapshotPath = path.join(tempDir, 'flo-database.db');
+    tempDir = fs.mkdtempSync(path.join(path.dirname(dbPath), '.orderix-download-'));
+    const snapshotPath = path.join(tempDir, 'orderix-database.db');
     const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
-    const filename = `flo-database-${timestamp}.db`;
+    const filename = `orderix-database-${timestamp}.db`;
 
     // Download a clean checkpointed backup rather than streaming the live WAL
     // file. The temporary snapshot is independent of later restore/reset work.

@@ -218,6 +218,17 @@ async function run() {
     'startup HTTP 503 uses a cached shell instead of poisoning the cache',
   );
 
+  const uncachedNonOkNavigation = await dispatch(nonOkWorker.fetch, {
+    method: 'GET',
+    url: 'http://localhost:3001/settings/',
+    mode: 'navigate',
+  });
+  assert.equal(
+    uncachedNonOkNavigation.status,
+    503,
+    'HTTP 5xx on an uncached route returns the 5xx response instead of falling back to /dashboard',
+  );
+
   const staleCaches = new TestCaches(['flo-v17']);
   await staleCaches.cache.put(
     '/dashboard',

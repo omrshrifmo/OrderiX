@@ -600,7 +600,7 @@ export function buildBrandedReceiptRequest(options: {
     threshold: options.threshold ?? options.style?.contrast?.threshold ?? 140,
     inkGain: options.inkGain ?? options.style?.contrast?.inkGain ?? 0,
     header: {
-      businessName: business.name || 'FloCafe',
+      businessName: business.name || 'OrderiX',
       address: business.address || undefined,
       phone: business.phone ? toWesternDigits(business.phone) : undefined,
       taxId: business.taxRegistrationNumber ? toWesternDigits(business.taxRegistrationNumber) : undefined,
@@ -665,8 +665,8 @@ export function buildBrandedDiagnosticRequest(options: {
 
   const isEscStar = options.transport === 'esc_star_24';
   const transportBanner = isEscStar
-    ? '▲ TOP MARKER / بداية الفحص النقطي\nTRANSPORT: ESC * 24-DOT COMPATIBILITY / وضع التوافق ESC *\nFLOCAFE PRINTER DIAGNOSTIC — NOT A SALES RECEIPT (v3.11.8)\nاختبار طابعة FloCafe — ليست فاتورة بيع'
-    : '▲ TOP MARKER / بداية الفحص النقطي\nTRANSPORT: GS v 0 RASTER / نمط الصور النقطية GS v 0\nFLOCAFE PRINTER DIAGNOSTIC — NOT A SALES RECEIPT (v3.11.8)\nاختبار طابعة FloCafe — ليست فاتورة بيع';
+    ? '▲ TOP MARKER / بداية الفحص النقطي\nTRANSPORT: ESC * 24-DOT COMPATIBILITY / وضع التوافق ESC *\nORDERIX PRINTER DIAGNOSTIC — NOT A SALES RECEIPT (v6.1.0)\nاختبار طابعة OrderiX — ليست فاتورة بيع'
+    : '▲ TOP MARKER / بداية الفحص النقطي\nTRANSPORT: GS v 0 RASTER / نمط الصور النقطية GS v 0\nORDERIX PRINTER DIAGNOSTIC — NOT A SALES RECEIPT (v6.1.0)\nاختبار طابعة OrderiX — ليست فاتورة بيع';
   const transportLabel = isEscStar ? 'ESC * 24-Dot Mode' : 'GS v 0 Raster Mode';
 
   const items: BrandedReceiptItem[] = [
@@ -780,7 +780,7 @@ export function buildBrandedDiagnosticRequest(options: {
       },
     },
     header: {
-      businessName: business.name || 'FloCafe POS',
+      businessName: business.name || 'OrderiX POS',
       address: business.address || undefined,
       phone: business.phone || undefined,
       banner: transportBanner,
@@ -1019,7 +1019,7 @@ export function buildBrandedReportRequest(options: {
     threshold: options.threshold ?? options.style?.contrast?.threshold ?? 140,
     inkGain: options.inkGain ?? options.style?.contrast?.inkGain ?? 0,
     header: {
-      businessName: business.name || 'FloCafe',
+      businessName: business.name || 'OrderiX',
       address: business.address,
       taxId: business.tax_registration_number,
       banner: options.title || 'FINANCIAL REPORT / تقرير مالي',
@@ -1030,7 +1030,7 @@ export function buildBrandedReportRequest(options: {
     items: [],
     totals: [],
     footer: {
-      footerNote: 'تقرير مالي معتمد — تم التوليد بنظام FloCafe\nVerified Financial Report',
+      footerNote: 'تقرير مالي معتمد — تم التوليد بنظام OrderiX\nVerified Financial Report',
     },
     reportSections: parsedSections || [],
   };

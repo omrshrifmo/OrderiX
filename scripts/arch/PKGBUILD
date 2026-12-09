@@ -1,10 +1,10 @@
 # Maintainer: Omar Shrif <https://github.com/omrshrifmo>
-pkgname=flocafe-sentinel
-pkgver=4.9.2
+pkgname=orderix-sentinel
+pkgver=6.1.0
 pkgrel=1
-pkgdesc="FloCafe Sovereign Offline-First POS & Sentinel OS Daemon"
+pkgdesc="OrderiX Sovereign Offline-First POS & Sentinel OS Daemon"
 arch=('x86_64')
-url="https://github.com/omrshrifmo/FloCafe2"
+url="https://github.com/omrshrifmo/OrderiX"
 license=('MIT')
 depends=('nodejs>=22.12.0')
 optdepends=(
@@ -12,24 +12,24 @@ optdepends=(
   'tailscale: Zero-cost P2P mesh owner remote access'
   'wireguard-tools: WireGuard P2P VPN support'
 )
-source=("https://github.com/omrshrifmo/FloCafe2/archive/refs/tags/v${pkgver}.tar.gz")
+source=("https://github.com/omrshrifmo/OrderiX/archive/refs/tags/v${pkgver}.tar.gz")
 sha256sums=('SKIP')
 
 package() {
-  install -d "${pkgdir}/opt/flocafe"
+  install -d "${pkgdir}/opt/orderix"
   install -d "${pkgdir}/usr/bin"
   install -d "${pkgdir}/usr/lib/systemd/user"
 
   # Systemd User Unit
-  cat << 'EOF' > "${pkgdir}/usr/lib/systemd/user/flocafe-sentinel.service"
+  cat << 'EOF' > "${pkgdir}/usr/lib/systemd/user/orderix-sentinel.service"
 [Unit]
-Description=FloCafe Sentinel Background OS Daemon
+Description=OrderiX Sentinel Background OS Daemon
 After=network.target
 
 [Service]
 Type=simple
-WorkingDirectory=/opt/flocafe
-ExecStart=/usr/bin/node /opt/flocafe/scripts/flocafe-sentinel.cjs
+WorkingDirectory=/opt/orderix
+ExecStart=/usr/bin/node /opt/orderix/scripts/orderix-sentinel.cjs
 Restart=always
 RestartSec=5
 Environment=NODE_ENV=production
@@ -40,22 +40,22 @@ WantedBy=default.target
 EOF
 
   # Binary symlink wrapper
-  cat << 'EOF' > "${pkgdir}/usr/bin/flocafe-sentinel"
+  cat << 'EOF' > "${pkgdir}/usr/bin/orderix-sentinel"
 #!/usr/bin/env bash
-exec /usr/bin/node /opt/flocafe/scripts/flocafe-sentinel.cjs "$@"
+exec /usr/bin/node /opt/orderix/scripts/orderix-sentinel.cjs "$@"
 EOF
-  chmod +x "${pkgdir}/usr/bin/flocafe-sentinel"
+  chmod +x "${pkgdir}/usr/bin/orderix-sentinel"
 
-  # FloOwner Control binary wrapper
-  cat << 'EOF' > "${pkgdir}/usr/bin/flo-owner-control"
+  # OrderiX Owner Control binary wrapper
+  cat << 'EOF' > "${pkgdir}/usr/bin/orderix-owner-control"
 #!/usr/bin/env bash
-if command -v flocafe >/dev/null 2>&1; then
-  exec flocafe --owner-app "$@"
-elif [ -f /opt/flocafe/scripts/launch-owner-control.cjs ]; then
-  exec /usr/bin/node /opt/flocafe/scripts/launch-owner-control.cjs "$@"
+if command -v orderix >/dev/null 2>&1; then
+  exec orderix --owner-app "$@"
+elif [ -f /opt/orderix/scripts/launch-owner-control.cjs ]; then
+  exec /usr/bin/node /opt/orderix/scripts/launch-owner-control.cjs "$@"
 else
-  xdg-open /opt/flocafe/owner-system/flo-owner-control.html 2>/dev/null || true
+  xdg-open /opt/orderix/owner-system/orderix-owner-control.html 2>/dev/null || true
 fi
 EOF
-  chmod +x "${pkgdir}/usr/bin/flo-owner-control"
+  chmod +x "${pkgdir}/usr/bin/orderix-owner-control"
 }

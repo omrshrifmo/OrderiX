@@ -1240,7 +1240,7 @@ async function main() {
     const pingRes = await api(baseUrl, '/api/sentinel/ping', { method: 'GET' });
     assertEqualOrThrow(pingRes.status, 200, 'Sentinel ping returns 200');
     assertEqualOrThrow(pingRes.data.status, 'ok', 'Ping status is ok');
-    assertEqualOrThrow(pingRes.data.flocafe_running, true, 'flocafe_running is true');
+    assertEqualOrThrow(pingRes.data.orderix_running, true, 'orderix_running is true');
     assertOrThrow(typeof pingRes.data.hwid === 'string' && pingRes.data.hwid.startsWith('FLOHW-'), 'Ping returns valid HWID');
     assertOrThrow(Array.isArray(pingRes.data.lan_ips), 'Ping returns lan_ips array');
 
@@ -2012,19 +2012,19 @@ async function main() {
     const fleetKey = getFleetEncryptionKey();
     const expectedFleetKey = nodeCrypto
       .createHash('sha256')
-      .update('flocafe-sovereign-v4:' + OWNER_MASTER_PUBLIC_KEY.trim() + ':' + REACTIVATION_PASSWORD_HASH.trim())
+      .update('orderix-sovereign-v4:' + OWNER_MASTER_PUBLIC_KEY.trim() + ':' + REACTIVATION_PASSWORD_HASH.trim())
       .digest();
     assertEqualOrThrow(fleetKey.toString('hex'), expectedFleetKey.toString('hex'), 'getFleetEncryptionKey() incorporates REACTIVATION_PASSWORD_HASH');
 
     const topic = getFleetRendezvousTopic();
-    assertOrThrow(typeof topic === 'string' && topic.startsWith('flocafe_sov_') && topic.length === 32, 'Rendezvous topic derived deterministically');
+    assertOrThrow(typeof topic === 'string' && topic.startsWith('orderix_sov_') && topic.length === 32, 'Rendezvous topic derived deterministically');
 
     const sampleBeaconPayload = {
       hwid: 'TEST-HWID-450',
       node_name: 'Test Node',
       os_platform: 'linux',
-      flocafe_version: '4.9.0',
-      flocafe_running: true,
+      orderix_version: '4.9.0',
+      orderix_running: true,
       license_tier: 'enterprise',
       license_valid: true,
       license_expires_at: '2027-01-01',
@@ -2042,14 +2042,14 @@ async function main() {
     assertOrThrow(Boolean(decryptedBeacon), 'Decrypted beacon successfully recovered without password parameter');
     assertEqualOrThrow(decryptedBeacon.hwid, 'TEST-HWID-450', 'Decrypted beacon matches hwid');
     assertEqualOrThrow(decryptedBeacon.tunnel_url, 'https://test-node-450.loca.lt', 'Decrypted beacon matches tunnel_url');
-    assertEqualOrThrow(decryptedBeacon.flocafe_version, '4.9.0', 'Decrypted beacon matches flocafe_version');
+    assertEqualOrThrow(decryptedBeacon.orderix_version, '4.9.0', 'Decrypted beacon matches orderix_version');
 
     // 16.8 Verify WebCrypto AES-GCM interoperability using WebCrypto API
     const parsedEncrypted = JSON.parse(encryptedBeacon);
     const enc = new TextEncoder();
     const keyMaterial = await globalThis.crypto.subtle.digest(
       'SHA-256',
-      enc.encode('flocafe-sovereign-v4:' + OWNER_MASTER_PUBLIC_KEY.trim() + ':' + REACTIVATION_PASSWORD_HASH.trim())
+      enc.encode('orderix-sovereign-v4:' + OWNER_MASTER_PUBLIC_KEY.trim() + ':' + REACTIVATION_PASSWORD_HASH.trim())
     );
     const webCryptoKey = await globalThis.crypto.subtle.importKey(
       'raw',
@@ -2070,7 +2070,7 @@ async function main() {
     );
     const webDecrypted = JSON.parse(new TextDecoder().decode(webDecryptedBuf));
     assertEqualOrThrow(webDecrypted.hwid, 'TEST-HWID-450', 'WebCrypto decrypts beacon matching Node decipher');
-    assertEqualOrThrow(webDecrypted.flocafe_version, '4.9.0', 'WebCrypto decrypted beacon matches flocafe_version');
+    assertEqualOrThrow(webDecrypted.orderix_version, '4.9.0', 'WebCrypto decrypted beacon matches orderix_version');
 
     // ── Test 17: v4.7.0 Operating System Pillars Verification ──────────────────
     console.log('\n[17] Verifying FloCafe v4.7.0 Operating System Pillars...');

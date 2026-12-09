@@ -355,7 +355,7 @@ input,textarea,select{font-family:var(--font)}
           <p style="font-size:.75rem;color:var(--muted);margin-bottom:10px">Owner-authenticated &mdash; PowerShell on Windows, /bin/bash on Linux.</p>
           <div class="btn-row" style="margin-top:0;margin-bottom:10px">
             <button class="btn btn-ghost btn-sm" onclick="runCmd('systeminfo || uname -a')">System Info</button>
-            <button class="btn btn-ghost btn-sm" onclick="runCmd('tasklist | findstr Flo || ps aux | grep orderix')">OrderiX PID</button>
+            <button class="btn btn-ghost btn-sm" onclick="runCmd('tasklist | findstr orderix || ps aux | grep orderix')">OrderiX PID</button>
             <button class="btn btn-ghost btn-sm" onclick="runCmd('df -h || wmic logicaldisk get size,freespace,caption')">Disk Space</button>
             <button class="btn btn-ghost btn-sm" onclick="runCmd('netstat -an | findstr 3009 || ss -tlnp | grep 3009')">Port 3009</button>
             <button class="btn btn-ghost btn-sm" onclick="runCmd('echo %USERNAME% || whoami')">Who Am I</button>
@@ -529,9 +529,9 @@ function toBase64Utf8(str) {
 }
 function save(){
   try{
-    localStorage.setItem('flo_nodes',JSON.stringify(state.nodes.map(n=>({name:n.name,url:n.url}))));
-    if(state.ownerKey)localStorage.setItem('flo_owner_key',state.ownerKey);
-    if(state.vault)localStorage.setItem('flo_owner_vault',JSON.stringify(state.vault));
+    localStorage.setItem('orderix_nodes',JSON.stringify(state.nodes.map(n=>({name:n.name,url:n.url}))));
+    if(state.ownerKey)localStorage.setItem('orderix_owner_key',state.ownerKey);
+    if(state.vault)localStorage.setItem('orderix_owner_vault',JSON.stringify(state.vault));
   }catch{}
 }
 function updateVaultUI(){
@@ -589,7 +589,7 @@ function importKeysFromText(text,sourceName){
       count++;
     }
   }
-  if(parsed.bundle_type==='flo_owner_vault_bundle'&&Array.isArray(parsed.keys)){
+  if((parsed.bundle_type==='orderix_owner_vault_bundle'||parsed.bundle_type==='flo_owner_vault_bundle')&&Array.isArray(parsed.keys)){
     parsed.keys.forEach(processKey);
   } else if(Array.isArray(parsed)){
     parsed.forEach(processKey);
@@ -646,7 +646,7 @@ function exportVaultBundle(){
     return;
   }
   const bundle={
-    bundle_type:'flo_owner_vault_bundle',
+    bundle_type:'orderix_owner_vault_bundle',
     version:1,
     exported_at:new Date().toISOString(),
     keys_count:keys.length+(state.ownerKey&&!state.vault['owner_reactivate_master']?1:0),
@@ -688,7 +688,7 @@ function exportVaultBundle(){
 function copyVaultToClipboard(){
   const keys=Object.keys(state.vault||{});
   if(!keys.length&&!state.ownerKey){alert('Vault is empty.');return;}
-  const bundle={bundle_type:'flo_owner_vault_bundle',version:1,exported_at:new Date().toISOString(),keys_count:keys.length+(state.ownerKey&&!state.vault['owner_reactivate_master']?1:0),keys:[]};
+  const bundle={bundle_type:'orderix_owner_vault_bundle',version:1,exported_at:new Date().toISOString(),keys_count:keys.length+(state.ownerKey&&!state.vault['owner_reactivate_master']?1:0),keys:[]};
   if(state.ownerKey&&!state.vault['owner_reactivate_master']){
     let d=null;try{d=JSON.parse(state.ownerKey);}catch{}
     bundle.keys.push({name:'owner-reactivate-master.orxkey',tier:'owner_reactivate_master',key_type:'owner_master',content:state.ownerKey,data:d});
@@ -724,15 +724,15 @@ async function autoLoadLocalKeys() {
 }
 function load(){
   try{
-    const ns=JSON.parse(localStorage.getItem('flo_nodes')||'[]');
+    const ns=JSON.parse(localStorage.getItem('orderix_nodes')||localStorage.getItem('flo_nodes')||'[]');
     ns.forEach(n=>addNodeRaw(n.name,n.url,false));
   }catch{}
   try{
-    const k=localStorage.getItem('flo_owner_key');
+    const k=localStorage.getItem('orderix_owner_key')||localStorage.getItem('flo_owner_key');
     if(k){state.ownerKey=k;updateKeyStatus();}
   }catch{}
   try{
-    const v=localStorage.getItem('flo_owner_vault');
+    const v=localStorage.getItem('orderix_owner_vault')||localStorage.getItem('flo_owner_vault');
     if(v){state.vault=JSON.parse(v);updateVaultUI();}
   }catch{}
   if(!state.nodes.length){

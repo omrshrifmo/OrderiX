@@ -40,7 +40,7 @@ async function sendEventImpl(eventType: string, payload?: Record<string, unknown
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         anon_id: anonId,
-        app: 'flocafe',
+        app: 'orderix',
         app_version: app.getVersion(),
         event_type: eventType,
         platform: process.platform,
@@ -51,13 +51,13 @@ async function sendEventImpl(eventType: string, payload?: Record<string, unknown
     });
     const ok = response.ok;
     if (!ok) {
-      log.debug(`[Flo] telemetry rejected with HTTP ${response.status}`);
+      log.debug(`[OrderiX] telemetry rejected with HTTP ${response.status}`);
     }
     await response.body?.cancel().catch(() => {});
     return ok;
   } catch (e) {
     // Telemetry must never disrupt the app or surface to the user.
-    log.debug('[Flo] telemetry send failed (non-fatal):', e);
+    log.debug('[OrderiX] telemetry send failed (non-fatal):', e);
     return false;
   }
 }

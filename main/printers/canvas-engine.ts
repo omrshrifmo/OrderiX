@@ -17,8 +17,8 @@ import {
   type RasterImageTransport,
 } from '../../shared/print/raster';
 
-export const CANONICAL_RENDERER_ID = 'FloCafe-Chromium-Canvas-v3.11.8';
-export const CANONICAL_RENDERER_VERSION = '3.11.8';
+export const CANONICAL_RENDERER_ID = 'OrderiX-Chromium-Canvas-v6.1.0';
+export const CANONICAL_RENDERER_VERSION = '6.1.0';
 
 // ── In-Memory Font Cache ────────────────────────────────────────────────────
 
@@ -455,20 +455,20 @@ export function getCanvasDocumentRenderFunction(): string {
           const transportLabel = doc.transport === 'esc_star_24' ? 'ESC * 24-DOT COMPATIBILITY' : 'GS v 0 RASTER';
           drawText('TRANSPORT: ' + transportLabel, contentLeft + contentWidth / 2, y, { align: 'center', bold: true, size: 15 });
           y += 22;
-          drawText('PROFILE: XP-K200L 80 mm – FloCafe Full Raster', contentLeft + contentWidth / 2, y, { align: 'center', size: 13 });
+          drawText('PROFILE: XP-K200L 80 mm – OrderiX Full Raster', contentLeft + contentWidth / 2, y, { align: 'center', size: 13 });
           y += 18;
           drawText('WIDTH: ' + width + ' dots (' + Math.round(width / 8) + ' bytes/row)', contentLeft + contentWidth / 2, y, { align: 'center', size: 13 });
           y += 18;
-          drawText('RENDERER: FloCafe-Chromium-Canvas-v4.0.0', contentLeft + contentWidth / 2, y, { align: 'center', size: 13 });
+          drawText('RENDERER: OrderiX-Chromium-Canvas-v6.1.0', contentLeft + contentWidth / 2, y, { align: 'center', size: 13 });
           y += 22;
           drawLine(y, 1);
           y += 12;
 
-          drawText('فلو كافيه - نظام نقاط البيع للمطاعم والمقاهي (Cairo Bold)', contentLeft + contentWidth / 2, y, { align: 'center', bold: true, size: 16 });
+          drawText('OrderiX - نظام نقاط البيع للمطاعم والمقاهي (Cairo Bold)', contentLeft + contentWidth / 2, y, { align: 'center', bold: true, size: 16 });
           y += 24;
           drawText('تطبيق الكاشير والمطبخ السحابي غير المتصل (Almarai Regular)', contentLeft + contentWidth / 2, y, { align: 'center', size: 14 });
           y += 22;
-          drawText('FloCafe Offline-First POS & Kitchen Display System', contentLeft + contentWidth / 2, y, { align: 'center', size: 14 });
+          drawText('OrderiX Offline-First POS & Kitchen Display System', contentLeft + contentWidth / 2, y, { align: 'center', size: 14 });
           y += 20;
           drawText('شاي كرك بالحليب / Karak Tea with Milk - 12.00 SAR', contentLeft + contentWidth / 2, y, { align: 'center', bold: true, size: 14 });
           y += 24;

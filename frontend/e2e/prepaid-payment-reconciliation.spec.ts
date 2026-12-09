@@ -4,7 +4,7 @@ import { E2E_BASE_URL as BASE } from './helpers/urls';
 
 test('prepaid checkout uses the authoritative decimal bill total and settles in full', async ({ page }) => {
   await page.goto(`${BASE}/auth/login`);
-  await page.locator('#email').fill('manager@flo.local');
+  await page.locator('#email').fill('manager@orderix.local');
   await page.locator('#password').fill('E2ePass123!');
   await page.locator('button[type="submit"]').click();
   await setLanguage(page, 'en');
@@ -51,7 +51,7 @@ test('prepaid checkout uses the authoritative decimal bill total and settles in 
 
 test('prepaid checkout never reports success when the payment response is partial', async ({ page }) => {
   await page.goto(`${BASE}/auth/login`);
-  await page.locator('#email').fill('manager@flo.local');
+  await page.locator('#email').fill('manager@orderix.local');
   await page.locator('#password').fill('E2ePass123!');
   await page.locator('button[type="submit"]').click();
   await setLanguage(page, 'en');

@@ -24,7 +24,7 @@ function Find-StagedInstaller {
       $pathFull = [System.IO.Path]::GetFullPath($path)
       return $pathFull -ne $expectedPath -and
         $commandLine -match '(?i)--updated' -and
-        ($pathFull -match '(?i)flo' -or [string]$_.Name -match '(?i)flo')
+        ($pathFull -match '(?i)(orderix|flo)' -or [string]$_.Name -match '(?i)(orderix|flo)')
     } |
     Select-Object -First 1
 }
@@ -43,7 +43,7 @@ if ($null -eq $installer) {
     Where-Object { [string]$_.CommandLine -match '(?i)--updated' } |
     Select-Object Name, ProcessId, ExecutablePath, CommandLine
   $details = $updatedProcesses | Out-String
-  throw "Timed out waiting for the staged Flo NSIS installer. Updated processes: $details"
+  throw "Timed out waiting for the staged OrderiX NSIS installer. Updated processes: $details"
 }
 
 $installerPath = [System.IO.Path]::GetFullPath([string]$installer.ExecutablePath)

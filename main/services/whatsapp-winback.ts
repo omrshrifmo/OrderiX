@@ -231,7 +231,7 @@ export async function runWinBackCampaign(options?: {
   const template = getSettingValue('whatsapp_winback_template') ||
     'Hi {name}! We miss seeing you at {store}. Enjoy {discount}% OFF your next coffee or meal with code {code} (valid for 7 days)!';
 
-  const storeName = getSettingValue('store_name') || 'FloCafe';
+  const storeName = getSettingValue('store_name') || 'OrderiX';
   const tenantCountry = getSettingValue('country') || '';
   const candidates = findWinBackCandidates(inactiveDays);
 

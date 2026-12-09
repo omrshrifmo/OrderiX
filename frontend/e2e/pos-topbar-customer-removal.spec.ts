@@ -16,7 +16,7 @@ test('POS table picker stays clickable after removing a customer at 1280px', asy
   test.setTimeout(60_000);
   await page.setViewportSize({ width: 1280, height: 800 });
 
-  const token = getE2eToken('e2e-manager', 'manager@flo.local', 'manager');
+  const token = getE2eToken('e2e-manager', 'manager@orderix.local', 'manager');
   const authHeaders = { Authorization: `Bearer ${token}` };
   const businessResponse = await page.request.get(`${BASE}/api/settings/business`, { headers: authHeaders });
   expect(businessResponse.ok()).toBeTruthy();
@@ -48,7 +48,7 @@ test('POS table picker stays clickable after removing a customer at 1280px', asy
     expect(customerResponse.ok()).toBeTruthy();
 
     await page.goto(`${BASE}/auth/login`);
-    await page.locator('#email').fill('manager@flo.local');
+    await page.locator('#email').fill('manager@orderix.local');
     await page.locator('#password').fill(E2E_PASSWORD);
     await page.locator('button[type="submit"]').click();
     await page.waitForURL('**/pos/**', { timeout: 20_000 });

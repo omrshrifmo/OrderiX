@@ -1,10 +1,10 @@
 # Maintainer: Omar Shrif <https://github.com/omrshrifmo>
-pkgname=flocafe-owner-control
-pkgver=4.9.2
+pkgname=orderix-owner-control
+pkgver=6.1.0
 pkgrel=1
-pkgdesc="FloOwner Control — Standalone remote fleet management for FloCafe POS (Windows/Linux/Android)"
+pkgdesc="OrderiX Owner Control — Standalone remote fleet management for OrderiX POS (Windows/Linux/Android)"
 arch=('any')
-url="https://github.com/omrshrifmo/FloCafe2"
+url="https://github.com/omrshrifmo/OrderiX"
 license=('MIT')
 depends=('nodejs>=22.12.0')
 optdepends=(
@@ -12,63 +12,59 @@ optdepends=(
   'chromium: Browser for viewing the control dashboard'
   'tailscale: Zero-cost P2P mesh for remote access'
 )
-source=("https://github.com/omrshrifmo/FloCafe2/archive/refs/tags/v${pkgver}.tar.gz")
+source=("https://github.com/omrshrifmo/OrderiX/archive/refs/tags/v${pkgver}.tar.gz")
 sha256sums=('SKIP')
 
 package() {
-  local src="FloCafe2-${pkgver}"
+  local src="OrderiX-${pkgver}"
 
-  install -d "${pkgdir}/opt/flocafe"
-  install -d "${pkgdir}/opt/flocafe/owner-system"
-  install -d "${pkgdir}/opt/flocafe/scripts"
+  install -d "${pkgdir}/opt/orderix"
+  install -d "${pkgdir}/opt/orderix/owner-system"
+  install -d "${pkgdir}/opt/orderix/scripts"
   install -d "${pkgdir}/usr/bin"
   install -d "${pkgdir}/usr/share/applications"
   install -d "${pkgdir}/usr/lib/systemd/user"
 
   # HTML app (zero-dependency, works offline in any browser)
-  install -m 644 "${src}/owner-system/flo-owner-control.html" \
-    "${pkgdir}/opt/flocafe/owner-system/flo-owner-control.html"
+  install -m 644 "${src}/owner-system/orderix-owner-control.html" \
+    "${pkgdir}/opt/orderix/owner-system/orderix-owner-control.html"
 
   # Launch script
   install -m 755 "${src}/scripts/launch-owner-control.cjs" \
-    "${pkgdir}/opt/flocafe/scripts/launch-owner-control.cjs"
-
-  # .desktop launcher
-  install -m 644 "${src}/owner-system/flo-owner-control.desktop" \
-    "${pkgdir}/usr/share/applications/flo-owner-control.desktop"
+    "${pkgdir}/opt/orderix/scripts/launch-owner-control.cjs"
 
   # MCP server
-  install -m 755 "${src}/scripts/flocafe-owner-mcp.cjs" \
-    "${pkgdir}/opt/flocafe/scripts/flocafe-owner-mcp.cjs"
+  install -m 755 "${src}/owner-system/orderix-owner-mcp.cjs" \
+    "${pkgdir}/opt/orderix/owner-system/orderix-owner-mcp.cjs"
 
   # /usr/bin wrapper
-  cat << 'EOF' > "${pkgdir}/usr/bin/flo-owner-control"
+  cat << 'EOF' > "${pkgdir}/usr/bin/orderix-owner-control"
 #!/usr/bin/env bash
-if command -v flocafe >/dev/null 2>&1; then
-  exec flocafe --owner-app "$@"
-elif [ -f /opt/flocafe/scripts/launch-owner-control.cjs ]; then
-  exec /usr/bin/node /opt/flocafe/scripts/launch-owner-control.cjs "$@"
+if command -v orderix >/dev/null 2>&1; then
+  exec orderix --owner-app "$@"
+elif [ -f /opt/orderix/scripts/launch-owner-control.cjs ]; then
+  exec /usr/bin/node /opt/orderix/scripts/launch-owner-control.cjs "$@"
 else
-  xdg-open /opt/flocafe/owner-system/flo-owner-control.html 2>/dev/null || true
+  xdg-open /opt/orderix/owner-system/orderix-owner-control.html 2>/dev/null || true
 fi
 EOF
-  chmod +x "${pkgdir}/usr/bin/flo-owner-control"
+  chmod +x "${pkgdir}/usr/bin/orderix-owner-control"
 
-  cat << 'EOF' > "${pkgdir}/usr/bin/flocafe-owner-mcp"
+  cat << 'EOF' > "${pkgdir}/usr/bin/orderix-owner-mcp"
 #!/usr/bin/env bash
-exec node /opt/flocafe/scripts/flocafe-owner-mcp.cjs "$@"
+exec node /opt/orderix/owner-system/orderix-owner-mcp.cjs "$@"
 EOF
-  chmod +x "${pkgdir}/usr/bin/flocafe-owner-mcp"
+  chmod +x "${pkgdir}/usr/bin/orderix-owner-mcp"
 
   # Systemd user service (optional — keeps MCP server always running)
-  cat << 'EOF' > "${pkgdir}/usr/lib/systemd/user/flocafe-owner-mcp.service"
+  cat << 'EOF' > "${pkgdir}/usr/lib/systemd/user/orderix-owner-mcp.service"
 [Unit]
-Description=FloCafe Owner MCP Server (stdio → AI agents)
+Description=OrderiX Owner MCP Server (stdio → AI agents)
 After=network.target
 
 [Service]
 Type=simple
-ExecStart=/usr/bin/node /opt/flocafe/scripts/flocafe-owner-mcp.cjs
+ExecStart=/usr/bin/node /opt/orderix/owner-system/orderix-owner-mcp.cjs
 Restart=always
 RestartSec=5
 Environment=NODE_ENV=production

@@ -25,9 +25,9 @@ upgrade path on either port is answered with `404`.
 
 Base URLs:
 
-- Main API: `http://flo.local:3001` or `http://<local-ip>:3001`
-- KDS: `http://flo.local:3002`
-- Server App: `http://flo.local:3003`
+- Main API: `http://orderix.local:3001` or `http://<local-ip>:3001`
+- KDS: `http://orderix.local:3002`
+- Server App: `http://orderix.local:3003`
 
 ## Authentication
 

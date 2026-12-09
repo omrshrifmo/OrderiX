@@ -280,9 +280,9 @@ function seedE2eLicense(db) {
     initializeDatabase: initDatabase,
     prepare: () => {
       seedE2eLicense(getDatabase());
-      seedUser('e2e-owner', 'owner@flo.local', 'owner');
-      seedUser('e2e-manager', 'manager@flo.local', 'manager');
-      seedUser('e2e-server', 'server@flo.local', 'server');
+      seedUser('e2e-owner', 'owner@orderix.local', 'owner');
+      seedUser('e2e-manager', 'manager@orderix.local', 'manager');
+      seedUser('e2e-server', 'server@orderix.local', 'server');
       seedPosFixture();
     },
     startServer,

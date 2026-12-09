@@ -34,7 +34,7 @@ const LABELS: Record<string, { basic: string; web: string; whatsapp: string }> =
 
 async function loginAsOwner(page: Page): Promise<void> {
   await page.goto(`${BASE}/auth/login`);
-  await page.locator('#email').fill('owner@flo.local');
+  await page.locator('#email').fill('owner@orderix.local');
   await page.locator('#password').fill(E2E_PASSWORD);
   await page.locator('button[type="submit"]').click();
   await page.waitForURL('**/pos/**', { timeout: 20000 });

@@ -4,7 +4,7 @@ import { E2E_PASSWORD, getE2eToken, setLanguage } from './helpers/test-auth';
 
 test('reserved customer is searchable, shown after reload, and linked to the dine-in order', async ({ page }) => {
   test.setTimeout(90_000);
-  const token = getE2eToken('e2e-manager', 'manager@flo.local', 'manager');
+  const token = getE2eToken('e2e-manager', 'manager@orderix.local', 'manager');
   const authHeaders = { Authorization: `Bearer ${token}` };
   const businessResponse = await page.request.get(`${BASE}/api/settings/business`, { headers: authHeaders });
   expect(businessResponse.ok()).toBeTruthy();
@@ -39,7 +39,7 @@ test('reserved customer is searchable, shown after reload, and linked to the din
     tableId = (await tableResponse.json()).table.id;
 
     await page.goto(`${BASE}/auth/login`);
-    await page.locator('#email').fill('manager@flo.local');
+    await page.locator('#email').fill('manager@orderix.local');
     await page.locator('#password').fill(E2E_PASSWORD);
     await page.locator('button[type="submit"]').click();
     await page.waitForURL('**/pos/**', { timeout: 20_000 });
@@ -127,7 +127,7 @@ test('reserved customer is searchable, shown after reload, and linked to the din
 test('table selection preserves explicit customers and replaces or clears inherited reservation customers', async ({ page }) => {
   test.setTimeout(90_000);
   await page.setViewportSize({ width: 1600, height: 900 });
-  const token = getE2eToken('e2e-manager', 'manager@flo.local', 'manager');
+  const token = getE2eToken('e2e-manager', 'manager@orderix.local', 'manager');
   const authHeaders = { Authorization: `Bearer ${token}` };
   const businessResponse = await page.request.get(`${BASE}/api/settings/business`, { headers: authHeaders });
   expect(businessResponse.ok()).toBeTruthy();
@@ -182,7 +182,7 @@ test('table selection preserves explicit customers and replaces or clears inheri
     }
 
     await page.goto(`${BASE}/auth/login`);
-    await page.locator('#email').fill('manager@flo.local');
+    await page.locator('#email').fill('manager@orderix.local');
     await page.locator('#password').fill(E2E_PASSWORD);
     const tablesResponsePromise = page.waitForResponse((response) => {
       const url = new URL(response.url());

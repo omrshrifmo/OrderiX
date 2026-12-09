@@ -8,7 +8,7 @@ test.describe('OrderiX v5.0.0 Five Mandatory E2E Journeys', () => {
 
     // Authenticate into the POS UI
     await page.goto(`${BASE}/auth/login`);
-    await page.locator('#email').fill('owner@flo.local');
+    await page.locator('#email').fill('owner@orderix.local');
     await page.locator('#password').fill(E2E_PASSWORD);
     await page.locator('button[type="submit"]').click();
     await page.waitForURL(/\/(pos|dashboard)/, { timeout: 25_000 });

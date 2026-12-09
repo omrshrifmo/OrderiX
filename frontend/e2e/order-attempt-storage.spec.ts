@@ -92,7 +92,7 @@ function trackOrderRequests(page: Page): Array<{ idempotencyKey: string | undefi
 
 async function loginAndOpenPos(page: Page): Promise<void> {
   await page.goto(`${BASE}/auth/login`);
-  await page.locator('#email').fill('manager@flo.local');
+  await page.locator('#email').fill('manager@orderix.local');
   await page.locator('#password').fill(E2E_PASSWORD);
   await page.locator('button[type="submit"]').click();
   await page.waitForURL('**/pos/**', { timeout: 20000 });
@@ -108,7 +108,7 @@ async function addProductToCart(page: Page): Promise<void> {
 }
 
 async function setBillingType(page: Page, billingType: 'prepaid' | 'postpaid'): Promise<Record<string, unknown>> {
-  const token = getE2eToken('e2e-manager', 'manager@flo.local', 'manager');
+  const token = getE2eToken('e2e-manager', 'manager@orderix.local', 'manager');
   const authHeaders = { Authorization: `Bearer ${token}` };
   const businessRes = await page.request.get(`${BASE}/api/settings/business`, { headers: authHeaders });
   expect(businessRes.ok()).toBeTruthy();
@@ -122,7 +122,7 @@ async function setBillingType(page: Page, billingType: 'prepaid' | 'postpaid'): 
 }
 
 async function restoreBusiness(page: Page, originalBusiness: Record<string, unknown>): Promise<void> {
-  const token = getE2eToken('e2e-manager', 'manager@flo.local', 'manager');
+  const token = getE2eToken('e2e-manager', 'manager@orderix.local', 'manager');
   await page.request.put(`${BASE}/api/settings/business`, {
     headers: { Authorization: `Bearer ${token}` },
     data: originalBusiness,

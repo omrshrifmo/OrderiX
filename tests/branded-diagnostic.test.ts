@@ -45,8 +45,8 @@ async function runTests() {
   assert.equal(diagReq80.kind, 'branded-receipt');
   assert.equal(diagReq80.widthDots, 576);
   assert.equal(diagReq80.fontFamily, 'cairo');
-  assert(diagReq80.header.banner?.includes('FLOCAFE PRINTER DIAGNOSTIC — NOT A SALES RECEIPT'), 'Must include English diagnostic banner');
-  assert(diagReq80.header.banner?.includes('اختبار طابعة FloCafe — ليست فاتورة بيع'), 'Must include Arabic diagnostic banner');
+  assert(diagReq80.header.banner?.includes('ORDERIX PRINTER DIAGNOSTIC — NOT A SALES RECEIPT'), 'Must include English diagnostic banner');
+  assert(diagReq80.header.banner?.includes('اختبار طابعة OrderiX — ليست فاتورة بيع'), 'Must include Arabic diagnostic banner');
   assert(diagReq80.footer.footerNote?.includes('NOT A SALES RECEIPT'), 'Footer must state not a sales receipt');
   assert(diagReq80.meta.orderNumber === 'DIAG-RASTER-PROBE', 'Meta order number must clearly indicate diagnostic probe');
   assert(diagReq80.items.length >= 5, 'Must have at least 5 sample items to exercise table formatting');

@@ -12,7 +12,7 @@ const CATALOG = [
 
 const ROLES = ['owner', 'manager', 'cashier', 'server', 'chef'];
 
-const STAFF_MEMBER = { id: 'e2e-server-1', name: 'Sam Server', email: 'sam@flo.local', role: 'server', has_pin: false, is_active: 1, created_at: '2026-01-01T00:00:00Z', updated_at: '2026-01-01T00:00:00Z' };
+const STAFF_MEMBER = { id: 'e2e-server-1', name: 'Sam Server', email: 'sam@orderix.local', role: 'server', has_pin: false, is_active: 1, created_at: '2026-01-01T00:00:00Z', updated_at: '2026-01-01T00:00:00Z' };
 
 function permissionsFor(overrides: Record<string, 'allow' | 'deny'>, defaultAllowRoles: (id: string) => boolean) {
   return CATALOG.map(({ id }) => {
@@ -74,7 +74,7 @@ async function startOwnerSession(page: Page): Promise<{ putRequests: Array<{ url
         status: 200,
         contentType: 'application/json',
         body: JSON.stringify({
-          user: { id: 'e2e-owner', name: 'E2E Owner', email: 'owner@flo.local', role: 'owner', category_ids: [] },
+          user: { id: 'e2e-owner', name: 'E2E Owner', email: 'owner@orderix.local', role: 'owner', category_ids: [] },
           tenants: [{ id: 1, business_name: 'E2E Cafe', role: 'owner', plan: 'free', status: 'active', business_type: 'restaurant', language: 'en' }],
         }),
       });
