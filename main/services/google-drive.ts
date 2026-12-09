@@ -32,7 +32,8 @@ type OAuth2Client = InstanceType<typeof googleAuth.OAuth2>;
 type DriveClient = ReturnType<typeof drive>;
 
 export const DRIVE_FILE_SCOPE = 'https://www.googleapis.com/auth/drive.file';
-export const DRIVE_BACKUP_FOLDER_NAME = 'FloCafe Backups';
+export const DRIVE_BACKUP_FOLDER_NAME = 'OrderiX Backups';
+export const LEGACY_DRIVE_BACKUP_FOLDER_NAME = 'FloCafe Backups';
 export const DRIVE_RESTORE_CONFIRMATION = 'RESTORE GOOGLE DRIVE BACKUP';
 export const DRIVE_WARNING_SETTING = 'google_drive_warning_acknowledged';
 
@@ -1813,17 +1814,19 @@ class GoogleDriveService {
           return { id: file.id, name: file.name || this.resolveBackupFolderName(), owned: true };
         }
       }
-      const folderName = this.resolveBackupFolderName();
-      const escapedName = folderName.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
-      const nameResponse = await driveClient.files.list({
-        q: `mimeType = 'application/vnd.google-apps.folder' and trashed = false and name = '${escapedName}'`,
-        fields: 'files(id,name,mimeType,trashed,capabilities,appProperties)',
-        pageSize: 10,
-      }, { signal: requestSignal(signal, DRIVE_REQUEST_TIMEOUT_MS), timeout: DRIVE_REQUEST_TIMEOUT_MS });
-      const nameFiles = nameResponse.data.files || [];
-      for (const file of nameFiles) {
-        if (file.id && safeId(file.id) && file.capabilities?.canAddChildren !== false) {
-          return { id: file.id, name: file.name || folderName, owned: true };
+      const candidateNames = [...new Set([this.resolveBackupFolderName(), this.resolveLegacyBackupFolderName(), LEGACY_DRIVE_BACKUP_FOLDER_NAME])];
+      for (const folderName of candidateNames) {
+        const escapedName = folderName.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+        const nameResponse = await driveClient.files.list({
+          q: `mimeType = 'application/vnd.google-apps.folder' and trashed = false and name = '${escapedName}'`,
+          fields: 'files(id,name,mimeType,trashed,capabilities,appProperties)',
+          pageSize: 10,
+        }, { signal: requestSignal(signal, DRIVE_REQUEST_TIMEOUT_MS), timeout: DRIVE_REQUEST_TIMEOUT_MS });
+        const nameFiles = nameResponse.data.files || [];
+        for (const file of nameFiles) {
+          if (file.id && safeId(file.id) && file.capabilities?.canAddChildren !== false) {
+            return { id: file.id, name: file.name || folderName, owned: true };
+          }
         }
       }
       return null;
@@ -1833,6 +1836,16 @@ class GoogleDriveService {
   }
 
   private resolveBackupFolderName(): string {
+    const businessName = this.readSettings().business_name;
+    const sanitized = (businessName || '')
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '_')
+      .replace(/^_+|_+$/g, '');
+    return sanitized ? `${sanitized}_orderix_backups` : 'orderix_backups';
+  }
+
+  private resolveLegacyBackupFolderName(): string {
     const businessName = this.readSettings().business_name;
     const sanitized = (businessName || '')
       .trim()
@@ -1849,7 +1862,7 @@ class GoogleDriveService {
       .toLowerCase()
       .replace(/[^a-z0-9]+/g, '_')
       .replace(/^_+|_+$/g, '');
-    const prefix = sanitized ? `${sanitized}_backup` : 'flo_backup';
+    const prefix = sanitized ? `${sanitized}_backup` : 'orderix_backup';
     const timestamp = (snapshot.backupCreatedAt || new Date().toISOString())
       .replace(/[:.]/g, '-')
       .replace(/Z$/, '');
@@ -1859,7 +1872,7 @@ class GoogleDriveService {
   private async createAppFolder(driveClient: DriveClient, marker: string, signal?: AbortSignal): Promise<{ id: string; name: string; owned: boolean }> {
     try {
       const folderName = this.resolveBackupFolderName();
-      const response = await driveClient.files.create({ requestBody: { name: folderName, mimeType: 'application/vnd.google-apps.folder', appProperties: { flo_marker_version: MARKER_VERSION, flo_installation_id: marker, flo_destination_kind: 'flocafe' } }, fields: 'id,name,mimeType,trashed,capabilities,appProperties' }, { signal: requestSignal(signal, DRIVE_REQUEST_TIMEOUT_MS), timeout: DRIVE_REQUEST_TIMEOUT_MS });
+      const response = await driveClient.files.create({ requestBody: { name: folderName, mimeType: 'application/vnd.google-apps.folder', appProperties: { flo_marker_version: MARKER_VERSION, flo_installation_id: marker, flo_destination_kind: 'orderix' } }, fields: 'id,name,mimeType,trashed,capabilities,appProperties' }, { signal: requestSignal(signal, DRIVE_REQUEST_TIMEOUT_MS), timeout: DRIVE_REQUEST_TIMEOUT_MS });
       const file = response.data as { id?: string; name?: string };
       if (!file.id || !safeId(file.id)) throw createDriveError('destination_required');
       return { id: file.id, name: file.name || folderName, owned: true };
@@ -1955,7 +1968,7 @@ class GoogleDriveService {
     if (file.mimeType !== 'application/x-sqlite3' || !Number.isSafeInteger(schemaVersion) || !Number.isSafeInteger(bytes) || bytes <= 0 || !Number.isSafeInteger(fileSize ?? bytes) || (fileSize !== null && fileSize !== bytes) || !/^[a-f0-9]{64}$/.test(properties.flo_sha256 || '') || !properties.flo_app_version) return null;
     const versionComparison = compareAppVersions(properties.flo_app_version, app.getVersion());
     const compatible = file.mimeType === 'application/x-sqlite3' && /^[a-f0-9]{64}$/.test(properties.flo_sha256) && versionComparison !== null && versionComparison <= 0 && schemaVersion <= getCurrentSchemaVersion() && (fileSize === null || fileSize === bytes);
-    return { id: String(file.id), name: String(file.name || 'FloCafe backup'), kind: properties.flo_backup_kind as BackupKind, created_at: String(file.createdTime || properties.flo_backup_created_at || ''), bytes, sha256: properties.flo_sha256, schema_version: schemaVersion, app_version: properties.flo_app_version, destination_folder_id: folderId, compatible };
+    return { id: String(file.id), name: String(file.name || 'OrderiX backup'), kind: properties.flo_backup_kind as BackupKind, created_at: String(file.createdTime || properties.flo_backup_created_at || ''), bytes, sha256: properties.flo_sha256, schema_version: schemaVersion, app_version: properties.flo_app_version, destination_folder_id: folderId, compatible };
   }
 
   private writeJob(job: GoogleDriveJob): void { upsertSettings({ google_drive_job: JSON.stringify(job) }); }
@@ -2188,7 +2201,7 @@ class GoogleDriveService {
         const error = requestUrl.searchParams.get('error');
         const stateMatches = returnedState.length === state.length && crypto.timingSafeEqual(Buffer.from(returnedState), Buffer.from(state));
         res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
-        res.end(error || !code || !stateMatches ? '<html><body>Google Drive connection failed. Close this window and return to FloCafe.</body></html>' : '<html><body>Google Drive connected. Close this window and return to FloCafe.</body></html>');
+        res.end(error || !code || !stateMatches ? '<html><body>Google Drive connection failed. Close this window and return to OrderiX.</body></html>' : '<html><body>Google Drive connected. Close this window and return to OrderiX.</body></html>');
         if (error) return finish(() => reject(createDriveError('reauth_required')));
         if (!code || !stateMatches) return finish(() => reject(createDriveError('reauth_required')));
         finish(() => resolve({ code, redirectUri, verifier: pkce.verifier }));
@@ -2248,7 +2261,7 @@ export async function generateAndSyncEodBundle(closureId?: string | number): Pro
 }> {
   const db = getDatabase();
   const { getSettingValue } = require('../db');
-  const storeName = getSettingValue('store_name') || 'FloCafe Main';
+  const storeName = getSettingValue('store_name') || 'OrderiX Main';
   const branchId = getSettingValue('branch_id') || 'branch-main';
 
   // 1. Fetch closure row

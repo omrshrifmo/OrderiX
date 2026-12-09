@@ -220,7 +220,7 @@ receiptAssetsRouter.get(
     const resolvedStyle = resolveEffectivePrintStyle(stylePrefs, documentType, language);
     const activeLogo = getActiveReceiptLogoAsset();
     const currency = storeSettings.currency || 'SAR';
-    const businessName = storeSettings.business_name || 'FloCafe Coffee & Bakery';
+    const businessName = storeSettings.business_name || 'OrderiX Coffee & Bakery';
     const businessAddress = storeSettings.business_address || 'طريق الملك فهد، الرياض';
     const businessPhone = storeSettings.business_phone || '+966 50 123 4567';
     const taxRegNumber = storeSettings.tax_registration_number || '300123456700003';
@@ -496,7 +496,7 @@ receiptAssetsRouter.get(
       totals: sampleTotalRows,
       footer: {
         footerNote: 'شكراً لزيارتكم ويسعدنا خدمتكم دائماً\nThank you for your visit!',
-        thankYou: `Width: ${widthDots} dots | FloCafe Branded Receipt`,
+        thankYou: `Width: ${widthDots} dots | OrderiX Branded Receipt`,
       },
     };
 

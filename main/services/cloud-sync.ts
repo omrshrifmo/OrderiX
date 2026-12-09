@@ -574,7 +574,7 @@ export class CloudSyncService {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'X-Flo-POS-Hash': posHash,
+          'X-OrderiX-POS-Hash': posHash,
         },
         body: JSON.stringify(body),
         signal: requestSignal(signal),
@@ -1843,11 +1843,11 @@ export class CloudSyncService {
     const signature = hmacHex(apiKey, signatureBase);
     return {
       'Authorization': `Bearer ${apiKey}`,
-      'X-Flo-POS-Hash': posHash,
-      'X-Flo-Timestamp': timestamp,
-      'X-Flo-Nonce': nonce,
-      'X-Flo-Body-SHA256': bodyHash,
-      'X-Flo-Signature': `sha256=${signature}`,
+      'X-OrderiX-POS-Hash': posHash,
+      'X-OrderiX-Timestamp': timestamp,
+      'X-OrderiX-Nonce': nonce,
+      'X-OrderiX-Body-SHA256': bodyHash,
+      'X-OrderiX-Signature': `sha256=${signature}`,
     };
   }
 

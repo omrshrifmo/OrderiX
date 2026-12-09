@@ -24,7 +24,7 @@ import { E2E_PASSWORD, getE2eToken } from './helpers/test-auth';
 test('adding an item to an occupied table only prints the newly appended item on KOT', async ({ page }) => {
   test.setTimeout(60_000);
 
-  const setupToken = getE2eToken('e2e-manager', 'manager@flo.local', 'manager');
+  const setupToken = getE2eToken('e2e-manager', 'manager@orderix.local', 'manager');
   const authHeaders = { Authorization: `Bearer ${setupToken}` };
 
   const businessRes = await page.request.get(`${BASE}/api/settings/business`, { headers: authHeaders });
@@ -95,7 +95,7 @@ test('adding an item to an occupied table only prints the newly appended item on
     });
 
     await page.goto(`${BASE}/auth/login`);
-    await page.locator('#email').fill('manager@flo.local');
+    await page.locator('#email').fill('manager@orderix.local');
     await page.locator('#password').fill(E2E_PASSWORD);
     await page.locator('button[type="submit"]').click();
     await page.waitForURL('**/pos/**', { timeout: 20000 });

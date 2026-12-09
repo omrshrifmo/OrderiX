@@ -211,9 +211,9 @@ fn cmd_serve(args: &[String]) -> Result<()> {
             db.write(move |conn| {
                 orderix_core::license::activate_license_record(conn, &env, Some(&pub_clone))?;
                 for (id, name, email, role) in [
-                    ("e2e-owner", "E2E owner", "owner@flo.local", "owner"),
-                    ("e2e-manager", "E2E manager", "manager@flo.local", "manager"),
-                    ("e2e-server", "E2E server", "server@flo.local", "server"),
+                    ("e2e-owner", "E2E owner", "owner@orderix.local", "owner"),
+                    ("e2e-manager", "E2E manager", "manager@orderix.local", "manager"),
+                    ("e2e-server", "E2E server", "server@orderix.local", "server"),
                 ] {
                     conn.execute(
                         "INSERT OR IGNORE INTO users (id, name, email, password_hash, role, is_active)

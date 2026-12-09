@@ -296,7 +296,7 @@ translations.es = {
     formReason: "Motivo",
     btnCancel: "Cancelar",
     btnSaveAdvance: "Aprobar y emitir préstamo",
-    modalPayslipTitle: "Recibo de nómina oficial FloCafe",
+    modalPayslipTitle: "Recibo de nómina oficial OrderiX",
     lblGrossPay: "Salario bruto:",
     lblOvertimePay: "Pago de horas extra:",
     lblLoanDeduction: "Deducción de préstamo:",

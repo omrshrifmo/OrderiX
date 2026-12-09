@@ -936,7 +936,7 @@ export function generateFiscalQrPayload(input: FiscalQrInput): string {
   };
 
   const tags: Array<{ tag: number; value: string }> = [
-    { tag: 1, value: String(input.sellerName || 'FloCafe Store').trim() },
+    { tag: 1, value: String(input.sellerName || 'OrderiX Store').trim() },
     { tag: 2, value: String(input.taxRegistrationNumber || '').trim() },
     { tag: 3, value: String(input.timestamp || new Date().toISOString()).trim() },
     { tag: 4, value: formatAmount(input.invoiceTotalWithTax) },

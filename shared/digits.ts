@@ -1,7 +1,7 @@
 /**
- * Centralized Western/Latin digit policy and normalizers for FloCafe.
+ * Centralized Western/Latin digit policy and normalizers for OrderiX.
  *
- * Invariant: FloCafe always renders Western digits (0123456789) across all locales,
+ * Invariant: OrderiX always renders Western digits (0123456789) across all locales,
  * including Arabic and Persian, while retaining native script labels and RTL layout.
  */
 

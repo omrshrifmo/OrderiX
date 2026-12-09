@@ -101,7 +101,8 @@ function getCompatibleHardwareFingerprints() {
   const mem2GB = Math.round(os.totalmem() / (2 * 1024 * 1024 * 1024));
   const mem512MB = Math.round(os.totalmem() / (512 * 1024 * 1024));
   const mac = getPrimaryMac();
-  const host = (os.hostname() || 'flocafe-node').toLowerCase();
+  const host = (os.hostname() || 'orderix-node').toLowerCase();
+  const legacyHost = (os.hostname() || 'flocafe-node').toLowerCase();
 
   // Canonical (mem2GB, no mac/host)
   set.add(formatHwid([`mid:${machineId}`, `cpu:${cpuModel}:${cpuCores}`, `mem:${mem2GB}`]));
@@ -113,8 +114,10 @@ function getCompatibleHardwareFingerprints() {
     if (mac) {
       set.add(formatHwid([...base, `mac:${mac}`]));
       set.add(formatHwid([...base, `mac:${mac}`, `host:${host}`]));
+      if (legacyHost !== host) set.add(formatHwid([...base, `mac:${mac}`, `host:${legacyHost}`]));
     }
     set.add(formatHwid([...base, `host:${host}`]));
+    if (legacyHost !== host) set.add(formatHwid([...base, `host:${legacyHost}`]));
   }
 
   return set;

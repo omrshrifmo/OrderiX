@@ -7,7 +7,7 @@ import { KdsHtmlLang } from '@/components/kds/KdsHtmlLang';
 const inter = Inter({ subsets: ['latin'] });
 
 export const metadata: Metadata = {
-  title: 'Flo Server App',
+  title: 'OrderiX Server App',
   description: 'Tableside ordering for OrderiX',
 };
 

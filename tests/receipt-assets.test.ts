@@ -209,7 +209,7 @@ async function runTests() {
   assert.equal(previewLegacyRes.status, 200, 'receipt-preview legacy_text must return 200');
   assert.equal(previewLegacyRes.body.success, true);
   assert.equal(previewLegacyRes.body.render_mode, 'legacy_text');
-  assert(typeof previewLegacyRes.body.sample_text === 'string' && previewLegacyRes.body.sample_text.includes('FloCafe'));
+  assert(typeof previewLegacyRes.body.sample_text === 'string' && previewLegacyRes.body.sample_text.includes('OrderiX'));
 
   // Delete active logo
   await deleteReceiptLogo();

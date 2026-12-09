@@ -36,7 +36,7 @@ async function startMockedSettingsSession(page: Page, cloudRegistered = false, c
         status: 200,
         contentType: 'application/json',
         body: JSON.stringify({
-          user: { id: 'e2e-owner', name: 'E2E Owner', email: 'owner@flo.local', role: 'owner', category_ids: [] },
+          user: { id: 'e2e-owner', name: 'E2E Owner', email: 'owner@orderix.local', role: 'owner', category_ids: [] },
           tenants: [{ id: 1, business_name: 'E2E Cafe', role: 'owner', plan: 'free', status: 'active', business_type: 'restaurant', language: 'en' }],
         }),
       });
@@ -141,7 +141,7 @@ test('Privacy hydrates pending cloud account deletion before enabling deletion',
       contentType: 'application/json',
       body: JSON.stringify({
         cloud_account_available: true,
-        email: 'owner@flo.local',
+        email: 'owner@orderix.local',
         deletion_request: { id: 'deletion-1', status: 'pending' },
       }),
     });
@@ -166,7 +166,7 @@ test('Privacy retries required cloud hydration after an account failure', async 
     await route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify({ cloud_account_available: true, email: 'owner@flo.local' }),
+      body: JSON.stringify({ cloud_account_available: true, email: 'owner@orderix.local' }),
     });
   });
 

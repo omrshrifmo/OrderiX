@@ -8,7 +8,7 @@ function getQrSigningKey(): string {
     return customKey;
   }
   // Fallback to a stable store-derived seed
-  const storeName = getSettingValue('store_name') || 'flocafe_default_seed';
+  const storeName = getSettingValue('store_name') || 'orderix_default_seed';
   return crypto.createHash('sha256').update(storeName + '_qr_seed').digest('hex');
 }
 

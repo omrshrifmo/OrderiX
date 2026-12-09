@@ -8,7 +8,7 @@ const EVIDENCE_DIR = process.env.EVIDENCE_DIR;
 
 test('Orders page creates a customer and links it to an active order', async ({ page }) => {
   const loginResponse = await page.request.post(`${BASE}/api/auth/login`, {
-    data: { email: 'manager@flo.local', password: E2E_PASSWORD },
+    data: { email: 'manager@orderix.local', password: E2E_PASSWORD },
   });
   expect(loginResponse.ok()).toBeTruthy();
   const { access_token: token } = await loginResponse.json();
@@ -24,7 +24,7 @@ test('Orders page creates a customer and links it to an active order', async ({ 
   const { order } = await orderResponse.json();
 
   await page.goto(`${BASE}/auth/login`);
-  await page.locator('#email').fill('manager@flo.local');
+  await page.locator('#email').fill('manager@orderix.local');
   await page.locator('#password').fill(E2E_PASSWORD);
   await page.locator('button[type="submit"]').click();
   await page.waitForURL('**/pos/**', { timeout: 20000 });

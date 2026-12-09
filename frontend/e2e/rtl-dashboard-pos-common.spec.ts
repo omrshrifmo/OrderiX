@@ -34,8 +34,8 @@ import { E2E_BASE_URL as BASE } from './helpers/urls';
  * minutes per IP) and the rest of the suite already performs ~8 logins, so a
  * per-screen login would trip the limiter and break unrelated specs.
  *
- * The e2e fixture (tests/e2e-server.cjs) seeds manager@flo.local /
- * E2ePass123! and owner@flo.local / E2ePass123! with a restaurant tenant
+ * The e2e fixture (tests/e2e-server.cjs) seeds manager@orderix.local /
+ * E2ePass123! and owner@orderix.local / E2ePass123! with a restaurant tenant
  * (tables_required=false) and one product ("E2E Coffee").
  */
 
@@ -111,7 +111,7 @@ test('Dashboard, POS, and orders screens render LTR in English and RTL in Persia
 
   // Owner account: the dashboard page redirects non-owner roles to /pos, and
   // one login keeps the suite within the shared server's login rate limit.
-  await login(page, 'owner@flo.local');
+  await login(page, 'owner@orderix.local');
 
   // ── English (LTR) baseline on the POS screen ─────────────────────────────
   await setLanguage(page, 'en');

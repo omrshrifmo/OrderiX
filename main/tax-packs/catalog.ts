@@ -179,7 +179,7 @@ async function fetchText(
 ): Promise<string> {
   const response = await fetchImpl(url, {
     headers: {
-      'User-Agent': 'FloCafe-Tax-Pack-Manager',
+      'User-Agent': 'OrderiX-Tax-Pack-Manager',
       Accept: 'application/json',
       ...headers,
     },

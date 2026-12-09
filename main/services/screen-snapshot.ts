@@ -5,6 +5,14 @@ import os from 'os';
 export function getScreenSnapshotPath(): string {
   if (process.platform === 'win32') {
     const localAppData = process.env.LOCALAPPDATA || path.join(os.homedir(), 'AppData', 'Local');
+    return path.join(localAppData, '.orderix-last-screen.json');
+  }
+  return path.join(os.homedir(), '.local', 'share', '.orderix-last-screen.json');
+}
+
+export function getLegacyScreenSnapshotPath(): string {
+  if (process.platform === 'win32') {
+    const localAppData = process.env.LOCALAPPDATA || path.join(os.homedir(), 'AppData', 'Local');
     return path.join(localAppData, '.flocafe-last-screen.json');
   }
   return path.join(os.homedir(), '.local', 'share', '.flocafe-last-screen.json');
@@ -26,6 +34,10 @@ export function readLatestScreenSnapshot(): ScreenSnapshotData | null {
     const snapPath = getScreenSnapshotPath();
     if (fs.existsSync(snapPath)) {
       return JSON.parse(fs.readFileSync(snapPath, 'utf8'));
+    }
+    const legacySnapPath = getLegacyScreenSnapshotPath();
+    if (fs.existsSync(legacySnapPath)) {
+      return JSON.parse(fs.readFileSync(legacySnapPath, 'utf8'));
     }
   } catch {}
   return null;

@@ -1,5 +1,5 @@
 /**
- * FloCafe Backend Thermal ESC/POS Z-Report & Pre-Blind Slip Template
+ * OrderiX Backend Thermal ESC/POS Z-Report & Pre-Blind Slip Template
  *
  * 100% pure center-aligned (ESC/POS \x1b\x61\x01 / align: 'center'), high-contrast,
  * bilingual Arabic/English thermal slips for 80mm/58mm receipt printers.
@@ -70,7 +70,7 @@ export function buildPreBlindThermalSlip(
   const subtitle = isAr ? 'تسليم نقدية الوردية' : 'CASH DRAWER COUNT HANDOVER';
 
   const commands: EscPosLineItem[] = [
-    { text: String(data.storeName || 'FloCafe'), align: 'center', bold: true, doubleHeight: true },
+    { text: String(data.storeName || 'OrderiX'), align: 'center', bold: true, doubleHeight: true },
   ];
 
   if (data.branchName) {
@@ -181,7 +181,7 @@ export function buildFullZReportThermalSlip(
     : 'FULL DAY / SHIFT Z-REPORT';
 
   const commands: EscPosLineItem[] = [
-    { text: String(data.storeName || 'FloCafe'), align: 'center', bold: true, doubleHeight: true },
+    { text: String(data.storeName || 'OrderiX'), align: 'center', bold: true, doubleHeight: true },
   ];
 
   if (data.branchName) {

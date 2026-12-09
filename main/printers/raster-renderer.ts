@@ -42,7 +42,7 @@ const NOOP_IPC_CHANNEL: RasterIpcChannel = {
 
 /** Self-contained page with no navigation, network access, or Node integration. */
 export function rasterRendererHtml(): string {
-  return `<!doctype html><meta charset="utf-8"><title>Flo raster surface</title>
+  return `<!doctype html><meta charset="utf-8"><title>OrderiX raster surface</title>
 <style>html,body{margin:0;padding:0;background:#fff}canvas{display:block}</style>
 <script>
 (() => {

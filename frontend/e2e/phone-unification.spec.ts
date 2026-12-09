@@ -14,7 +14,7 @@ test('Frontend Phone Unification End-to-End Visual Suite (Issue #263)', async ({
   test.setTimeout(60_000);
   // Log in as owner for full administrative access
   await page.goto(`${BASE}/auth/login`);
-  await page.locator('#email').fill('owner@flo.local');
+  await page.locator('#email').fill('owner@orderix.local');
   await page.locator('#password').fill('E2ePass123!');
   await page.locator('button[type="submit"]').click();
   await page.waitForURL((url) => !url.pathname.includes('/auth/login'), { timeout: 15000 });

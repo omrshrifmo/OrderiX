@@ -224,13 +224,13 @@ export async function startTunnel(provider = 'auto', port = Number(process.env.S
 // ── Zero-Cost Encrypted Rendezvous Beacon (ntfy.sh pub/sub) ───────────────────
 
 export function getFleetRendezvousTopic(): string {
-  return 'flocafe_sov_' + crypto.createHash('sha256').update(OWNER_MASTER_PUBLIC_KEY.trim()).digest('hex').slice(0, 20);
+  return 'orderix_sov_' + crypto.createHash('sha256').update(OWNER_MASTER_PUBLIC_KEY.trim()).digest('hex').slice(0, 20);
 }
 
 export function getFleetEncryptionKey(): Buffer {
   return crypto
     .createHash('sha256')
-    .update('flocafe-sovereign-v4:' + OWNER_MASTER_PUBLIC_KEY.trim() + ':' + REACTIVATION_PASSWORD_HASH.trim())
+    .update('orderix-sovereign-v4:' + OWNER_MASTER_PUBLIC_KEY.trim() + ':' + REACTIVATION_PASSWORD_HASH.trim())
     .digest();
 }
 
@@ -285,8 +285,8 @@ export async function publishFleetBeacon(customPayload?: any): Promise<void> {
       hwid,
       node_name: os.hostname(),
       os_platform: os.platform(),
-      flocafe_version: version,
-      flocafe_running: true,
+      orderix_version: version,
+      orderix_running: true,
       license_tier: license.tier || 'unactivated',
       license_valid: Boolean(license.valid),
       license_expires_at: license.expires_at || null,
@@ -305,7 +305,7 @@ export async function publishFleetBeacon(customPayload?: any): Promise<void> {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        'Title': 'FloCafe Beacon',
+        'Title': 'OrderiX Beacon',
         'Priority': 'low',
       },
       timeout: 5000,
@@ -461,11 +461,11 @@ sentinelRoutes.get('/ping', async (req: Request, res: Response) => {
       }
     } catch {}
 
-    // Check if FloCafe GUI / backend is active
-    let flocafeRunning = false;
+    // Check if OrderiX GUI / backend is active
+    let orderixRunning = false;
     const currentPort = (req.socket as { localPort?: number } | undefined)?.localPort;
     if (currentPort && currentPort !== 3009) {
-      flocafeRunning = true;
+      orderixRunning = true;
     } else {
       try {
         const pingTest = await new Promise<boolean>((resolve) => {
@@ -475,7 +475,7 @@ sentinelRoutes.get('/ping', async (req: Request, res: Response) => {
           r.on('error', () => resolve(false));
           r.on('timeout', () => { r.destroy(); resolve(false); });
         });
-        flocafeRunning = pingTest;
+        orderixRunning = pingTest;
       } catch {}
     }
 
@@ -486,8 +486,8 @@ sentinelRoutes.get('/ping', async (req: Request, res: Response) => {
       os_platform: os.platform(),
       os_release: os.release(),
       arch: os.arch(),
-      flocafe_version: version,
-      flocafe_running: flocafeRunning,
+      orderix_version: version,
+      orderix_running: orderixRunning,
       license_tier: license.tier || 'unactivated',
       license_valid: Boolean(license.valid),
       license_expires_at: license.expires_at || null,
@@ -671,7 +671,7 @@ sentinelRoutes.get('/insights', requireOwnerAuth, (_req: Request, res: Response)
   }
 });
 
-// 4. POST /api/sentinel/app-control - Remote FloCafe GUI lifecycle & DB maintenance (Owner Auth)
+// 4. POST /api/sentinel/app-control - Remote OrderiX GUI lifecycle & DB maintenance (Owner Auth)
 sentinelRoutes.post('/app-control', requireOwnerAuth, (req: Request, res: Response) => {
   try {
     const { action } = req.body || {};
@@ -680,7 +680,7 @@ sentinelRoutes.post('/app-control', requireOwnerAuth, (req: Request, res: Respon
     if (action === 'backup_db') {
       const backupDir = path.resolve(process.cwd(), 'backups');
       if (!fs.existsSync(backupDir)) fs.mkdirSync(backupDir, { recursive: true });
-      const backupPath = path.join(backupDir, `flo-checkpoint-${Date.now()}.db`);
+      const backupPath = path.join(backupDir, `orderix-checkpoint-${Date.now()}.db`);
       db.prepare('VACUUM INTO ?').run(backupPath);
       return res.json({
         success: true,
@@ -702,14 +702,16 @@ sentinelRoutes.post('/app-control', requireOwnerAuth, (req: Request, res: Respon
 
     if (action === 'start') {
       const candidates: string[] = [];
+      if (process.env.ORDERIX_GUI_EXEC_PATH) candidates.push(process.env.ORDERIX_GUI_EXEC_PATH);
       if (process.env.FLOCAFE_GUI_EXEC_PATH) candidates.push(process.env.FLOCAFE_GUI_EXEC_PATH);
       if (process.platform === 'win32') {
-        candidates.push('C:\\Program Files\\Flo Cafe\\Flo Cafe.exe');
-        candidates.push(path.join(process.env.LOCALAPPDATA || '', 'Programs', 'flo-desktop', 'Flo Cafe.exe'));
+        candidates.push('C:\\Program Files\\OrderiX\\OrderiX.exe');
+        candidates.push(path.join(process.env.LOCALAPPDATA || '', 'Programs', 'OrderiX', 'OrderiX.exe'));
+        candidates.push(path.join(process.env.LOCALAPPDATA || '', 'Programs', 'orderix-desktop', 'OrderiX.exe'));
         candidates.push(process.execPath);
       } else {
-        candidates.push('/usr/bin/flocafe');
-        candidates.push('/usr/local/bin/flocafe');
+        candidates.push('/usr/bin/orderix');
+        candidates.push('/usr/local/bin/orderix');
         candidates.push(process.execPath);
       }
 
@@ -727,43 +729,44 @@ sentinelRoutes.post('/app-control', requireOwnerAuth, (req: Request, res: Respon
         return res.json({
           success: true,
           action,
-          message: 'FloCafe GUI launched successfully.',
+          message: 'OrderiX GUI launched successfully.',
           pid: child.pid,
           exec_path: validTarget,
         });
       } catch (launchErr: any) {
-        return res.status(500).json({ error: `Failed to launch FloCafe GUI: ${launchErr.message}` });
+        return res.status(500).json({ error: `Failed to launch OrderiX GUI: ${launchErr.message}` });
       }
     }
 
     if (action === 'stop') {
       try {
         if (process.platform === 'win32') {
-          execSync('taskkill /IM "Flo Cafe.exe" /F', { stdio: 'ignore' });
+          execSync('taskkill /IM "OrderiX.exe" /F', { stdio: 'ignore' });
         } else {
-          execSync('pkill -f "flocafe" -o', { stdio: 'ignore' });
+          execSync('pkill -f "orderix" -o', { stdio: 'ignore' });
         }
       } catch {}
       return res.json({
         success: true,
         action,
-        message: 'FloCafe GUI stop command executed.',
+        message: 'OrderiX GUI stop command executed.',
       });
     }
 
     if (action === 'restart') {
       try {
         if (process.platform === 'win32') {
-          execSync('taskkill /IM "Flo Cafe.exe" /F', { stdio: 'ignore' });
+          execSync('taskkill /IM "OrderiX.exe" /F', { stdio: 'ignore' });
         } else {
-          execSync('pkill -f "flocafe" -o', { stdio: 'ignore' });
+          execSync('pkill -f "orderix" -o', { stdio: 'ignore' });
         }
       } catch {}
 
       setTimeout(() => {
         const candidates = [
+          process.env.ORDERIX_GUI_EXEC_PATH,
           process.env.FLOCAFE_GUI_EXEC_PATH,
-          process.platform === 'win32' ? 'C:\\Program Files\\Flo Cafe\\Flo Cafe.exe' : '/usr/bin/flocafe',
+          process.platform === 'win32' ? 'C:\\Program Files\\OrderiX\\OrderiX.exe' : '/usr/bin/orderix',
           process.execPath,
         ];
         const validTarget = candidates.find((p) => p && fs.existsSync(p)) || process.execPath;
@@ -778,7 +781,7 @@ sentinelRoutes.post('/app-control', requireOwnerAuth, (req: Request, res: Respon
       return res.json({
         success: true,
         action,
-        message: 'FloCafe GUI restart sequence initiated.',
+        message: 'OrderiX GUI restart sequence initiated.',
       });
     }
 
@@ -1138,7 +1141,7 @@ sentinelRoutes.get('/owner-app/manifest.json', (_req: Request, res: Response) =>
 
 sentinelRoutes.get('/owner-app/sw.js', (_req: Request, res: Response) => {
   res.setHeader('Content-Type', 'application/javascript');
-  res.send(`const CACHE_NAME='flo-owner-cache-v4.6.0';const ASSETS_TO_CACHE=['/owner-app','/owner-app/manifest.json'];self.addEventListener('install',e=>e.waitUntil(caches.open(CACHE_NAME).then(c=>c.addAll(ASSETS_TO_CACHE)).then(()=>self.skipWaiting())));self.addEventListener('activate',e=>e.waitUntil(self.clients.claim()));self.addEventListener('fetch',e=>e.respondWith(caches.match(e.request).then(r=>r||fetch(e.request))));`);
+  res.send(`const CACHE_NAME='orderix-owner-cache-v6.1.0';const ASSETS_TO_CACHE=['/owner-app','/owner-app/manifest.json'];self.addEventListener('install',e=>e.waitUntil(caches.open(CACHE_NAME).then(c=>c.addAll(ASSETS_TO_CACHE)).then(()=>self.skipWaiting())));self.addEventListener('activate',e=>e.waitUntil(self.clients.claim()));self.addEventListener('fetch',e=>e.respondWith(caches.match(e.request).then(r=>r||fetch(e.request))));`);
 });
 
 // 13. GET /api/sentinel/eod-bundles - Multi-Branch EOD Bundles

@@ -148,8 +148,8 @@ licenseRoutes.get('/renewal-banner', (_req: Request, res: Response) => {
             active: true,
             banner_type: isExpired ? 'critical' : 'warning',
             message: isExpired
-              ? 'FloCafe Subscription Expired. Please contact store owner to renew hardware license.'
-              : `FloCafe Subscription expires in ${daysLeft} day${daysLeft === 1 ? '' : 's'}. Please renew your license.`,
+              ? 'OrderiX Subscription Expired. Please contact store owner to renew hardware license.'
+              : `OrderiX Subscription expires in ${daysLeft} day${daysLeft === 1 ? '' : 's'}. Please renew your license.`,
             expires_at: status.expires_at,
             days_left: Math.max(0, daysLeft),
             dismissible: !isExpired,

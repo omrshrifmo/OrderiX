@@ -7,7 +7,7 @@ const { execSync } = require('child_process');
 const isUninstall = process.argv.includes('--uninstall') || process.argv.includes('-u');
 const platform = os.platform();
 const projectRoot = path.resolve(__dirname, '..');
-const daemonScript = path.join(projectRoot, 'scripts', 'flocafe-sentinel.cjs');
+const daemonScript = path.join(projectRoot, 'scripts', 'orderix-sentinel.cjs');
 const nodeBin = process.execPath;
 
 console.log(`[Sentinel Installer] Target Platform: ${platform}`);
@@ -15,20 +15,24 @@ console.log(`[Sentinel Installer] Node/Electron binary: ${nodeBin}`);
 console.log(`[Sentinel Installer] Daemon script: ${daemonScript}`);
 
 if (platform === 'win32') {
-  const taskName = 'FloCafeSentinelDaemon';
-  const appDataDir = process.env.APPDATA ? path.join(process.env.APPDATA, 'flo-desktop') : path.join(os.homedir(), 'AppData', 'Roaming', 'flo-desktop');
+  const taskName = 'OrderiXSentinelDaemon';
+  const appDataDir = process.env.APPDATA ? path.join(process.env.APPDATA, 'orderix-desktop') : path.join(os.homedir(), 'AppData', 'Roaming', 'orderix-desktop');
   if (!fs.existsSync(appDataDir)) fs.mkdirSync(appDataDir, { recursive: true });
   const wrapperCmd = path.join(appDataDir, 'run-sentinel.cmd');
 
   if (isUninstall) {
-    try {
-      execSync(`schtasks /Delete /TN "${taskName}" /F`, { stdio: 'ignore' });
-      console.log(`[Sentinel Installer] Windows Task "${taskName}" removed.`);
-    } catch {}
-    try {
-      execSync(`reg delete "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run" /v "FloCafeSentinel" /f`, { stdio: 'ignore' });
-      console.log(`[Sentinel Installer] HKCU Run entry removed.`);
-    } catch {}
+    for (const tn of [taskName, 'FloCafeSentinelDaemon']) {
+      try {
+        execSync(`schtasks /Delete /TN "${tn}" /F`, { stdio: 'ignore' });
+        console.log(`[Sentinel Installer] Windows Task "${tn}" removed.`);
+      } catch {}
+    }
+    for (const rv of ['OrderiXSentinel', 'FloCafeSentinel']) {
+      try {
+        execSync(`reg delete "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run" /v "${rv}" /f`, { stdio: 'ignore' });
+        console.log(`[Sentinel Installer] HKCU Run entry "${rv}" removed.`);
+      } catch {}
+    }
     if (fs.existsSync(wrapperCmd)) {
       try { fs.unlinkSync(wrapperCmd); } catch {}
     }
@@ -40,7 +44,7 @@ if (platform === 'win32') {
 
     // 1. Current-User Run Registry Entry (100% reliable, no elevation prompts)
     try {
-      execSync(`reg add "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run" /v "FloCafeSentinel" /t REG_SZ /d "\\"${wrapperCmd}\\"" /f`, { stdio: 'inherit' });
+      execSync(`reg add "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run" /v "OrderiXSentinel" /t REG_SZ /d "\\"${wrapperCmd}\\"" /f`, { stdio: 'inherit' });
       console.log('[Sentinel Installer] Registered in HKCU Run startup.');
     } catch (regErr) {
       console.warn('[Sentinel Installer] Registry run entry note:', regErr.message);
@@ -59,28 +63,34 @@ if (platform === 'win32') {
 } else {
   // Linux systemd user service + autostart desktop entry fallback
   const systemdDir = path.join(os.homedir(), '.config', 'systemd', 'user');
-  const serviceFile = path.join(systemdDir, 'flocafe-sentinel.service');
+  const serviceFile = path.join(systemdDir, 'orderix-sentinel.service');
+  const legacyServiceFile = path.join(systemdDir, 'flocafe-sentinel.service');
   const autostartDir = path.join(os.homedir(), '.config', 'autostart');
-  const desktopFile = path.join(autostartDir, 'flocafe-sentinel.desktop');
+  const desktopFile = path.join(autostartDir, 'orderix-sentinel.desktop');
+  const legacyDesktopFile = path.join(autostartDir, 'flocafe-sentinel.desktop');
 
   if (isUninstall) {
-    try {
-      execSync('systemctl --user stop flocafe-sentinel.service', { stdio: 'ignore' });
-      execSync('systemctl --user disable flocafe-sentinel.service', { stdio: 'ignore' });
-      if (fs.existsSync(serviceFile)) fs.unlinkSync(serviceFile);
-      execSync('systemctl --user daemon-reload', { stdio: 'ignore' });
-      console.log('[Sentinel Installer] Systemd user service removed.');
-    } catch {}
-    if (fs.existsSync(desktopFile)) {
-      try { fs.unlinkSync(desktopFile); } catch {}
-      console.log('[Sentinel Installer] Autostart desktop entry removed.');
+    for (const [unit, file] of [['orderix-sentinel.service', serviceFile], ['flocafe-sentinel.service', legacyServiceFile]]) {
+      try {
+        execSync(`systemctl --user stop ${unit}`, { stdio: 'ignore' });
+        execSync(`systemctl --user disable ${unit}`, { stdio: 'ignore' });
+        if (fs.existsSync(file)) fs.unlinkSync(file);
+        execSync('systemctl --user daemon-reload', { stdio: 'ignore' });
+        console.log(`[Sentinel Installer] Systemd user service ${unit} removed.`);
+      } catch {}
+    }
+    for (const df of [desktopFile, legacyDesktopFile]) {
+      if (fs.existsSync(df)) {
+        try { fs.unlinkSync(df); } catch {}
+        console.log(`[Sentinel Installer] Autostart desktop entry removed: ${df}`);
+      }
     }
   } else {
     try {
       if (!fs.existsSync(systemdDir)) fs.mkdirSync(systemdDir, { recursive: true });
 
       const unitContent = `[Unit]
-Description=FloCafe Sentinel Background OS Daemon
+Description=OrderiX Sentinel Background OS Daemon
 After=network.target
 
 [Service]
@@ -101,9 +111,9 @@ WantedBy=default.target
       console.log(`[Sentinel Installer] Wrote service unit to: ${serviceFile}`);
 
       execSync('systemctl --user daemon-reload', { stdio: 'inherit' });
-      execSync('systemctl --user enable flocafe-sentinel.service', { stdio: 'inherit' });
-      execSync('systemctl --user restart flocafe-sentinel.service', { stdio: 'inherit' });
-      console.log('[Sentinel Installer] Linux systemd service flocafe-sentinel.service enabled and started!');
+      execSync('systemctl --user enable orderix-sentinel.service', { stdio: 'inherit' });
+      execSync('systemctl --user restart orderix-sentinel.service', { stdio: 'inherit' });
+      console.log('[Sentinel Installer] Linux systemd service orderix-sentinel.service enabled and started!');
     } catch (err) {
       console.warn(`[Sentinel Installer] Systemd configuration note:`, err.message);
     }
@@ -113,7 +123,7 @@ WantedBy=default.target
       if (!fs.existsSync(autostartDir)) fs.mkdirSync(autostartDir, { recursive: true });
       const desktopContent = `[Desktop Entry]
 Type=Application
-Name=FloCafe Sentinel Daemon
+Name=OrderiX Sentinel Daemon
 Exec=env ELECTRON_RUN_AS_NODE=1 "${nodeBin}" "${daemonScript}"
 Terminal=false
 X-GNOME-Autostart-enabled=true

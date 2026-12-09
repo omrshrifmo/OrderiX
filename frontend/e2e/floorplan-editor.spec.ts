@@ -5,7 +5,7 @@ import { E2E_BASE_URL as BASE } from './helpers/urls';
 // viewport — mouse drags hit nothing outside it.
 test.use({ viewport: { width: 1280, height: 1000 } });
 
-const EMAIL = 'manager@flo.local';
+const EMAIL = 'manager@orderix.local';
 const PASSWORD = 'E2ePass123!';
 
 // Deterministic floors/tables for the UI tests. Idempotent: skips tables that

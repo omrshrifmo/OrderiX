@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# FloCafe Checkpoint Backup Utility
+# OrderiX Checkpoint Backup Utility
 # Performs online, consistent SQLite backup of active database.
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -10,11 +10,11 @@ TAG="${1:-checkpoint-4.0.5}"
 CHECKPOINT_DIR="${REPO_ROOT}/backups/checkpoints/${TAG}"
 CHECKPOINT_DB="${CHECKPOINT_DIR}/flo.db"
 TARGET_DB="${REPO_ROOT}/flo.db"
-CONFIG_DB="${HOME}/.config/flo-desktop/flo.db"
+CONFIG_DB="${HOME}/.config/orderix-desktop/flo.db"
 
 mkdir -p "${CHECKPOINT_DIR}"
 
-echo "=== FloCafe Checkpoint Backup [${TAG}] ==="
+echo "=== OrderiX Checkpoint Backup [${TAG}] ==="
 
 if [ -f "${TARGET_DB}" ]; then
   echo "Backing up workspace database (${TARGET_DB}) -> ${CHECKPOINT_DB}..."

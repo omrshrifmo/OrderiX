@@ -958,7 +958,7 @@ export async function printReceipt(order: any, bill: any, business?: any, templa
     );
     if (hasFiscalQrConfig && !isPreliminary) {
       const fiscalPayload = generateFiscalQrPayload({
-        sellerName: business?.name || getSettingValue('store_name') || 'FloCafe Store',
+        sellerName: business?.name || getSettingValue('store_name') || 'OrderiX Store',
         taxRegistrationNumber: business?.tax_registration_number || business?.taxRegistrationNumber || getSettingValue('tax_registration_number') || '',
         timestamp: bill?.created_at || new Date().toISOString(),
         invoiceTotalWithTax: bill?.total || 0,
@@ -1306,7 +1306,7 @@ export async function printBrandedDiagnosticDetailed(
     const fontFamily = fontFamilyOverride || (getSettingValue('receipt_branded_font_family') || 'almarai') as BrandedFontFamily;
 
     const business = {
-      name: getSettingValue('store_name') || 'FloCafe',
+      name: getSettingValue('store_name') || 'OrderiX',
       address: getSettingValue('store_address') || '',
       phone: getSettingValue('store_phone') || '',
       currency_symbol: getSettingValue('currency_symbol') || '$',
@@ -1849,7 +1849,7 @@ function renderPluginReceipt(template: ReturnType<typeof loadInstalledPrintTempl
   if (!template) return formatClassicReceipt(order, bill, biz, cols, useUnicode, isReprint, cutMode, warnings, arabicShaping, lang, undefined, capabilities);
   const renderer = parseJson(template.renderer_json, {}) as { id?: string; version?: number };
   const payload = parseJson(template.template_payload_json, {}) as any;
-  if (renderer.id !== 'flocafe-thermal-receipt-template'
+  if ((renderer.id !== 'orderix-thermal-receipt-template' && renderer.id !== 'flocafe-thermal-receipt-template')
     || renderer.version !== 1
     || payload.format !== 'escpos-line-template-v1') {
     throw new Error(`Unsupported receipt plugin renderer for template ${template.template_id}`);
@@ -2075,7 +2075,7 @@ function renderEscposLineTemplateV1(payload: any, profile: { columns: number; la
   if (showTaxRegistration && biz.taxRegistrationNumber) pushWrapped(lines, configuredTaxLabel + ': ' + biz.taxRegistrationNumber, cols, lang, capabilities);
   if (payload?.footer?.useConfiguredFooterNote !== false && biz.footer_note) pushCenteredWrapped(lines, biz.footer_note, cols, lang, capabilities);
   else lines.push('{CENTER}' + (fitTemplateLabel(normalize(String(payload?.footer?.defaultMessage || '')), cols) || fitTemplateLabel(normalize(resolveTemplateLabel(payload?.labels, 'footerThanks', lang)), cols)) + '{/CENTER}');
-  if (payload?.footer?.includePoweredByFloPOS !== false) appendPoweredByFooter(lines, cols);
+  if (payload?.footer?.includePoweredByOrderiX !== false && payload?.footer?.includePoweredByFloPOS !== false) appendPoweredByFooter(lines, cols);
   lines.push('{CUT}');
 
   return buildEscPos(lines, useUnicode, { cutMode, arabicShaping, columns: cols, language: lang, capabilities, financialLineRanges }, warnings);
@@ -2708,7 +2708,7 @@ export async function printZReport(z: any, signal?: AbortSignal, targetPrinter?:
       const widthDots = dotsForPaperWidth(paperWidth) || (paperWidth.includes('58') ? DEFAULT_RASTER_WIDTH_58MM : DEFAULT_RASTER_WIDTH_80MM);
       const fontFamily = (resolvedReceiptStyle?.typography?.fontFamily as BrandedFontFamily) || 'almarai';
       const logoAsset = resolvedReceiptStyle.logo.showLogo ? getActiveReceiptLogoAsset() : null;
-      const bizName = getSettingValue('business_name') || 'FloCafe';
+      const bizName = getSettingValue('business_name') || 'OrderiX';
       const bizAddress = getSettingValue('business_address');
       const bizTaxId = getSettingValue('tax_registration_number');
 
@@ -3170,7 +3170,7 @@ public static class FloRawPrinter {
             EnsureReady(hPrinter);
 
             DOCINFO docInfo = new DOCINFO();
-            docInfo.pDocName = "FloCafe Receipt";
+            docInfo.pDocName = "OrderiX Receipt";
             docInfo.pDataType = "RAW";
 
             uint jobId = StartDocPrinter(hPrinter, 1, docInfo);

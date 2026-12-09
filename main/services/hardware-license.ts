@@ -190,10 +190,14 @@ export function getCandidateAnchorPaths(): string[] {
   paths.push(path.join(runtimeApp.getPath('userData'), '.hw-license-anchor.json'));
   if (process.platform === 'win32') {
     const appData = process.env.APPDATA || path.join(os.homedir(), 'AppData', 'Roaming');
+    paths.push(path.join(appData, 'orderix-desktop', '.hw-license-anchor.json'));
     paths.push(path.join(appData, 'flo-desktop', '.hw-license-anchor.json'));
     const localAppData = process.env.LOCALAPPDATA || path.join(os.homedir(), 'AppData', 'Local');
+    paths.push(path.join(localAppData, 'orderix-desktop', '.hw-license-anchor.json'));
     paths.push(path.join(localAppData, 'flo-desktop', '.hw-license-anchor.json'));
   } else {
+    paths.push(path.join(os.homedir(), '.config', 'orderix-desktop', '.hw-license-anchor.json'));
+    paths.push(path.join(os.homedir(), '.local', 'share', 'orderix-desktop', '.hw-license-anchor.json'));
     paths.push(path.join(os.homedir(), '.config', 'flo-desktop', '.hw-license-anchor.json'));
     paths.push(path.join(os.homedir(), '.local', 'share', 'flo-desktop', '.hw-license-anchor.json'));
   }
@@ -202,10 +206,18 @@ export function getCandidateAnchorPaths(): string[] {
 
 function getUserDataAnchorPath(): string {
   const candidates = getCandidateAnchorPaths();
-  return candidates[0] || path.join(os.homedir(), '.config', 'flo-desktop', '.hw-license-anchor.json');
+  return candidates[0] || path.join(os.homedir(), '.config', 'orderix-desktop', '.hw-license-anchor.json');
 }
 
 function getOsTombstonePath(): string {
+  if (process.platform === 'win32') {
+    const localAppData = process.env.LOCALAPPDATA || path.join(os.homedir(), 'AppData', 'Local');
+    return path.join(localAppData, '.orderix-hw-seal');
+  }
+  return path.join(os.homedir(), '.local', 'share', '.orderix-hw-seal');
+}
+
+function getLegacyOsTombstonePath(): string {
   if (process.platform === 'win32') {
     const localAppData = process.env.LOCALAPPDATA || path.join(os.homedir(), 'AppData', 'Local');
     return path.join(localAppData, '.flocafe-hw-seal');
@@ -293,8 +305,8 @@ export function checkHardwareTombstoneExists(db: any, hwidToCheck?: string): boo
     } catch {}
   }
 
-  // Check candidate anchor paths
-  for (const candidate of getCandidateAnchorPaths()) {
+  // Check candidate anchor paths and OS tombstones
+  for (const candidate of [...getCandidateAnchorPaths(), getOsTombstonePath(), getLegacyOsTombstonePath()]) {
     try {
       const anchor = readAnchorFromFile(candidate);
       if (anchor) return true;
@@ -887,6 +899,7 @@ export function autoSeedDevOrTestLicense(db: any): void {
   // 2. Try loading owner-private-keys/forever.flokey if available (local dev or test environment)
   const candidateKeyPaths = [
     path.join(__dirname, '..', '..', 'owner-private-keys', 'forever.flokey'),
+    path.join(os.homedir(), 'OrderiX-Owner-Private-Keys', 'forever.flokey'),
     path.join(os.homedir(), 'FloCafe-Owner-Private-Keys', 'forever.flokey'),
   ];
   for (const kp of candidateKeyPaths) {

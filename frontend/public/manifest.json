@@ -1,6 +1,6 @@
 {
-  "name": "FloCafe Sovereign POS & Owner Fleet",
-  "short_name": "FloCafe",
+  "name": "OrderiX Sovereign POS & Owner Fleet",
+  "short_name": "OrderiX",
   "description": "Offline-First Restaurant & Cafe POS, Sentinel Daemon & Owner Remote Fleet Companion",
   "start_url": "/dashboard",
   "display": "standalone",
@@ -26,19 +26,19 @@
       "name": "OwnerPulse Companion",
       "short_name": "OwnerPulse",
       "description": "Live mobile business companion for Android",
-      "url": "/florev"
+      "url": "/owner-pulse"
     },
     {
       "name": "Owner Control Fleet",
       "short_name": "Owner Control",
       "description": "Zero-Cost Remote Fleet & Sentinel Command",
-      "url": "/owner-control"
+      "url": "/owner-app"
     },
     {
       "name": "LocalOrderHub Hub",
       "short_name": "LocalOrderHub",
       "description": "Self-Hosted QR & Kiosk Ordering",
-      "url": "/orderflo"
+      "url": "/kiosk"
     },
     {
       "name": "POS Terminal",

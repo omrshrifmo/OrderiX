@@ -32,7 +32,7 @@ export const SUPPORTED_PRINTER_PROFILES: SupportedPrinterProfile[] = [
   {
     id: 'xprinter-xp-k200l',
     make: 'Xprinter',
-    model: 'XP-K200L 80 mm – FloCafe Full Raster',
+    model: 'XP-K200L 80 mm – OrderiX Full Raster',
     aliases: ['xprinter xp-k200l', 'xp-k200l', 'k200l', 'xprinter k200l'],
     commandSet: 'escpos',
     defaultPaperWidth: 'cols-48',
@@ -51,7 +51,7 @@ export const SUPPORTED_PRINTER_PROFILES: SupportedPrinterProfile[] = [
         modes: ['mixed', 'whole-receipt'],
       },
     },
-    notes: 'XP-K200L 80 mm – FloCafe Full Raster. 576 dots primary (72 bytes/row), 512 dots compatibility (64 bytes/row). GS v 0 & ESC * 24-dot transports supported.',
+    notes: 'XP-K200L 80 mm – OrderiX Full Raster. 576 dots primary (72 bytes/row), 512 dots compatibility (64 bytes/row). GS v 0 & ESC * 24-dot transports supported.',
   },
   {
     id: 'xprinter-xp-v320m-v330m',

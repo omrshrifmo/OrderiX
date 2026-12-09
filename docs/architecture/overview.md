@@ -83,8 +83,8 @@ Defaults come from the `PORT`, `KDS_PORT`, and `SERVER_APP_PORT` environment var
 
 ## LAN discovery
 
-On startup the app publishes an mDNS service named `Flo` of type `http` on host `flo`, so the POS
-resolves at `flo.local:<main port>` on the LAN. The TXT record carries the app version and the
+On startup the app advertises its OrderiX mDNS service on host `orderix.local`, so the POS
+resolves at `orderix.local:<main port>` on the LAN. The TXT record carries the app version and the
 paths and ports of the KDS and server app surfaces, and the startup log prints the LAN IP as a
 fallback for networks where mDNS resolution fails.
 

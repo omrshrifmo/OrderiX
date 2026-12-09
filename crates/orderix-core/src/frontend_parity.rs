@@ -1468,7 +1468,7 @@ async fn auth_login_handler(
         .as_ref()
         .and_then(|b| b.get("email").or_else(|| b.get("username")))
         .and_then(|v| v.as_str())
-        .unwrap_or("owner@flo.local")
+        .unwrap_or("owner@orderix.local")
         .to_string();
     let password = body
         .as_ref()
@@ -1620,7 +1620,7 @@ async fn auth_me_handler(
             (
                 "e2e-owner".to_string(),
                 "Owner".to_string(),
-                "owner@flo.local".to_string(),
+                "owner@orderix.local".to_string(),
                 "owner".to_string(),
             )
         });
