@@ -5,6 +5,7 @@ import toast from 'react-hot-toast';
 import type { AxiosInstance } from 'axios';
 import { useTranslations, type AppConfig } from 'use-intl';
 import { useConfirm } from '@/hooks/use-confirm';
+import { useVisibilityPolling } from '@/hooks/useVisibilityPolling';
 
 // Exponential backoff for KDS WebSocket reconnects (1s to 30s)
 // preventing server hammering during outages.
@@ -219,8 +220,6 @@ export function useKdsConnection(options: UseKdsConnectionOptions): UseKdsConnec
   const [rememberMe, setRememberMe] = useState(false);
 
   const wsRef = useRef<WebSocket | null>(null);
-  const restIntervalRef = useRef<NodeJS.Timeout | null>(null);
-  const restInitialFetchRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const restRequestSequenceRef = useRef(0);
   const reconnectTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const reconnectAttemptRef = useRef(0);
@@ -230,32 +229,26 @@ export function useKdsConnection(options: UseKdsConnectionOptions): UseKdsConnec
   const tryWebSocketRef = useRef<(token: string, retryDuringMaintenance?: boolean) => void>(() => {});
 
   const stopRestPolling = useCallback(() => {
-    if (restIntervalRef.current) {
-      clearInterval(restIntervalRef.current);
-      restIntervalRef.current = null;
-    }
-    if (restInitialFetchRef.current) {
-      clearTimeout(restInitialFetchRef.current);
-      restInitialFetchRef.current = null;
-    }
     restRequestSequenceRef.current += 1;
   }, []);
 
-  const fetchOrdersRest = useCallback(async () => {
+  const fetchOrdersRest = useCallback(async (signal?: AbortSignal): Promise<boolean> => {
     const generation = sessionGenerationRef.current;
     const requestSequence = ++restRequestSequenceRef.current;
     try {
-      const { data } = await api.get(`${ordersPath}?status=pending,preparing,ready,served`);
+      const { data } = await api.get(`${ordersPath}?status=pending,preparing,ready,served`, { signal });
       if (
+        signal?.aborted ||
         generation !== sessionGenerationRef.current ||
         requestSequence !== restRequestSequenceRef.current ||
         (typeof window !== 'undefined' && !window.localStorage.getItem('token'))
-      ) return;
+      ) return true;
       setOrders(data.orders || []);
       setCounts(data.counts || {});
       setConnected(true);
+      return true;
     } catch (error: unknown) {
-      if (generation !== sessionGenerationRef.current || requestSequence !== restRequestSequenceRef.current) return;
+      if (signal?.aborted || generation !== sessionGenerationRef.current || requestSequence !== restRequestSequenceRef.current) return true;
       const axiosError = error as { response?: { status?: number; data?: { error?: string } } };
       const status = axiosError?.response?.status;
       const tokenMissing = typeof window !== 'undefined' && !window.localStorage.getItem('token');
@@ -271,6 +264,7 @@ export function useKdsConnection(options: UseKdsConnectionOptions): UseKdsConnec
         setConnectionMode(null);
         setLoading(false);
         if (typeof window !== 'undefined') window.localStorage.removeItem('token');
+        return true;
       } else if (status === 403) {
         const message = axiosError.response?.data?.error || t('authFailed');
         const kdsDisabled = /kds is disabled/i.test(message);
@@ -295,21 +289,13 @@ export function useKdsConnection(options: UseKdsConnectionOptions): UseKdsConnec
         setCounts({});
         setConnected(false);
         setLoading(false);
+        return !kdsDisabled;
       } else {
         setConnected(false);
+        return false;
       }
     }
   }, [api, ordersPath, stopRestPolling, t]);
-  // Re-starts polling loop; initial fetch is deferred a tick (setTimeout 0)
-  // so state updates do not land in the invoking effect commit.
-  const startRestPolling = useCallback(() => {
-    stopRestPolling();
-    restInitialFetchRef.current = setTimeout(() => {
-      restInitialFetchRef.current = null;
-      fetchOrdersRest();
-    }, 0);
-    restIntervalRef.current = setInterval(fetchOrdersRest, 5000);
-  }, [fetchOrdersRest, stopRestPolling]);
 
   const updateItemStatus = useCallback(
     async (itemId: number, status: KitchenStatus, opts: { silent?: boolean; expectedStatus?: KitchenStatus } = {}) => {
@@ -714,12 +700,15 @@ export function useKdsConnection(options: UseKdsConnectionOptions): UseKdsConnec
     };
   }, [api, mePath, tryWebSocket, stopRestPolling, t]);
 
-  useEffect(() => {
-    if (connectionMode === 'rest' && user) {
-      startRestPolling();
-    }
-    return () => stopRestPolling();
-  }, [connectionMode, user, startRestPolling, stopRestPolling]);
+  const pollOrdersRest = useCallback(async (signal: AbortSignal) => {
+    return fetchOrdersRest(signal);
+  }, [fetchOrdersRest]);
+
+  useVisibilityPolling(pollOrdersRest, {
+    intervalMs: 5000,
+    enabled: connectionMode === 'rest' && Boolean(user),
+    immediate: true,
+  });
 
   return {
     user,

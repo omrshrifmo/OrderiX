@@ -22,6 +22,7 @@ import {
 } from './print-document';
 import { RECEIPT_BRANDING_NAME } from './branding';
 import { LANGUAGES, type Language } from '@/lib/i18n/languages';
+import { startVisibilityPolling } from '@/lib/visibility-polling';
 import {
   getBlock,
   type BusinessHeaderBlock,
@@ -139,12 +140,12 @@ export async function printWebBill(
 
   return new Promise<void>((resolve, reject) => {
     let settled = false;
-    let pollTimer: ReturnType<typeof setInterval> | null = null;
+    let stopPoll: (() => void) | null = null;
 
     const cleanup = () => {
-      if (pollTimer) {
-        clearInterval(pollTimer);
-        pollTimer = null;
+      if (stopPoll) {
+        stopPoll();
+        stopPoll = null;
       }
     };
 
@@ -189,14 +190,17 @@ export async function printWebBill(
 
         // Poll window state to prevent hanging promise if user closes popup while loading
         let elapsed = 0;
-        pollTimer = setInterval(() => {
-          elapsed += 50;
-          if (printWindow.closed) {
-            settle(new Error('Print window was closed before receipt could be printed'));
-          } else if (printWindow.document.readyState === 'complete' || elapsed >= 3000) {
-            triggerPrint();
-          }
-        }, 50);
+        stopPoll = startVisibilityPolling(
+          () => {
+            elapsed += 50;
+            if (printWindow.closed) {
+              settle(new Error('Print window was closed before receipt could be printed'));
+            } else if (printWindow.document.readyState === 'complete' || elapsed >= 3000) {
+              triggerPrint();
+            }
+          },
+          { intervalMs: 50, pauseWhenHidden: false },
+        );
       }
     } catch (err) {
       console.error('Failed to write receipt to print window:', err);

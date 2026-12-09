@@ -1,29 +1,32 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { AlertCircle, ChevronRight } from 'lucide-react';
 import Link from 'next/link';
 import { useTranslations } from 'use-intl';
 import api from '@/lib/api';
+import { useVisibilityPolling } from '@/hooks/useVisibilityPolling';
 
 export default function GlobalNotifications() {
   const tCustomers = useTranslations('customers');
   const tCommon = useTranslations('common');
   const [invalidPhonesCount, setInvalidPhonesCount] = useState(0);
 
-  useEffect(() => {
-    const fetchAlerts = () => {
-      api.get('/customers/alerts')
-        .then(res => {
-          setInvalidPhonesCount(res.data?.invalidPhonesCount || 0);
-        })
-        .catch(err => {
-          console.warn('[Notifications] Failed to fetch customer alerts:', err?.message);
-        });
-    };
-
-    fetchAlerts();
-    const interval = setInterval(fetchAlerts, 10000);
-    return () => clearInterval(interval);
+  const fetchAlerts = useCallback(async (signal: AbortSignal) => {
+    try {
+      const res = await api.get('/customers/alerts', { signal });
+      if (!signal.aborted) {
+        setInvalidPhonesCount(res.data?.invalidPhonesCount || 0);
+      }
+    } catch (err) {
+      if (signal.aborted) return;
+      console.warn('[Notifications] Failed to fetch customer alerts:', (err as Error)?.message);
+      throw err;
+    }
   }, []);
+
+  useVisibilityPolling(fetchAlerts, {
+    intervalMs: 10000,
+    immediate: true,
+  });
 
   if (invalidPhonesCount === 0) return null;
 

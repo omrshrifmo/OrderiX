@@ -1,8 +1,9 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { AlertTriangle, AlertCircle, Info, X } from 'lucide-react';
 import api from '@/lib/api';
+import { useVisibilityPolling } from '@/hooks/useVisibilityPolling';
 
 export interface RenewalBannerData {
   active: boolean;
@@ -17,29 +18,35 @@ export interface RenewalBannerData {
 export default function LicenseRenewalBanner() {
   const [banner, setBanner] = useState<RenewalBannerData | null>(null);
   const [dismissed, setDismissed] = useState(false);
+  const mountedRef = useRef(true);
 
   useEffect(() => {
-    let mounted = true;
-    const fetchBanner = async () => {
-      try {
-        const { data } = await api.get('/license/renewal-banner');
-        if (mounted && data?.banner && data.banner.active) {
-          setBanner(data.banner);
-        } else if (mounted) {
-          setBanner(null);
-        }
-      } catch {
-        if (mounted) setBanner(null);
-      }
-    };
-
-    void fetchBanner();
-    const interval = setInterval(fetchBanner, 60000);
+    mountedRef.current = true;
     return () => {
-      mounted = false;
-      clearInterval(interval);
+      mountedRef.current = false;
     };
   }, []);
+
+  const fetchBanner = useCallback(async (signal: AbortSignal) => {
+    try {
+      const { data } = await api.get('/license/renewal-banner', { signal });
+      if (!mountedRef.current || signal.aborted) return;
+      if (data?.banner && data.banner.active) {
+        setBanner(data.banner);
+      } else {
+        setBanner(null);
+      }
+    } catch (err) {
+      if (!mountedRef.current || signal.aborted) return;
+      setBanner(null);
+      throw err;
+    }
+  }, []);
+
+  useVisibilityPolling(fetchBanner, {
+    intervalMs: 60000,
+    immediate: true,
+  });
 
   if (!banner || !banner.active || (banner.dismissible && dismissed)) {
     return null;

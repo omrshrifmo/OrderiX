@@ -1,19 +1,19 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useTranslations } from 'use-intl';
+import { useVisibilityPolling } from '@/hooks/useVisibilityPolling';
 import { getElapsedMinutes, getTurnoverTier, splitHoursMinutes, TURNOVER_TIER_CLASSES } from '@/lib/table-timing';
 
-/** Live "seated for Nm" badge with local 60s tick to avoid
+/** Live "seated for Nm" badge with local 60s visibility-aware tick to avoid
  * parent component re-renders. */
 export function TableTurnoverBadge({ seatedAt }: { seatedAt: string }) {
   const tCommon = useTranslations('common');
   const [, setTick] = useState(0);
 
-  useEffect(() => {
-    const id = setInterval(() => setTick((v) => v + 1), 60000);
-    return () => clearInterval(id);
-  }, []);
+  useVisibilityPolling(() => {
+    setTick((v) => v + 1);
+  }, { intervalMs: 60000 });
 
   const minutes = getElapsedMinutes(seatedAt);
   const tier = getTurnoverTier(minutes);

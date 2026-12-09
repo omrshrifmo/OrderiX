@@ -30,6 +30,7 @@ import { useAppLanguage } from '@/lib/i18n/bilingual';
 import { Ltr } from '@/components/layout/Ltr';
 import { useFormatDate } from '@/hooks/useFormatDate';
 import { useWhatsAppReady } from '@/hooks/useWhatsAppReady';
+import { useVisibilityPolling } from '@/hooks/useVisibilityPolling';
 import {
   defaultDiscountTypeForMode,
   isDiscountTypeAllowed,
@@ -277,7 +278,7 @@ export default function OrdersPage() {
     }
   };
 
-  const fetchOrders = async (cursorId?: number) => {
+  const fetchOrders = async (cursorId?: number, signal?: AbortSignal): Promise<boolean> => {
     try {
       if (cursorId) setLoadingMore(true);
       const params: Record<string, string | number> = { per_page: perPage };
@@ -286,7 +287,8 @@ export default function OrdersPage() {
       if (filters.search.trim()) params.search = filters.search.trim();
       if (cursorId) params.before_id = cursorId;
 
-      const { data } = await api.get('/orders', { params });
+      const { data } = await api.get('/orders', { params, signal });
+      if (signal?.aborted) return true;
       const fetchedOrders: Order[] = data.orders || [];
       setNextCursor(typeof data.nextCursor === 'number' ? data.nextCursor : null);
       if (cursorId) {
@@ -303,11 +305,16 @@ export default function OrdersPage() {
           fetchPrintHistory(order.bill.id);
         }
       });
+      return true;
     } catch {
+      if (signal?.aborted) return true;
       toast.error(tOrders('loadOrdersFailed'));
+      return false;
     } finally {
-      setLoading(false);
-      setLoadingMore(false);
+      if (!signal?.aborted) {
+        setLoading(false);
+        setLoadingMore(false);
+      }
     }
   };
 
@@ -366,10 +373,10 @@ export default function OrdersPage() {
       .catch(() => setKdsEnabled(true));
   }, []);
 
-  useEffect(() => {
-    const interval = setInterval(() => setNow(Date.now()), 30000);
-    return () => clearInterval(interval);
-  }, []);
+  useVisibilityPolling(() => setNow(Date.now()), { intervalMs: 30000 });
+
+  // 10-second backup polling interval (WebSocket handles real-time updates)
+  useVisibilityPolling((signal) => fetchOrders(undefined, signal), { intervalMs: 10000 });
 
   useEffect(() => {
     const initPage = async () => {
@@ -400,9 +407,6 @@ export default function OrdersPage() {
     };
 
     initPage();
-
-    // 10-second backup polling interval (WebSocket handles real-time updates)
-    const interval = setInterval(fetchOrders, 10000);
 
     // Live WebSocket connection to trigger immediate updates
     let ws: globalThis.WebSocket | null = null;
@@ -448,7 +452,6 @@ export default function OrdersPage() {
     connectWS();
 
     return () => {
-      clearInterval(interval);
       if (reconnectTimeout) clearTimeout(reconnectTimeout);
       if (ws) {
         ws.onclose = null;

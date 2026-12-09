@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
 import { useTranslations } from 'use-intl';
 import { useAuthStore } from '@/store/auth';
+import { useVisibilityPolling } from '@/hooks/useVisibilityPolling';
 import api from '@/lib/api';
 import { showPrintLanguageLoadErrorsToast } from '@/lib/printer/warnings-toast';
 import { tenantCan } from '@/lib/permissions';
@@ -68,16 +69,19 @@ export default function AuthGuard({ children }: { children: React.ReactNode }) {
     loadFromStorage();
   }, [isStandalonePath, loadFromStorage]);
 
+  useVisibilityPolling(refreshAuthContext, {
+    intervalMs: 30_000,
+    enabled: !isStandalonePath && Boolean(user) && Boolean(currentTenant),
+  });
+
   useEffect(() => {
     if (isStandalonePath || !user || !currentTenant) return;
-    const refresh = () => { void refreshAuthContext(); };
+    const refresh = () => { void refreshAuthContext().catch(() => {}); };
     window.addEventListener('focus', refresh);
     window.addEventListener('flo:authorization-denied', refresh);
-    const interval = window.setInterval(refresh, 30_000);
     return () => {
       window.removeEventListener('focus', refresh);
       window.removeEventListener('flo:authorization-denied', refresh);
-      window.clearInterval(interval);
     };
   }, [currentTenant, isStandalonePath, refreshAuthContext, user]);
 

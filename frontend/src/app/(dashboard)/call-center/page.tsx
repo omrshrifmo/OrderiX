@@ -6,8 +6,58 @@ import { PhoneCall, Send, Utensils, Users, Timer } from 'lucide-react';
 import api from '@/lib/api';
 import { Button } from '@/components/ui/button';
 import { useAppLanguage } from '@/lib/i18n/bilingual';
+import { ElapsedClockProvider, useElapsedClockNow } from '@/components/kds/ElapsedTime';
+import { useVisibilityPolling } from '@/hooks/useVisibilityPolling';
 
 type TabKey = 'dispatch' | 'fine_dining' | 'tip_pool' | 'drive_thru';
+
+interface DriveThruTicket {
+  id: string;
+  lane: number;
+  order_number: string;
+  car_label: string;
+  started_at_ms: number;
+  sla_target_sec: number;
+}
+
+function DriveThruTicketCard({
+  ticket,
+  onComplete,
+}: {
+  ticket: DriveThruTicket;
+  onComplete: (id: string) => void;
+}) {
+  const sharedNowMs = useElapsedClockNow();
+  const [fallbackNowMs, setFallbackNowMs] = useState(() => Date.now());
+
+  useVisibilityPolling(() => {
+    setFallbackNowMs(Date.now());
+  }, {
+    intervalMs: 1000,
+    enabled: sharedNowMs === null,
+  });
+
+  const nowMs = sharedNowMs ?? fallbackNowMs;
+  const elapsedSec = Math.max(0, Math.floor((nowMs - ticket.started_at_ms) / 1000));
+  const slaColor = elapsedSec >= ticket.sla_target_sec
+    ? 'border-red-500 text-red-500'
+    : elapsedSec >= ticket.sla_target_sec * 0.75
+      ? 'border-amber-500 text-amber-500'
+      : 'border-emerald-500 text-emerald-500';
+
+  return (
+    <div className={`rounded-xl border-2 p-4 flex items-center justify-between ${slaColor}`}>
+      <div>
+        <div className="text-xs font-bold uppercase">Lane {ticket.lane} · {ticket.order_number}</div>
+        <div className="text-sm font-semibold text-foreground">{ticket.car_label}</div>
+      </div>
+      <div className="flex items-center gap-3">
+        <span className="font-mono text-2xl font-black">{elapsedSec}s</span>
+        <Button size="sm" variant="outline" onClick={() => onComplete(ticket.id)}>Done</Button>
+      </div>
+    </div>
+  );
+}
 
 export default function CallCenterAndHospitalityPage() {
   const { tr } = useAppLanguage();
@@ -36,13 +86,7 @@ export default function CallCenterAndHospitalityPage() {
   // Drive-Thru SLA
   const [lane, setLane] = useState(1);
   const [carLabel, setCarLabel] = useState('');
-  const [tickets, setTickets] = useState<Array<{ id: string; lane: number; order_number: string; car_label: string; started_at_ms: number; sla_target_sec: number }>>([]);
-  const [nowMs, setNowMs] = useState(() => Date.now());
-
-  useEffect(() => {
-    const t = setInterval(() => setNowMs(Date.now()), 1000);
-    return () => clearInterval(t);
-  }, []);
+  const [tickets, setTickets] = useState<DriveThruTicket[]>([]);
 
   const loadDriveThru = async () => {
     try {
@@ -274,22 +318,13 @@ export default function CallCenterAndHospitalityPage() {
             <Button size="sm" onClick={handleAddDriveThru}>{tr('Start SLA Timer', 'بدء مؤقت المسار')}</Button>
           </div>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-            {tickets.map((tk) => {
-              const elapsedSec = Math.max(0, Math.floor((nowMs - tk.started_at_ms) / 1000));
-              const slaColor = elapsedSec >= tk.sla_target_sec ? 'border-red-500 text-red-500' : elapsedSec >= tk.sla_target_sec * 0.75 ? 'border-amber-500 text-amber-500' : 'border-emerald-500 text-emerald-500';
-              return (
-                <div key={tk.id} className={`rounded-xl border-2 p-4 flex items-center justify-between ${slaColor}`}>
-                  <div>
-                    <div className="text-xs font-bold uppercase">Lane {tk.lane} · {tk.order_number}</div>
-                    <div className="text-sm font-semibold text-foreground">{tk.car_label}</div>
-                  </div>
-                  <div className="flex items-center gap-3">
-                    <span className="font-mono text-2xl font-black">{elapsedSec}s</span>
-                    <Button size="sm" variant="outline" onClick={() => handleCompleteDriveThru(tk.id)}>Done</Button>
-                  </div>
-                </div>
-              );
-            })}
+            {tickets.length > 0 && (
+              <ElapsedClockProvider>
+                {tickets.map((tk) => (
+                  <DriveThruTicketCard key={tk.id} ticket={tk} onComplete={handleCompleteDriveThru} />
+                ))}
+              </ElapsedClockProvider>
+            )}
           </div>
         </section>
       )}

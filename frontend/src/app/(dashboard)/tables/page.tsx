@@ -1,6 +1,7 @@
 'use client';
 
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
+import { useVisibilityPolling } from '@/hooks/useVisibilityPolling';
 import api from '@/lib/api';
 import { Button } from '@/components/ui/button';
 import toast from 'react-hot-toast';
@@ -269,27 +270,30 @@ export default function TablesPage() {
     localStorage.setItem('tables_showDetails', String(next));
   };
 
-  const fetchTables = async () => {
+  const fetchTables = useCallback(async (signal?: AbortSignal): Promise<boolean> => {
     try {
-      const { data } = await api.get('/tables');
-      setTables(data.tables || []);
+      const { data } = await api.get('/tables', { signal });
+      if (!signal?.aborted) {
+        setTables(data.tables || []);
+      }
+      return true;
     } catch {
+      if (signal?.aborted) return true;
       toast.error(tTables('loadFailed'));
+      return false;
     } finally {
-      setLoading(false);
+      if (!signal?.aborted) {
+        setLoading(false);
+      }
     }
-  };
+  }, [tTables]);
+
+  useVisibilityPolling(fetchTables, {
+    intervalMs: 10000,
+    immediate: true,
+  });
 
   useEffect(() => {
-    const load = () => {
-      api.get('/tables')
-        .then(({ data }) => setTables(data.tables || []))
-        .catch(() => toast.error(tTables('loadFailed')))
-        .finally(() => setLoading(false));
-    };
-    load();
-    const interval = setInterval(load, 10000);
-
     let ws: globalThis.WebSocket | null = null;
     let reconnectTimeout: NodeJS.Timeout | null = null;
     const connectWS = () => {
@@ -305,7 +309,7 @@ export default function TablesPage() {
           try {
             const data = JSON.parse(event.data);
             if (['tables_updated', 'orders_updated', 'order_updated', 'orders', 'initial_data'].includes(data.type)) {
-              load();
+              void fetchTables();
             }
           } catch {
             // Ignore parse errors
@@ -324,12 +328,10 @@ export default function TablesPage() {
     connectWS();
 
     return () => {
-      clearInterval(interval);
       if (reconnectTimeout) clearTimeout(reconnectTimeout);
       if (ws) ws.close();
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [layoutMode]);
+  }, [layoutMode, fetchTables]);
 
   // Clear stale order list immediately when details panel is hidden.
   const [syncedShowDetails, setSyncedShowDetails] = useState(showDetails);
@@ -338,19 +340,21 @@ export default function TablesPage() {
     if (!showDetails && view !== 'plan') setOrders([]);
   }
 
-  useEffect(() => {
-    if (view !== 'plan' && !showDetails) return;
-    const fetchOrders = () => {
-      api.get('/orders', { params: { status: 'pending,preparing,ready,served', per_page: 500 } })
-        .then(({ data }) => setOrders(data.orders || []))
-        .catch(() => {
-          // silently fail — tables still show
-        });
-    };
-    fetchOrders();
-    const interval = setInterval(fetchOrders, 10000);
-    return () => clearInterval(interval);
-  }, [showDetails, layoutMode, view]);
+  const pollTableOrders = useCallback(async (signal: AbortSignal) => {
+    const { data } = await api.get('/orders', {
+      params: { status: 'pending,preparing,ready,served', per_page: 500 },
+      signal,
+    });
+    if (!signal.aborted) {
+      setOrders(data.orders || []);
+    }
+  }, []);
+
+  useVisibilityPolling(pollTableOrders, {
+    intervalMs: 10000,
+    enabled: view === 'plan' || showDetails,
+    immediate: true,
+  });
 
   // Group active orders by table_id — always built so both the floorplan
   // editor and the list view can read active orders per table.

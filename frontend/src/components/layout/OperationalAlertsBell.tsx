@@ -1,11 +1,12 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useCallback } from 'react';
 import { Bell, AlertTriangle, ShieldAlert, ArrowRight, RefreshCw } from 'lucide-react';
 import Link from 'next/link';
 import api from '@/lib/api';
 import toast from 'react-hot-toast';
 import { useTranslations } from 'use-intl';
+import { useVisibilityPolling } from '@/hooks/useVisibilityPolling';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -30,44 +31,31 @@ export default function OperationalAlertsBell() {
   const [generatingPo, setGeneratingPo] = useState(false);
   const [open, setOpen] = useState(false);
 
-  const fetchAlerts = async () => {
-    try {
-      const [warnRes, assistRes] = await Promise.all([
-        api.get('/stocktakes/warnings').catch(() => ({ data: { warnings: [] } })),
-        api.get('/owner-assist/diagnostics').catch(() => ({ data: { operational_alerts: {} } })),
-      ]);
+  const fetchAlerts = useCallback(async (signal?: AbortSignal) => {
+    const results = await Promise.allSettled([
+      api.get('/stocktakes/warnings', { signal }),
+      api.get('/owner-assist/diagnostics', { signal }),
+    ]);
+    if (signal?.aborted) return;
 
-      const items = warnRes.data?.warnings || [];
-      setWarnings(items);
-
-      const alerts = assistRes.data?.operational_alerts || {};
-      setHaccpBreaches(Number(alerts.haccp_critical_breaches_last_7d) || 0);
-    } catch {
-      // Quiet fail if not authenticated
+    const [warnOutcome, assistOutcome] = results;
+    if (warnOutcome.status === 'fulfilled') {
+      setWarnings((warnOutcome.value.data?.warnings || []) as LowItem[]);
     }
-  };
-
-  useEffect(() => {
-    let active = true;
-    Promise.all([
-      api.get('/stocktakes/warnings').catch(() => ({ data: { warnings: [] } })),
-      api.get('/owner-assist/diagnostics').catch(() => ({ data: { operational_alerts: {} } })),
-    ]).then(([warnRes, assistRes]) => {
-      if (!active) return;
-      const items = (warnRes.data?.warnings || []) as LowItem[];
-      setWarnings(items);
-      const alerts = assistRes.data?.operational_alerts || {};
+    if (assistOutcome.status === 'fulfilled') {
+      const alerts = assistOutcome.value.data?.operational_alerts || {};
       setHaccpBreaches(Number(alerts.haccp_critical_breaches_last_7d) || 0);
-    });
+    }
 
-    const interval = setInterval(() => {
-      void fetchAlerts();
-    }, 15000);
-    return () => {
-      active = false;
-      clearInterval(interval);
-    };
+    if (warnOutcome.status === 'rejected' && assistOutcome.status === 'rejected') {
+      throw warnOutcome.reason;
+    }
   }, []);
+
+  useVisibilityPolling(fetchAlerts, {
+    intervalMs: 15000,
+    immediate: true,
+  });
 
   const totalAlerts = warnings.length + (haccpBreaches > 0 ? 1 : 0);
 
@@ -77,7 +65,7 @@ export default function OperationalAlertsBell() {
       const res = await api.post('/purchasing/purchase-orders/auto-restock-low', {});
       toast.success(res.data?.message || t('generatedSuccess'));
       setOpen(false);
-      void fetchAlerts();
+      void fetchAlerts().catch(() => {});
     } catch (err: unknown) {
       const msg = err && typeof err === 'object' && 'response' in err
         ? (err as { response?: { data?: { error?: string } } }).response?.data?.error
