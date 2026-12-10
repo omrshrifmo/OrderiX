@@ -122,8 +122,9 @@ pub fn build_shift_z_report(
     }
 
     // 2. Scoped order IDs (handles both TEXT UUIDs and INTEGER Node rowids)
-    let orders_sql =
-        format!("SELECT CAST(o.id AS TEXT) FROM orders o WHERE {scope_sql} ORDER BY o.created_at ASC");
+    let orders_sql = format!(
+        "SELECT CAST(o.id AS TEXT) FROM orders o WHERE {scope_sql} ORDER BY o.created_at ASC"
+    );
     let mut o_stmt = conn.prepare(&orders_sql)?;
     let order_ids: Vec<String> = o_stmt
         .query_map(rusqlite::params_from_iter(scope_params.iter()), |r| {
@@ -535,17 +536,18 @@ pub fn compute_detailed_period_aggregates(
     let mut extra_in_cents: i64 = 0;
     let mut extra_out_cents: i64 = 0;
     if table_exists(conn, "cash_drawer_movements") {
-        let (sql, params): (&str, Vec<String>) =
-            if let Some(sid) = shift_id.filter(|s| !s.trim().is_empty()) {
-                (
+        let (sql, params): (&str, Vec<String>) = if let Some(sid) =
+            shift_id.filter(|s| !s.trim().is_empty())
+        {
+            (
                     "SELECT movement_type, amount_cents, COALESCE(reason, '')
                      FROM cash_drawer_movements
                      WHERE voided_at IS NULL AND (CAST(cash_session_id AS TEXT) = ?1 OR business_date = ?2)
                      ORDER BY created_at ASC",
                     vec![sid.to_string(), business_date.to_string()],
                 )
-            } else {
-                (
+        } else {
+            (
                     "SELECT movement_type, amount_cents, COALESCE(reason, '')
                      FROM cash_drawer_movements
                      WHERE voided_at IS NULL AND (business_date = ?1 OR (created_at >= ?2 AND created_at <= ?3))
@@ -556,7 +558,7 @@ pub fn compute_detailed_period_aggregates(
                         period_end.to_string(),
                     ],
                 )
-            };
+        };
         let mut stmt = conn.prepare(sql)?;
         let rows = stmt.query_map(rusqlite::params_from_iter(params.iter()), |r| {
             Ok((
@@ -632,16 +634,12 @@ pub fn compute_detailed_period_aggregates(
          FROM orders o
          WHERE {scope_sql} AND COALESCE(o.status, '') NOT IN ('cancelled', 'voided')"
     );
-    let (total_orders_count, dine_in_sales, takeaway_sales, delivery_sales): (
-        i64,
-        f64,
-        f64,
-        f64,
-    ) = conn.query_row(
-        &channel_sql,
-        rusqlite::params_from_iter(scope_params.iter()),
-        |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)),
-    )?;
+    let (total_orders_count, dine_in_sales, takeaway_sales, delivery_sales): (i64, f64, f64, f64) =
+        conn.query_row(
+            &channel_sql,
+            rusqlite::params_from_iter(scope_params.iter()),
+            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)),
+        )?;
 
     let period_start_ms = chrono::NaiveDateTime::parse_from_str(period_start, "%Y-%m-%d %H:%M:%S")
         .map(|dt| dt.and_utc().timestamp_millis())
@@ -649,7 +647,8 @@ pub fn compute_detailed_period_aggregates(
     let period_end_ms = chrono::NaiveDateTime::parse_from_str(period_end, "%Y-%m-%d %H:%M:%S")
         .map(|dt| dt.and_utc().timestamp_millis())
         .unwrap_or(i64::MAX);
-    let bom_sql = "SELECT COALESCE(SUM((ABS(il.delta_micro) / 1000000.0) * (il.unit_cost_minor / 100.0)), 0)
+    let bom_sql =
+        "SELECT COALESCE(SUM((ABS(il.delta_micro) / 1000000.0) * (il.unit_cost_minor / 100.0)), 0)
          FROM inventory_ledger il
          WHERE il.reason_code IN ('pos_sale', 'POS_SALE')
            AND il.created_at_ms >= ?1 AND il.created_at_ms <= ?2";

@@ -132,9 +132,13 @@ pub fn hash_matches(stored: &str, candidate: &str) -> bool {
         return false;
     }
     if let Some(rest) = stored.strip_prefix("sha256$")
-        && let Some((salt, expected)) = rest.split_once('$') {
-            return constant_time_eq(derive_secret_digest(salt, candidate).as_bytes(), expected.as_bytes());
-        }
+        && let Some((salt, expected)) = rest.split_once('$')
+    {
+        return constant_time_eq(
+            derive_secret_digest(salt, candidate).as_bytes(),
+            expected.as_bytes(),
+        );
+    }
     let plain_hex = hex::encode(Sha256::digest(candidate.as_bytes()));
     constant_time_eq(plain_hex.as_bytes(), stored.as_bytes())
         || constant_time_eq(candidate.as_bytes(), stored.as_bytes())
@@ -165,7 +169,10 @@ pub fn router() -> Router<AppState> {
                 .put(update_customer_handler)
                 .delete(delete_customer_handler),
         )
-        .route("/api/customers/{id}/favorites", get(customer_favorites_handler))
+        .route(
+            "/api/customers/{id}/favorites",
+            get(customer_favorites_handler),
+        )
         .route(
             "/api/customers/{id}/wallet",
             get(get_customer_wallet_handler).post(customer_wallet_handler),
@@ -253,7 +260,10 @@ pub fn router() -> Router<AppState> {
             "/api/settings/google-drive/restore",
             post(google_drive_restore_handler),
         )
-        .route("/api/settings/cloud", get(get_cloud_handler).put(put_cloud_handler))
+        .route(
+            "/api/settings/cloud",
+            get(get_cloud_handler).put(put_cloud_handler),
+        )
         .route("/api/settings/cloud/test", post(cloud_test_handler))
         .route("/api/settings/cloud/sync-now", post(cloud_sync_now_handler))
         .route("/api/settings/cloud/status", get(cloud_status_handler))
@@ -293,7 +303,10 @@ pub fn router() -> Router<AppState> {
         .route("/api/db/export", get(db_export_handler))
         .route("/api/db/import", post(db_import_handler))
         .route("/api/db/tables", get(db_tables_handler))
-        .route("/api/db-tools/health-check", get(db_tools_health_check_handler))
+        .route(
+            "/api/db-tools/health-check",
+            get(db_tools_health_check_handler),
+        )
         .route(
             "/api/db-tools/apply-safe-fixes",
             post(db_tools_apply_safe_fixes_handler),
@@ -319,8 +332,14 @@ pub fn router() -> Router<AppState> {
             "/api/db-tools/currency-reset",
             post(db_tools_currency_reset_handler),
         )
-        .route("/api/db-tools/initialize", post(db_tools_initialize_handler))
-        .route("/api/database/clear-orders", post(database_clear_orders_handler))
+        .route(
+            "/api/db-tools/initialize",
+            post(db_tools_initialize_handler),
+        )
+        .route(
+            "/api/database/clear-orders",
+            post(database_clear_orders_handler),
+        )
         // WhatsApp (17 routes)
         .route("/api/whatsapp/status", get(whatsapp_status_handler))
         .route(
@@ -330,11 +349,17 @@ pub fn router() -> Router<AppState> {
                 .put(whatsapp_put_settings_handler),
         )
         .route("/api/whatsapp/qr", get(whatsapp_qr_handler))
-        .route("/api/whatsapp/pairing-code", get(whatsapp_pairing_code_handler))
+        .route(
+            "/api/whatsapp/pairing-code",
+            get(whatsapp_pairing_code_handler),
+        )
         .route("/api/whatsapp/enable", post(whatsapp_enable_handler))
         .route("/api/whatsapp/disable", post(whatsapp_disable_handler))
         .route("/api/whatsapp/connect", post(whatsapp_connect_handler))
-        .route("/api/whatsapp/disconnect", post(whatsapp_disconnect_handler))
+        .route(
+            "/api/whatsapp/disconnect",
+            post(whatsapp_disconnect_handler),
+        )
         .route("/api/whatsapp/send", post(whatsapp_send_handler))
         .route("/api/whatsapp/messages", get(whatsapp_messages_handler))
         .route("/api/whatsapp/inbox", get(whatsapp_inbox_handler))
@@ -358,22 +383,36 @@ pub fn router() -> Router<AppState> {
             "/api/whatsapp/winback/vouchers",
             get(whatsapp_winback_vouchers_handler),
         )
-        .route("/api/whatsapp/winback/run", post(whatsapp_winback_run_handler))
+        .route(
+            "/api/whatsapp/winback/run",
+            post(whatsapp_winback_run_handler),
+        )
         .route(
             "/api/whatsapp/winback/settings",
-            get(whatsapp_winback_get_settings_handler)
-                .put(whatsapp_winback_put_settings_handler),
+            get(whatsapp_winback_get_settings_handler).put(whatsapp_winback_put_settings_handler),
         )
-        .route("/api/whatsapp/winback/redeem", post(whatsapp_winback_redeem_handler))
+        .route(
+            "/api/whatsapp/winback/redeem",
+            post(whatsapp_winback_redeem_handler),
+        )
         // Mobile
         .route(
             "/api/mobile/devices",
             get(list_mobile_devices_handler).post(register_mobile_device_handler),
         )
-        .route("/api/mobile/pairing-code", get(get_mobile_pairing_code_handler))
-        .route("/api/mobile/rotate-code", post(rotate_mobile_pairing_code_handler))
+        .route(
+            "/api/mobile/pairing-code",
+            get(get_mobile_pairing_code_handler),
+        )
+        .route(
+            "/api/mobile/rotate-code",
+            post(rotate_mobile_pairing_code_handler),
+        )
         // Support Tickets
-        .route("/api/support-ticket/profile", get(support_ticket_profile_handler))
+        .route(
+            "/api/support-ticket/profile",
+            get(support_ticket_profile_handler),
+        )
         .route(
             "/api/support-ticket/diagnostics-preview",
             get(support_ticket_diagnostics_preview_handler),
@@ -459,7 +498,10 @@ async fn list_customers_handler(
     State(state): State<AppState>,
     Query(params): Query<HashMap<String, String>>,
 ) -> (StatusCode, Json<Value>) {
-    let q = params.get("q").map(|s| s.trim().to_string()).unwrap_or_default();
+    let q = params
+        .get("q")
+        .map(|s| s.trim().to_string())
+        .unwrap_or_default();
     match db_read(&state.db, move |conn| {
         let like = format!("%{q}%");
         let digits = normalize_phone_digits(&q);
@@ -547,7 +589,10 @@ async fn create_customer_handler(
         .map(str::trim)
         .filter(|s| !s.is_empty())
         .map(ToString::to_string);
-    let phone_digits = phone.as_deref().map(normalize_phone_digits).filter(|s| !s.is_empty());
+    let phone_digits = phone
+        .as_deref()
+        .map(normalize_phone_digits)
+        .filter(|s| !s.is_empty());
     let email = body
         .get("email")
         .and_then(|v| v.as_str())
@@ -659,10 +704,14 @@ async fn update_customer_handler(
         .db
         .write(move |conn| {
             let exists: Option<String> = conn
-                .query_row("SELECT name FROM customers WHERE id = ?1", [&id], |r| r.get(0))
+                .query_row("SELECT name FROM customers WHERE id = ?1", [&id], |r| {
+                    r.get(0)
+                })
                 .optional()?;
             if exists.is_none() {
-                return Err(ApiError(StatusCode::NOT_FOUND, "Customer not found".to_string()).into());
+                return Err(
+                    ApiError(StatusCode::NOT_FOUND, "Customer not found".to_string()).into(),
+                );
             }
             let name = body.get("name").and_then(|v| v.as_str()).map(str::trim);
             let phone = body.get("phone").and_then(|v| v.as_str()).map(str::trim);
@@ -701,7 +750,9 @@ async fn delete_customer_handler(
                 [&id],
             )?;
             if changed == 0 {
-                return Err(ApiError(StatusCode::NOT_FOUND, "Customer not found".to_string()).into());
+                return Err(
+                    ApiError(StatusCode::NOT_FOUND, "Customer not found".to_string()).into(),
+                );
             }
             Ok(json!({ "deleted": true, "id": id }))
         })
@@ -853,7 +904,10 @@ async fn search_customers_handler(
     State(state): State<AppState>,
     Query(params): Query<HashMap<String, String>>,
 ) -> (StatusCode, Json<Value>) {
-    let q = params.get("q").map(|s| s.trim().to_string()).unwrap_or_default();
+    let q = params
+        .get("q")
+        .map(|s| s.trim().to_string())
+        .unwrap_or_default();
     let digits = normalize_phone_digits(&q);
     match db_read(&state.db, move |conn| {
         let like = format!("%{q}%");
@@ -1003,7 +1057,10 @@ async fn upsert_settings_handler(
     Json(body): Json<Value>,
 ) -> (StatusCode, Json<Value>) {
     let Some(obj) = body.as_object() else {
-        return err_resp(StatusCode::BAD_REQUEST, "Settings payload must be a JSON object");
+        return err_resp(
+            StatusCode::BAD_REQUEST,
+            "Settings payload must be a JSON object",
+        );
     };
     let entries: Vec<(String, String)> = obj
         .iter()
@@ -1018,7 +1075,10 @@ async fn upsert_settings_handler(
         })
         .collect();
 
-    if let Some((_, country)) = entries.iter().find(|(k, _)| k == "country" || k == "country_code") {
+    if let Some((_, country)) = entries
+        .iter()
+        .find(|(k, _)| k == "country" || k == "country_code")
+    {
         let up = country.trim().to_ascii_uppercase();
         if !up.is_empty() && up.len() != 2 && up != "KSA" && up != "EGYPT" {
             return err_resp(StatusCode::BAD_REQUEST, "Invalid country code");
@@ -1055,7 +1115,9 @@ async fn get_setting_key_handler(
     }
     match db_read(&state.db, move |conn| {
         let val: Option<String> = conn
-            .query_row("SELECT value FROM settings WHERE key = ?1", [&key], |r| r.get(0))
+            .query_row("SELECT value FROM settings WHERE key = ?1", [&key], |r| {
+                r.get(0)
+            })
             .optional()?;
         Ok((key, val))
     })
@@ -1203,7 +1265,13 @@ async fn put_business_settings_handler(
 async fn get_tax_settings_handler(State(s): State<AppState>) -> (StatusCode, Json<Value>) {
     get_settings_subset(
         &s,
-        &["tax_enabled", "tax_rate", "tax_inclusive", "vat_rate", "service_charge_rate"],
+        &[
+            "tax_enabled",
+            "tax_rate",
+            "tax_inclusive",
+            "vat_rate",
+            "service_charge_rate",
+        ],
     )
     .await
 }
@@ -1213,13 +1281,23 @@ async fn put_tax_settings_handler(
     Json(body): Json<Value>,
 ) -> (StatusCode, Json<Value>) {
     if let Some(rate) = body.get("tax_rate").and_then(|v| v.as_f64())
-        && (!rate.is_finite() || rate < 0.0 || rate > 100.0) {
-            return err_resp(StatusCode::BAD_REQUEST, "tax_rate must be between 0 and 100");
-        }
+        && (!rate.is_finite() || rate < 0.0 || rate > 100.0)
+    {
+        return err_resp(
+            StatusCode::BAD_REQUEST,
+            "tax_rate must be between 0 and 100",
+        );
+    }
     put_settings_subset(
         &s,
         body,
-        &["tax_enabled", "tax_rate", "tax_inclusive", "vat_rate", "service_charge_rate"],
+        &[
+            "tax_enabled",
+            "tax_rate",
+            "tax_inclusive",
+            "vat_rate",
+            "service_charge_rate",
+        ],
     )
     .await
 }
@@ -1257,7 +1335,11 @@ async fn put_loyalty_settings_handler(
 async fn get_discount_settings_handler(State(s): State<AppState>) -> (StatusCode, Json<Value>) {
     get_settings_subset(
         &s,
-        &["max_cashier_discount_pct", "require_manager_pin_for_discount", "allow_item_discounts"],
+        &[
+            "max_cashier_discount_pct",
+            "require_manager_pin_for_discount",
+            "allow_item_discounts",
+        ],
     )
     .await
 }
@@ -1266,17 +1348,24 @@ async fn put_discount_settings_handler(
     State(s): State<AppState>,
     Json(body): Json<Value>,
 ) -> (StatusCode, Json<Value>) {
-    if let Some(pct) = body.get("max_cashier_discount_pct").and_then(|v| v.as_f64())
-        && (!pct.is_finite() || pct < 0.0 || pct > 100.0) {
-            return err_resp(
-                StatusCode::BAD_REQUEST,
-                "max_cashier_discount_pct must be between 0 and 100",
-            );
-        }
+    if let Some(pct) = body
+        .get("max_cashier_discount_pct")
+        .and_then(|v| v.as_f64())
+        && (!pct.is_finite() || pct < 0.0 || pct > 100.0)
+    {
+        return err_resp(
+            StatusCode::BAD_REQUEST,
+            "max_cashier_discount_pct must be between 0 and 100",
+        );
+    }
     put_settings_subset(
         &s,
         body,
-        &["max_cashier_discount_pct", "require_manager_pin_for_discount", "allow_item_discounts"],
+        &[
+            "max_cashier_discount_pct",
+            "require_manager_pin_for_discount",
+            "allow_item_discounts",
+        ],
     )
     .await
 }
@@ -1284,7 +1373,12 @@ async fn put_discount_settings_handler(
 async fn get_kds_settings_handler(State(s): State<AppState>) -> (StatusCode, Json<Value>) {
     get_settings_subset(
         &s,
-        &["kds_enabled", "kds_port", "kds_sound_enabled", "kds_auto_bump_minutes"],
+        &[
+            "kds_enabled",
+            "kds_port",
+            "kds_sound_enabled",
+            "kds_auto_bump_minutes",
+        ],
     )
     .await
 }
@@ -1296,7 +1390,12 @@ async fn put_kds_settings_handler(
     put_settings_subset(
         &s,
         body,
-        &["kds_enabled", "kds_port", "kds_sound_enabled", "kds_auto_bump_minutes"],
+        &[
+            "kds_enabled",
+            "kds_port",
+            "kds_sound_enabled",
+            "kds_auto_bump_minutes",
+        ],
     )
     .await
 }
@@ -1306,7 +1405,11 @@ async fn get_order_numbering_settings_handler(
 ) -> (StatusCode, Json<Value>) {
     get_settings_subset(
         &s,
-        &["order_number_prefix", "order_number_reset_daily", "bill_number_prefix"],
+        &[
+            "order_number_prefix",
+            "order_number_reset_daily",
+            "bill_number_prefix",
+        ],
     )
     .await
 }
@@ -1318,7 +1421,11 @@ async fn put_order_numbering_settings_handler(
     put_settings_subset(
         &s,
         body,
-        &["order_number_prefix", "order_number_reset_daily", "bill_number_prefix"],
+        &[
+            "order_number_prefix",
+            "order_number_reset_daily",
+            "bill_number_prefix",
+        ],
     )
     .await
 }
@@ -1328,7 +1435,12 @@ async fn get_bill_templates_settings_handler(
 ) -> (StatusCode, Json<Value>) {
     get_settings_subset(
         &s,
-        &["receipt_header", "receipt_footer", "receipt_show_qr", "receipt_paper_width_mm"],
+        &[
+            "receipt_header",
+            "receipt_footer",
+            "receipt_show_qr",
+            "receipt_paper_width_mm",
+        ],
     )
     .await
 }
@@ -1340,7 +1452,12 @@ async fn put_bill_templates_settings_handler(
     put_settings_subset(
         &s,
         body,
-        &["receipt_header", "receipt_footer", "receipt_show_qr", "receipt_paper_width_mm"],
+        &[
+            "receipt_header",
+            "receipt_footer",
+            "receipt_show_qr",
+            "receipt_paper_width_mm",
+        ],
     )
     .await
 }
@@ -1348,7 +1465,12 @@ async fn put_bill_templates_settings_handler(
 async fn get_printing_settings_handler(State(s): State<AppState>) -> (StatusCode, Json<Value>) {
     get_settings_subset(
         &s,
-        &["auto_print_receipt", "auto_print_kitchen", "receipt_copies", "kot_copies"],
+        &[
+            "auto_print_receipt",
+            "auto_print_kitchen",
+            "receipt_copies",
+            "kot_copies",
+        ],
     )
     .await
 }
@@ -1360,7 +1482,12 @@ async fn put_printing_settings_handler(
     put_settings_subset(
         &s,
         body,
-        &["auto_print_receipt", "auto_print_kitchen", "receipt_copies", "kot_copies"],
+        &[
+            "auto_print_receipt",
+            "auto_print_kitchen",
+            "receipt_copies",
+            "kot_copies",
+        ],
     )
     .await
 }
@@ -1963,7 +2090,11 @@ async fn db_tools_currency_reset_impact_handler(
         let expenses: i64 =
             conn.query_row("SELECT COUNT(*) FROM operating_expenses", [], |r| r.get(0))?;
         let currency: String = conn
-            .query_row("SELECT value FROM settings WHERE key = 'currency'", [], |r| r.get(0))
+            .query_row(
+                "SELECT value FROM settings WHERE key = 'currency'",
+                [],
+                |r| r.get(0),
+            )
             .optional()?
             .unwrap_or_else(|| "EGP".to_string());
         Ok(json!({
@@ -1990,9 +2121,15 @@ async fn db_tools_currency_reset_handler(
         .map(|s| s.trim().to_ascii_uppercase())
         .filter(|s| s.len() == 3 && s.chars().all(|c| c.is_ascii_alphabetic()));
     let Some(currency) = currency else {
-        return err_resp(StatusCode::BAD_REQUEST, "currency must be a 3-letter ISO code");
+        return err_resp(
+            StatusCode::BAD_REQUEST,
+            "currency must be a 3-letter ISO code",
+        );
     };
-    let confirm = body.get("confirm").and_then(|v| v.as_bool()).unwrap_or(false);
+    let confirm = body
+        .get("confirm")
+        .and_then(|v| v.as_bool())
+        .unwrap_or(false);
     if !confirm {
         return err_resp(
             StatusCode::BAD_REQUEST,
@@ -2035,7 +2172,10 @@ async fn database_clear_orders_handler(
     State(state): State<AppState>,
     Json(body): Json<Value>,
 ) -> (StatusCode, Json<Value>) {
-    let confirm = body.get("confirm").and_then(|v| v.as_bool()).unwrap_or(false);
+    let confirm = body
+        .get("confirm")
+        .and_then(|v| v.as_bool())
+        .unwrap_or(false);
     if !confirm {
         return err_resp(
             StatusCode::BAD_REQUEST,
@@ -2164,7 +2304,9 @@ async fn resolve_wa_worker_url(state: &AppState) -> anyhow::Result<Option<String
                 |r| r.get(0),
             )
             .optional()?;
-        Ok(val.map(|s| s.trim().trim_end_matches('/').to_string()).filter(|s| !s.is_empty()))
+        Ok(val
+            .map(|s| s.trim().trim_end_matches('/').to_string())
+            .filter(|s| !s.is_empty()))
     })
     .await
 }
@@ -2304,7 +2446,8 @@ async fn whatsapp_proxy_get(state: &AppState, path: &str) -> (StatusCode, Json<V
     };
     match client.get(format!("{worker_url}{path}")).send().await {
         Ok(resp) => {
-            let st = StatusCode::from_u16(resp.status().as_u16()).unwrap_or(StatusCode::BAD_GATEWAY);
+            let st =
+                StatusCode::from_u16(resp.status().as_u16()).unwrap_or(StatusCode::BAD_GATEWAY);
             let val = resp.json::<Value>().await.unwrap_or_else(|_| json!({}));
             (st, Json(val))
         }
@@ -2399,7 +2542,8 @@ async fn whatsapp_connect_handler(
         .await
     {
         Ok(resp) => {
-            let st = StatusCode::from_u16(resp.status().as_u16()).unwrap_or(StatusCode::BAD_GATEWAY);
+            let st =
+                StatusCode::from_u16(resp.status().as_u16()).unwrap_or(StatusCode::BAD_GATEWAY);
             let val = resp.json::<Value>().await.unwrap_or_else(|_| json!({}));
             (st, Json(val))
         }
@@ -2412,9 +2556,10 @@ async fn whatsapp_connect_handler(
 
 async fn whatsapp_disconnect_handler(State(state): State<AppState>) -> (StatusCode, Json<Value>) {
     if let Ok(Some(worker_url)) = resolve_wa_worker_url(&state).await
-        && let Ok(client) = build_http_client() {
-            let _ = client.post(format!("{worker_url}/disconnect")).send().await;
-        }
+        && let Ok(client) = build_http_client()
+    {
+        let _ = client.post(format!("{worker_url}/disconnect")).send().await;
+    }
     ok_resp(json!({ "connected": false, "status": "disconnected" }))
 }
 
@@ -2454,7 +2599,10 @@ async fn whatsapp_send_handler(
     .await
     .unwrap_or(false);
     if is_blocked {
-        return err_resp(StatusCode::FORBIDDEN, "Recipient is on the WhatsApp blocklist");
+        return err_resp(
+            StatusCode::FORBIDDEN,
+            "Recipient is on the WhatsApp blocklist",
+        );
     }
 
     let worker_url = match resolve_wa_worker_url(&state).await {
@@ -2895,13 +3043,22 @@ async fn whatsapp_winback_put_settings_handler(
         .db
         .write(move |conn| {
             ensure_w2b_tables(conn)?;
-            let enabled = body.get("enabled").and_then(|v| v.as_bool()).map(|b| if b { 1 } else { 0 });
+            let enabled = body
+                .get("enabled")
+                .and_then(|v| v.as_bool())
+                .map(|b| if b { 1 } else { 0 });
             let days = body.get("inactive_days_threshold").and_then(|v| v.as_i64());
-            let dtype = body.get("discount_type").and_then(|v| v.as_str()).map(ToString::to_string);
+            let dtype = body
+                .get("discount_type")
+                .and_then(|v| v.as_str())
+                .map(ToString::to_string);
             let dval = body.get("discount_value").and_then(|v| v.as_f64());
             let min_ord = body.get("min_order_total").and_then(|v| v.as_f64());
             let exp_days = body.get("voucher_expiry_days").and_then(|v| v.as_i64());
-            let tmpl = body.get("message_template").and_then(|v| v.as_str()).map(ToString::to_string);
+            let tmpl = body
+                .get("message_template")
+                .and_then(|v| v.as_str())
+                .map(ToString::to_string);
             conn.execute(
                 "UPDATE whatsapp_winback_settings
                  SET enabled = COALESCE(?1, enabled),
@@ -3093,8 +3250,12 @@ async fn google_drive_exchange_code_handler(
     let creds = db_read(&state.db, |conn| {
         let map = load_settings_map(conn)?;
         Ok((
-            map.get("google_drive_client_id").cloned().unwrap_or_default(),
-            map.get("google_drive_client_secret").cloned().unwrap_or_default(),
+            map.get("google_drive_client_id")
+                .cloned()
+                .unwrap_or_default(),
+            map.get("google_drive_client_secret")
+                .cloned()
+                .unwrap_or_default(),
         ))
     })
     .await
@@ -3126,7 +3287,11 @@ async fn google_drive_exchange_code_handler(
     match resp {
         Ok(r) if r.status().is_success() => {
             let tok = r.json::<Value>().await.unwrap_or_else(|_| json!({}));
-            if let Some(rt) = tok.get("refresh_token").and_then(|v| v.as_str()).map(ToString::to_string) {
+            if let Some(rt) = tok
+                .get("refresh_token")
+                .and_then(|v| v.as_str())
+                .map(ToString::to_string)
+            {
                 let _ = state
                     .db
                     .write(move |conn| {
@@ -3143,13 +3308,18 @@ async fn google_drive_exchange_code_handler(
         }
         Ok(r) => err_resp(
             StatusCode::BAD_GATEWAY,
-            format!("Google OAuth token exchange failed with HTTP {}", r.status()),
+            format!(
+                "Google OAuth token exchange failed with HTTP {}",
+                r.status()
+            ),
         ),
         Err(e) => err_resp(StatusCode::SERVICE_UNAVAILABLE, e.to_string()),
     }
 }
 
-async fn google_drive_backup_now_handler(State(state): State<AppState>) -> (StatusCode, Json<Value>) {
+async fn google_drive_backup_now_handler(
+    State(state): State<AppState>,
+) -> (StatusCode, Json<Value>) {
     let has_token = db_read(&state.db, |conn| {
         let rt: Option<String> = conn
             .query_row(
@@ -3309,9 +3479,10 @@ async fn put_cloud_handler(
 ) -> (StatusCode, Json<Value>) {
     if let Some(url) = body.get("cloud_sync_url").and_then(|v| v.as_str())
         && !url.trim().is_empty()
-            && let Err(e) = validate_outbound_url(url, false) {
-                return err_resp(StatusCode::BAD_REQUEST, e.to_string());
-            }
+        && let Err(e) = validate_outbound_url(url, false)
+    {
+        return err_resp(StatusCode::BAD_REQUEST, e.to_string());
+    }
     put_settings_subset(
         &s,
         body,
@@ -3337,7 +3508,9 @@ async fn cloud_test_handler(State(state): State<AppState>) -> (StatusCode, Json<
     if url.trim().is_empty() {
         return (
             StatusCode::SERVICE_UNAVAILABLE,
-            Json(json!({ "ok": false, "configured": false, "error": "Cloud sync URL is not configured" })),
+            Json(
+                json!({ "ok": false, "configured": false, "error": "Cloud sync URL is not configured" }),
+            ),
         );
     }
     let parsed = match validate_outbound_url(&url, offline) {
@@ -3353,7 +3526,9 @@ async fn cloud_test_handler(State(state): State<AppState>) -> (StatusCode, Json<
         return err_resp(StatusCode::INTERNAL_SERVER_ERROR, "HTTP client init failed");
     };
     match client.get(parsed).send().await {
-        Ok(resp) => ok_resp(json!({ "ok": resp.status().is_success(), "http_status": resp.status().as_u16() })),
+        Ok(resp) => ok_resp(
+            json!({ "ok": resp.status().is_success(), "http_status": resp.status().as_u16() }),
+        ),
         Err(e) => (
             StatusCode::SERVICE_UNAVAILABLE,
             Json(json!({ "ok": false, "error": e.to_string() })),
@@ -3384,7 +3559,9 @@ async fn cloud_sync_now_handler(State(state): State<AppState>) -> (StatusCode, J
     if url.trim().is_empty() {
         return (
             StatusCode::SERVICE_UNAVAILABLE,
-            Json(json!({ "ok": false, "configured": false, "error": "Cloud sync URL is not configured" })),
+            Json(
+                json!({ "ok": false, "configured": false, "error": "Cloud sync URL is not configured" }),
+            ),
         );
     }
     let parsed = match validate_outbound_url(&url, offline) {
@@ -3394,7 +3571,12 @@ async fn cloud_sync_now_handler(State(state): State<AppState>) -> (StatusCode, J
     let Ok(client) = build_http_client() else {
         return err_resp(StatusCode::INTERNAL_SERVER_ERROR, "HTTP client init failed");
     };
-    match client.post(parsed).json(&json!({ "ping": true })).send().await {
+    match client
+        .post(parsed)
+        .json(&json!({ "ping": true }))
+        .send()
+        .await
+    {
         Ok(resp) if resp.status().is_success() => {
             let now = Utc::now().to_rfc3339();
             let now_ret = now.clone();
@@ -3597,7 +3779,14 @@ async fn cloud_register_handler(
     })
     .await
     .unwrap_or_default();
-    if url.trim().is_empty() && body.get("cloud_sync_url").and_then(|v| v.as_str()).unwrap_or("").trim().is_empty() {
+    if url.trim().is_empty()
+        && body
+            .get("cloud_sync_url")
+            .and_then(|v| v.as_str())
+            .unwrap_or("")
+            .trim()
+            .is_empty()
+    {
         return (
             StatusCode::SERVICE_UNAVAILABLE,
             Json(json!({
@@ -3782,7 +3971,9 @@ async fn rotate_mobile_pairing_code_handler(
 // Support Tickets (Auth & Pre-Login, backed by support_ticket_outbox)
 // ---------------------------------------------------------------------------
 
-async fn support_ticket_profile_handler(State(state): State<AppState>) -> (StatusCode, Json<Value>) {
+async fn support_ticket_profile_handler(
+    State(state): State<AppState>,
+) -> (StatusCode, Json<Value>) {
     match db_read(&state.db, |conn| {
         let map = load_settings_map(conn)?;
         Ok(json!({

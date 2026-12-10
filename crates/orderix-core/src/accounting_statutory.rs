@@ -949,7 +949,10 @@ pub fn compute_egypt_statutory_from_config(
 }
 
 /// Computes KSA GOSI employee & employer social insurance reading floor/cap/rates from config table.
-pub fn compute_ksa_gosi_from_config(conn: &Connection, gross_monthly_minor: i64) -> Result<(i64, i64)> {
+pub fn compute_ksa_gosi_from_config(
+    conn: &Connection,
+    gross_monthly_minor: i64,
+) -> Result<(i64, i64)> {
     ensure_statutory_config_tables(conn)?;
     let (emp_bps, er_bps, floor_minor, cap_minor): (i64, i64, i64, i64) = conn.query_row(
         "SELECT social_ins_employee_bps, social_ins_employer_bps,

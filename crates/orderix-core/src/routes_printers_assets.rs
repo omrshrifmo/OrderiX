@@ -181,7 +181,8 @@ async fn get_printer(
 ) -> Result<Json<Value>, ApiError> {
     let pid = validate_id_str(&id, "printer id")?;
     let printer = run_read_api(&st.db, move |conn| {
-        let sql = format!("SELECT {PRINTER_SELECT_COLS} FROM printers WHERE id = ?1 AND is_active = 1");
+        let sql =
+            format!("SELECT {PRINTER_SELECT_COLS} FROM printers WHERE id = ?1 AND is_active = 1");
         conn.query_row(&sql, [&pid], format_printer_row)
             .optional()?
             .ok_or_else(|| ApiError::not_found("Printer not found"))
@@ -194,14 +195,21 @@ async fn create_printer(
     State(st): State<AppState>,
     Json(body): Json<Value>,
 ) -> Result<(StatusCode, Json<Value>), ApiError> {
-    let name = validate_non_empty_str(body.get("name").and_then(|v| v.as_str()), "name", MAX_NAME_LEN)?;
+    let name = validate_non_empty_str(
+        body.get("name").and_then(|v| v.as_str()),
+        "name",
+        MAX_NAME_LEN,
+    )?;
     let role = body
         .get("role")
         .and_then(|v| v.as_str())
         .map(|s| s.trim().to_lowercase())
         .filter(|s| !s.is_empty())
         .unwrap_or_else(|| "receipt".to_string());
-    if !matches!(role.as_str(), "receipt" | "kitchen" | "bar" | "label" | "cashier") {
+    if !matches!(
+        role.as_str(),
+        "receipt" | "kitchen" | "bar" | "label" | "cashier"
+    ) {
         return Err(ApiError::unprocessable("Invalid printer role"));
     }
 
@@ -216,7 +224,9 @@ async fn create_printer(
         conn_type.as_str(),
         "network" | "tcp" | "usb" | "serial" | "bluetooth" | "system"
     ) {
-        return Err(ApiError::unprocessable("Invalid connection_type / transport"));
+        return Err(ApiError::unprocessable(
+            "Invalid connection_type / transport",
+        ));
     }
     let transport = if conn_type == "network" {
         "tcp".to_string()
@@ -254,10 +264,26 @@ async fn create_printer(
     let paper_mm = paper_width_to_mm(explicit_pw.as_deref().unwrap_or("cols-42"), explicit_mm);
     let paper_cols = paper_mm_to_cols(paper_mm, explicit_pw.as_deref());
 
-    let raster_mode = if json_bool(body.get("raster_mode"), true) { 1i64 } else { 0i64 };
-    let kot_size = body.get("kot_text_size").and_then(|v| v.as_i64()).unwrap_or(1).clamp(1, 4);
-    let bill_size = body.get("bill_text_size").and_then(|v| v.as_i64()).unwrap_or(1).clamp(1, 4);
-    let is_default = if json_bool(body.get("is_default"), false) { 1i64 } else { 0i64 };
+    let raster_mode = if json_bool(body.get("raster_mode"), true) {
+        1i64
+    } else {
+        0i64
+    };
+    let kot_size = body
+        .get("kot_text_size")
+        .and_then(|v| v.as_i64())
+        .unwrap_or(1)
+        .clamp(1, 4);
+    let bill_size = body
+        .get("bill_text_size")
+        .and_then(|v| v.as_i64())
+        .unwrap_or(1)
+        .clamp(1, 4);
+    let is_default = if json_bool(body.get("is_default"), false) {
+        1i64
+    } else {
+        0i64
+    };
     let cash_drawer = if json_bool(body.get("cash_drawer_pulse_enabled"), false) {
         1i64
     } else {
@@ -269,10 +295,7 @@ async fn create_printer(
         .map(|s| s.trim().to_lowercase())
         .filter(|s| !s.is_empty())
         .unwrap_or_else(|| "gs_v_0".to_string());
-    if !matches!(
-        branded_transport.as_str(),
-        "gs_v_0" | "esc_star" | "text"
-    ) {
+    if !matches!(branded_transport.as_str(), "gs_v_0" | "esc_star" | "text") {
         return Err(ApiError::unprocessable(
             "branded_raster_transport must be gs_v_0, esc_star, or text",
         ));
@@ -338,12 +361,16 @@ async fn update_printer(
     };
     let role_opt = opt_str(body.get("role"), 32, "role")?.map(|s| s.to_lowercase());
     if let Some(ref r) = role_opt
-        && !matches!(r.as_str(), "receipt" | "kitchen" | "bar" | "label" | "cashier")
+        && !matches!(
+            r.as_str(),
+            "receipt" | "kitchen" | "bar" | "label" | "cashier"
+        )
     {
         return Err(ApiError::unprocessable("Invalid printer role"));
     }
     let conn_opt = opt_str(
-        body.get("connection_type").or_else(|| body.get("transport")),
+        body.get("connection_type")
+            .or_else(|| body.get("transport")),
         32,
         "connection_type",
     )?
@@ -379,14 +406,26 @@ async fn update_printer(
     let raster_opt = body
         .get("raster_mode")
         .map(|v| if json_bool(Some(v), true) { 1i64 } else { 0i64 });
-    let default_opt = body
-        .get("is_default")
-        .map(|v| if json_bool(Some(v), false) { 1i64 } else { 0i64 });
-    let drawer_opt = body
-        .get("cash_drawer_pulse_enabled")
-        .map(|v| if json_bool(Some(v), false) { 1i64 } else { 0i64 });
-    let branded_opt = opt_str(body.get("branded_raster_transport"), 32, "branded_raster_transport")?
-        .map(|s| s.to_lowercase());
+    let default_opt = body.get("is_default").map(|v| {
+        if json_bool(Some(v), false) {
+            1i64
+        } else {
+            0i64
+        }
+    });
+    let drawer_opt = body.get("cash_drawer_pulse_enabled").map(|v| {
+        if json_bool(Some(v), false) {
+            1i64
+        } else {
+            0i64
+        }
+    });
+    let branded_opt = opt_str(
+        body.get("branded_raster_transport"),
+        32,
+        "branded_raster_transport",
+    )?
+    .map(|s| s.to_lowercase());
     if let Some(ref bt) = branded_opt
         && !matches!(bt.as_str(), "gs_v_0" | "esc_star" | "text")
     {
@@ -474,7 +513,12 @@ async fn update_printer(
                 c_addr
             }
         });
-        let n_mm = paper_width_to_mm(pw_opt.as_deref().unwrap_or(c_pw.as_deref().unwrap_or("cols-42")), mm_opt.or(Some(c_mm)));
+        let n_mm = paper_width_to_mm(
+            pw_opt
+                .as_deref()
+                .unwrap_or(c_pw.as_deref().unwrap_or("cols-42")),
+            mm_opt.or(Some(c_mm)),
+        );
         let n_pw = paper_mm_to_cols(n_mm, pw_opt.as_deref().or(c_pw.as_deref()));
         let n_raster = raster_opt.unwrap_or(c_raster);
         let n_def = default_opt.unwrap_or(c_def.unwrap_or(0));
@@ -493,20 +537,8 @@ async fn update_printer(
                  branded_raster_transport = ?13, updated_at = datetime('now')
              WHERE id = ?14",
             rusqlite::params![
-                n_name,
-                n_role,
-                n_trans,
-                n_addr,
-                n_mm,
-                n_raster,
-                n_conn,
-                n_ip,
-                n_port,
-                n_def,
-                n_drawer,
-                n_pw,
-                n_bt,
-                pid
+                n_name, n_role, n_trans, n_addr, n_mm, n_raster, n_conn, n_ip, n_port, n_def,
+                n_drawer, n_pw, n_bt, pid
             ],
         )?;
         let sql = format!("SELECT {PRINTER_SELECT_COLS} FROM printers WHERE id = ?1");
@@ -729,7 +761,11 @@ async fn diagnostic_branded_printer(
     State(st): State<AppState>,
     Json(body): Json<Value>,
 ) -> Result<Json<Value>, ApiError> {
-    let pid_opt = opt_str(body.get("printerId").or_else(|| body.get("printer_id")), 128, "printerId")?;
+    let pid_opt = opt_str(
+        body.get("printerId").or_else(|| body.get("printer_id")),
+        128,
+        "printerId",
+    )?;
     let info = run_read_api(&st.db, move |conn| {
         if let Some(ref pid) = pid_opt {
             let sql = format!("SELECT {PRINTER_SELECT_COLS} FROM printers WHERE id = ?1");
@@ -805,7 +841,11 @@ fn parse_image_dimensions(bytes: &[u8], mime: &str) -> Result<(u32, u32), ApiErr
                     i += 1;
                     continue;
                 }
-                if marker == 0xD8 || marker == 0xD9 || marker == 0x00 || (0xD0..=0xD7).contains(&marker) {
+                if marker == 0xD8
+                    || marker == 0xD9
+                    || marker == 0x00
+                    || (0xD0..=0xD7).contains(&marker)
+                {
                     i += 2;
                     continue;
                 }
@@ -818,7 +858,18 @@ fn parse_image_dimensions(bytes: &[u8], mime: &str) -> Result<(u32, u32), ApiErr
                 }
                 if matches!(
                     marker,
-                    0xC0 | 0xC1 | 0xC2 | 0xC3 | 0xC5 | 0xC6 | 0xC7 | 0xC9 | 0xCA | 0xCB | 0xCD | 0xCE | 0xCF
+                    0xC0 | 0xC1
+                        | 0xC2
+                        | 0xC3
+                        | 0xC5
+                        | 0xC6
+                        | 0xC7
+                        | 0xC9
+                        | 0xCA
+                        | 0xCB
+                        | 0xCD
+                        | 0xCE
+                        | 0xCF
                 ) && i + 9 <= bytes.len()
                 {
                     let h = u16::from_be_bytes([bytes[i + 5], bytes[i + 6]]) as u32;
@@ -830,7 +881,9 @@ fn parse_image_dimensions(bytes: &[u8], mime: &str) -> Result<(u32, u32), ApiErr
                 }
                 i += 2 + seg_len;
             }
-            Err(ApiError::unprocessable("Could not read JPEG SOF dimensions"))
+            Err(ApiError::unprocessable(
+                "Could not read JPEG SOF dimensions",
+            ))
         }
         "image/webp" => {
             if bytes.len() < 30 {
@@ -938,7 +991,9 @@ async fn upload_receipt_logo(
     body: Bytes,
 ) -> Result<(StatusCode, Json<Value>), ApiError> {
     if body.is_empty() {
-        return Err(ApiError::bad_request("Receipt logo payload cannot be empty"));
+        return Err(ApiError::bad_request(
+            "Receipt logo payload cannot be empty",
+        ));
     }
 
     let content_type = headers
@@ -987,10 +1042,12 @@ async fn upload_receipt_logo(
         };
 
     if raw_bytes.len() > MAX_LOGO_BYTES {
-        return Err(ApiError::unprocessable("Receipt logo exceeds 2MB size limit"));
+        return Err(ApiError::unprocessable(
+            "Receipt logo exceeds 2MB size limit",
+        ));
     }
-    let mime = validate_image_magic(&raw_bytes)
-        .map_err(|e| ApiError::unprocessable(e.to_string()))?;
+    let mime =
+        validate_image_magic(&raw_bytes).map_err(|e| ApiError::unprocessable(e.to_string()))?;
     let (width, height) = parse_image_dimensions(&raw_bytes, mime)?;
     let sha256 = sha256_bytes_hex(&raw_bytes);
     let ext = match mime {
@@ -1062,7 +1119,10 @@ async fn delete_receipt_logo(State(st): State<AppState>) -> Result<Json<Value>, 
     let res = run_write_api(&st.db, move |conn| {
         let tx = conn.transaction()?;
         tx.execute("DELETE FROM receipt_assets WHERE kind = 'receipt_logo'", [])?;
-        tx.execute("DELETE FROM settings WHERE key = 'receipt_logo_asset_id'", [])?;
+        tx.execute(
+            "DELETE FROM settings WHERE key = 'receipt_logo_asset_id'",
+            [],
+        )?;
         tx.commit()?;
         Ok(json!({ "deleted": true, "hasLogo": false }))
     })

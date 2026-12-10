@@ -265,7 +265,11 @@ async fn auth_and_rbac_middleware(
     };
 
     if let Err((status, msg)) = check_o1_rbac(&auth_user.role, &method, &path) {
-        return (status, Json(serde_json::json!({ "error": msg.to_string() }))).into_response();
+        return (
+            status,
+            Json(serde_json::json!({ "error": msg.to_string() })),
+        )
+            .into_response();
     }
 
     req.extensions_mut().insert(auth_user);
@@ -903,25 +907,49 @@ async fn create_order_handler(
     if let Some(ref tid) = req.table_id
         && let Err(msg) = validate_resource_id(tid, "table_id")
     {
-        return (StatusCode::BAD_REQUEST, Json(serde_json::json!({ "error": msg.to_string() }))).into_response();
+        return (
+            StatusCode::BAD_REQUEST,
+            Json(serde_json::json!({ "error": msg.to_string() })),
+        )
+            .into_response();
     }
     if let Some(ref sid) = req.shift_id
         && let Err(msg) = validate_resource_id(sid, "shift_id")
     {
-        return (StatusCode::BAD_REQUEST, Json(serde_json::json!({ "error": msg.to_string() }))).into_response();
+        return (
+            StatusCode::BAD_REQUEST,
+            Json(serde_json::json!({ "error": msg.to_string() })),
+        )
+            .into_response();
     }
     for item in &req.items {
         if let Err(msg) = validate_resource_id(&item.product_id, "product_id") {
-            return (StatusCode::BAD_REQUEST, Json(serde_json::json!({ "error": msg.to_string() }))).into_response();
+            return (
+                StatusCode::BAD_REQUEST,
+                Json(serde_json::json!({ "error": msg.to_string() })),
+            )
+                .into_response();
         }
         if let Err(msg) = validate_bounded_str(&item.product_name, "product_name", 256) {
-            return (StatusCode::UNPROCESSABLE_ENTITY, Json(serde_json::json!({ "error": msg.to_string() }))).into_response();
+            return (
+                StatusCode::UNPROCESSABLE_ENTITY,
+                Json(serde_json::json!({ "error": msg.to_string() })),
+            )
+                .into_response();
         }
         if let Err(msg) = validate_positive_f64(item.quantity, "quantity") {
-            return (StatusCode::UNPROCESSABLE_ENTITY, Json(serde_json::json!({ "error": msg.to_string() }))).into_response();
+            return (
+                StatusCode::UNPROCESSABLE_ENTITY,
+                Json(serde_json::json!({ "error": msg.to_string() })),
+            )
+                .into_response();
         }
         if let Err(msg) = validate_non_negative_f64(item.unit_price, "unit_price") {
-            return (StatusCode::UNPROCESSABLE_ENTITY, Json(serde_json::json!({ "error": msg.to_string() }))).into_response();
+            return (
+                StatusCode::UNPROCESSABLE_ENTITY,
+                Json(serde_json::json!({ "error": msg.to_string() })),
+            )
+                .into_response();
         }
     }
     let db_clone = st.db.clone();
@@ -1125,7 +1153,11 @@ async fn split_order_handler(
     Json(req): Json<SplitOrderReq>,
 ) -> impl IntoResponse {
     if let Err(msg) = validate_resource_id(&order_id, "order_id") {
-        return (StatusCode::BAD_REQUEST, Json(serde_json::json!({ "error": msg.to_string() }))).into_response();
+        return (
+            StatusCode::BAD_REQUEST,
+            Json(serde_json::json!({ "error": msg.to_string() })),
+        )
+            .into_response();
     }
     if req.ways < 2 || req.ways > 20 {
         return (
@@ -1155,12 +1187,7 @@ async fn split_order_handler(
                 conn.execute(
                     "INSERT INTO bills (id, bill_number, order_id, total, balance, payment_status)
                      VALUES (?1, ?2, ?3, ?4, ?4, 'unpaid')",
-                    rusqlite::params![
-                        &bid,
-                        format!("SPL-{prefix}-{}", i + 1),
-                        &order_id,
-                        share
-                    ],
+                    rusqlite::params![&bid, format!("SPL-{prefix}-{}", i + 1), &order_id, share],
                 )?;
                 bill_ids.push(serde_json::json!({ "bill_id": bid, "amount": share }));
             }
@@ -1190,7 +1217,11 @@ async fn settle_order_handler(
     Json(req): Json<SettleOrderReq>,
 ) -> impl IntoResponse {
     if let Err(msg) = validate_resource_id(&order_id, "order_id") {
-        return (StatusCode::BAD_REQUEST, Json(serde_json::json!({ "error": msg.to_string() }))).into_response();
+        return (
+            StatusCode::BAD_REQUEST,
+            Json(serde_json::json!({ "error": msg.to_string() })),
+        )
+            .into_response();
     }
     if let Some(p) = req.paid_amount
         && let Err(msg) = validate_non_negative_f64(p, "paid_amount")
@@ -1266,7 +1297,11 @@ async fn create_refund_handler(
     Json(req): Json<CreateRefundReq>,
 ) -> impl IntoResponse {
     if let Err(msg) = validate_resource_id(&req.bill_id, "bill_id") {
-        return (StatusCode::BAD_REQUEST, Json(serde_json::json!({ "error": msg.to_string() }))).into_response();
+        return (
+            StatusCode::BAD_REQUEST,
+            Json(serde_json::json!({ "error": msg.to_string() })),
+        )
+            .into_response();
     }
     if let Err(msg) = validate_positive_f64(req.amount, "amount") {
         return (
@@ -2272,7 +2307,11 @@ async fn pos_checkout_v6_handler(
     Json(req): Json<CheckoutV6Req>,
 ) -> impl IntoResponse {
     if let Err(msg) = validate_resource_id(&req.order_id, "order_id") {
-        return (StatusCode::BAD_REQUEST, Json(serde_json::json!({ "error": msg.to_string() }))).into_response();
+        return (
+            StatusCode::BAD_REQUEST,
+            Json(serde_json::json!({ "error": msg.to_string() })),
+        )
+            .into_response();
     }
     if req.net_subtotal_minor < 0 || req.tenders.is_empty() {
         return (
@@ -2281,7 +2320,11 @@ async fn pos_checkout_v6_handler(
         )
             .into_response();
     }
-    if req.tenders.iter().any(|t| t.amount_minor <= 0 || t.mdr_fee_minor.unwrap_or(0) < 0) {
+    if req
+        .tenders
+        .iter()
+        .any(|t| t.amount_minor <= 0 || t.mdr_fee_minor.unwrap_or(0) < 0)
+    {
         return (
             StatusCode::UNPROCESSABLE_ENTITY,
             Json(serde_json::json!({ "error": "each tender must have amount_minor > 0 and mdr_fee_minor >= 0" })),
@@ -2495,7 +2538,11 @@ async fn pos_partial_refund_v6_handler(
     Json(req): Json<PartialRefundV6Req>,
 ) -> impl IntoResponse {
     if let Err(msg) = validate_resource_id(&req.order_id, "order_id") {
-        return (StatusCode::BAD_REQUEST, Json(serde_json::json!({ "error": msg.to_string() }))).into_response();
+        return (
+            StatusCode::BAD_REQUEST,
+            Json(serde_json::json!({ "error": msg.to_string() })),
+        )
+            .into_response();
     }
     if req.refund_amount_minor <= 0 {
         return (
@@ -2639,7 +2686,11 @@ async fn pos_blind_z_report_handler(
     Json(req): Json<BlindZReq>,
 ) -> impl IntoResponse {
     if let Err(msg) = validate_resource_id(&req.shift_id, "shift_id") {
-        return (StatusCode::BAD_REQUEST, Json(serde_json::json!({ "error": msg.to_string() }))).into_response();
+        return (
+            StatusCode::BAD_REQUEST,
+            Json(serde_json::json!({ "error": msg.to_string() })),
+        )
+            .into_response();
     }
     if req.declared_cash_minor < 0 {
         return (

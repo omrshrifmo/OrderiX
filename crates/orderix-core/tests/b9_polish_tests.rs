@@ -1,7 +1,7 @@
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 use orderix_core::intelligence::{
-    load_solver_config, reconcile_di_decision_ledger, run_all_five_or_solvers, upsert_solver_config,
-    SolverConfig,
+    SolverConfig, load_solver_config, reconcile_di_decision_ledger, run_all_five_or_solvers,
+    upsert_solver_config,
 };
 use rusqlite::Connection;
 
@@ -30,7 +30,10 @@ fn test_b9_di_outcomes_and_solver_config() {
     let ledger_after: i64 = conn
         .query_row("SELECT COUNT(*) FROM di_decision_ledger", [], |r| r.get(0))
         .unwrap();
-    assert_eq!(ledger_before, ledger_after, "must not duplicate di_decision_ledger");
+    assert_eq!(
+        ledger_before, ledger_after,
+        "must not duplicate di_decision_ledger"
+    );
 
     let outcomes_count: i64 = conn
         .query_row(

@@ -110,7 +110,10 @@ pub fn v6_ext_router() -> Router<AppState> {
         .route("/api/v6/finance/eas24-deferred-tax", get(v6_eas24_handler))
         .route("/api/v6/finance/eas13-fx-reval", post(v6_eas13_handler))
         .route("/api/v6/support/bundle", get(v6_support_bundle_handler))
-        .route("/api/v6/backup/shift-close", post(v6_shift_close_backup_handler))
+        .route(
+            "/api/v6/backup/shift-close",
+            post(v6_shift_close_backup_handler),
+        )
         .route("/api/v6/license/status", get(v6_license_status_handler))
         .route(
             "/api/v6/intelligence/breakeven-meter",
@@ -603,7 +606,9 @@ async fn v6_support_bundle_handler(State(st): State<AppState>) -> impl IntoRespo
             .query_row("SELECT COUNT(*) FROM di_decision_ledger", [], |r| r.get(0))
             .unwrap_or(0);
         let outcomes_count: i64 = conn
-            .query_row("SELECT COUNT(*) FROM di_decision_outcomes", [], |r| r.get(0))
+            .query_row("SELECT COUNT(*) FROM di_decision_outcomes", [], |r| {
+                r.get(0)
+            })
             .unwrap_or(0);
         Ok(serde_json::json!({
             "bundle_version": "6.2.0",
@@ -652,7 +657,9 @@ async fn v6_license_status_handler(State(st): State<AppState>) -> impl IntoRespo
         let in_grace = expires_at
             .map(|exp| now_ms > exp && now_ms <= exp + grace_ms)
             .unwrap_or(false);
-        let expired = expires_at.map(|exp| now_ms > exp + grace_ms).unwrap_or(false);
+        let expired = expires_at
+            .map(|exp| now_ms > exp + grace_ms)
+            .unwrap_or(false);
         Ok(serde_json::json!({
             "tier": tier,
             "branch_limit": if tier == "ENTERPRISE" { 99 } else { 3 },
@@ -965,7 +972,9 @@ async fn v6_ksa_wps_export_handler(
     {
         Ok(val) => (StatusCode::OK, Json(val)).into_response(),
         Err(e) => {
-            if let Some(missing) = e.downcast_ref::<crate::accounting_statutory::KsaWpsMissingIbanError>() {
+            if let Some(missing) =
+                e.downcast_ref::<crate::accounting_statutory::KsaWpsMissingIbanError>()
+            {
                 return (
                     StatusCode::UNPROCESSABLE_ENTITY,
                     Json(serde_json::json!({
@@ -1895,7 +1904,9 @@ async fn v6_pin_verify_handler(
     if pin.is_empty() || pin.len() > 32 {
         return (
             StatusCode::BAD_REQUEST,
-            Json(serde_json::json!({ "ok": false, "locked_out": false, "error": "PIN is required" })),
+            Json(
+                serde_json::json!({ "ok": false, "locked_out": false, "error": "PIN is required" }),
+            ),
         )
             .into_response();
     }

@@ -116,7 +116,9 @@ pub fn permissions_for_role(role: &str) -> Vec<&'static str> {
             "server-app.use",
             "kitchen.use",
         ],
-        "chef" | "kitchen" | "barista" => vec!["kitchen.use", "kitchen.status.update", "orders.read"],
+        "chef" | "kitchen" | "barista" => {
+            vec!["kitchen.use", "kitchen.status.update", "orders.read"]
+        }
         _ => vec![
             "pos.use",
             "orders.create",
@@ -134,10 +136,7 @@ pub fn auth_router() -> Router<AppState> {
         .route("/api/auth/login", post(auth_login_handler))
         .route("/api/auth/logout", post(auth_logout_handler))
         .route("/api/auth/me", get(auth_me_handler))
-        .route(
-            "/api/auth/setup/status",
-            get(auth_setup_status_handler),
-        )
+        .route("/api/auth/setup/status", get(auth_setup_status_handler))
         .route("/api/setup/status", get(auth_setup_status_handler))
         .route(
             "/api/auth/setup/initialize",
@@ -153,7 +152,10 @@ pub fn auth_router() -> Router<AppState> {
             "/api/auth/verify-admin-pin",
             post(auth_verify_admin_pin_handler),
         )
-        .route("/api/auth/tenants/select", post(auth_tenants_select_handler))
+        .route(
+            "/api/auth/tenants/select",
+            post(auth_tenants_select_handler),
+        )
         .route(
             "/api/auth/quick-pin-switch",
             post(auth_quick_pin_switch_handler),
@@ -280,8 +282,12 @@ pub fn resolve_user_permissions(
         )
         .optional()
     {
-        serde_json::from_str::<Vec<String>>(&raw)
-            .unwrap_or_else(|_| permissions_for_role(role).into_iter().map(str::to_string).collect())
+        serde_json::from_str::<Vec<String>>(&raw).unwrap_or_else(|_| {
+            permissions_for_role(role)
+                .into_iter()
+                .map(str::to_string)
+                .collect()
+        })
     } else {
         permissions_for_role(role)
             .into_iter()
@@ -475,10 +481,7 @@ async fn auth_login_handler(
     }
 }
 
-async fn auth_logout_handler(
-    State(st): State<AppState>,
-    headers: HeaderMap,
-) -> impl IntoResponse {
+async fn auth_logout_handler(State(st): State<AppState>, headers: HeaderMap) -> impl IntoResponse {
     let Some(token) = extract_bearer_token(&headers) else {
         return (
             StatusCode::UNAUTHORIZED,
@@ -1042,9 +1045,7 @@ async fn auth_quick_pin_switch_handler(
                 .collect::<std::result::Result<Vec<_>, _>>()?;
             drop(stmt);
 
-            let matched = candidates
-                .into_iter()
-                .find(|c| verify_secret(&pin, &c.4));
+            let matched = candidates.into_iter().find(|c| verify_secret(&pin, &c.4));
             let Some((id, name, email, role, _, cat_raw)) = matched else {
                 return Ok(json!({ "_status": 401, "ok": false, "error": "Invalid PIN" }));
             };

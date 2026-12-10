@@ -56,10 +56,7 @@ fn parse_paper_width(raw: Option<&str>, width_mm: Option<i64>) -> PaperWidth {
 
 fn build_endpoint(transport: PrinterTransportKind, address: &str, port: Option<i64>) -> String {
     let trimmed = address.trim();
-    if transport == PrinterTransportKind::Tcp9100
-        && !trimmed.is_empty()
-        && !trimmed.contains(':')
-    {
+    if transport == PrinterTransportKind::Tcp9100 && !trimmed.is_empty() && !trimmed.contains(':') {
         let p = port.unwrap_or(9100).clamp(1, 65535);
         return format!("{trimmed}:{p}");
     }
@@ -207,8 +204,8 @@ fn map_printer_row(r: &rusqlite::Row<'_>) -> rusqlite::Result<ResolvedPrinter> {
     let width_mm: Option<i64> = r.get(5)?;
     let width_str: Option<String> = r.get(6)?;
     let raster_mode: i64 = r.get(7)?;
-    let transport =
-        PrinterTransportKind::from_str_loose(&transport_raw).unwrap_or(PrinterTransportKind::Tcp9100);
+    let transport = PrinterTransportKind::from_str_loose(&transport_raw)
+        .unwrap_or(PrinterTransportKind::Tcp9100);
     let endpoint = build_endpoint(transport, &address, port);
     Ok(ResolvedPrinter {
         id,
@@ -224,7 +221,8 @@ fn map_printer_row(r: &rusqlite::Row<'_>) -> rusqlite::Result<ResolvedPrinter> {
 fn load_settings_map(conn: &Connection) -> HashMap<String, String> {
     let mut map = HashMap::new();
     if let Ok(mut stmt) = conn.prepare("SELECT key, COALESCE(value, '') FROM settings")
-        && let Ok(rows) = stmt.query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?)))
+        && let Ok(rows) =
+            stmt.query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?)))
     {
         for (k, v) in rows.flatten() {
             map.insert(k, v);
@@ -235,17 +233,14 @@ fn load_settings_map(conn: &Connection) -> HashMap<String, String> {
 
 fn resolve_inline_printer_override(body: &Value) -> Option<ResolvedPrinter> {
     let printer_obj = body.get("printer").and_then(|v| v.as_object());
-    let endpoint_str = body
-        .get("endpoint")
-        .and_then(|v| v.as_str())
-        .or_else(|| {
-            printer_obj.and_then(|p| {
-                p.get("endpoint")
-                    .or_else(|| p.get("address"))
-                    .or_else(|| p.get("ip_address"))
-                    .and_then(|v| v.as_str())
-            })
-        })?;
+    let endpoint_str = body.get("endpoint").and_then(|v| v.as_str()).or_else(|| {
+        printer_obj.and_then(|p| {
+            p.get("endpoint")
+                .or_else(|| p.get("address"))
+                .or_else(|| p.get("ip_address"))
+                .and_then(|v| v.as_str())
+        })
+    })?;
     let transport_raw = body
         .get("transport")
         .and_then(|v| v.as_str())
@@ -507,7 +502,10 @@ fn build_bill_lines_from_db(
         double_size: true,
         align: TextAlign::Center,
     }];
-    if let Some(addr) = settings.get("business_address").filter(|s| !s.trim().is_empty()) {
+    if let Some(addr) = settings
+        .get("business_address")
+        .filter(|s| !s.trim().is_empty())
+    {
         lines.push(AlignedReceiptLine {
             text: addr.clone(),
             bold: false,
@@ -515,7 +513,10 @@ fn build_bill_lines_from_db(
             align: TextAlign::Center,
         });
     }
-    if let Some(phone) = settings.get("business_phone").filter(|s| !s.trim().is_empty()) {
+    if let Some(phone) = settings
+        .get("business_phone")
+        .filter(|s| !s.trim().is_empty())
+    {
         lines.push(AlignedReceiptLine {
             text: phone.clone(),
             bold: false,
@@ -646,20 +647,14 @@ fn build_bill_lines_from_db(
     }
     if tax_amount > 0.005 {
         lines.push(AlignedReceiptLine {
-            text: format!(
-                "{}: {tax_amount:.2}",
-                if is_ar { "الضريبة" } else { "Tax" }
-            ),
+            text: format!("{}: {tax_amount:.2}", if is_ar { "الضريبة" } else { "Tax" }),
             bold: false,
             double_size: false,
             align: body_align,
         });
     }
     lines.push(AlignedReceiptLine {
-        text: format!(
-            "{}: {total:.2}",
-            if is_ar { "الإجمالي" } else { "TOTAL" }
-        ),
+        text: format!("{}: {total:.2}", if is_ar { "الإجمالي" } else { "TOTAL" }),
         bold: true,
         double_size: true,
         align: body_align,
@@ -910,10 +905,11 @@ async fn transmit_with_failover(
     let transport = printer.transport;
     let endpoint = printer.endpoint.clone();
     let payload = bytes.clone();
-    let primary_res =
-        tokio::task::spawn_blocking(move || dispatch_escpos_bytes(transport, &endpoint, &payload, 3000))
-            .await
-            .map_err(|e| format!("print task panicked: {e}"))?;
+    let primary_res = tokio::task::spawn_blocking(move || {
+        dispatch_escpos_bytes(transport, &endpoint, &payload, 3000)
+    })
+    .await
+    .map_err(|e| format!("print task panicked: {e}"))?;
 
     if primary_res.is_ok() {
         return Ok((printer.id.clone(), printer.endpoint.clone(), false));

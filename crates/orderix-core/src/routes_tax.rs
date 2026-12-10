@@ -111,9 +111,15 @@ pub fn build_tax_router() -> Router<AppState> {
         .route("/api/tax/preview", post(preview_tax))
         .route("/api/tax-packs", get(list_tax_packs))
         .route("/api/tax-packs/catalog", get(get_tax_packs_catalog))
-        .route("/api/tax-packs/catalog/install", post(install_catalog_tax_pack))
+        .route(
+            "/api/tax-packs/catalog/install",
+            post(install_catalog_tax_pack),
+        )
         .route("/api/tax-packs/updates", get(check_tax_pack_updates))
-        .route("/api/tax-packs/ensure-country", post(ensure_country_tax_pack))
+        .route(
+            "/api/tax-packs/ensure-country",
+            post(ensure_country_tax_pack),
+        )
         .route(
             "/api/tax-packs/manual-config",
             get(get_manual_tax_config).post(save_manual_tax_config),
@@ -127,12 +133,15 @@ pub fn build_tax_router() -> Router<AppState> {
             put(update_tax_override).delete(delete_tax_override),
         )
         .route("/api/tax-packs/audit", get(list_tax_audit))
-        .route("/api/tax-packs/test-calculation", post(test_tax_calculation))
-        .route("/api/tax-packs/{packId}", get(get_tax_pack).delete(delete_tax_pack))
         .route(
-            "/api/tax-packs/{packId}/rollback",
-            post(rollback_tax_pack),
+            "/api/tax-packs/test-calculation",
+            post(test_tax_calculation),
         )
+        .route(
+            "/api/tax-packs/{packId}",
+            get(get_tax_pack).delete(delete_tax_pack),
+        )
+        .route("/api/tax-packs/{packId}/rollback", post(rollback_tax_pack))
         .route(
             "/api/tax-packs/{packId}/versions/{versionId}/activate",
             post(activate_tax_pack_version),
@@ -509,7 +518,11 @@ fn install_pack_json_tx(
 
     insert_tax_audit(
         &tx,
-        if activate { "install_and_activate_pack" } else { "install_pack" },
+        if activate {
+            "install_and_activate_pack"
+        } else {
+            "install_pack"
+        },
         Some(&pack_id),
         Some(&version_id),
         None,
@@ -538,7 +551,9 @@ fn install_pack_json_tx(
     ))
 }
 
-fn load_active_pack_context(conn: &Connection) -> Result<Option<(String, String, Value)>, ApiError> {
+fn load_active_pack_context(
+    conn: &Connection,
+) -> Result<Option<(String, String, Value)>, ApiError> {
     let active: Option<(String, String, String)> = conn
         .query_row(
             "SELECT cp.id, cpv.id, cpv.pack_json
@@ -587,7 +602,12 @@ fn load_settings_tax_flags(conn: &Connection) -> Result<(bool, String, String, f
     }
     let taxes_enabled = map
         .get("taxes_enabled")
-        .map(|v| !matches!(v.trim().to_lowercase().as_str(), "0" | "false" | "no" | "off"))
+        .map(|v| {
+            !matches!(
+                v.trim().to_lowercase().as_str(),
+                "0" | "false" | "no" | "off"
+            )
+        })
         .unwrap_or(true);
     let country = map
         .get("country")
@@ -809,7 +829,9 @@ async fn delete_tax_pack(
     run_write_api(&st.db, move |conn| {
         let tx = conn.transaction()?;
         let exists: Option<String> = tx
-            .query_row("SELECT id FROM country_packs WHERE id = ?1", [&pid], |r| r.get(0))
+            .query_row("SELECT id FROM country_packs WHERE id = ?1", [&pid], |r| {
+                r.get(0)
+            })
             .optional()?;
         if exists.is_none() {
             return Err(ApiError::not_found("Tax pack not found"));
@@ -820,14 +842,34 @@ async fn delete_tax_pack(
             .collect::<Result<Vec<_>, _>>()?;
         drop(stmt);
         for vid in vids {
-            tx.execute("DELETE FROM tax_categories WHERE pack_version_id = ?1", [&vid])?;
+            tx.execute(
+                "DELETE FROM tax_categories WHERE pack_version_id = ?1",
+                [&vid],
+            )?;
             tx.execute("DELETE FROM tax_rules WHERE pack_version_id = ?1", [&vid])?;
-            tx.execute("DELETE FROM tax_overrides WHERE pack_version_id = ?1", [&vid])?;
-            tx.execute("DELETE FROM installed_print_templates WHERE pack_version_id = ?1", [&vid])?;
+            tx.execute(
+                "DELETE FROM tax_overrides WHERE pack_version_id = ?1",
+                [&vid],
+            )?;
+            tx.execute(
+                "DELETE FROM installed_print_templates WHERE pack_version_id = ?1",
+                [&vid],
+            )?;
         }
-        tx.execute("DELETE FROM country_pack_versions WHERE pack_id = ?1", [&pid])?;
+        tx.execute(
+            "DELETE FROM country_pack_versions WHERE pack_id = ?1",
+            [&pid],
+        )?;
         tx.execute("DELETE FROM country_packs WHERE id = ?1", [&pid])?;
-        insert_tax_audit(&tx, "delete_pack", Some(&pid), None, None, Some("system"), &json!({}))?;
+        insert_tax_audit(
+            &tx,
+            "delete_pack",
+            Some(&pid),
+            None,
+            None,
+            Some("system"),
+            &json!({}),
+        )?;
         tx.commit()?;
         Ok(json!({ "deleted": true, "id": pid }))
     })
@@ -885,8 +927,9 @@ async fn install_catalog_tax_pack(
             .map(str::trim)
             .filter(|s| !s.is_empty())
             .ok_or_else(|| ApiError::bad_request("packId, country, or pack object is required"))?;
-        find_bundled_pack(target_id)
-            .ok_or_else(|| ApiError::not_found(format!("Tax pack '{target_id}' not found in catalog")))?
+        find_bundled_pack(target_id).ok_or_else(|| {
+            ApiError::not_found(format!("Tax pack '{target_id}' not found in catalog"))
+        })?
     };
 
     let (pack_out, ver_out) = run_write_api(&st.db, move |conn| {
@@ -1052,9 +1095,14 @@ async fn save_manual_tax_config(
     State(st): State<AppState>,
     Json(body): Json<Value>,
 ) -> Result<Json<Value>, ApiError> {
-    let taxes_enabled = json_bool(body.get("taxesEnabled").or_else(|| body.get("taxes_enabled")), true);
+    let taxes_enabled = json_bool(
+        body.get("taxesEnabled")
+            .or_else(|| body.get("taxes_enabled")),
+        true,
+    );
     let inclusive = json_bool(
-        body.get("inclusivePricing").or_else(|| body.get("inclusive_pricing")),
+        body.get("inclusivePricing")
+            .or_else(|| body.get("inclusive_pricing")),
         false,
     );
     let country = body
@@ -1091,7 +1139,9 @@ async fn save_manual_tax_config(
                 if let Some(n) = json_f64(rate_val, "rule.rate")?
                     && (n < 0.0 || n > 100.0)
                 {
-                    return Err(ApiError::unprocessable("rule.rate must be between 0 and 100"));
+                    return Err(ApiError::unprocessable(
+                        "rule.rate must be between 0 and 100",
+                    ));
                 }
             }
             if let Some(amt_val) = r.get("amount") {
@@ -1146,7 +1196,11 @@ async fn save_manual_tax_config(
             .as_array()
             .and_then(|a| a.first())
             .and_then(|r| r.get("rate"))
-            .and_then(|v| v.as_str().and_then(|s| s.parse::<f64>().ok()).or_else(|| v.as_f64()))
+            .and_then(|v| {
+                v.as_str()
+                    .and_then(|s| s.parse::<f64>().ok())
+                    .or_else(|| v.as_f64())
+            })
             .unwrap_or(0.0)
     });
 
@@ -1245,7 +1299,10 @@ async fn create_tax_override(
         .and_then(|v| v.as_str())
         .map(|s| s.trim().to_lowercase())
         .unwrap_or_default();
-    if !matches!(entity_type.as_str(), "product" | "category" | "charge" | "rule" | "global") {
+    if !matches!(
+        entity_type.as_str(),
+        "product" | "category" | "charge" | "rule" | "global"
+    ) {
         return Err(ApiError::unprocessable(
             "entity_type must be product, category, charge, rule, or global",
         ));
@@ -1286,7 +1343,9 @@ async fn create_tax_override(
         && let Some(n) = json_f64(&value_val, "rate")?
         && (n < 0.0 || n > 100.0)
     {
-        return Err(ApiError::unprocessable("Override rate must be between 0 and 100"));
+        return Err(ApiError::unprocessable(
+            "Override rate must be between 0 and 100",
+        ));
     }
 
     let created = run_write_api(&st.db, move |conn| {
@@ -1716,7 +1775,10 @@ struct RuleDef {
     base_rule_ids: Vec<String>,
 }
 
-fn parse_rules_from_pack(pack: &Value, overrides: &[(String, Option<String>, String, Value)]) -> HashMap<String, RuleDef> {
+fn parse_rules_from_pack(
+    pack: &Value,
+    overrides: &[(String, Option<String>, String, Value)],
+) -> HashMap<String, RuleDef> {
     let mut map = HashMap::new();
     if let Some(arr) = pack.get("rules").and_then(|v| v.as_array()) {
         for r in arr {
@@ -1811,7 +1873,11 @@ fn parse_rules_from_pack(pack: &Value, overrides: &[(String, Option<String>, Str
     map
 }
 
-fn rules_for_category(pack: &Value, cat_id: &str, all_rules: &HashMap<String, RuleDef>) -> Vec<RuleDef> {
+fn rules_for_category(
+    pack: &Value,
+    cat_id: &str,
+    all_rules: &HashMap<String, RuleDef>,
+) -> Vec<RuleDef> {
     let mut selected_ids: Vec<String> = Vec::new();
     if let Some(cats) = pack.get("categories").and_then(|v| v.as_array()) {
         for c in cats {
@@ -1874,7 +1940,11 @@ fn evaluate_tax_calculation(conn: &Connection, body: &Value) -> Result<Value, Ap
 
     let pack_override = body.get("pack").filter(|v| v.is_object()).cloned();
     let active_ctx = if let Some(p) = pack_override {
-        let pid = p.get("id").and_then(|v| v.as_str()).unwrap_or("inline").to_string();
+        let pid = p
+            .get("id")
+            .and_then(|v| v.as_str())
+            .unwrap_or("inline")
+            .to_string();
         Some((pid, "inline".to_string(), p))
     } else if let Some(req_pid) = body.get("packId").and_then(|v| v.as_str()) {
         let row: Option<(String, String)> = conn
@@ -1893,7 +1963,9 @@ fn evaluate_tax_calculation(conn: &Connection, body: &Value) -> Result<Value, Ap
                 vid,
                 serde_json::from_str(&pjson).unwrap_or(Value::Null),
             )),
-            None => find_bundled_pack(req_pid).map(|p| (req_pid.to_string(), "bundled".to_string(), p)),
+            None => {
+                find_bundled_pack(req_pid).map(|p| (req_pid.to_string(), "bundled".to_string(), p))
+            }
         }
     } else {
         load_active_pack_context(conn)?
@@ -1936,7 +2008,8 @@ fn evaluate_tax_calculation(conn: &Connection, body: &Value) -> Result<Value, Ap
                     }),
                 )
             } else {
-                let g = find_bundled_pack("generic").unwrap_or_else(|| json!({ "categories": [], "rules": [] }));
+                let g = find_bundled_pack("generic")
+                    .unwrap_or_else(|| json!({ "categories": [], "rules": [] }));
                 (Some("generic".to_string()), None, g)
             }
         }
@@ -1967,7 +2040,10 @@ fn evaluate_tax_calculation(conn: &Connection, body: &Value) -> Result<Value, Ap
     let inclusive_default = body
         .get("inclusivePricing")
         .and_then(|v| v.as_bool())
-        .or_else(|| pack.get("inclusivePricingDefault").and_then(|v| v.as_bool()))
+        .or_else(|| {
+            pack.get("inclusivePricingDefault")
+                .and_then(|v| v.as_bool())
+        })
         .unwrap_or(settings_mode == "inclusive");
 
     let raw_items = body
@@ -2075,7 +2151,8 @@ fn evaluate_tax_calculation(conn: &Connection, body: &Value) -> Result<Value, Ap
             }
         }
 
-        let line_gross_minor = round_half_up_i64(((unit_price_minor + addons_unit_minor) as f64) * qty);
+        let line_gross_minor =
+            round_half_up_i64(((unit_price_minor + addons_unit_minor) as f64) * qty);
         subtotal_minor += line_gross_minor;
 
         let mut tax_cat = entry
@@ -2280,12 +2357,17 @@ fn evaluate_tax_calculation(conn: &Connection, body: &Value) -> Result<Value, Ap
             line_net_minor = base_minor - line_tax_minor;
 
             let mut rem_pct = pct_tax_minor;
-            let pct_rules: Vec<&RuleDef> = applicable.iter().filter(|r| r.rule_type == "percent").collect();
+            let pct_rules: Vec<&RuleDef> = applicable
+                .iter()
+                .filter(|r| r.rule_type == "percent")
+                .collect();
             for (r_idx, rule) in pct_rules.iter().enumerate() {
                 let share = if r_idx + 1 == pct_rules.len() {
                     rem_pct
                 } else if total_rate_pct > 0.0 {
-                    let s = round_half_up_i64((pct_tax_minor as f64) * (rule.rate_pct / total_rate_pct));
+                    let s = round_half_up_i64(
+                        (pct_tax_minor as f64) * (rule.rate_pct / total_rate_pct),
+                    );
                     rem_pct -= s;
                     s
                 } else {

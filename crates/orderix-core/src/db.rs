@@ -47,7 +47,8 @@ impl OrderixDb {
             .with_context(|| format!("failed opening {}", db_path.display()))?;
         let tier = orderix_db::detect_ram_tier();
         orderix_db::configure_connection_pragmas(&writer_conn, false, tier)?;
-        let existing_ver: i64 = writer_conn.pragma_query_value(None, "user_version", |r| r.get(0))?;
+        let existing_ver: i64 =
+            writer_conn.pragma_query_value(None, "user_version", |r| r.get(0))?;
         if existing_ver > orderix_db::LATEST_SCHEMA_VERSION {
             anyhow::bail!(
                 "Database schema version {} is newer than supported {}",
@@ -193,7 +194,9 @@ mod tests {
             .expect("snapshot user_version");
         assert_eq!(snap_uv, 500, "snapshot must reflect pre-migration state");
         let prod_name: String = snap_conn
-            .query_row("SELECT name FROM products WHERE id = 'p-pre'", [], |r| r.get(0))
+            .query_row("SELECT name FROM products WHERE id = 'p-pre'", [], |r| {
+                r.get(0)
+            })
             .expect("snapshot preserves row data");
         assert_eq!(prod_name, "Turkish Coffee");
     }

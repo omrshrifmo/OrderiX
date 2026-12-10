@@ -464,10 +464,7 @@ fn query_products_with_filter(
         sql.push_str(" AND p.category_id = ?");
         params.push(rusqlite::types::Value::Text(cat_id.clone()));
     }
-    if query
-        .get("active")
-        .is_some_and(|v| v == "true" || v == "1")
-    {
+    if query.get("active").is_some_and(|v| v == "true" || v == "1") {
         sql.push_str(" AND p.is_active = 1 AND (c.id IS NULL OR c.is_active = 1)");
     }
     if let Some(search) = query.get("search").filter(|s| !s.trim().is_empty()) {
@@ -489,7 +486,9 @@ fn query_products_with_filter(
         .get("low_stock")
         .is_some_and(|v| v == "true" || v == "1")
     {
-        sql.push_str(" AND p.track_inventory = 1 AND p.quantity_micro <= p.low_stock_threshold_micro");
+        sql.push_str(
+            " AND p.track_inventory = 1 AND p.quantity_micro <= p.low_stock_threshold_micro",
+        );
     }
     sql.push_str(" ORDER BY p.sort_order ASC, p.name ASC");
 
@@ -831,7 +830,11 @@ async fn create_product(
     let obj = body
         .as_object()
         .ok_or_else(|| ApiError::bad_request("Request body must be a JSON object"))?;
-    let name = validate_non_empty_str(obj.get("name").and_then(|v| v.as_str()), "name", MAX_NAME_LEN)?;
+    let name = validate_non_empty_str(
+        obj.get("name").and_then(|v| v.as_str()),
+        "name",
+        MAX_NAME_LEN,
+    )?;
     let name_ar = obj
         .get("name_ar")
         .and_then(|v| v.as_str())
@@ -1175,7 +1178,11 @@ async fn update_product(
         .ok_or_else(|| ApiError::bad_request("Request body must be a JSON object"))?;
 
     if obj.contains_key("name") {
-        validate_non_empty_str(obj.get("name").and_then(|v| v.as_str()), "name", MAX_NAME_LEN)?;
+        validate_non_empty_str(
+            obj.get("name").and_then(|v| v.as_str()),
+            "name",
+            MAX_NAME_LEN,
+        )?;
     }
     if let Some(pv) = obj.get("price") {
         let p = json_f64(pv, "price")?
@@ -1645,7 +1652,9 @@ async fn adjust_product_stock_route(
     Ok(Json(json!({ "product": updated })))
 }
 
-async fn loyalty_global_rate_candidates(State(st): State<AppState>) -> Result<Json<Value>, ApiError> {
+async fn loyalty_global_rate_candidates(
+    State(st): State<AppState>,
+) -> Result<Json<Value>, ApiError> {
     let count: i64 = run_read_api(&st.db, |conn| {
         conn.query_row(
             "SELECT COUNT(*) FROM products WHERE (cb_percent = 0 OR cb_bps = 0) AND deleted_at IS NULL",
@@ -1763,7 +1772,11 @@ fn validate_parent_category(
     parent_id: Option<&str>,
     self_id: Option<&str>,
 ) -> Result<(), ApiError> {
-    let Some(mut cur_id) = parent_id.map(str::trim).filter(|s| !s.is_empty()).map(str::to_string) else {
+    let Some(mut cur_id) = parent_id
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(str::to_string)
+    else {
         return Ok(());
     };
     if self_id == Some(cur_id.as_str()) {
@@ -1777,7 +1790,9 @@ fn validate_parent_category(
         )
         .optional()?;
     let Some(mut next) = first else {
-        return Err(ApiError::bad_request("Parent category not found or inactive"));
+        return Err(ApiError::bad_request(
+            "Parent category not found or inactive",
+        ));
     };
     let mut seen = HashSet::new();
     seen.insert(cur_id);
@@ -1941,7 +1956,11 @@ async fn create_category(
     let obj = body
         .as_object()
         .ok_or_else(|| ApiError::bad_request("Request body must be a JSON object"))?;
-    let name = validate_non_empty_str(obj.get("name").and_then(|v| v.as_str()), "name", MAX_NAME_LEN)?;
+    let name = validate_non_empty_str(
+        obj.get("name").and_then(|v| v.as_str()),
+        "name",
+        MAX_NAME_LEN,
+    )?;
     let name_ar = obj
         .get("name_ar")
         .and_then(|v| v.as_str())
@@ -2014,7 +2033,11 @@ async fn update_category(
         .cloned()
         .ok_or_else(|| ApiError::bad_request("Request body must be a JSON object"))?;
     if obj.contains_key("name") {
-        validate_non_empty_str(obj.get("name").and_then(|v| v.as_str()), "name", MAX_NAME_LEN)?;
+        validate_non_empty_str(
+            obj.get("name").and_then(|v| v.as_str()),
+            "name",
+            MAX_NAME_LEN,
+        )?;
     }
 
     let updated = run_write_api(&st.db, move |conn| {
@@ -2396,7 +2419,11 @@ async fn create_addon_group(
     let obj = body
         .as_object()
         .ok_or_else(|| ApiError::bad_request("Request body must be a JSON object"))?;
-    let name = validate_non_empty_str(obj.get("name").and_then(|v| v.as_str()), "name", MAX_NAME_LEN)?;
+    let name = validate_non_empty_str(
+        obj.get("name").and_then(|v| v.as_str()),
+        "name",
+        MAX_NAME_LEN,
+    )?;
     let min_sel = obj
         .get("min_selection")
         .and_then(|v| v.as_i64())
@@ -2488,7 +2515,11 @@ async fn update_addon_group(
         .cloned()
         .ok_or_else(|| ApiError::bad_request("Request body must be a JSON object"))?;
     if obj.contains_key("name") {
-        validate_non_empty_str(obj.get("name").and_then(|v| v.as_str()), "name", MAX_NAME_LEN)?;
+        validate_non_empty_str(
+            obj.get("name").and_then(|v| v.as_str()),
+            "name",
+            MAX_NAME_LEN,
+        )?;
     }
     let parsed_addons = parse_addons_array(obj.get("addons"))?;
 
@@ -2689,7 +2720,11 @@ async fn create_addon(
     let obj = body
         .as_object()
         .ok_or_else(|| ApiError::bad_request("Request body must be a JSON object"))?;
-    let name = validate_non_empty_str(obj.get("name").and_then(|v| v.as_str()), "name", MAX_NAME_LEN)?;
+    let name = validate_non_empty_str(
+        obj.get("name").and_then(|v| v.as_str()),
+        "name",
+        MAX_NAME_LEN,
+    )?;
     let price_val = obj
         .get("price")
         .map(|v| json_f64(v, "price"))
@@ -2786,7 +2821,11 @@ async fn update_addon(
         .cloned()
         .ok_or_else(|| ApiError::bad_request("Request body must be a JSON object"))?;
     if obj.contains_key("name") {
-        validate_non_empty_str(obj.get("name").and_then(|v| v.as_str()), "name", MAX_NAME_LEN)?;
+        validate_non_empty_str(
+            obj.get("name").and_then(|v| v.as_str()),
+            "name",
+            MAX_NAME_LEN,
+        )?;
     }
     if let Some(pv) = obj.get("price") {
         let p = json_f64(pv, "price")?
@@ -3063,9 +3102,7 @@ fn csv_escape(cell: &str) -> String {
     }
 }
 
-async fn menu_csv_template_handler(
-    AxumPath(kind): AxumPath<String>,
-) -> Result<Response, ApiError> {
+async fn menu_csv_template_handler(AxumPath(kind): AxumPath<String>) -> Result<Response, ApiError> {
     let csv = match kind.as_str() {
         "categories" => {
             "name,description,color,icon,sort_order\nBeverages,Hot and cold drinks,blue,☕,1\nFood,Snacks and meals,green,🍔,2"
@@ -3084,9 +3121,9 @@ async fn menu_csv_template_handler(
         header::CONTENT_TYPE,
         header::HeaderValue::from_static("text/csv"),
     );
-    if let Ok(cd) = header::HeaderValue::from_str(&format!(
-        "attachment; filename=\"{kind}-template.csv\""
-    )) {
+    if let Ok(cd) =
+        header::HeaderValue::from_str(&format!("attachment; filename=\"{kind}-template.csv\""))
+    {
         resp.headers_mut().insert(header::CONTENT_DISPOSITION, cd);
     }
     Ok(resp)
@@ -3619,7 +3656,10 @@ async fn menu_csv_import_handler(
 
 const VALID_SUPPLY_UNITS: &[&str] = &["each", "g", "kg", "ml", "l"];
 
-fn load_recipes_list(conn: &Connection, product_filter: Option<&str>) -> Result<Vec<Value>, ApiError> {
+fn load_recipes_list(
+    conn: &Connection,
+    product_filter: Option<&str>,
+) -> Result<Vec<Value>, ApiError> {
     let sql = if product_filter.is_some() {
         "SELECT r.id, r.product_id, p.name AS product_name, r.yield_micro, r.yield_quantity, r.is_active, r.notes, r.created_at, r.updated_at
          FROM recipes r
@@ -3684,7 +3724,11 @@ fn load_recipes_list(conn: &Connection, product_filter: Option<&str>) -> Result<
             let qmicro: i64 = ir.get(4)?;
             let qf: f64 = ir.get(5)?;
             let unit: String = ir.get(6)?;
-            let qty = if qmicro > 0 { micro_to_major(qmicro) } else { qf };
+            let qty = if qmicro > 0 {
+                micro_to_major(qmicro)
+            } else {
+                qf
+            };
             Ok(json!({
                 "id": iid,
                 "supply_id": sid,
@@ -3756,7 +3800,9 @@ async fn upsert_recipe_by_product(
         .and_then(|v| v.as_array())
         .ok_or_else(|| ApiError::bad_request("items array is required"))?;
     if raw_items.is_empty() {
-        return Err(ApiError::bad_request("At least one recipe item is required"));
+        return Err(ApiError::bad_request(
+            "At least one recipe item is required",
+        ));
     }
 
     struct ParsedRecipeItem {
@@ -3998,7 +4044,11 @@ pub(crate) async fn create_prep_recipe(
     let obj = body
         .as_object()
         .ok_or_else(|| ApiError::bad_request("Request body must be a JSON object"))?;
-    let name = validate_non_empty_str(obj.get("name").and_then(|v| v.as_str()), "name", MAX_NAME_LEN)?;
+    let name = validate_non_empty_str(
+        obj.get("name").and_then(|v| v.as_str()),
+        "name",
+        MAX_NAME_LEN,
+    )?;
     let output_target_id = validate_non_empty_str(
         obj.get("output_target_id").and_then(|v| v.as_str()),
         "output_target_id",
@@ -4109,7 +4159,8 @@ pub(crate) async fn create_prep_recipe(
                 .transpose()?
                 .flatten()
                 .unwrap_or(0.0);
-            let waste_bps = to_bps_range(waste_v, &format!("components.{idx}.waste_pct"), 0.0, 99.9)?;
+            let waste_bps =
+                to_bps_range(waste_v, &format!("components.{idx}.waste_pct"), 0.0, 99.9)?;
             let gross_micro =
                 ((net_micro as f64) / (1.0 - (waste_bps as f64) / 10_000.0)).round() as i64;
             comps.push(PrepCompInput {

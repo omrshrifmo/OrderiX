@@ -1,24 +1,33 @@
-use std::collections::HashMap;
 use axum::Router;
 use axum::extract::{Extension, Path as AxumPath, Query, State};
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Json};
 use axum::routing::{any, get, post};
 use serde_json::{Value, json};
+use std::collections::HashMap;
 
 use crate::escpos::{ReceiptLine, render_fast_english_text_escpos};
 use crate::security::{
-    AuthenticatedUser, validate_discount_percent, validate_non_negative_f64,
-    validate_positive_f64, validate_resource_id,
+    AuthenticatedUser, validate_discount_percent, validate_non_negative_f64, validate_positive_f64,
+    validate_resource_id,
 };
 use crate::server::AppState;
 
 pub fn build_parity_router() -> Router<AppState> {
     Router::new()
-        .route("/api/license/renewal-banner", get(license_renewal_banner_handler))
+        .route(
+            "/api/license/renewal-banner",
+            get(license_renewal_banner_handler),
+        )
         .route("/api/license/revoke", post(license_revoke_handler))
-        .route("/api/printers/print-bill", any(crate::print_routes::print_bill_handler))
-        .route("/api/printers/print-kot", any(crate::print_routes::print_kot_handler))
+        .route(
+            "/api/printers/print-bill",
+            any(crate::print_routes::print_bill_handler),
+        )
+        .route(
+            "/api/printers/print-kot",
+            any(crate::print_routes::print_kot_handler),
+        )
         .merge(crate::routes_finance::router())
         .merge(crate::routes_hr::router())
         .merge(crate::routes_integrations::router())
@@ -34,7 +43,10 @@ async fn license_renewal_banner_handler(State(st): State<AppState>) -> impl Into
             )
             .ok();
         let (status, plan, expires_at) = row.unwrap_or((None, None, None));
-        let show_banner = matches!(status.as_deref(), Some("expiring_soon" | "expired" | "grace"));
+        let show_banner = matches!(
+            status.as_deref(),
+            Some("expiring_soon" | "expired" | "grace")
+        );
         Ok(json!({
             "show": show_banner,
             "status": status.unwrap_or_else(|| "active".to_string()),
@@ -346,7 +358,10 @@ pub(crate) async fn native_parity_handler(
                 let parts: Vec<&str> = rest.split('/').collect();
                 let tid = parts[0];
                 if validate_resource_id(tid, "table_id").is_err() {
-                    return Ok((StatusCode::BAD_REQUEST, json!({ "error": "Invalid table_id" })));
+                    return Ok((
+                        StatusCode::BAD_REQUEST,
+                        json!({ "error": "Invalid table_id" }),
+                    ));
                 }
                 if parts.len() == 1 && method_str == "GET" {
                     let row = query_rows_json_params(
@@ -468,13 +483,19 @@ pub(crate) async fn native_parity_handler(
                     if let Some(tid) = table_id
                         && validate_resource_id(tid, "table_id").is_err()
                     {
-                        return Ok((StatusCode::BAD_REQUEST, json!({ "error": "Invalid table_id" })));
+                        return Ok((
+                            StatusCode::BAD_REQUEST,
+                            json!({ "error": "Invalid table_id" }),
+                        ));
                     }
                     let customer_id = body_json.get("customer_id").and_then(|v| v.as_str());
                     if let Some(cid) = customer_id
                         && validate_resource_id(cid, "customer_id").is_err()
                     {
-                        return Ok((StatusCode::BAD_REQUEST, json!({ "error": "Invalid customer_id" })));
+                        return Ok((
+                            StatusCode::BAD_REQUEST,
+                            json!({ "error": "Invalid customer_id" }),
+                        ));
                     }
                     let status = body_json
                         .get("status")
@@ -539,7 +560,10 @@ pub(crate) async fn native_parity_handler(
                     let parts: Vec<&str> = rest.split('/').collect();
                     let oid = parts[0];
                     if validate_resource_id(oid, "order_id").is_err() {
-                        return Ok((StatusCode::BAD_REQUEST, json!({ "error": "Invalid order_id" })));
+                        return Ok((
+                            StatusCode::BAD_REQUEST,
+                            json!({ "error": "Invalid order_id" }),
+                        ));
                     }
                     if parts.len() == 1 && method_str == "GET" {
                         if let Some(mut ord) = query_rows_json_params(
@@ -563,7 +587,8 @@ pub(crate) async fn native_parity_handler(
                         return Ok((StatusCode::OK, json!({ "order": Value::Null, "ok": false })));
                     }
                     if parts.get(1) == Some(&"discount") && is_write {
-                        if let Some(pct) = body_json.get("discount_percent").and_then(|v| v.as_f64())
+                        if let Some(pct) =
+                            body_json.get("discount_percent").and_then(|v| v.as_f64())
                             && validate_discount_percent(pct).is_err()
                         {
                             return Ok((
@@ -738,7 +763,10 @@ pub(crate) async fn native_parity_handler(
                     .and_then(|v| v.as_str())
                     .unwrap_or("");
                 if validate_resource_id(order_id, "order_id").is_err() {
-                    return Ok((StatusCode::BAD_REQUEST, json!({ "error": "Invalid order_id" })));
+                    return Ok((
+                        StatusCode::BAD_REQUEST,
+                        json!({ "error": "Invalid order_id" }),
+                    ));
                 }
                 let existing = query_rows_json_params(
                     conn,
@@ -793,7 +821,10 @@ pub(crate) async fn native_parity_handler(
                     })
                     .unwrap_or("");
                 if validate_resource_id(bid, "bill_id").is_err() {
-                    return Ok((StatusCode::BAD_REQUEST, json!({ "error": "Invalid bill_id" })));
+                    return Ok((
+                        StatusCode::BAD_REQUEST,
+                        json!({ "error": "Invalid bill_id" }),
+                    ));
                 }
                 conn.execute(
                 "UPDATE bills SET payment_status = 'paid', balance = 0, paid_at = datetime('now') WHERE id = ?1",
@@ -998,7 +1029,10 @@ async fn license_revoke_handler(
     State(st): State<AppState>,
     Extension(user): Extension<AuthenticatedUser>,
 ) -> impl IntoResponse {
-    if !matches!(user.role.trim().to_ascii_lowercase().as_str(), "owner" | "admin") {
+    if !matches!(
+        user.role.trim().to_ascii_lowercase().as_str(),
+        "owner" | "admin"
+    ) {
         return (
             StatusCode::FORBIDDEN,
             Json(json!({ "error": "Owner role required to revoke license" })),

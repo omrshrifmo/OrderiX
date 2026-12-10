@@ -1,4 +1,8 @@
-#![allow(clippy::type_complexity, clippy::collapsible_if, clippy::useless_borrows_in_formatting)]
+#![allow(
+    clippy::type_complexity,
+    clippy::collapsible_if,
+    clippy::useless_borrows_in_formatting
+)]
 
 use axum::Router;
 use axum::extract::{Path as AxumPath, Query, State};
@@ -164,8 +168,14 @@ pub fn build_inventory_router() -> Router<AppState> {
             post(record_po_payment),
         )
         // HACCP
-        .route("/api/haccp/tasks", get(list_haccp_tasks).post(create_haccp_task))
-        .route("/api/haccp/logs", get(list_haccp_logs).post(create_haccp_log))
+        .route(
+            "/api/haccp/tasks",
+            get(list_haccp_tasks).post(create_haccp_task),
+        )
+        .route(
+            "/api/haccp/logs",
+            get(list_haccp_logs).post(create_haccp_log),
+        )
         .route("/api/haccp/logs/{id}/verify", post(verify_haccp_log))
         .route("/api/haccp/report", get(get_haccp_report))
         .route(
@@ -201,7 +211,11 @@ pub fn build_inventory_router() -> Router<AppState> {
         .route("/api/haccp/alerts", get(list_haccp_alerts))
 }
 
-fn opt_non_empty(v: Option<&Value>, max_len: usize, field: &str) -> Result<Option<String>, ApiError> {
+fn opt_non_empty(
+    v: Option<&Value>,
+    max_len: usize,
+    field: &str,
+) -> Result<Option<String>, ApiError> {
     match v.and_then(|val| val.as_str()) {
         None => Ok(None),
         Some(s) => {
@@ -349,7 +363,11 @@ async fn create_supply(
     State(st): State<AppState>,
     Json(body): Json<Value>,
 ) -> Result<(StatusCode, Json<Value>), ApiError> {
-    let name = validate_non_empty_str(body.get("name").and_then(|v| v.as_str()), "name", MAX_NAME_LEN)?;
+    let name = validate_non_empty_str(
+        body.get("name").and_then(|v| v.as_str()),
+        "name",
+        MAX_NAME_LEN,
+    )?;
     let base_unit = body
         .get("base_unit")
         .or_else(|| body.get("unit"))
@@ -362,10 +380,11 @@ async fn create_supply(
         Some(q) => to_micro_non_neg(q, "quantity")?,
         None => 0,
     };
-    let price_minor = match parse_optional_f64(&body, &["unit_cost", "cost_price", "price"], "unit_cost")? {
-        Some(c) => to_minor_non_neg(c, "unit_cost")?,
-        None => 0,
-    };
+    let price_minor =
+        match parse_optional_f64(&body, &["unit_cost", "cost_price", "price"], "unit_cost")? {
+            Some(c) => to_minor_non_neg(c, "unit_cost")?,
+            None => 0,
+        };
     let low_micro = match parse_optional_f64(
         &body,
         &["low_stock_threshold", "min_stock_level", "reorder_level"],
@@ -387,7 +406,11 @@ async fn create_supply(
         None => 0,
     };
     let supplier_id = opt_non_empty(body.get("supplier_id"), 128, "supplier_id")?;
-    let is_active = if json_bool(body.get("is_active"), true) { 1i64 } else { 0i64 };
+    let is_active = if json_bool(body.get("is_active"), true) {
+        1i64
+    } else {
+        0i64
+    };
 
     let created = run_write_api(&st.db, move |conn| {
         if let Some(ref sup_id) = supplier_id {
@@ -468,7 +491,11 @@ async fn update_supply(
     } else {
         None
     };
-    let unit_opt = opt_non_empty(body.get("base_unit").or_else(|| body.get("unit")), 40, "base_unit")?;
+    let unit_opt = opt_non_empty(
+        body.get("base_unit").or_else(|| body.get("unit")),
+        40,
+        "base_unit",
+    )?;
     let qty_opt = parse_optional_f64(&body, &["current_stock", "quantity"], "quantity")?
         .map(|v| to_micro_non_neg(v, "quantity"))
         .transpose()?;
@@ -493,7 +520,9 @@ async fn update_supply(
     } else {
         None
     };
-    let active_opt = body.get("is_active").map(|v| if json_bool(Some(v), true) { 1i64 } else { 0i64 });
+    let active_opt = body
+        .get("is_active")
+        .map(|v| if json_bool(Some(v), true) { 1i64 } else { 0i64 });
 
     let updated = run_write_api(&st.db, move |conn| {
         let cur: Option<(String, String, i64, i64, i64, i64, i64, Option<String>, i64)> = conn
@@ -689,9 +718,15 @@ async fn record_supply_movement(
         ));
     }
     if mtype == "set" && raw_qty < 0.0 {
-        return Err(ApiError::unprocessable("target quantity cannot be negative"));
+        return Err(ApiError::unprocessable(
+            "target quantity cannot be negative",
+        ));
     }
-    let reason = opt_non_empty(body.get("reason").or_else(|| body.get("notes")), MAX_NOTES_LEN, "reason")?;
+    let reason = opt_non_empty(
+        body.get("reason").or_else(|| body.get("notes")),
+        MAX_NOTES_LEN,
+        "reason",
+    )?;
     let actor = opt_non_empty(body.get("actor_user_id"), 128, "actor_user_id")?
         .unwrap_or_else(|| "system".to_string());
 
@@ -906,7 +941,9 @@ async fn list_inventory_items(
                         .to_lowercase()
                         == category;
                 let low_ok = !low_only
-                    || v.get("is_low_stock").and_then(|b| b.as_bool()).unwrap_or(false);
+                    || v.get("is_low_stock")
+                        .and_then(|b| b.as_bool())
+                        .unwrap_or(false);
                 name_ok && cat_ok && low_ok
             })
             .collect();
@@ -916,7 +953,11 @@ async fn list_inventory_items(
 
     let low_count = items
         .iter()
-        .filter(|v| v.get("is_low_stock").and_then(|b| b.as_bool()).unwrap_or(false))
+        .filter(|v| {
+            v.get("is_low_stock")
+                .and_then(|b| b.as_bool())
+                .unwrap_or(false)
+        })
         .count();
     let total = items.len();
     Ok(Json(json!({
@@ -954,19 +995,29 @@ async fn create_inventory_item(
     State(st): State<AppState>,
     Json(body): Json<Value>,
 ) -> Result<(StatusCode, Json<Value>), ApiError> {
-    let name = validate_non_empty_str(body.get("name").and_then(|v| v.as_str()), "name", MAX_NAME_LEN)?;
+    let name = validate_non_empty_str(
+        body.get("name").and_then(|v| v.as_str()),
+        "name",
+        MAX_NAME_LEN,
+    )?;
     let sku = opt_non_empty(body.get("sku"), 64, "sku")?;
-    let category = opt_non_empty(body.get("category"), 80, "category")?.unwrap_or_else(|| "ingredient".to_string());
+    let category = opt_non_empty(body.get("category"), 80, "category")?
+        .unwrap_or_else(|| "ingredient".to_string());
     let unit = opt_non_empty(body.get("unit"), 40, "unit")?.unwrap_or_else(|| "g".to_string());
     let qty_micro = match parse_optional_f64(&body, &["quantity", "current_stock"], "quantity")? {
         Some(v) => to_micro_non_neg(v, "quantity")?,
         None => 0,
     };
-    let price_minor = match parse_optional_f64(&body, &["unit_cost", "cost_price", "price"], "unit_cost")? {
-        Some(v) => to_minor_non_neg(v, "unit_cost")?,
-        None => 0,
-    };
-    let reorder_micro = match parse_optional_f64(&body, &["reorder_level", "min_stock_level"], "reorder_level")? {
+    let price_minor =
+        match parse_optional_f64(&body, &["unit_cost", "cost_price", "price"], "unit_cost")? {
+            Some(v) => to_minor_non_neg(v, "unit_cost")?,
+            None => 0,
+        };
+    let reorder_micro = match parse_optional_f64(
+        &body,
+        &["reorder_level", "min_stock_level"],
+        "reorder_level",
+    )? {
         Some(v) => to_micro_non_neg(v, "reorder_level")?,
         None => 0,
     };
@@ -1073,9 +1124,13 @@ async fn update_inventory_item(
     let cost_opt = parse_optional_f64(&body, &["unit_cost", "cost_price", "price"], "unit_cost")?
         .map(|v| to_minor_non_neg(v, "unit_cost"))
         .transpose()?;
-    let reorder_opt = parse_optional_f64(&body, &["reorder_level", "min_stock_level"], "reorder_level")?
-        .map(|v| to_micro_non_neg(v, "reorder_level"))
-        .transpose()?;
+    let reorder_opt = parse_optional_f64(
+        &body,
+        &["reorder_level", "min_stock_level"],
+        "reorder_level",
+    )?
+    .map(|v| to_micro_non_neg(v, "reorder_level"))
+    .transpose()?;
     let crit_opt = parse_optional_f64(&body, &["critical_level"], "critical_level")?
         .map(|v| to_micro_non_neg(v, "critical_level"))
         .transpose()?;
@@ -1397,8 +1452,12 @@ async fn create_waste_log(
     let waste_type = opt_non_empty(body.get("waste_type"), 64, "waste_type")?
         .unwrap_or_else(|| "spoilage".to_string());
     let reason = opt_non_empty(body.get("reason"), MAX_NOTES_LEN, "reason")?;
-    let logged_by = opt_non_empty(body.get("logged_by").or_else(|| body.get("actor_user_id")), 128, "logged_by")?
-        .unwrap_or_else(|| "system".to_string());
+    let logged_by = opt_non_empty(
+        body.get("logged_by").or_else(|| body.get("actor_user_id")),
+        128,
+        "logged_by",
+    )?
+    .unwrap_or_else(|| "system".to_string());
     let shift_id = opt_non_empty(body.get("shift_session_id"), 128, "shift_session_id")?;
 
     let created = run_write_api(&st.db, move |conn| {
@@ -1544,7 +1603,10 @@ async fn create_waste_log(
 // BOM & Costing
 // ============================================================================
 
-fn compute_product_bom_detail(conn: &Connection, product_id: &str) -> Result<Option<Value>, ApiError> {
+fn compute_product_bom_detail(
+    conn: &Connection,
+    product_id: &str,
+) -> Result<Option<Value>, ApiError> {
     let prod: Option<(String, String, i64, i64, Option<String>, Option<String>)> = conn
         .query_row(
             "SELECT p.id, p.name, p.price_minor, p.cost_minor, p.category_id, c.name
@@ -1552,7 +1614,16 @@ fn compute_product_bom_detail(conn: &Connection, product_id: &str) -> Result<Opt
              LEFT JOIN categories c ON c.id = p.category_id
              WHERE p.id = ?1 AND p.deleted_at IS NULL",
             [product_id],
-            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?)),
+            |r| {
+                Ok((
+                    r.get(0)?,
+                    r.get(1)?,
+                    r.get(2)?,
+                    r.get(3)?,
+                    r.get(4)?,
+                    r.get(5)?,
+                ))
+            },
         )
         .optional()?;
     let Some((pid, pname, price_minor, cost_minor, category_id, category_name)) = prod else {
@@ -1593,7 +1664,19 @@ fn compute_product_bom_detail(conn: &Connection, product_id: &str) -> Result<Opt
             })?
             .collect::<Result<Vec<_>, _>>()?;
 
-        for (cid, ttype, tid, cname, unit, net_qty, waste_pct, gross_qty, custom_minor, custom_major) in rows {
+        for (
+            cid,
+            ttype,
+            tid,
+            cname,
+            unit,
+            net_qty,
+            waste_pct,
+            gross_qty,
+            custom_minor,
+            custom_major,
+        ) in rows
+        {
             let (live_name, live_unit, live_cost_minor): (String, String, i64) = match ttype.as_str() {
                 "inventory" => conn
                     .query_row(
@@ -1698,7 +1781,8 @@ fn compute_product_bom_detail(conn: &Connection, product_id: &str) -> Result<Opt
         .map(|h| (h.1.max(0.0001), h.2, h.3, h.4, h.5, h.6.clone()))
         .unwrap_or((1.0, 0.0, 60.0, 30.0, None, None));
     let labor_cost_minor = ((prep_mins / 60.0) * labor_rate * 100.0).round() as i64;
-    let total_cost_minor = (((material_cost_minor + labor_cost_minor) as f64) / yield_portions).round() as i64;
+    let total_cost_minor =
+        (((material_cost_minor + labor_cost_minor) as f64) / yield_portions).round() as i64;
     let effective_cost_minor = if !components.is_empty() || header.is_some() {
         total_cost_minor
     } else {
@@ -1796,9 +1880,8 @@ async fn get_bom_overview(State(st): State<AppState>) -> Result<Json<Value>, Api
 
 async fn list_bom_products(State(st): State<AppState>) -> Result<Json<Value>, ApiError> {
     let products = run_read_api(&st.db, |conn| {
-        let mut p_stmt = conn.prepare(
-            "SELECT id FROM products WHERE deleted_at IS NULL ORDER BY name ASC",
-        )?;
+        let mut p_stmt =
+            conn.prepare("SELECT id FROM products WHERE deleted_at IS NULL ORDER BY name ASC")?;
         let pids: Vec<String> = p_stmt
             .query_map([], |r| r.get(0))?
             .collect::<Result<Vec<_>, _>>()?;
@@ -1845,15 +1928,17 @@ async fn update_bom_product(
     Json(body): Json<Value>,
 ) -> Result<Json<Value>, ApiError> {
     let pid = validate_id_str(&id, "product id")?;
-    let yield_portions = parse_optional_f64(&body, &["yield_portions"], "yield_portions")?
-        .unwrap_or(1.0);
+    let yield_portions =
+        parse_optional_f64(&body, &["yield_portions"], "yield_portions")?.unwrap_or(1.0);
     if !yield_portions.is_finite() || yield_portions <= 0.0 {
         return Err(ApiError::unprocessable("yield_portions must be positive"));
     }
-    let prep_mins = parse_optional_f64(&body, &["prep_time_minutes"], "prep_time_minutes")?
-        .unwrap_or(0.0);
+    let prep_mins =
+        parse_optional_f64(&body, &["prep_time_minutes"], "prep_time_minutes")?.unwrap_or(0.0);
     if !prep_mins.is_finite() || prep_mins < 0.0 {
-        return Err(ApiError::unprocessable("prep_time_minutes cannot be negative"));
+        return Err(ApiError::unprocessable(
+            "prep_time_minutes cannot be negative",
+        ));
     }
     let labor_rate_minor = match parse_optional_f64(
         &body,
@@ -1863,10 +1948,13 @@ async fn update_bom_product(
         Some(v) => to_minor_non_neg(v, "direct_labor_rate_per_hour")?,
         None => 6000,
     };
-    let target_fc_pct = parse_optional_f64(&body, &["target_food_cost_pct"], "target_food_cost_pct")?
-        .unwrap_or(30.0);
+    let target_fc_pct =
+        parse_optional_f64(&body, &["target_food_cost_pct"], "target_food_cost_pct")?
+            .unwrap_or(30.0);
     if !target_fc_pct.is_finite() || target_fc_pct < 0.0 || target_fc_pct > 100.0 {
-        return Err(ApiError::unprocessable("target_food_cost_pct must be between 0 and 100"));
+        return Err(ApiError::unprocessable(
+            "target_food_cost_pct must be between 0 and 100",
+        ));
     }
     let notes = opt_non_empty(body.get("notes"), MAX_NOTES_LEN, "notes")?;
 
@@ -1901,13 +1989,15 @@ async fn update_bom_product(
         let net_micro = to_micro_pos(net_val, "net_quantity")?;
         let waste_val = parse_optional_f64(entry, &["waste_pct"], "waste_pct")?.unwrap_or(0.0);
         let waste_bps = to_bps_range(waste_val, "waste_pct", 0.0, 99.0)?;
-        let gross_qty = compute_bom_gross_quantity(micro_to_major(net_micro), bps_to_pct(waste_bps), 1.0, 1.0);
+        let gross_qty =
+            compute_bom_gross_quantity(micro_to_major(net_micro), bps_to_pct(waste_bps), 1.0, 1.0);
         let gross_micro = to_micro_pos(gross_qty, "gross_quantity")?;
         let unit = opt_non_empty(entry.get("unit"), 40, "unit")?.unwrap_or_else(|| "g".to_string());
         let cname = opt_non_empty(entry.get("component_name"), MAX_NAME_LEN, "component_name")?;
-        let custom_cost_minor = parse_optional_f64(entry, &["custom_unit_cost"], "custom_unit_cost")?
-            .map(|v| to_minor_non_neg(v, "custom_unit_cost"))
-            .transpose()?;
+        let custom_cost_minor =
+            parse_optional_f64(entry, &["custom_unit_cost"], "custom_unit_cost")?
+                .map(|v| to_minor_non_neg(v, "custom_unit_cost"))
+                .transpose()?;
 
         lines.push(BomLineInput {
             target_type: ttype,
@@ -2043,7 +2133,8 @@ async fn get_bom_expected_usage_and_profit(
         let mut sql = "SELECT oi.product_id, oi.quantity, oi.total_price, o.created_at
                        FROM order_items oi
                        JOIN orders o ON o.id = oi.order_id
-                       WHERE o.status IN ('paid', 'completed', 'served')".to_string();
+                       WHERE o.status IN ('paid', 'completed', 'served')"
+            .to_string();
         let mut binds: Vec<String> = Vec::new();
         if !start_date.trim().is_empty() {
             sql.push_str(" AND date(o.created_at) >= date(?)");
@@ -2057,7 +2148,11 @@ async fn get_bom_expected_usage_and_profit(
         let mut stmt = conn.prepare(&sql)?;
         let rows = stmt
             .query_map(rusqlite::params_from_iter(binds.iter()), |r| {
-                Ok((r.get::<_, String>(0)?, r.get::<_, f64>(1)?, r.get::<_, f64>(2)?))
+                Ok((
+                    r.get::<_, String>(0)?,
+                    r.get::<_, f64>(1)?,
+                    r.get::<_, f64>(2)?,
+                ))
             })?
             .collect::<Result<Vec<_>, _>>()?;
 
@@ -2068,15 +2163,37 @@ async fn get_bom_expected_usage_and_profit(
         for (pid, qty, line_rev) in rows {
             total_revenue += line_rev;
             if let Some(detail) = compute_product_bom_detail(conn, &pid)? {
-                let unit_bom_cost = detail.get("bom_cost").and_then(|v| v.as_f64()).unwrap_or(0.0);
+                let unit_bom_cost = detail
+                    .get("bom_cost")
+                    .and_then(|v| v.as_f64())
+                    .unwrap_or(0.0);
                 total_bom_cost += unit_bom_cost * qty;
                 if let Some(comps) = detail.get("components").and_then(|v| v.as_array()) {
                     for c in comps {
-                        let ttype = c.get("target_type").and_then(|v| v.as_str()).unwrap_or("inventory").to_string();
-                        let tid = c.get("target_id").and_then(|v| v.as_str()).unwrap_or("").to_string();
-                        let cname = c.get("component_name").and_then(|v| v.as_str()).unwrap_or("").to_string();
-                        let unit = c.get("unit").and_then(|v| v.as_str()).unwrap_or("g").to_string();
-                        let gross = c.get("gross_quantity").and_then(|v| v.as_f64()).unwrap_or(0.0);
+                        let ttype = c
+                            .get("target_type")
+                            .and_then(|v| v.as_str())
+                            .unwrap_or("inventory")
+                            .to_string();
+                        let tid = c
+                            .get("target_id")
+                            .and_then(|v| v.as_str())
+                            .unwrap_or("")
+                            .to_string();
+                        let cname = c
+                            .get("component_name")
+                            .and_then(|v| v.as_str())
+                            .unwrap_or("")
+                            .to_string();
+                        let unit = c
+                            .get("unit")
+                            .and_then(|v| v.as_str())
+                            .unwrap_or("g")
+                            .to_string();
+                        let gross = c
+                            .get("gross_quantity")
+                            .and_then(|v| v.as_f64())
+                            .unwrap_or(0.0);
                         let lcost = c.get("line_cost").and_then(|v| v.as_f64()).unwrap_or(0.0);
                         let entry = usage_map
                             .entry((ttype, tid))
@@ -2088,7 +2205,8 @@ async fn get_bom_expected_usage_and_profit(
             }
         }
 
-        let profit_summary = compute_bom_expected_profit(total_revenue, total_bom_cost, 0.0, 0.0, 1.0, 0.0);
+        let profit_summary =
+            compute_bom_expected_profit(total_revenue, total_bom_cost, 0.0, 0.0, 1.0, 0.0);
         let profit = profit_summary.net_contribution_margin;
         let margin_pct = profit_summary.net_contribution_margin_pct;
         let expected_usage: Vec<Value> = usage_map
@@ -2158,7 +2276,9 @@ async fn list_stocktakes(State(st): State<AppState>) -> Result<Json<Value>, ApiE
     })
     .await?;
 
-    Ok(Json(json!({ "sessions": sessions, "stocktakes": sessions })))
+    Ok(Json(
+        json!({ "sessions": sessions, "stocktakes": sessions }),
+    ))
 }
 
 async fn create_stocktake(
@@ -2170,17 +2290,22 @@ async fn create_stocktake(
         .and_then(|v| v.as_str())
         .map(|s| s.trim().to_lowercase())
         .unwrap_or_else(|| "all".to_string());
-    if !matches!(scope.as_str(), "all" | "inventory" | "supplies" | "products") {
+    if !matches!(
+        scope.as_str(),
+        "all" | "inventory" | "supplies" | "products"
+    ) {
         return Err(ApiError::unprocessable("Invalid stocktake scope"));
     }
     let counter_name = opt_non_empty(body.get("counter_name"), MAX_NAME_LEN, "counter_name")?;
     let started_by = opt_non_empty(body.get("started_by"), 128, "started_by")?
         .unwrap_or_else(|| "system".to_string());
     let notes = opt_non_empty(body.get("notes"), MAX_NOTES_LEN, "notes")?;
-    let threshold = parse_optional_f64(&body, &["variance_threshold"], "variance_threshold")?
-        .unwrap_or(50.0);
+    let threshold =
+        parse_optional_f64(&body, &["variance_threshold"], "variance_threshold")?.unwrap_or(50.0);
     if !threshold.is_finite() || threshold < 0.0 {
-        return Err(ApiError::unprocessable("variance_threshold must be non-negative"));
+        return Err(ApiError::unprocessable(
+            "variance_threshold must be non-negative",
+        ));
     }
 
     let created = run_write_api(&st.db, move |conn| {
@@ -2353,7 +2478,9 @@ async fn list_stocktake_warnings(State(st): State<AppState>) -> Result<Json<Valu
         Ok(out)
     })
     .await?;
-    Ok(Json(json!({ "warnings": warnings, "count": warnings.len() })))
+    Ok(Json(
+        json!({ "warnings": warnings, "count": warnings.len() }),
+    ))
 }
 
 async fn get_stocktake(
@@ -2451,7 +2578,11 @@ async fn update_stocktake_items(
         let actual_val = parse_optional_f64(entry, &["actual_qty", "counted_qty"], "actual_qty")?
             .ok_or_else(|| ApiError::bad_request("actual_qty is required"))?;
         let actual_micro = to_micro_non_neg(actual_val, "actual_qty")?;
-        let reason = opt_non_empty(entry.get("variance_reason"), MAX_NOTES_LEN, "variance_reason")?;
+        let reason = opt_non_empty(
+            entry.get("variance_reason"),
+            MAX_NOTES_LEN,
+            "variance_reason",
+        )?;
         updates.push((lid, actual_micro, reason));
     }
 
@@ -2777,12 +2908,17 @@ async fn create_supplier(
     State(st): State<AppState>,
     Json(body): Json<Value>,
 ) -> Result<(StatusCode, Json<Value>), ApiError> {
-    let name = validate_non_empty_str(body.get("name").and_then(|v| v.as_str()), "name", MAX_NAME_LEN)?;
+    let name = validate_non_empty_str(
+        body.get("name").and_then(|v| v.as_str()),
+        "name",
+        MAX_NAME_LEN,
+    )?;
     let contact = opt_non_empty(body.get("contact_person"), MAX_NAME_LEN, "contact_person")?;
     let phone = opt_non_empty(body.get("phone"), 64, "phone")?;
     let email = opt_non_empty(body.get("email"), 128, "email")?;
     let category = opt_non_empty(body.get("category"), 80, "category")?;
-    let terms = opt_non_empty(body.get("payment_terms"), 64, "payment_terms")?.unwrap_or_else(|| "COD".to_string());
+    let terms = opt_non_empty(body.get("payment_terms"), 64, "payment_terms")?
+        .unwrap_or_else(|| "COD".to_string());
     let lead_days = body
         .get("lead_time_days")
         .and_then(|v| v.as_i64())
@@ -2915,7 +3051,11 @@ async fn pay_supplier(
     let method = opt_non_empty(body.get("payment_method"), 64, "payment_method")?
         .unwrap_or_else(|| "cash".to_string());
     let shift_id = opt_non_empty(body.get("shift_session_id"), 128, "shift_session_id")?;
-    let po_id_opt = opt_non_empty(body.get("po_id").or_else(|| body.get("purchase_order_id")), 128, "po_id")?;
+    let po_id_opt = opt_non_empty(
+        body.get("po_id").or_else(|| body.get("purchase_order_id")),
+        128,
+        "po_id",
+    )?;
     let notes = opt_non_empty(body.get("notes"), MAX_NOTES_LEN, "notes")?;
     let actor = opt_non_empty(body.get("actor_user_id"), 128, "actor_user_id")?
         .unwrap_or_else(|| "system".to_string());
@@ -3028,7 +3168,11 @@ fn insert_credit_note_sync(
 ) -> Result<Value, ApiError> {
     let tx = conn.transaction()?;
     let exists: Option<String> = tx
-        .query_row("SELECT id FROM suppliers WHERE id = ?1", [&supplier_id], |r| r.get(0))
+        .query_row(
+            "SELECT id FROM suppliers WHERE id = ?1",
+            [&supplier_id],
+            |r| r.get(0),
+        )
         .optional()?;
     if exists.is_none() {
         return Err(ApiError::not_found("Supplier not found"));
@@ -3077,9 +3221,15 @@ async fn create_supplier_credit_note(
         .ok_or_else(|| ApiError::bad_request("amount is required"))?;
     let amount_minor = to_minor_non_neg(amount, "amount")?;
     if amount_minor <= 0 {
-        return Err(ApiError::unprocessable("Credit note amount must be positive"));
+        return Err(ApiError::unprocessable(
+            "Credit note amount must be positive",
+        ));
     }
-    let reason = validate_non_empty_str(body.get("reason").and_then(|v| v.as_str()), "reason", MAX_NOTES_LEN)?;
+    let reason = validate_non_empty_str(
+        body.get("reason").and_then(|v| v.as_str()),
+        "reason",
+        MAX_NOTES_LEN,
+    )?;
     let po_id = opt_non_empty(body.get("po_id"), 128, "po_id")?;
     let haccp_log_id = opt_non_empty(body.get("haccp_log_id"), 128, "haccp_log_id")?;
     let actor = opt_non_empty(body.get("actor_user_id"), 128, "actor_user_id")?
@@ -3126,16 +3276,24 @@ async fn create_credit_note_top(
     Json(body): Json<Value>,
 ) -> Result<(StatusCode, Json<Value>), ApiError> {
     let sid = validate_id_str(
-        body.get("supplier_id").and_then(|v| v.as_str()).unwrap_or(""),
+        body.get("supplier_id")
+            .and_then(|v| v.as_str())
+            .unwrap_or(""),
         "supplier_id",
     )?;
     let amount = parse_optional_f64(&body, &["amount"], "amount")?
         .ok_or_else(|| ApiError::bad_request("amount is required"))?;
     let amount_minor = to_minor_non_neg(amount, "amount")?;
     if amount_minor <= 0 {
-        return Err(ApiError::unprocessable("Credit note amount must be positive"));
+        return Err(ApiError::unprocessable(
+            "Credit note amount must be positive",
+        ));
     }
-    let reason = validate_non_empty_str(body.get("reason").and_then(|v| v.as_str()), "reason", MAX_NOTES_LEN)?;
+    let reason = validate_non_empty_str(
+        body.get("reason").and_then(|v| v.as_str()),
+        "reason",
+        MAX_NOTES_LEN,
+    )?;
     let po_id = opt_non_empty(body.get("po_id"), 128, "po_id")?;
     let haccp_log_id = opt_non_empty(body.get("haccp_log_id"), 128, "haccp_log_id")?;
     let actor = opt_non_empty(body.get("actor_user_id"), 128, "actor_user_id")?
@@ -3302,7 +3460,9 @@ async fn create_purchase_order(
     Json(body): Json<Value>,
 ) -> Result<(StatusCode, Json<Value>), ApiError> {
     let supplier_id = validate_id_str(
-        body.get("supplier_id").and_then(|v| v.as_str()).unwrap_or(""),
+        body.get("supplier_id")
+            .and_then(|v| v.as_str())
+            .unwrap_or(""),
         "supplier_id",
     )?;
     let raw_items = body
@@ -3310,7 +3470,9 @@ async fn create_purchase_order(
         .and_then(|v| v.as_array())
         .ok_or_else(|| ApiError::bad_request("items array is required"))?;
     if raw_items.is_empty() {
-        return Err(ApiError::unprocessable("Purchase order must contain at least one item"));
+        return Err(ApiError::unprocessable(
+            "Purchase order must contain at least one item",
+        ));
     }
 
     let tax_minor = match parse_optional_f64(&body, &["tax_amount"], "tax_amount")? {
@@ -3356,7 +3518,8 @@ async fn create_purchase_order(
         let unit_cost_minor = to_minor_non_neg(unit_cost, "unit_cost")?;
         let item_name = opt_non_empty(entry.get("item_name"), MAX_NAME_LEN, "item_name")?;
         let unit = opt_non_empty(entry.get("unit"), 40, "unit")?;
-        let batch_lot_number = opt_non_empty(entry.get("batch_lot_number"), 128, "batch_lot_number")?;
+        let batch_lot_number =
+            opt_non_empty(entry.get("batch_lot_number"), 128, "batch_lot_number")?;
         let expiry_date = opt_non_empty(entry.get("expiry_date"), 64, "expiry_date")?;
 
         items.push(PoItemInput {
@@ -3860,7 +4023,8 @@ async fn auto_restock_low(
         .unwrap_or("system")
         .to_string();
     let res = run_write_api(&st.db, move |conn| {
-        generate_draft_pos_for_low_stock(conn, &actor).map_err(|e| ApiError::internal(e.to_string()))
+        generate_draft_pos_for_low_stock(conn, &actor)
+            .map_err(|e| ApiError::internal(e.to_string()))
     })
     .await?;
     Ok((StatusCode::CREATED, Json(json!(res))))
@@ -3989,10 +4153,16 @@ async fn create_haccp_task(
     State(st): State<AppState>,
     Json(body): Json<Value>,
 ) -> Result<(StatusCode, Json<Value>), ApiError> {
-    let title = validate_non_empty_str(body.get("title").and_then(|v| v.as_str()), "title", MAX_NAME_LEN)?;
-    let category = opt_non_empty(body.get("category"), 80, "category")?.unwrap_or_else(|| "sanitation".to_string());
+    let title = validate_non_empty_str(
+        body.get("title").and_then(|v| v.as_str()),
+        "title",
+        MAX_NAME_LEN,
+    )?;
+    let category = opt_non_empty(body.get("category"), 80, "category")?
+        .unwrap_or_else(|| "sanitation".to_string());
     let station_id = opt_non_empty(body.get("station_id"), 128, "station_id")?;
-    let frequency = opt_non_empty(body.get("frequency"), 40, "frequency")?.unwrap_or_else(|| "daily".to_string());
+    let frequency = opt_non_empty(body.get("frequency"), 40, "frequency")?
+        .unwrap_or_else(|| "daily".to_string());
     let target_value = opt_non_empty(body.get("target_value"), 128, "target_value")?;
 
     let created = run_write_api(&st.db, move |conn| {
@@ -4063,7 +4233,10 @@ async fn create_haccp_log(
         .and_then(|v| v.as_str())
         .map(|s| s.trim().to_lowercase())
         .unwrap_or_else(|| "pass".to_string());
-    if !matches!(status.as_str(), "pass" | "fail" | "warning" | "corrected" | "ok") {
+    if !matches!(
+        status.as_str(),
+        "pass" | "fail" | "warning" | "corrected" | "ok"
+    ) {
         return Err(ApiError::unprocessable("Invalid HACCP log status"));
     }
     let bdate = opt_non_empty(body.get("business_date"), 32, "business_date")?
@@ -4072,7 +4245,11 @@ async fn create_haccp_log(
     let measured = opt_non_empty(body.get("measured_value"), 128, "measured_value")?;
     let completed_by = opt_non_empty(body.get("completed_by"), 128, "completed_by")?
         .unwrap_or_else(|| "system".to_string());
-    let corrective = opt_non_empty(body.get("corrective_action"), MAX_NOTES_LEN, "corrective_action")?;
+    let corrective = opt_non_empty(
+        body.get("corrective_action"),
+        MAX_NOTES_LEN,
+        "corrective_action",
+    )?;
     let notes = opt_non_empty(body.get("notes"), MAX_NOTES_LEN, "notes")?;
 
     let created = run_write_api(&st.db, move |conn| {
@@ -4223,8 +4400,12 @@ async fn create_haccp_ccp_log(
     let equipment_id = opt_non_empty(body.get("equipment_id"), 128, "equipment_id")?;
     let station_name = opt_non_empty(body.get("station_name"), MAX_NAME_LEN, "station_name")?;
     let batch_id = opt_non_empty(body.get("batch_id"), 128, "batch_id")?;
-    let measured = parse_optional_f64(&body, &["measured_temp_c", "recorded_value", "temperature"], "measured_temp_c")?
-        .ok_or_else(|| ApiError::bad_request("measured_temp_c is required"))?;
+    let measured = parse_optional_f64(
+        &body,
+        &["measured_temp_c", "recorded_value", "temperature"],
+        "measured_temp_c",
+    )?
+    .ok_or_else(|| ApiError::bad_request("measured_temp_c is required"))?;
     if !measured.is_finite() {
         return Err(ApiError::unprocessable("measured_temp_c must be finite"));
     }
@@ -4233,10 +4414,19 @@ async fn create_haccp_ccp_log(
     let unit = opt_non_empty(body.get("unit"), 16, "unit")?.unwrap_or_else(|| "C".to_string());
     let category = opt_non_empty(body.get("ccp_category"), 64, "ccp_category")?
         .unwrap_or_else(|| "cold_holding".to_string());
-    let corrective = opt_non_empty(body.get("corrective_action"), MAX_NOTES_LEN, "corrective_action")?;
+    let corrective = opt_non_empty(
+        body.get("corrective_action"),
+        MAX_NOTES_LEN,
+        "corrective_action",
+    )?;
     let notes = opt_non_empty(body.get("notes"), MAX_NOTES_LEN, "notes")?;
-    let actor = opt_non_empty(body.get("recorded_by").or_else(|| body.get("actor_user_id")), 128, "recorded_by")?
-        .unwrap_or_else(|| "system".to_string());
+    let actor = opt_non_empty(
+        body.get("recorded_by")
+            .or_else(|| body.get("actor_user_id")),
+        128,
+        "recorded_by",
+    )?
+    .unwrap_or_else(|| "system".to_string());
     let supplier_id = opt_non_empty(body.get("supplier_id"), 128, "supplier_id")?;
     let po_id = opt_non_empty(body.get("po_id"), 128, "po_id")?;
     let rejected_minor = match parse_optional_f64(&body, &["rejected_amount"], "rejected_amount")? {
@@ -4344,7 +4534,9 @@ async fn create_haccp_checklist(
     Json(body): Json<Value>,
 ) -> Result<(StatusCode, Json<Value>), ApiError> {
     let title = validate_non_empty_str(
-        body.get("title").or_else(|| body.get("task_title")).and_then(|v| v.as_str()),
+        body.get("title")
+            .or_else(|| body.get("task_title"))
+            .and_then(|v| v.as_str()),
         "title",
         MAX_NAME_LEN,
     )?;
@@ -4352,8 +4544,8 @@ async fn create_haccp_checklist(
         .unwrap_or_else(|| chrono::Utc::now().format("%Y-%m-%d").to_string());
     let shift_type = opt_non_empty(body.get("shift_type"), 40, "shift_type")?
         .unwrap_or_else(|| "opening".to_string());
-    let area = opt_non_empty(body.get("area"), 80, "area")?
-        .unwrap_or_else(|| "Kitchen".to_string());
+    let area =
+        opt_non_empty(body.get("area"), 80, "area")?.unwrap_or_else(|| "Kitchen".to_string());
 
     let created = run_write_api(&st.db, move |conn| {
         let cid = Uuid::new_v4().to_string();
@@ -4492,7 +4684,16 @@ async fn create_haccp_batch(
                 id, inventory_item_id, item_name, batch_code, lot_number,
                 expiry_date, expires_at, storage_area, quantity, status, prepared_at, created_by
              ) VALUES (?1, ?2, ?3, ?4, ?4, ?5, ?5, ?6, ?7, 'active', datetime('now'), ?8)",
-            rusqlite::params![bid, inv_id, item_name, batch_code, expiry_date, storage, qty, actor],
+            rusqlite::params![
+                bid,
+                inv_id,
+                item_name,
+                batch_code,
+                expiry_date,
+                storage,
+                qty,
+                actor
+            ],
         )?;
         Ok(json!({
             "id": bid,
@@ -4528,7 +4729,11 @@ async fn discard_haccp_batch(
 
     let updated = run_write_api(&st.db, move |conn| {
         let cur: Option<String> = conn
-            .query_row("SELECT status FROM haccp_batches WHERE id = ?1", [&bid], |r| r.get(0))
+            .query_row(
+                "SELECT status FROM haccp_batches WHERE id = ?1",
+                [&bid],
+                |r| r.get(0),
+            )
             .optional()?;
         let Some(status) = cur else {
             return Err(ApiError::not_found("HACCP batch not found"));
@@ -4578,7 +4783,11 @@ async fn create_haccp_template(
     State(st): State<AppState>,
     Json(body): Json<Value>,
 ) -> Result<(StatusCode, Json<Value>), ApiError> {
-    let title = validate_non_empty_str(body.get("title").and_then(|v| v.as_str()), "title", MAX_NAME_LEN)?;
+    let title = validate_non_empty_str(
+        body.get("title").and_then(|v| v.as_str()),
+        "title",
+        MAX_NAME_LEN,
+    )?;
     let category = opt_non_empty(body.get("category"), 64, "category")?
         .unwrap_or_else(|| "daily_audit".to_string());
     let frequency = opt_non_empty(body.get("frequency"), 40, "frequency")?
@@ -4650,9 +4859,15 @@ async fn create_haccp_run(
         .ok_or_else(|| ApiError::bad_request("template_id (integer) is required"))?;
     let score = parse_optional_f64(&body, &["score_percent"], "score_percent")?.unwrap_or(100.0);
     if !score.is_finite() || score < 0.0 || score > 100.0 {
-        return Err(ApiError::unprocessable("score_percent must be between 0 and 100"));
+        return Err(ApiError::unprocessable(
+            "score_percent must be between 0 and 100",
+        ));
     }
-    let has_critical = if json_bool(body.get("has_critical_failure"), false) { 1i64 } else { 0i64 };
+    let has_critical = if json_bool(body.get("has_critical_failure"), false) {
+        1i64
+    } else {
+        0i64
+    };
     let answers_json = body
         .get("answers")
         .map(Value::to_string)
@@ -4743,15 +4958,22 @@ async fn create_haccp_equipment(
     State(st): State<AppState>,
     Json(body): Json<Value>,
 ) -> Result<(StatusCode, Json<Value>), ApiError> {
-    let name = validate_non_empty_str(body.get("name").and_then(|v| v.as_str()), "name", MAX_NAME_LEN)?;
+    let name = validate_non_empty_str(
+        body.get("name").and_then(|v| v.as_str()),
+        "name",
+        MAX_NAME_LEN,
+    )?;
     let etype = opt_non_empty(body.get("equipment_type"), 64, "equipment_type")?
         .unwrap_or_else(|| "fridge".to_string());
-    let min_temp = parse_optional_f64(&body, &["min_temp_c", "target_min_c"], "min_temp_c")?.unwrap_or(0.0);
-    let max_temp = parse_optional_f64(&body, &["max_temp_c", "target_max_c"], "max_temp_c")?.unwrap_or(4.0);
+    let min_temp =
+        parse_optional_f64(&body, &["min_temp_c", "target_min_c"], "min_temp_c")?.unwrap_or(0.0);
+    let max_temp =
+        parse_optional_f64(&body, &["max_temp_c", "target_max_c"], "max_temp_c")?.unwrap_or(4.0);
     if !min_temp.is_finite() || !max_temp.is_finite() || min_temp > max_temp {
         return Err(ApiError::unprocessable("min_temp_c must be <= max_temp_c"));
     }
-    let location = opt_non_empty(body.get("location"), 80, "location")?.unwrap_or_else(|| "Kitchen".to_string());
+    let location = opt_non_empty(body.get("location"), 80, "location")?
+        .unwrap_or_else(|| "Kitchen".to_string());
 
     let created = run_write_api(&st.db, move |conn| {
         let eid = Uuid::new_v4().to_string();

@@ -139,12 +139,37 @@ fn backfill_scaled_col(
 
 fn apply_o4_integer_migration(conn: &Connection) -> DbResult<()> {
     // 1. products: unit_deduction_micro, tax_rate_bps, price_minor, cost_minor, quantity_micro, low_stock_threshold_micro, cb_bps
-    ensure_col(conn, "products", "unit_deduction_micro", "INTEGER NOT NULL DEFAULT 1000000")?;
-    ensure_col(conn, "products", "tax_rate_bps", "INTEGER NOT NULL DEFAULT 0")?;
-    ensure_col(conn, "products", "price_minor", "INTEGER NOT NULL DEFAULT 0")?;
+    ensure_col(
+        conn,
+        "products",
+        "unit_deduction_micro",
+        "INTEGER NOT NULL DEFAULT 1000000",
+    )?;
+    ensure_col(
+        conn,
+        "products",
+        "tax_rate_bps",
+        "INTEGER NOT NULL DEFAULT 0",
+    )?;
+    ensure_col(
+        conn,
+        "products",
+        "price_minor",
+        "INTEGER NOT NULL DEFAULT 0",
+    )?;
     ensure_col(conn, "products", "cost_minor", "INTEGER NOT NULL DEFAULT 0")?;
-    ensure_col(conn, "products", "quantity_micro", "INTEGER NOT NULL DEFAULT 0")?;
-    ensure_col(conn, "products", "low_stock_threshold_micro", "INTEGER NOT NULL DEFAULT 0")?;
+    ensure_col(
+        conn,
+        "products",
+        "quantity_micro",
+        "INTEGER NOT NULL DEFAULT 0",
+    )?;
+    ensure_col(
+        conn,
+        "products",
+        "low_stock_threshold_micro",
+        "INTEGER NOT NULL DEFAULT 0",
+    )?;
     ensure_col(conn, "products", "cb_bps", "INTEGER NOT NULL DEFAULT 0")?;
     if table_exists(conn, "products")? {
         if column_exists(conn, "products", "unit_deduction_qty")? {
@@ -162,50 +187,180 @@ fn apply_o4_integer_migration(conn: &Connection) -> DbResult<()> {
         backfill_scaled_col(conn, "products", "tax_rate_bps", "tax_rate", 100.0, true)?;
         backfill_scaled_col(conn, "products", "price_minor", "price", 100.0, true)?;
         backfill_scaled_col(conn, "products", "cost_minor", "cost", 100.0, true)?;
-        backfill_scaled_col(conn, "products", "quantity_micro", "stock_quantity", 1000000.0, true)?;
-        backfill_scaled_col(conn, "products", "low_stock_threshold_micro", "low_stock_threshold", 1000000.0, true)?;
+        backfill_scaled_col(
+            conn,
+            "products",
+            "quantity_micro",
+            "stock_quantity",
+            1000000.0,
+            true,
+        )?;
+        backfill_scaled_col(
+            conn,
+            "products",
+            "low_stock_threshold_micro",
+            "low_stock_threshold",
+            1000000.0,
+            true,
+        )?;
         backfill_scaled_col(conn, "products", "cb_bps", "cb_percent", 100.0, true)?;
     }
 
     // 2. addons & suppliers
     ensure_col(conn, "addons", "price_minor", "INTEGER NOT NULL DEFAULT 0")?;
     backfill_scaled_col(conn, "addons", "price_minor", "price", 100.0, true)?;
-    ensure_col(conn, "suppliers", "balance_due_minor", "INTEGER NOT NULL DEFAULT 0")?;
-    backfill_scaled_col(conn, "suppliers", "balance_due_minor", "balance_due", 100.0, true)?;
+    ensure_col(
+        conn,
+        "suppliers",
+        "balance_due_minor",
+        "INTEGER NOT NULL DEFAULT 0",
+    )?;
+    backfill_scaled_col(
+        conn,
+        "suppliers",
+        "balance_due_minor",
+        "balance_due",
+        100.0,
+        true,
+    )?;
 
     // 3. inventory_items & supplies
     for (tbl, qty_src, price_src, price_scale, thresh_src) in [
-        ("inventory_items", "quantity", "cost_per_unit", 100.0, "reorder_level"),
-        ("supplies", "stock_quantity", "cost_cents", 1.0, "low_stock_threshold"),
+        (
+            "inventory_items",
+            "quantity",
+            "cost_per_unit",
+            100.0,
+            "reorder_level",
+        ),
+        (
+            "supplies",
+            "stock_quantity",
+            "cost_cents",
+            1.0,
+            "low_stock_threshold",
+        ),
     ] {
         ensure_col(conn, tbl, "quantity_micro", "INTEGER NOT NULL DEFAULT 0")?;
         ensure_col(conn, tbl, "price_minor", "INTEGER NOT NULL DEFAULT 0")?;
-        ensure_col(conn, tbl, "critical_level_micro", "INTEGER NOT NULL DEFAULT 0")?;
-        ensure_col(conn, tbl, "min_par_level_micro", "INTEGER NOT NULL DEFAULT 0")?;
-        ensure_col(conn, tbl, "max_par_level_micro", "INTEGER NOT NULL DEFAULT 0")?;
+        ensure_col(
+            conn,
+            tbl,
+            "critical_level_micro",
+            "INTEGER NOT NULL DEFAULT 0",
+        )?;
+        ensure_col(
+            conn,
+            tbl,
+            "min_par_level_micro",
+            "INTEGER NOT NULL DEFAULT 0",
+        )?;
+        ensure_col(
+            conn,
+            tbl,
+            "max_par_level_micro",
+            "INTEGER NOT NULL DEFAULT 0",
+        )?;
         ensure_col(conn, tbl, "last_counted_micro", "INTEGER")?;
         backfill_scaled_col(conn, tbl, "quantity_micro", qty_src, 1000000.0, true)?;
         if tbl == "supplies" {
             backfill_scaled_col(conn, tbl, "quantity_micro", "quantity", 1000000.0, true)?;
-            ensure_col(conn, tbl, "low_stock_threshold_micro", "INTEGER NOT NULL DEFAULT 0")?;
-            backfill_scaled_col(conn, tbl, "low_stock_threshold_micro", thresh_src, 1000000.0, true)?;
+            ensure_col(
+                conn,
+                tbl,
+                "low_stock_threshold_micro",
+                "INTEGER NOT NULL DEFAULT 0",
+            )?;
+            backfill_scaled_col(
+                conn,
+                tbl,
+                "low_stock_threshold_micro",
+                thresh_src,
+                1000000.0,
+                true,
+            )?;
         } else {
-            ensure_col(conn, tbl, "reorder_level_micro", "INTEGER NOT NULL DEFAULT 0")?;
-            backfill_scaled_col(conn, tbl, "reorder_level_micro", thresh_src, 1000000.0, true)?;
+            ensure_col(
+                conn,
+                tbl,
+                "reorder_level_micro",
+                "INTEGER NOT NULL DEFAULT 0",
+            )?;
+            backfill_scaled_col(
+                conn,
+                tbl,
+                "reorder_level_micro",
+                thresh_src,
+                1000000.0,
+                true,
+            )?;
         }
         backfill_scaled_col(conn, tbl, "price_minor", price_src, price_scale, true)?;
-        backfill_scaled_col(conn, tbl, "critical_level_micro", "critical_level", 1000000.0, true)?;
-        backfill_scaled_col(conn, tbl, "min_par_level_micro", "min_par_level", 1000000.0, true)?;
-        backfill_scaled_col(conn, tbl, "max_par_level_micro", "max_par_level", 1000000.0, true)?;
-        backfill_scaled_col(conn, tbl, "last_counted_micro", "last_counted_qty", 1000000.0, true)?;
+        backfill_scaled_col(
+            conn,
+            tbl,
+            "critical_level_micro",
+            "critical_level",
+            1000000.0,
+            true,
+        )?;
+        backfill_scaled_col(
+            conn,
+            tbl,
+            "min_par_level_micro",
+            "min_par_level",
+            1000000.0,
+            true,
+        )?;
+        backfill_scaled_col(
+            conn,
+            tbl,
+            "max_par_level_micro",
+            "max_par_level",
+            1000000.0,
+            true,
+        )?;
+        backfill_scaled_col(
+            conn,
+            tbl,
+            "last_counted_micro",
+            "last_counted_qty",
+            1000000.0,
+            true,
+        )?;
     }
 
     // 4. bom_headers & bom_components
-    ensure_col(conn, "bom_headers", "yield_portions_micro", "INTEGER NOT NULL DEFAULT 1000000")?;
-    ensure_col(conn, "bom_headers", "prep_time_seconds", "INTEGER NOT NULL DEFAULT 0")?;
-    ensure_col(conn, "bom_headers", "direct_labor_rate_per_hour_minor", "INTEGER NOT NULL DEFAULT 6000")?;
-    ensure_col(conn, "bom_headers", "target_food_cost_bps", "INTEGER NOT NULL DEFAULT 3000")?;
-    ensure_col(conn, "bom_headers", "indirect_overhead_override_minor", "INTEGER")?;
+    ensure_col(
+        conn,
+        "bom_headers",
+        "yield_portions_micro",
+        "INTEGER NOT NULL DEFAULT 1000000",
+    )?;
+    ensure_col(
+        conn,
+        "bom_headers",
+        "prep_time_seconds",
+        "INTEGER NOT NULL DEFAULT 0",
+    )?;
+    ensure_col(
+        conn,
+        "bom_headers",
+        "direct_labor_rate_per_hour_minor",
+        "INTEGER NOT NULL DEFAULT 6000",
+    )?;
+    ensure_col(
+        conn,
+        "bom_headers",
+        "target_food_cost_bps",
+        "INTEGER NOT NULL DEFAULT 3000",
+    )?;
+    ensure_col(
+        conn,
+        "bom_headers",
+        "indirect_overhead_override_minor",
+        "INTEGER",
+    )?;
     if table_exists(conn, "bom_headers")? {
         if column_exists(conn, "bom_headers", "yield_portions")? {
             conn.execute_batch(
@@ -213,7 +368,14 @@ fn apply_o4_integer_migration(conn: &Connection) -> DbResult<()> {
                  WHERE yield_portions IS NOT NULL AND yield_portions_micro = 1000000 AND ABS(yield_portions - 1.0) > 1e-9",
             )?;
         }
-        backfill_scaled_col(conn, "bom_headers", "prep_time_seconds", "prep_time_minutes", 60.0, true)?;
+        backfill_scaled_col(
+            conn,
+            "bom_headers",
+            "prep_time_seconds",
+            "prep_time_minutes",
+            60.0,
+            true,
+        )?;
         if column_exists(conn, "bom_headers", "direct_labor_rate_per_hour")? {
             conn.execute_batch(
                 "UPDATE bom_headers SET direct_labor_rate_per_hour_minor = CAST(ROUND(COALESCE(direct_labor_rate_per_hour, 60.0) * 100.0) AS INTEGER)
@@ -226,64 +388,287 @@ fn apply_o4_integer_migration(conn: &Connection) -> DbResult<()> {
                  WHERE target_food_cost_pct IS NOT NULL AND target_food_cost_bps = 3000 AND ABS(target_food_cost_pct - 30.0) > 1e-9",
             )?;
         }
-        backfill_scaled_col(conn, "bom_headers", "indirect_overhead_override_minor", "indirect_overhead_override", 100.0, true)?;
+        backfill_scaled_col(
+            conn,
+            "bom_headers",
+            "indirect_overhead_override_minor",
+            "indirect_overhead_override",
+            100.0,
+            true,
+        )?;
     }
 
-    ensure_col(conn, "bom_components", "net_quantity_micro", "INTEGER NOT NULL DEFAULT 0")?;
-    ensure_col(conn, "bom_components", "waste_bps", "INTEGER NOT NULL DEFAULT 0")?;
-    ensure_col(conn, "bom_components", "gross_quantity_micro", "INTEGER NOT NULL DEFAULT 0")?;
-    ensure_col(conn, "bom_components", "portion_multiplier_micro", "INTEGER NOT NULL DEFAULT 1000000")?;
+    ensure_col(
+        conn,
+        "bom_components",
+        "net_quantity_micro",
+        "INTEGER NOT NULL DEFAULT 0",
+    )?;
+    ensure_col(
+        conn,
+        "bom_components",
+        "waste_bps",
+        "INTEGER NOT NULL DEFAULT 0",
+    )?;
+    ensure_col(
+        conn,
+        "bom_components",
+        "gross_quantity_micro",
+        "INTEGER NOT NULL DEFAULT 0",
+    )?;
+    ensure_col(
+        conn,
+        "bom_components",
+        "portion_multiplier_micro",
+        "INTEGER NOT NULL DEFAULT 1000000",
+    )?;
     ensure_col(conn, "bom_components", "custom_unit_cost_minor", "INTEGER")?;
-    ensure_col(conn, "bom_components", "quantity_micro", "INTEGER NOT NULL DEFAULT 0")?;
-    backfill_scaled_col(conn, "bom_components", "net_quantity_micro", "net_quantity", 1000000.0, true)?;
-    backfill_scaled_col(conn, "bom_components", "waste_bps", "waste_pct", 100.0, true)?;
-    backfill_scaled_col(conn, "bom_components", "gross_quantity_micro", "gross_quantity", 1000000.0, true)?;
-    if table_exists(conn, "bom_components")? && column_exists(conn, "bom_components", "portion_multiplier")? {
+    ensure_col(
+        conn,
+        "bom_components",
+        "quantity_micro",
+        "INTEGER NOT NULL DEFAULT 0",
+    )?;
+    backfill_scaled_col(
+        conn,
+        "bom_components",
+        "net_quantity_micro",
+        "net_quantity",
+        1000000.0,
+        true,
+    )?;
+    backfill_scaled_col(
+        conn,
+        "bom_components",
+        "waste_bps",
+        "waste_pct",
+        100.0,
+        true,
+    )?;
+    backfill_scaled_col(
+        conn,
+        "bom_components",
+        "gross_quantity_micro",
+        "gross_quantity",
+        1000000.0,
+        true,
+    )?;
+    if table_exists(conn, "bom_components")?
+        && column_exists(conn, "bom_components", "portion_multiplier")?
+    {
         conn.execute_batch(
             "UPDATE bom_components SET portion_multiplier_micro = CAST(ROUND(COALESCE(portion_multiplier, 1.0) * 1000000.0) AS INTEGER)
              WHERE portion_multiplier IS NOT NULL AND portion_multiplier_micro = 1000000 AND ABS(portion_multiplier - 1.0) > 1e-9",
         )?;
     }
-    backfill_scaled_col(conn, "bom_components", "custom_unit_cost_minor", "custom_unit_cost", 100.0, true)?;
-    backfill_scaled_col(conn, "bom_components", "quantity_micro", "quantity", 1000000.0, true)?;
+    backfill_scaled_col(
+        conn,
+        "bom_components",
+        "custom_unit_cost_minor",
+        "custom_unit_cost",
+        100.0,
+        true,
+    )?;
+    backfill_scaled_col(
+        conn,
+        "bom_components",
+        "quantity_micro",
+        "quantity",
+        1000000.0,
+        true,
+    )?;
 
     // 5. stock_logs & waste_logs
-    ensure_col(conn, "stock_logs", "change_qty_micro", "INTEGER NOT NULL DEFAULT 0")?;
-    ensure_col(conn, "stock_logs", "previous_qty_micro", "INTEGER NOT NULL DEFAULT 0")?;
-    ensure_col(conn, "stock_logs", "new_qty_micro", "INTEGER NOT NULL DEFAULT 0")?;
-    backfill_scaled_col(conn, "stock_logs", "change_qty_micro", "change_qty", 1000000.0, true)?;
-    backfill_scaled_col(conn, "stock_logs", "change_qty_micro", "quantity_delta", 1000000.0, true)?;
-    backfill_scaled_col(conn, "stock_logs", "previous_qty_micro", "previous_qty", 1000000.0, true)?;
-    backfill_scaled_col(conn, "stock_logs", "new_qty_micro", "new_qty", 1000000.0, true)?;
-    backfill_scaled_col(conn, "stock_logs", "new_qty_micro", "stock_after", 1000000.0, true)?;
+    ensure_col(
+        conn,
+        "stock_logs",
+        "change_qty_micro",
+        "INTEGER NOT NULL DEFAULT 0",
+    )?;
+    ensure_col(
+        conn,
+        "stock_logs",
+        "previous_qty_micro",
+        "INTEGER NOT NULL DEFAULT 0",
+    )?;
+    ensure_col(
+        conn,
+        "stock_logs",
+        "new_qty_micro",
+        "INTEGER NOT NULL DEFAULT 0",
+    )?;
+    backfill_scaled_col(
+        conn,
+        "stock_logs",
+        "change_qty_micro",
+        "change_qty",
+        1000000.0,
+        true,
+    )?;
+    backfill_scaled_col(
+        conn,
+        "stock_logs",
+        "change_qty_micro",
+        "quantity_delta",
+        1000000.0,
+        true,
+    )?;
+    backfill_scaled_col(
+        conn,
+        "stock_logs",
+        "previous_qty_micro",
+        "previous_qty",
+        1000000.0,
+        true,
+    )?;
+    backfill_scaled_col(
+        conn,
+        "stock_logs",
+        "new_qty_micro",
+        "new_qty",
+        1000000.0,
+        true,
+    )?;
+    backfill_scaled_col(
+        conn,
+        "stock_logs",
+        "new_qty_micro",
+        "stock_after",
+        1000000.0,
+        true,
+    )?;
 
-    ensure_col(conn, "waste_logs", "quantity_micro", "INTEGER NOT NULL DEFAULT 0")?;
-    ensure_col(conn, "waste_logs", "total_cost_minor", "INTEGER NOT NULL DEFAULT 0")?;
-    backfill_scaled_col(conn, "waste_logs", "quantity_micro", "quantity", 1000000.0, true)?;
-    backfill_scaled_col(conn, "waste_logs", "total_cost_minor", "total_cost", 100.0, true)?;
+    ensure_col(
+        conn,
+        "waste_logs",
+        "quantity_micro",
+        "INTEGER NOT NULL DEFAULT 0",
+    )?;
+    ensure_col(
+        conn,
+        "waste_logs",
+        "total_cost_minor",
+        "INTEGER NOT NULL DEFAULT 0",
+    )?;
+    backfill_scaled_col(
+        conn,
+        "waste_logs",
+        "quantity_micro",
+        "quantity",
+        1000000.0,
+        true,
+    )?;
+    backfill_scaled_col(
+        conn,
+        "waste_logs",
+        "total_cost_minor",
+        "total_cost",
+        100.0,
+        true,
+    )?;
 
     // 6. purchase_orders & purchase_order_items
-    for col in ["subtotal", "tax_amount", "shipping_cost", "total_amount", "paid_amount"] {
+    for col in [
+        "subtotal",
+        "tax_amount",
+        "shipping_cost",
+        "total_amount",
+        "paid_amount",
+    ] {
         let dst = format!("{col}_minor");
         ensure_col(conn, "purchase_orders", &dst, "INTEGER NOT NULL DEFAULT 0")?;
         backfill_scaled_col(conn, "purchase_orders", &dst, col, 100.0, true)?;
     }
-    ensure_col(conn, "purchase_order_items", "ordered_qty_micro", "INTEGER NOT NULL DEFAULT 0")?;
-    ensure_col(conn, "purchase_order_items", "received_qty_micro", "INTEGER NOT NULL DEFAULT 0")?;
-    ensure_col(conn, "purchase_order_items", "unit_cost_minor", "INTEGER NOT NULL DEFAULT 0")?;
-    ensure_col(conn, "purchase_order_items", "line_total_minor", "INTEGER NOT NULL DEFAULT 0")?;
-    backfill_scaled_col(conn, "purchase_order_items", "ordered_qty_micro", "ordered_qty", 1000000.0, true)?;
-    backfill_scaled_col(conn, "purchase_order_items", "received_qty_micro", "received_qty", 1000000.0, true)?;
-    backfill_scaled_col(conn, "purchase_order_items", "unit_cost_minor", "unit_cost", 100.0, true)?;
-    backfill_scaled_col(conn, "purchase_order_items", "line_total_minor", "line_total", 100.0, true)?;
+    ensure_col(
+        conn,
+        "purchase_order_items",
+        "ordered_qty_micro",
+        "INTEGER NOT NULL DEFAULT 0",
+    )?;
+    ensure_col(
+        conn,
+        "purchase_order_items",
+        "received_qty_micro",
+        "INTEGER NOT NULL DEFAULT 0",
+    )?;
+    ensure_col(
+        conn,
+        "purchase_order_items",
+        "unit_cost_minor",
+        "INTEGER NOT NULL DEFAULT 0",
+    )?;
+    ensure_col(
+        conn,
+        "purchase_order_items",
+        "line_total_minor",
+        "INTEGER NOT NULL DEFAULT 0",
+    )?;
+    backfill_scaled_col(
+        conn,
+        "purchase_order_items",
+        "ordered_qty_micro",
+        "ordered_qty",
+        1000000.0,
+        true,
+    )?;
+    backfill_scaled_col(
+        conn,
+        "purchase_order_items",
+        "received_qty_micro",
+        "received_qty",
+        1000000.0,
+        true,
+    )?;
+    backfill_scaled_col(
+        conn,
+        "purchase_order_items",
+        "unit_cost_minor",
+        "unit_cost",
+        100.0,
+        true,
+    )?;
+    backfill_scaled_col(
+        conn,
+        "purchase_order_items",
+        "line_total_minor",
+        "line_total",
+        100.0,
+        true,
+    )?;
 
     // 7. cash_sessions, cash_closures, cash_movements, safe_vault_ledger
-    ensure_col(conn, "cash_sessions", "opening_cash_minor", "INTEGER NOT NULL DEFAULT 0")?;
+    ensure_col(
+        conn,
+        "cash_sessions",
+        "opening_cash_minor",
+        "INTEGER NOT NULL DEFAULT 0",
+    )?;
     ensure_col(conn, "cash_sessions", "closing_cash_minor", "INTEGER")?;
     ensure_col(conn, "cash_sessions", "expected_cash_minor", "INTEGER")?;
-    backfill_scaled_col(conn, "cash_sessions", "opening_cash_minor", "opening_cash", 100.0, true)?;
-    backfill_scaled_col(conn, "cash_sessions", "closing_cash_minor", "closing_cash", 100.0, true)?;
-    backfill_scaled_col(conn, "cash_sessions", "expected_cash_minor", "expected_cash", 100.0, true)?;
+    backfill_scaled_col(
+        conn,
+        "cash_sessions",
+        "opening_cash_minor",
+        "opening_cash",
+        100.0,
+        true,
+    )?;
+    backfill_scaled_col(
+        conn,
+        "cash_sessions",
+        "closing_cash_minor",
+        "closing_cash",
+        100.0,
+        true,
+    )?;
+    backfill_scaled_col(
+        conn,
+        "cash_sessions",
+        "expected_cash_minor",
+        "expected_cash",
+        100.0,
+        true,
+    )?;
 
     for (dst, src, scale) in [
         ("opening_cash_minor", "opening_cash", 100.0),
@@ -298,16 +683,66 @@ fn apply_o4_integer_migration(conn: &Connection) -> DbResult<()> {
         ensure_col(conn, "cash_closures", dst, "INTEGER NOT NULL DEFAULT 0")?;
         backfill_scaled_col(conn, "cash_closures", dst, src, scale, true)?;
     }
-    backfill_scaled_col(conn, "cash_closures", "expected_cash_minor", "expected_cash_cents", 1.0, true)?;
-    backfill_scaled_col(conn, "cash_closures", "actual_cash_minor", "counted_cash_cents", 1.0, true)?;
+    backfill_scaled_col(
+        conn,
+        "cash_closures",
+        "expected_cash_minor",
+        "expected_cash_cents",
+        1.0,
+        true,
+    )?;
+    backfill_scaled_col(
+        conn,
+        "cash_closures",
+        "actual_cash_minor",
+        "counted_cash_cents",
+        1.0,
+        true,
+    )?;
 
-    ensure_col(conn, "cash_movements", "amount_minor", "INTEGER NOT NULL DEFAULT 0")?;
-    backfill_scaled_col(conn, "cash_movements", "amount_minor", "amount", 100.0, true)?;
+    ensure_col(
+        conn,
+        "cash_movements",
+        "amount_minor",
+        "INTEGER NOT NULL DEFAULT 0",
+    )?;
+    backfill_scaled_col(
+        conn,
+        "cash_movements",
+        "amount_minor",
+        "amount",
+        100.0,
+        true,
+    )?;
 
-    ensure_col(conn, "safe_vault_ledger", "amount_minor", "INTEGER NOT NULL DEFAULT 0")?;
-    ensure_col(conn, "safe_vault_ledger", "balance_after_minor", "INTEGER NOT NULL DEFAULT 0")?;
-    backfill_scaled_col(conn, "safe_vault_ledger", "amount_minor", "amount", 100.0, true)?;
-    backfill_scaled_col(conn, "safe_vault_ledger", "balance_after_minor", "balance_after", 100.0, true)?;
+    ensure_col(
+        conn,
+        "safe_vault_ledger",
+        "amount_minor",
+        "INTEGER NOT NULL DEFAULT 0",
+    )?;
+    ensure_col(
+        conn,
+        "safe_vault_ledger",
+        "balance_after_minor",
+        "INTEGER NOT NULL DEFAULT 0",
+    )?;
+    backfill_scaled_col(
+        conn,
+        "safe_vault_ledger",
+        "amount_minor",
+        "amount",
+        100.0,
+        true,
+    )?;
+    backfill_scaled_col(
+        conn,
+        "safe_vault_ledger",
+        "balance_after_minor",
+        "balance_after",
+        100.0,
+        true,
+    )?;
 
     // 8. orders, order_items, bills, refunds, pos_anomaly_logs
     for (dst, src) in [
@@ -323,10 +758,27 @@ fn apply_o4_integer_migration(conn: &Connection) -> DbResult<()> {
         ensure_col(conn, "orders", dst, "INTEGER NOT NULL DEFAULT 0")?;
         backfill_scaled_col(conn, "orders", dst, src, 100.0, true)?;
     }
-    ensure_col(conn, "orders", "aggregator_commission_bps", "INTEGER NOT NULL DEFAULT 0")?;
-    backfill_scaled_col(conn, "orders", "aggregator_commission_bps", "aggregator_commission_rate", 100.0, true)?;
+    ensure_col(
+        conn,
+        "orders",
+        "aggregator_commission_bps",
+        "INTEGER NOT NULL DEFAULT 0",
+    )?;
+    backfill_scaled_col(
+        conn,
+        "orders",
+        "aggregator_commission_bps",
+        "aggregator_commission_rate",
+        100.0,
+        true,
+    )?;
 
-    ensure_col(conn, "order_items", "quantity_micro", "INTEGER NOT NULL DEFAULT 1000000")?;
+    ensure_col(
+        conn,
+        "order_items",
+        "quantity_micro",
+        "INTEGER NOT NULL DEFAULT 1000000",
+    )?;
     if table_exists(conn, "order_items")? && column_exists(conn, "order_items", "quantity")? {
         conn.execute_batch(
             "UPDATE order_items SET quantity_micro = CAST(ROUND(COALESCE(quantity, 1.0) * 1000000.0) AS INTEGER)
@@ -358,21 +810,72 @@ fn apply_o4_integer_migration(conn: &Connection) -> DbResult<()> {
         backfill_scaled_col(conn, "bills", dst, src, 100.0, true)?;
     }
 
-    ensure_col(conn, "refunds", "amount_minor", "INTEGER NOT NULL DEFAULT 0")?;
+    ensure_col(
+        conn,
+        "refunds",
+        "amount_minor",
+        "INTEGER NOT NULL DEFAULT 0",
+    )?;
     backfill_scaled_col(conn, "refunds", "amount_minor", "amount", 100.0, true)?;
     backfill_scaled_col(conn, "refunds", "amount_minor", "amount_cents", 1.0, true)?;
 
-    ensure_col(conn, "pos_anomaly_logs", "quantity_micro", "INTEGER NOT NULL DEFAULT 0")?;
-    ensure_col(conn, "pos_anomaly_logs", "amount_impact_minor", "INTEGER NOT NULL DEFAULT 0")?;
-    backfill_scaled_col(conn, "pos_anomaly_logs", "quantity_micro", "quantity", 1000000.0, true)?;
-    backfill_scaled_col(conn, "pos_anomaly_logs", "amount_impact_minor", "amount_impact", 100.0, true)?;
+    ensure_col(
+        conn,
+        "pos_anomaly_logs",
+        "quantity_micro",
+        "INTEGER NOT NULL DEFAULT 0",
+    )?;
+    ensure_col(
+        conn,
+        "pos_anomaly_logs",
+        "amount_impact_minor",
+        "INTEGER NOT NULL DEFAULT 0",
+    )?;
+    backfill_scaled_col(
+        conn,
+        "pos_anomaly_logs",
+        "quantity_micro",
+        "quantity",
+        1000000.0,
+        true,
+    )?;
+    backfill_scaled_col(
+        conn,
+        "pos_anomaly_logs",
+        "amount_impact_minor",
+        "amount_impact",
+        100.0,
+        true,
+    )?;
 
     // 9. customers, winback, haccp, expenses, hr_*
-    ensure_col(conn, "customers", "wallet_balance_minor", "INTEGER NOT NULL DEFAULT 0")?;
-    backfill_scaled_col(conn, "customers", "wallet_balance_minor", "wallet_balance", 100.0, true)?;
+    ensure_col(
+        conn,
+        "customers",
+        "wallet_balance_minor",
+        "INTEGER NOT NULL DEFAULT 0",
+    )?;
+    backfill_scaled_col(
+        conn,
+        "customers",
+        "wallet_balance_minor",
+        "wallet_balance",
+        100.0,
+        true,
+    )?;
 
-    ensure_col(conn, "customer_winback_vouchers", "discount_bps", "INTEGER NOT NULL DEFAULT 1000")?;
-    ensure_col(conn, "customer_winback_vouchers", "min_order_total_minor", "INTEGER NOT NULL DEFAULT 0")?;
+    ensure_col(
+        conn,
+        "customer_winback_vouchers",
+        "discount_bps",
+        "INTEGER NOT NULL DEFAULT 1000",
+    )?;
+    ensure_col(
+        conn,
+        "customer_winback_vouchers",
+        "min_order_total_minor",
+        "INTEGER NOT NULL DEFAULT 0",
+    )?;
     if table_exists(conn, "customer_winback_vouchers")? {
         if column_exists(conn, "customer_winback_vouchers", "discount_value")? {
             conn.execute_batch(
@@ -386,42 +889,228 @@ fn apply_o4_integer_migration(conn: &Connection) -> DbResult<()> {
             )?;
         }
     }
-    backfill_scaled_col(conn, "customer_winback_vouchers", "min_order_total_minor", "min_order_total", 100.0, true)?;
+    backfill_scaled_col(
+        conn,
+        "customer_winback_vouchers",
+        "min_order_total_minor",
+        "min_order_total",
+        100.0,
+        true,
+    )?;
 
-    ensure_col(conn, "haccp_batches", "quantity_micro", "INTEGER NOT NULL DEFAULT 0")?;
-    backfill_scaled_col(conn, "haccp_batches", "quantity_micro", "quantity", 1000000.0, true)?;
+    ensure_col(
+        conn,
+        "haccp_batches",
+        "quantity_micro",
+        "INTEGER NOT NULL DEFAULT 0",
+    )?;
+    backfill_scaled_col(
+        conn,
+        "haccp_batches",
+        "quantity_micro",
+        "quantity",
+        1000000.0,
+        true,
+    )?;
 
-    ensure_col(conn, "operating_expenses", "amount_minor", "INTEGER NOT NULL DEFAULT 0")?;
-    backfill_scaled_col(conn, "operating_expenses", "amount_minor", "amount", 100.0, true)?;
+    ensure_col(
+        conn,
+        "operating_expenses",
+        "amount_minor",
+        "INTEGER NOT NULL DEFAULT 0",
+    )?;
+    backfill_scaled_col(
+        conn,
+        "operating_expenses",
+        "amount_minor",
+        "amount",
+        100.0,
+        true,
+    )?;
 
-    ensure_col(conn, "hr_employee_profiles", "hourly_rate_minor", "INTEGER NOT NULL DEFAULT 0")?;
-    ensure_col(conn, "hr_employee_profiles", "monthly_salary_minor", "INTEGER NOT NULL DEFAULT 0")?;
-    ensure_col(conn, "hr_employee_profiles", "tax_rate_bps", "INTEGER NOT NULL DEFAULT 0")?;
-    backfill_scaled_col(conn, "hr_employee_profiles", "hourly_rate_minor", "hourly_rate", 100.0, true)?;
-    backfill_scaled_col(conn, "hr_employee_profiles", "monthly_salary_minor", "monthly_salary", 100.0, true)?;
-    backfill_scaled_col(conn, "hr_employee_profiles", "monthly_salary_minor", "base_monthly_salary", 100.0, true)?;
-    backfill_scaled_col(conn, "hr_employee_profiles", "tax_rate_bps", "tax_rate_pct", 100.0, true)?;
+    ensure_col(
+        conn,
+        "hr_employee_profiles",
+        "hourly_rate_minor",
+        "INTEGER NOT NULL DEFAULT 0",
+    )?;
+    ensure_col(
+        conn,
+        "hr_employee_profiles",
+        "monthly_salary_minor",
+        "INTEGER NOT NULL DEFAULT 0",
+    )?;
+    ensure_col(
+        conn,
+        "hr_employee_profiles",
+        "tax_rate_bps",
+        "INTEGER NOT NULL DEFAULT 0",
+    )?;
+    backfill_scaled_col(
+        conn,
+        "hr_employee_profiles",
+        "hourly_rate_minor",
+        "hourly_rate",
+        100.0,
+        true,
+    )?;
+    backfill_scaled_col(
+        conn,
+        "hr_employee_profiles",
+        "monthly_salary_minor",
+        "monthly_salary",
+        100.0,
+        true,
+    )?;
+    backfill_scaled_col(
+        conn,
+        "hr_employee_profiles",
+        "monthly_salary_minor",
+        "base_monthly_salary",
+        100.0,
+        true,
+    )?;
+    backfill_scaled_col(
+        conn,
+        "hr_employee_profiles",
+        "tax_rate_bps",
+        "tax_rate_pct",
+        100.0,
+        true,
+    )?;
 
-    ensure_col(conn, "hr_attendance_summaries", "hours_worked_micro", "INTEGER NOT NULL DEFAULT 0")?;
-    backfill_scaled_col(conn, "hr_attendance_summaries", "hours_worked_micro", "hours_worked", 1000000.0, true)?;
-    backfill_scaled_col(conn, "hr_attendance_summaries", "hours_worked_micro", "overtime_hours", 1000000.0, true)?;
+    ensure_col(
+        conn,
+        "hr_attendance_summaries",
+        "hours_worked_micro",
+        "INTEGER NOT NULL DEFAULT 0",
+    )?;
+    backfill_scaled_col(
+        conn,
+        "hr_attendance_summaries",
+        "hours_worked_micro",
+        "hours_worked",
+        1000000.0,
+        true,
+    )?;
+    backfill_scaled_col(
+        conn,
+        "hr_attendance_summaries",
+        "hours_worked_micro",
+        "overtime_hours",
+        1000000.0,
+        true,
+    )?;
 
-    ensure_col(conn, "hr_employee_loans", "amount_minor", "INTEGER NOT NULL DEFAULT 0")?;
-    ensure_col(conn, "hr_employee_loans", "remaining_balance_minor", "INTEGER NOT NULL DEFAULT 0")?;
-    ensure_col(conn, "hr_employee_loans", "monthly_installment_minor", "INTEGER NOT NULL DEFAULT 0")?;
-    backfill_scaled_col(conn, "hr_employee_loans", "amount_minor", "amount", 100.0, true)?;
-    backfill_scaled_col(conn, "hr_employee_loans", "amount_minor", "principal_amount", 100.0, true)?;
-    backfill_scaled_col(conn, "hr_employee_loans", "remaining_balance_minor", "remaining_balance", 100.0, true)?;
-    backfill_scaled_col(conn, "hr_employee_loans", "monthly_installment_minor", "monthly_installment", 100.0, true)?;
+    ensure_col(
+        conn,
+        "hr_employee_loans",
+        "amount_minor",
+        "INTEGER NOT NULL DEFAULT 0",
+    )?;
+    ensure_col(
+        conn,
+        "hr_employee_loans",
+        "remaining_balance_minor",
+        "INTEGER NOT NULL DEFAULT 0",
+    )?;
+    ensure_col(
+        conn,
+        "hr_employee_loans",
+        "monthly_installment_minor",
+        "INTEGER NOT NULL DEFAULT 0",
+    )?;
+    backfill_scaled_col(
+        conn,
+        "hr_employee_loans",
+        "amount_minor",
+        "amount",
+        100.0,
+        true,
+    )?;
+    backfill_scaled_col(
+        conn,
+        "hr_employee_loans",
+        "amount_minor",
+        "principal_amount",
+        100.0,
+        true,
+    )?;
+    backfill_scaled_col(
+        conn,
+        "hr_employee_loans",
+        "remaining_balance_minor",
+        "remaining_balance",
+        100.0,
+        true,
+    )?;
+    backfill_scaled_col(
+        conn,
+        "hr_employee_loans",
+        "monthly_installment_minor",
+        "monthly_installment",
+        100.0,
+        true,
+    )?;
 
-    ensure_col(conn, "hr_payroll_runs", "gross_pay_minor", "INTEGER NOT NULL DEFAULT 0")?;
-    ensure_col(conn, "hr_payroll_runs", "loan_deduction_minor", "INTEGER NOT NULL DEFAULT 0")?;
-    ensure_col(conn, "hr_payroll_runs", "net_payable_minor", "INTEGER NOT NULL DEFAULT 0")?;
-    backfill_scaled_col(conn, "hr_payroll_runs", "gross_pay_minor", "gross_pay", 100.0, true)?;
-    backfill_scaled_col(conn, "hr_payroll_runs", "gross_pay_minor", "base_salary", 100.0, true)?;
-    backfill_scaled_col(conn, "hr_payroll_runs", "loan_deduction_minor", "loan_deduction", 100.0, true)?;
-    backfill_scaled_col(conn, "hr_payroll_runs", "loan_deduction_minor", "loan_installment_deducted", 100.0, true)?;
-    backfill_scaled_col(conn, "hr_payroll_runs", "net_payable_minor", "net_payable", 100.0, true)?;
+    ensure_col(
+        conn,
+        "hr_payroll_runs",
+        "gross_pay_minor",
+        "INTEGER NOT NULL DEFAULT 0",
+    )?;
+    ensure_col(
+        conn,
+        "hr_payroll_runs",
+        "loan_deduction_minor",
+        "INTEGER NOT NULL DEFAULT 0",
+    )?;
+    ensure_col(
+        conn,
+        "hr_payroll_runs",
+        "net_payable_minor",
+        "INTEGER NOT NULL DEFAULT 0",
+    )?;
+    backfill_scaled_col(
+        conn,
+        "hr_payroll_runs",
+        "gross_pay_minor",
+        "gross_pay",
+        100.0,
+        true,
+    )?;
+    backfill_scaled_col(
+        conn,
+        "hr_payroll_runs",
+        "gross_pay_minor",
+        "base_salary",
+        100.0,
+        true,
+    )?;
+    backfill_scaled_col(
+        conn,
+        "hr_payroll_runs",
+        "loan_deduction_minor",
+        "loan_deduction",
+        100.0,
+        true,
+    )?;
+    backfill_scaled_col(
+        conn,
+        "hr_payroll_runs",
+        "loan_deduction_minor",
+        "loan_installment_deducted",
+        100.0,
+        true,
+    )?;
+    backfill_scaled_col(
+        conn,
+        "hr_payroll_runs",
+        "net_payable_minor",
+        "net_payable",
+        100.0,
+        true,
+    )?;
 
     Ok(())
 }
@@ -544,8 +1233,8 @@ fn ensure_w2a_upgrade_columns(conn: &Connection) -> DbResult<()> {
         ensure_column_if_missing(conn, "addon_groups", col, def)?;
     }
 
-    let had_addon_price_minor = table_exists(conn, "addons")?
-        && column_exists(conn, "addons", "price_minor")?;
+    let had_addon_price_minor =
+        table_exists(conn, "addons")? && column_exists(conn, "addons", "price_minor")?;
     for (col, def) in [
         ("price_minor", "INTEGER NOT NULL DEFAULT 0"),
         ("tax_category_id", "TEXT"),
@@ -556,7 +1245,10 @@ fn ensure_w2a_upgrade_columns(conn: &Connection) -> DbResult<()> {
     ] {
         ensure_column_if_missing(conn, "addons", col, def)?;
     }
-    if table_exists(conn, "addons")? && !had_addon_price_minor && column_exists(conn, "addons", "price")? {
+    if table_exists(conn, "addons")?
+        && !had_addon_price_minor
+        && column_exists(conn, "addons", "price")?
+    {
         conn.execute_batch(
             "UPDATE addons SET price_minor = CAST(ROUND(COALESCE(price, 0.0) * 100.0) AS INTEGER) WHERE price_minor = 0 AND COALESCE(price, 0.0) != 0.0;",
         )?;
@@ -573,7 +1265,9 @@ fn ensure_w2a_upgrade_columns(conn: &Connection) -> DbResult<()> {
     ] {
         ensure_column_if_missing(conn, "inventory_items", col, def)?;
     }
-    if table_exists(conn, "inventory_items")? && column_exists(conn, "inventory_items", "last_counted_qty")? {
+    if table_exists(conn, "inventory_items")?
+        && column_exists(conn, "inventory_items", "last_counted_qty")?
+    {
         conn.execute_batch(
             "UPDATE inventory_items SET last_counted_micro = CAST(ROUND(last_counted_qty * 1000000.0) AS INTEGER) WHERE last_counted_micro IS NULL AND last_counted_qty IS NOT NULL;",
         )?;
@@ -598,14 +1292,19 @@ fn ensure_w2a_upgrade_columns(conn: &Connection) -> DbResult<()> {
         ("net_quantity_micro", "INTEGER NOT NULL DEFAULT 0"),
         ("gross_quantity_micro", "INTEGER NOT NULL DEFAULT 0"),
         ("waste_bps", "INTEGER NOT NULL DEFAULT 0"),
-        ("portion_multiplier_micro", "INTEGER NOT NULL DEFAULT 1000000"),
+        (
+            "portion_multiplier_micro",
+            "INTEGER NOT NULL DEFAULT 1000000",
+        ),
         ("custom_unit_cost_minor", "INTEGER"),
         ("created_at", "TEXT"),
         ("updated_at", "TEXT"),
     ] {
         ensure_column_if_missing(conn, "bom_components", col, def)?;
     }
-    if table_exists(conn, "bom_components")? && column_exists(conn, "bom_components", "net_quantity")? {
+    if table_exists(conn, "bom_components")?
+        && column_exists(conn, "bom_components", "net_quantity")?
+    {
         conn.execute_batch(
             "UPDATE bom_components
              SET net_quantity_micro = CAST(ROUND(COALESCE(net_quantity, 0.0) * 1000000.0) AS INTEGER),

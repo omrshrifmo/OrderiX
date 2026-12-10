@@ -13,8 +13,12 @@ use tower::ServiceExt;
 async fn setup_test_app() -> (tempfile::TempDir, OrderixDb, axum::Router) {
     let dir = tempdir().unwrap();
     let db = OrderixDb::open(dir.path().join("print-test.db"), 4).unwrap();
-    let state = AppState::new(db.clone(), dir.path().to_path_buf(), NodeTopologyRole::PrimaryHub)
-        .unwrap();
+    let state = AppState::new(
+        db.clone(),
+        dir.path().to_path_buf(),
+        NodeTopologyRole::PrimaryHub,
+    )
+    .unwrap();
     let app = build_api_router(state);
     (dir, db, app)
 }
@@ -39,7 +43,8 @@ async fn post_json(app: &axum::Router, uri: &str, body: Value) -> (StatusCode, V
 async fn test_print_bill_and_kot_no_printer_returns_printed_false() {
     let (_dir, _db, app) = setup_test_app().await;
 
-    let (status, body) = post_json(&app, "/api/printers/print-bill", json!({ "text": "Hello" })).await;
+    let (status, body) =
+        post_json(&app, "/api/printers/print-bill", json!({ "text": "Hello" })).await;
     assert_eq!(status, StatusCode::BAD_REQUEST);
     assert_eq!(body["printed"], Value::Bool(false));
     assert_eq!(body["ok"], Value::Bool(false));
@@ -115,7 +120,11 @@ async fn test_print_bill_tcp_mock_listener_success_and_arabic_cp864() {
     assert!(received.ends_with(b"\n\n\x1d\x56\x41\x03"));
     // Must never send raw UTF-8 Arabic bytes to CP864 printer
     let utf8_arabic = "شاورما".as_bytes();
-    assert!(!received.windows(utf8_arabic.len()).any(|w| w == utf8_arabic));
+    assert!(
+        !received
+            .windows(utf8_arabic.len())
+            .any(|w| w == utf8_arabic)
+    );
 }
 
 #[tokio::test]
@@ -147,15 +156,23 @@ async fn test_print_bill_and_kot_unreachable_tcp_returns_printed_false() {
     .await
     .unwrap();
 
-    let (bill_status, bill_body) =
-        post_json(&app, "/api/printers/print-bill", json!({ "orderId": "ord-2" })).await;
+    let (bill_status, bill_body) = post_json(
+        &app,
+        "/api/printers/print-bill",
+        json!({ "orderId": "ord-2" }),
+    )
+    .await;
     assert_eq!(bill_status, StatusCode::BAD_GATEWAY);
     assert_eq!(bill_body["printed"], Value::Bool(false));
     assert_eq!(bill_body["ok"], Value::Bool(false));
     assert!(bill_body["error"].as_str().is_some_and(|s| !s.is_empty()));
 
-    let (kot_status, kot_body) =
-        post_json(&app, "/api/printers/print-kot", json!({ "orderId": "ord-2" })).await;
+    let (kot_status, kot_body) = post_json(
+        &app,
+        "/api/printers/print-kot",
+        json!({ "orderId": "ord-2" }),
+    )
+    .await;
     assert_eq!(kot_status, StatusCode::BAD_GATEWAY);
     assert_eq!(kot_body["printed"], Value::Bool(false));
     assert_eq!(kot_body["ok"], Value::Bool(false));
@@ -212,8 +229,12 @@ async fn test_print_kot_usb_device_and_disabled_setting() {
     })
     .await
     .unwrap();
-    let (dis_status, dis_body) =
-        post_json(&app, "/api/printers/print-kot", json!({ "orderId": "ord-3" })).await;
+    let (dis_status, dis_body) = post_json(
+        &app,
+        "/api/printers/print-kot",
+        json!({ "orderId": "ord-3" }),
+    )
+    .await;
     assert_eq!(dis_status, StatusCode::FORBIDDEN);
     assert_eq!(dis_body["printed"], Value::Bool(false));
     assert_eq!(dis_body["reason"], "kot_disabled");

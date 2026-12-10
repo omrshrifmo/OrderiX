@@ -425,8 +425,8 @@ pub fn load_or_init_jwt_secret(data_dir: &Path) -> Result<[u8; 32]> {
 }
 
 pub fn sign_session_jwt(secret: &[u8; 32], claims: &SessionClaims) -> Result<String> {
-    let header_b64 = base64::engine::general_purpose::URL_SAFE_NO_PAD
-        .encode(br#"{"alg":"HS256","typ":"JWT"}"#);
+    let header_b64 =
+        base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(br#"{"alg":"HS256","typ":"JWT"}"#);
     let payload_bytes = serde_json::to_vec(claims)?;
     let payload_b64 = base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(&payload_bytes);
     let signing_input = format!("{header_b64}.{payload_b64}");
@@ -555,7 +555,10 @@ pub fn check_o1_rbac(
         return if norm == "owner" || norm == "admin" {
             Ok(())
         } else {
-            Err((StatusCode::FORBIDDEN, "Owner role required to revoke license"))
+            Err((
+                StatusCode::FORBIDDEN,
+                "Owner role required to revoke license",
+            ))
         };
     }
     if path == "/api/security/break-glass" {
@@ -566,7 +569,10 @@ pub fn check_o1_rbac(
         };
     }
 
-    if matches!(norm.as_str(), "owner" | "admin" | "manager" | "gm" | "shift_manager") {
+    if matches!(
+        norm.as_str(),
+        "owner" | "admin" | "manager" | "gm" | "shift_manager"
+    ) {
         return Ok(());
     }
 
@@ -586,7 +592,10 @@ pub fn check_o1_rbac(
     // `server`, `cashier`, `chef`, `barista`, `kitchen`, `staff`, etc.
     // Forbidden endpoints for server/cashier:
     if path.starts_with("/api/settings") && is_write {
-        return Err((StatusCode::FORBIDDEN, "Insufficient permissions for settings write"));
+        return Err((
+            StatusCode::FORBIDDEN,
+            "Insufficient permissions for settings write",
+        ));
     }
     if (path.starts_with("/api/products")
         || path.starts_with("/api/categories")
@@ -602,17 +611,27 @@ pub fn check_o1_rbac(
         || path.starts_with("/api/menu-csv"))
         && is_write
     {
-        return Err((StatusCode::FORBIDDEN, "Insufficient permissions for catalog/inventory write"));
+        return Err((
+            StatusCode::FORBIDDEN,
+            "Insufficient permissions for catalog/inventory write",
+        ));
     }
     if path.starts_with("/api/staff")
         || path.starts_with("/api/hr")
         || path.starts_with("/api/hrm")
-        || (path.starts_with("/api/authorization") && (is_write || path.contains("/audit") || path.contains("/users")))
+        || (path.starts_with("/api/authorization")
+            && (is_write || path.contains("/audit") || path.contains("/users")))
     {
-        return Err((StatusCode::FORBIDDEN, "Insufficient permissions for staff/HR/authz"));
+        return Err((
+            StatusCode::FORBIDDEN,
+            "Insufficient permissions for staff/HR/authz",
+        ));
     }
     if path.starts_with("/api/finance") || path.starts_with("/api/v6/finance") {
-        return Err((StatusCode::FORBIDDEN, "Insufficient permissions for finance"));
+        return Err((
+            StatusCode::FORBIDDEN,
+            "Insufficient permissions for finance",
+        ));
     }
     if path.starts_with("/api/backup")
         || path.starts_with("/api/db")
@@ -624,35 +643,62 @@ pub fn check_o1_rbac(
         || path.starts_with("/api/failover")
         || path.starts_with("/api/security")
     {
-        return Err((StatusCode::FORBIDDEN, "Insufficient permissions for system/db administration"));
+        return Err((
+            StatusCode::FORBIDDEN,
+            "Insufficient permissions for system/db administration",
+        ));
     }
     if (path.starts_with("/api/tax-packs") || path == "/api/tax/categories") && is_write {
-        return Err((StatusCode::FORBIDDEN, "Insufficient permissions for tax configuration"));
+        return Err((
+            StatusCode::FORBIDDEN,
+            "Insufficient permissions for tax configuration",
+        ));
     }
     if path.starts_with("/api/tax-packs") && !is_write && path != "/api/tax-packs/catalog" {
-        return Err((StatusCode::FORBIDDEN, "Insufficient permissions for tax packs"));
+        return Err((
+            StatusCode::FORBIDDEN,
+            "Insufficient permissions for tax packs",
+        ));
     }
     if path.starts_with("/api/license") && is_write {
-        return Err((StatusCode::FORBIDDEN, "Insufficient permissions for license management"));
+        return Err((
+            StatusCode::FORBIDDEN,
+            "Insufficient permissions for license management",
+        ));
     }
     if path.starts_with("/api/payment-methods") && is_write {
-        return Err((StatusCode::FORBIDDEN, "Insufficient permissions for payment method configuration"));
+        return Err((
+            StatusCode::FORBIDDEN,
+            "Insufficient permissions for payment method configuration",
+        ));
     }
     if path.starts_with("/api/kitchen-stations") && is_write {
-        return Err((StatusCode::FORBIDDEN, "Insufficient permissions for kitchen stations"));
+        return Err((
+            StatusCode::FORBIDDEN,
+            "Insufficient permissions for kitchen stations",
+        ));
     }
     if path.starts_with("/api/printers")
         && is_write
         && !path.starts_with("/api/printers/print-")
         && path != "/api/printers/render-z"
     {
-        return Err((StatusCode::FORBIDDEN, "Insufficient permissions for printer management"));
+        return Err((
+            StatusCode::FORBIDDEN,
+            "Insufficient permissions for printer management",
+        ));
     }
     if (path == "/api/refunds" || path == "/api/pos/partial-refund-v6") && is_write {
-        return Err((StatusCode::FORBIDDEN, "Manager or owner role required for refunds"));
+        return Err((
+            StatusCode::FORBIDDEN,
+            "Manager or owner role required for refunds",
+        ));
     }
     if path == "/api/v6/pos/price-override" && is_write {
-        return Err((StatusCode::FORBIDDEN, "Manager or owner role required for price override"));
+        return Err((
+            StatusCode::FORBIDDEN,
+            "Manager or owner role required for price override",
+        ));
     }
 
     Ok(())

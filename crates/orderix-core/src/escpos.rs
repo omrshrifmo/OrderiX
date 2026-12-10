@@ -371,44 +371,234 @@ struct ArabicForms {
 
 fn arabic_forms(c: char) -> Option<ArabicForms> {
     let forms = match c {
-        '\u{0621}' => ArabicForms { isolated: '\u{FE80}', final_form: '\u{FE80}', initial: None, medial: None },
-        '\u{0622}' => ArabicForms { isolated: '\u{FE81}', final_form: '\u{FE82}', initial: None, medial: None },
-        '\u{0623}' => ArabicForms { isolated: '\u{FE83}', final_form: '\u{FE84}', initial: None, medial: None },
-        '\u{0624}' => ArabicForms { isolated: '\u{FE85}', final_form: '\u{FE86}', initial: None, medial: None },
-        '\u{0625}' => ArabicForms { isolated: '\u{FE87}', final_form: '\u{FE88}', initial: None, medial: None },
-        '\u{0626}' => ArabicForms { isolated: '\u{FE89}', final_form: '\u{FE8A}', initial: Some('\u{FE8B}'), medial: Some('\u{FE8C}') },
-        '\u{0627}' => ArabicForms { isolated: '\u{FE8D}', final_form: '\u{FE8E}', initial: None, medial: None },
-        '\u{0628}' => ArabicForms { isolated: '\u{FE8F}', final_form: '\u{FE90}', initial: Some('\u{FE91}'), medial: Some('\u{FE92}') },
-        '\u{0629}' => ArabicForms { isolated: '\u{FE93}', final_form: '\u{FE94}', initial: None, medial: None },
-        '\u{062A}' => ArabicForms { isolated: '\u{FE95}', final_form: '\u{FE96}', initial: Some('\u{FE97}'), medial: Some('\u{FE98}') },
-        '\u{062B}' => ArabicForms { isolated: '\u{FE99}', final_form: '\u{FE9A}', initial: Some('\u{FE9B}'), medial: Some('\u{FE9C}') },
-        '\u{062C}' => ArabicForms { isolated: '\u{FE9D}', final_form: '\u{FE9E}', initial: Some('\u{FE9F}'), medial: Some('\u{FEA0}') },
-        '\u{062D}' => ArabicForms { isolated: '\u{FEA1}', final_form: '\u{FEA2}', initial: Some('\u{FEA3}'), medial: Some('\u{FEA4}') },
-        '\u{062E}' => ArabicForms { isolated: '\u{FEA5}', final_form: '\u{FEA6}', initial: Some('\u{FEA7}'), medial: Some('\u{FEA8}') },
-        '\u{062F}' => ArabicForms { isolated: '\u{FEA9}', final_form: '\u{FEAA}', initial: None, medial: None },
-        '\u{0630}' => ArabicForms { isolated: '\u{FEAB}', final_form: '\u{FEAC}', initial: None, medial: None },
-        '\u{0631}' => ArabicForms { isolated: '\u{FEAD}', final_form: '\u{FEAE}', initial: None, medial: None },
-        '\u{0632}' => ArabicForms { isolated: '\u{FEAF}', final_form: '\u{FEB0}', initial: None, medial: None },
-        '\u{0633}' => ArabicForms { isolated: '\u{FEB1}', final_form: '\u{FEB2}', initial: Some('\u{FEB3}'), medial: Some('\u{FEB4}') },
-        '\u{0634}' => ArabicForms { isolated: '\u{FEB5}', final_form: '\u{FEB6}', initial: Some('\u{FEB7}'), medial: Some('\u{FEB8}') },
-        '\u{0635}' => ArabicForms { isolated: '\u{FEB9}', final_form: '\u{FEBA}', initial: Some('\u{FEBB}'), medial: Some('\u{FEBC}') },
-        '\u{0636}' => ArabicForms { isolated: '\u{FEBD}', final_form: '\u{FEBE}', initial: Some('\u{FEBF}'), medial: Some('\u{FEC0}') },
-        '\u{0637}' => ArabicForms { isolated: '\u{FEC1}', final_form: '\u{FEC2}', initial: Some('\u{FEC3}'), medial: Some('\u{FEC4}') },
-        '\u{0638}' => ArabicForms { isolated: '\u{FEC5}', final_form: '\u{FEC6}', initial: Some('\u{FEC7}'), medial: Some('\u{FEC8}') },
-        '\u{0639}' => ArabicForms { isolated: '\u{FEC9}', final_form: '\u{FECA}', initial: Some('\u{FECB}'), medial: Some('\u{FECC}') },
-        '\u{063A}' => ArabicForms { isolated: '\u{FECD}', final_form: '\u{FECE}', initial: Some('\u{FECF}'), medial: Some('\u{FED0}') },
-        '\u{0640}' => ArabicForms { isolated: '\u{0640}', final_form: '\u{0640}', initial: Some('\u{0640}'), medial: Some('\u{0640}') },
-        '\u{0641}' => ArabicForms { isolated: '\u{FED1}', final_form: '\u{FED2}', initial: Some('\u{FED3}'), medial: Some('\u{FED4}') },
-        '\u{0642}' => ArabicForms { isolated: '\u{FED5}', final_form: '\u{FED6}', initial: Some('\u{FED7}'), medial: Some('\u{FED8}') },
-        '\u{0643}' => ArabicForms { isolated: '\u{FED9}', final_form: '\u{FEDA}', initial: Some('\u{FEDB}'), medial: Some('\u{FEDC}') },
-        '\u{0644}' => ArabicForms { isolated: '\u{FEDD}', final_form: '\u{FEDE}', initial: Some('\u{FEDF}'), medial: Some('\u{FEE0}') },
-        '\u{0645}' => ArabicForms { isolated: '\u{FEE1}', final_form: '\u{FEE2}', initial: Some('\u{FEE3}'), medial: Some('\u{FEE4}') },
-        '\u{0646}' => ArabicForms { isolated: '\u{FEE5}', final_form: '\u{FEE6}', initial: Some('\u{FEE7}'), medial: Some('\u{FEE8}') },
-        '\u{0647}' => ArabicForms { isolated: '\u{FEE9}', final_form: '\u{FEEA}', initial: Some('\u{FEEB}'), medial: Some('\u{FEEC}') },
-        '\u{0648}' => ArabicForms { isolated: '\u{FEED}', final_form: '\u{FEEE}', initial: None, medial: None },
-        '\u{0649}' => ArabicForms { isolated: '\u{FEEF}', final_form: '\u{FEF0}', initial: None, medial: None },
-        '\u{064A}' => ArabicForms { isolated: '\u{FEF1}', final_form: '\u{FEF2}', initial: Some('\u{FEF3}'), medial: Some('\u{FEF4}') },
-        '\u{0671}' => ArabicForms { isolated: '\u{FB50}', final_form: '\u{FB51}', initial: None, medial: None },
+        '\u{0621}' => ArabicForms {
+            isolated: '\u{FE80}',
+            final_form: '\u{FE80}',
+            initial: None,
+            medial: None,
+        },
+        '\u{0622}' => ArabicForms {
+            isolated: '\u{FE81}',
+            final_form: '\u{FE82}',
+            initial: None,
+            medial: None,
+        },
+        '\u{0623}' => ArabicForms {
+            isolated: '\u{FE83}',
+            final_form: '\u{FE84}',
+            initial: None,
+            medial: None,
+        },
+        '\u{0624}' => ArabicForms {
+            isolated: '\u{FE85}',
+            final_form: '\u{FE86}',
+            initial: None,
+            medial: None,
+        },
+        '\u{0625}' => ArabicForms {
+            isolated: '\u{FE87}',
+            final_form: '\u{FE88}',
+            initial: None,
+            medial: None,
+        },
+        '\u{0626}' => ArabicForms {
+            isolated: '\u{FE89}',
+            final_form: '\u{FE8A}',
+            initial: Some('\u{FE8B}'),
+            medial: Some('\u{FE8C}'),
+        },
+        '\u{0627}' => ArabicForms {
+            isolated: '\u{FE8D}',
+            final_form: '\u{FE8E}',
+            initial: None,
+            medial: None,
+        },
+        '\u{0628}' => ArabicForms {
+            isolated: '\u{FE8F}',
+            final_form: '\u{FE90}',
+            initial: Some('\u{FE91}'),
+            medial: Some('\u{FE92}'),
+        },
+        '\u{0629}' => ArabicForms {
+            isolated: '\u{FE93}',
+            final_form: '\u{FE94}',
+            initial: None,
+            medial: None,
+        },
+        '\u{062A}' => ArabicForms {
+            isolated: '\u{FE95}',
+            final_form: '\u{FE96}',
+            initial: Some('\u{FE97}'),
+            medial: Some('\u{FE98}'),
+        },
+        '\u{062B}' => ArabicForms {
+            isolated: '\u{FE99}',
+            final_form: '\u{FE9A}',
+            initial: Some('\u{FE9B}'),
+            medial: Some('\u{FE9C}'),
+        },
+        '\u{062C}' => ArabicForms {
+            isolated: '\u{FE9D}',
+            final_form: '\u{FE9E}',
+            initial: Some('\u{FE9F}'),
+            medial: Some('\u{FEA0}'),
+        },
+        '\u{062D}' => ArabicForms {
+            isolated: '\u{FEA1}',
+            final_form: '\u{FEA2}',
+            initial: Some('\u{FEA3}'),
+            medial: Some('\u{FEA4}'),
+        },
+        '\u{062E}' => ArabicForms {
+            isolated: '\u{FEA5}',
+            final_form: '\u{FEA6}',
+            initial: Some('\u{FEA7}'),
+            medial: Some('\u{FEA8}'),
+        },
+        '\u{062F}' => ArabicForms {
+            isolated: '\u{FEA9}',
+            final_form: '\u{FEAA}',
+            initial: None,
+            medial: None,
+        },
+        '\u{0630}' => ArabicForms {
+            isolated: '\u{FEAB}',
+            final_form: '\u{FEAC}',
+            initial: None,
+            medial: None,
+        },
+        '\u{0631}' => ArabicForms {
+            isolated: '\u{FEAD}',
+            final_form: '\u{FEAE}',
+            initial: None,
+            medial: None,
+        },
+        '\u{0632}' => ArabicForms {
+            isolated: '\u{FEAF}',
+            final_form: '\u{FEB0}',
+            initial: None,
+            medial: None,
+        },
+        '\u{0633}' => ArabicForms {
+            isolated: '\u{FEB1}',
+            final_form: '\u{FEB2}',
+            initial: Some('\u{FEB3}'),
+            medial: Some('\u{FEB4}'),
+        },
+        '\u{0634}' => ArabicForms {
+            isolated: '\u{FEB5}',
+            final_form: '\u{FEB6}',
+            initial: Some('\u{FEB7}'),
+            medial: Some('\u{FEB8}'),
+        },
+        '\u{0635}' => ArabicForms {
+            isolated: '\u{FEB9}',
+            final_form: '\u{FEBA}',
+            initial: Some('\u{FEBB}'),
+            medial: Some('\u{FEBC}'),
+        },
+        '\u{0636}' => ArabicForms {
+            isolated: '\u{FEBD}',
+            final_form: '\u{FEBE}',
+            initial: Some('\u{FEBF}'),
+            medial: Some('\u{FEC0}'),
+        },
+        '\u{0637}' => ArabicForms {
+            isolated: '\u{FEC1}',
+            final_form: '\u{FEC2}',
+            initial: Some('\u{FEC3}'),
+            medial: Some('\u{FEC4}'),
+        },
+        '\u{0638}' => ArabicForms {
+            isolated: '\u{FEC5}',
+            final_form: '\u{FEC6}',
+            initial: Some('\u{FEC7}'),
+            medial: Some('\u{FEC8}'),
+        },
+        '\u{0639}' => ArabicForms {
+            isolated: '\u{FEC9}',
+            final_form: '\u{FECA}',
+            initial: Some('\u{FECB}'),
+            medial: Some('\u{FECC}'),
+        },
+        '\u{063A}' => ArabicForms {
+            isolated: '\u{FECD}',
+            final_form: '\u{FECE}',
+            initial: Some('\u{FECF}'),
+            medial: Some('\u{FED0}'),
+        },
+        '\u{0640}' => ArabicForms {
+            isolated: '\u{0640}',
+            final_form: '\u{0640}',
+            initial: Some('\u{0640}'),
+            medial: Some('\u{0640}'),
+        },
+        '\u{0641}' => ArabicForms {
+            isolated: '\u{FED1}',
+            final_form: '\u{FED2}',
+            initial: Some('\u{FED3}'),
+            medial: Some('\u{FED4}'),
+        },
+        '\u{0642}' => ArabicForms {
+            isolated: '\u{FED5}',
+            final_form: '\u{FED6}',
+            initial: Some('\u{FED7}'),
+            medial: Some('\u{FED8}'),
+        },
+        '\u{0643}' => ArabicForms {
+            isolated: '\u{FED9}',
+            final_form: '\u{FEDA}',
+            initial: Some('\u{FEDB}'),
+            medial: Some('\u{FEDC}'),
+        },
+        '\u{0644}' => ArabicForms {
+            isolated: '\u{FEDD}',
+            final_form: '\u{FEDE}',
+            initial: Some('\u{FEDF}'),
+            medial: Some('\u{FEE0}'),
+        },
+        '\u{0645}' => ArabicForms {
+            isolated: '\u{FEE1}',
+            final_form: '\u{FEE2}',
+            initial: Some('\u{FEE3}'),
+            medial: Some('\u{FEE4}'),
+        },
+        '\u{0646}' => ArabicForms {
+            isolated: '\u{FEE5}',
+            final_form: '\u{FEE6}',
+            initial: Some('\u{FEE7}'),
+            medial: Some('\u{FEE8}'),
+        },
+        '\u{0647}' => ArabicForms {
+            isolated: '\u{FEE9}',
+            final_form: '\u{FEEA}',
+            initial: Some('\u{FEEB}'),
+            medial: Some('\u{FEEC}'),
+        },
+        '\u{0648}' => ArabicForms {
+            isolated: '\u{FEED}',
+            final_form: '\u{FEEE}',
+            initial: None,
+            medial: None,
+        },
+        '\u{0649}' => ArabicForms {
+            isolated: '\u{FEEF}',
+            final_form: '\u{FEF0}',
+            initial: None,
+            medial: None,
+        },
+        '\u{064A}' => ArabicForms {
+            isolated: '\u{FEF1}',
+            final_form: '\u{FEF2}',
+            initial: Some('\u{FEF3}'),
+            medial: Some('\u{FEF4}'),
+        },
+        '\u{0671}' => ArabicForms {
+            isolated: '\u{FB50}',
+            final_form: '\u{FB51}',
+            initial: None,
+            medial: None,
+        },
         _ => return None,
     };
     Some(forms)
@@ -457,10 +647,7 @@ pub fn shape_arabic_presentation_forms(input: &str) -> String {
 
         if let Some(forms) = arabic_forms(ch) {
             let can_join_prev = prev_joined_left && connects_right(ch);
-            let next_connects_right = base_chars
-                .get(i + 1)
-                .copied()
-                .is_some_and(connects_right);
+            let next_connects_right = base_chars.get(i + 1).copied().is_some_and(connects_right);
             let can_join_next = forms.initial.is_some() && next_connects_right;
 
             let shaped = match (can_join_prev, can_join_next) {
@@ -734,7 +921,8 @@ fn parse_inline_alignment(raw: &str, double_size: bool) -> (&str, TextAlign) {
         return (rest, TextAlign::Right);
     }
     let trimmed = raw.trim();
-    let is_divider = !trimmed.is_empty() && trimmed.chars().all(|c| c == '=' || c == '-' || c == '*');
+    let is_divider =
+        !trimmed.is_empty() && trimmed.chars().all(|c| c == '=' || c == '-' || c == '*');
     if double_size || is_divider {
         (raw, TextAlign::Center)
     } else if contains_arabic(raw) {
@@ -781,12 +969,7 @@ pub fn render_raster_escpos_aligned(
             TextAlign::Center => cosmic_text::Align::Center,
             TextAlign::Right => cosmic_text::Align::Right,
         };
-        buf.set_text(
-            &item.text,
-            &attrs,
-            Shaping::Advanced,
-            Some(cosmic_align),
-        );
+        buf.set_text(&item.text, &attrs, Shaping::Advanced, Some(cosmic_align));
         buf.shape_until_scroll(&mut font_system, false);
 
         let run_lines = buf.layout_runs().count().max(1);
@@ -882,8 +1065,8 @@ pub fn render_escpos_text_with_arabic(
     let has_arabic = lines.iter().any(|l| contains_arabic(&l.text));
     if has_arabic {
         let page_byte = match codepage {
-            ArabicCodepage::Cp864 => 0x1C,    // ESC t 28 (IBM CP864)
-            ArabicCodepage::Wpc1256 => 0x16,  // ESC t 22 (WPC1256)
+            ArabicCodepage::Cp864 => 0x1C,   // ESC t 28 (IBM CP864)
+            ArabicCodepage::Wpc1256 => 0x16, // ESC t 22 (WPC1256)
         };
         out.extend_from_slice(&[0x1b, 0x74, page_byte]);
     }
@@ -999,7 +1182,8 @@ pub fn rasterize_print_document_json(request: &serde_json::Value) -> Result<Vec<
                             align: TextAlign::Center,
                         });
                     }
-                    if let Some(tax_val) = block.pointer("/taxId/value/text").and_then(|v| v.as_str())
+                    if let Some(tax_val) =
+                        block.pointer("/taxId/value/text").and_then(|v| v.as_str())
                     {
                         let lbl = block
                             .pointer("/taxId/label/primary")
@@ -1028,7 +1212,10 @@ pub fn rasterize_print_document_json(request: &serde_json::Value) -> Result<Vec<
                             align: TextAlign::Center,
                         });
                     }
-                    if let Some(inv) = block.pointer("/invoiceNumber/text").and_then(|v| v.as_str()) {
+                    if let Some(inv) = block
+                        .pointer("/invoiceNumber/text")
+                        .and_then(|v| v.as_str())
+                    {
                         let lbl = block
                             .pointer("/invoiceNumberLabel/primary")
                             .and_then(|v| v.as_str())
@@ -1100,7 +1287,10 @@ pub fn rasterize_print_document_json(request: &serde_json::Value) -> Result<Vec<
                     });
                     if let Some(rows) = block.get("rows").and_then(|r| r.as_array()) {
                         for row in rows {
-                            let name = row.pointer("/name/text").and_then(|v| v.as_str()).unwrap_or("");
+                            let name = row
+                                .pointer("/name/text")
+                                .and_then(|v| v.as_str())
+                                .unwrap_or("");
                             let qty = row.get("quantity").and_then(|v| v.as_f64()).unwrap_or(1.0);
                             let amt = row.get("amount").and_then(|v| v.as_f64()).unwrap_or(0.0);
                             lines.push(AlignedReceiptLine {
@@ -1111,11 +1301,17 @@ pub fn rasterize_print_document_json(request: &serde_json::Value) -> Result<Vec<
                             });
                             if let Some(addons) = row.get("addons").and_then(|a| a.as_array()) {
                                 for addon in addons {
-                                    let aname = addon.pointer("/name/text").and_then(|v| v.as_str()).unwrap_or("");
-                                    let aprice = addon.get("price").and_then(|v| v.as_f64()).unwrap_or(0.0);
+                                    let aname = addon
+                                        .pointer("/name/text")
+                                        .and_then(|v| v.as_str())
+                                        .unwrap_or("");
+                                    let aprice =
+                                        addon.get("price").and_then(|v| v.as_f64()).unwrap_or(0.0);
                                     if !aname.is_empty() {
                                         lines.push(AlignedReceiptLine {
-                                            text: format!("  + {aname} {currency_symbol}{aprice:.2}"),
+                                            text: format!(
+                                                "  + {aname} {currency_symbol}{aprice:.2}"
+                                            ),
                                             bold: false,
                                             double_size: false,
                                             align: body_align,
@@ -1133,9 +1329,20 @@ pub fn rasterize_print_document_json(request: &serde_json::Value) -> Result<Vec<
                         double_size: false,
                         align: TextAlign::Center,
                     });
-                    for key in ["subtotal", "discount", "tax", "serviceCharge", "deliveryCharge", "packagingCharge", "grandTotal"] {
+                    for key in [
+                        "subtotal",
+                        "discount",
+                        "tax",
+                        "serviceCharge",
+                        "deliveryCharge",
+                        "packagingCharge",
+                        "grandTotal",
+                    ] {
                         if let Some(entry) = block.get(key).filter(|v| !v.is_null()) {
-                            let lbl = entry.pointer("/label/primary").and_then(|v| v.as_str()).unwrap_or(key);
+                            let lbl = entry
+                                .pointer("/label/primary")
+                                .and_then(|v| v.as_str())
+                                .unwrap_or(key);
                             let amt = entry.get("amount").and_then(|v| v.as_f64()).unwrap_or(0.0);
                             let is_grand = key == "grandTotal";
                             lines.push(AlignedReceiptLine {
@@ -1150,7 +1357,10 @@ pub fn rasterize_print_document_json(request: &serde_json::Value) -> Result<Vec<
                 "payments" => {
                     if let Some(plines) = block.get("lines").and_then(|v| v.as_array()) {
                         for p in plines {
-                            let lbl = p.pointer("/label/primary").and_then(|v| v.as_str()).unwrap_or("Payment");
+                            let lbl = p
+                                .pointer("/label/primary")
+                                .and_then(|v| v.as_str())
+                                .unwrap_or("Payment");
                             let amt = p.get("amount").and_then(|v| v.as_f64()).unwrap_or(0.0);
                             lines.push(AlignedReceiptLine {
                                 text: format!("{lbl}: {currency_symbol}{amt:.2}"),
@@ -1229,7 +1439,8 @@ pub fn rasterize_kot_document_json(request: &serde_json::Value) -> Result<Vec<u8
             let kind = block.get("kind").and_then(|v| v.as_str()).unwrap_or("");
             match kind {
                 "kot-header" => {
-                    if let Some(banner) = block.pointer("/banner/primary").and_then(|v| v.as_str()) {
+                    if let Some(banner) = block.pointer("/banner/primary").and_then(|v| v.as_str())
+                    {
                         lines.push(AlignedReceiptLine {
                             text: banner.to_string(),
                             bold: true,
@@ -1284,7 +1495,10 @@ pub fn rasterize_kot_document_json(request: &serde_json::Value) -> Result<Vec<u8
                     if let Some(rows) = block.get("rows").and_then(|r| r.as_array()) {
                         for row in rows {
                             let qty = row.get("quantity").and_then(|v| v.as_f64()).unwrap_or(1.0);
-                            let name = row.pointer("/name/text").and_then(|v| v.as_str()).unwrap_or("");
+                            let name = row
+                                .pointer("/name/text")
+                                .and_then(|v| v.as_str())
+                                .unwrap_or("");
                             lines.push(AlignedReceiptLine {
                                 text: format!("{qty}x {name}"),
                                 bold: true,
@@ -1293,7 +1507,8 @@ pub fn rasterize_kot_document_json(request: &serde_json::Value) -> Result<Vec<u8
                             });
                             if let Some(addons) = row.get("addons").and_then(|a| a.as_array()) {
                                 for addon in addons {
-                                    if let Some(aname) = addon.get("text").and_then(|v| v.as_str()) {
+                                    if let Some(aname) = addon.get("text").and_then(|v| v.as_str())
+                                    {
                                         lines.push(AlignedReceiptLine {
                                             text: format!("  + {aname}"),
                                             bold: false,
@@ -1303,8 +1518,9 @@ pub fn rasterize_kot_document_json(request: &serde_json::Value) -> Result<Vec<u8
                                     }
                                 }
                             }
-                            if let Some(instr) =
-                                row.pointer("/specialInstructions/text").and_then(|v| v.as_str())
+                            if let Some(instr) = row
+                                .pointer("/specialInstructions/text")
+                                .and_then(|v| v.as_str())
                                 && !instr.trim().is_empty()
                             {
                                 lines.push(AlignedReceiptLine {

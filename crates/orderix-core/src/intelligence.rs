@@ -282,7 +282,11 @@ impl Default for SolverConfig {
 }
 
 /// Loads per-SKU/branch solver config from `di_solver_config`, falling back to branch default (`*`) then built-in defaults.
-pub fn load_solver_config(conn: &Connection, branch_id: &str, sku_id: Option<&str>) -> SolverConfig {
+pub fn load_solver_config(
+    conn: &Connection,
+    branch_id: &str,
+    sku_id: Option<&str>,
+) -> SolverConfig {
     let sku = sku_id.unwrap_or("*");
     let mut cfg = SolverConfig {
         branch_id: branch_id.to_string(),
@@ -591,7 +595,8 @@ pub fn run_all_five_or_solvers(conn: &Connection, branch_id: &str) -> Result<Vec
             solver_name: "VRP_DISPATCH".to_string(),
             summary_en: format!(
                 "EDD/SPT VRP batch: {dispatch_stops} active queue stops across {} driver(s)",
-                ((dispatch_stops + solver_cfg.driver_capacity - 1) / solver_cfg.driver_capacity).max(1)
+                ((dispatch_stops + solver_cfg.driver_capacity - 1) / solver_cfg.driver_capacity)
+                    .max(1)
             ),
             summary_ar: format!("تجميع {dispatch_stops} طلبات توصيل بأقرب موعد تسليم"),
             projected_impact_minor: dispatch_stops * 4500,

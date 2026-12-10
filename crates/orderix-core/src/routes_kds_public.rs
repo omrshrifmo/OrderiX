@@ -49,7 +49,10 @@ async fn method_not_allowed_json() -> impl IntoResponse {
 }
 
 fn bad_request(msg: impl Into<String>) -> (StatusCode, Json<Value>) {
-    (StatusCode::BAD_REQUEST, Json(json!({ "error": msg.into() })))
+    (
+        StatusCode::BAD_REQUEST,
+        Json(json!({ "error": msg.into() })),
+    )
 }
 
 fn not_found(msg: impl Into<String>) -> (StatusCode, Json<Value>) {
@@ -96,11 +99,19 @@ pub fn load_kds_orders_json(
 
     let mut orders = Vec::new();
     let rows = stmt.query_map([], |r| {
-        let id = r.get_ref(0).ok().and_then(val_to_string).unwrap_or_default();
+        let id = r
+            .get_ref(0)
+            .ok()
+            .and_then(val_to_string)
+            .unwrap_or_default();
         let order_number: String = r.get::<_, Option<String>>(1)?.unwrap_or_default();
         let daily_token: Option<i64> = r.get(2)?;
-        let order_type: String = r.get::<_, Option<String>>(3)?.unwrap_or_else(|| "dine_in".to_string());
-        let status: String = r.get::<_, Option<String>>(4)?.unwrap_or_else(|| "pending".to_string());
+        let order_type: String = r
+            .get::<_, Option<String>>(3)?
+            .unwrap_or_else(|| "dine_in".to_string());
+        let status: String = r
+            .get::<_, Option<String>>(4)?
+            .unwrap_or_else(|| "pending".to_string());
         let table_id = r.get_ref(5).ok().and_then(val_to_string);
         let table_number = r.get_ref(6).ok().and_then(val_to_string);
         let created_at: String = r.get::<_, Option<String>>(7)?.unwrap_or_default();
@@ -119,8 +130,17 @@ pub fn load_kds_orders_json(
     })?;
 
     for row in rows {
-        let (id, order_number, daily_token, order_type, status, table_id, table_number, created_at, notes) =
-            row?;
+        let (
+            id,
+            order_number,
+            daily_token,
+            order_type,
+            status,
+            table_id,
+            table_number,
+            created_at,
+            notes,
+        ) = row?;
         let mut items_stmt = conn.prepare(
             "SELECT oi.id, oi.product_id, oi.product_name, oi.variant_id, oi.quantity,
                     oi.status, oi.special_instructions, oi.station_id, oi.seat_number, oi.course,
@@ -132,16 +152,28 @@ pub fn load_kds_orders_json(
              ORDER BY oi.id ASC",
         )?;
         let item_rows = items_stmt.query_map([&id], |ir| {
-            let item_id = ir.get_ref(0).ok().and_then(val_to_string).unwrap_or_default();
-            let product_id = ir.get_ref(1).ok().and_then(val_to_string).unwrap_or_default();
+            let item_id = ir
+                .get_ref(0)
+                .ok()
+                .and_then(val_to_string)
+                .unwrap_or_default();
+            let product_id = ir
+                .get_ref(1)
+                .ok()
+                .and_then(val_to_string)
+                .unwrap_or_default();
             let product_name: String = ir.get::<_, Option<String>>(2)?.unwrap_or_default();
             let variant_id = ir.get_ref(3).ok().and_then(val_to_string);
             let quantity: f64 = ir.get::<_, Option<f64>>(4)?.unwrap_or(1.0);
-            let istatus: String = ir.get::<_, Option<String>>(5)?.unwrap_or_else(|| "pending".to_string());
+            let istatus: String = ir
+                .get::<_, Option<String>>(5)?
+                .unwrap_or_else(|| "pending".to_string());
             let notes: Option<String> = ir.get(6)?;
             let station_id = ir.get_ref(7).ok().and_then(val_to_string);
             let seat_number: i64 = ir.get::<_, Option<i64>>(8)?.unwrap_or(1);
-            let course: String = ir.get::<_, Option<String>>(9)?.unwrap_or_else(|| "main".to_string());
+            let course: String = ir
+                .get::<_, Option<String>>(9)?
+                .unwrap_or_else(|| "main".to_string());
             let category_id = ir.get_ref(10).ok().and_then(val_to_string);
             Ok((
                 item_id,
@@ -270,7 +302,10 @@ fn update_kds_item_status_in_db(
         } else {
             "served".to_string()
         }
-    } else if statuses.iter().all(|s| s == "ready" || s == "served" || s == "completed") {
+    } else if statuses
+        .iter()
+        .all(|s| s == "ready" || s == "served" || s == "completed")
+    {
         "ready".to_string()
     } else if statuses.iter().any(|s| s == "preparing" || s == "ready") {
         "preparing".to_string()
@@ -538,7 +573,11 @@ async fn get_station_users_handler(
         )?;
         let user_ids: Vec<String> = rows
             .into_iter()
-            .filter_map(|r| r.get("user_id").and_then(|v| v.as_str()).map(str::to_string))
+            .filter_map(|r| {
+                r.get("user_id")
+                    .and_then(|v| v.as_str())
+                    .map(str::to_string)
+            })
             .collect();
         Ok(json!({ "user_ids": user_ids }))
     }) {
@@ -641,10 +680,7 @@ async fn server_app_info_handler(State(st): State<AppState>) -> impl IntoRespons
 // KDS WEBSOCKET HANDLER (/ws/kds and Upgrade on /kds)
 // ---------------------------------------------------------------------------
 
-pub async fn kds_ws_handler(
-    ws: WebSocketUpgrade,
-    State(st): State<AppState>,
-) -> impl IntoResponse {
+pub async fn kds_ws_handler(ws: WebSocketUpgrade, State(st): State<AppState>) -> impl IntoResponse {
     ws.on_upgrade(move |socket| handle_kds_socket(socket, st))
 }
 
@@ -687,7 +723,9 @@ async fn handle_kds_socket(mut socket: WebSocket, st: AppState) {
             "orders": orders,
             "stations": stations
         });
-        let _ = socket.send(Message::Text(init_msg.to_string().into())).await;
+        let _ = socket
+            .send(Message::Text(init_msg.to_string().into()))
+            .await;
     }
 
     loop {
@@ -875,7 +913,10 @@ async fn list_seat_courses_handler(
     State(st): State<AppState>,
     Query(q): Query<HashMap<String, String>>,
 ) -> impl IntoResponse {
-    let tid = q.get("table_id").map(|s| s.trim().to_string()).filter(|s| !s.is_empty());
+    let tid = q
+        .get("table_id")
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty());
     match st.db.read(|conn| {
         let rows = if let Some(t) = tid {
             query_rows_params(
@@ -921,7 +962,9 @@ async fn create_seat_course_handler(
         .unwrap_or_else(|| "T1".to_string());
     let seat_number = req.seat_number.unwrap_or(1).max(1);
     let course = match req.course.as_deref() {
-        Some("drinks" | "appetizer" | "main" | "dessert") => req.course.unwrap_or_else(|| "main".to_string()),
+        Some("drinks" | "appetizer" | "main" | "dessert") => {
+            req.course.unwrap_or_else(|| "main".to_string())
+        }
         _ => "main".to_string(),
     };
     let status = if req.fire_now.unwrap_or(false) {
@@ -1102,7 +1145,10 @@ async fn tip_pool_distribute_handler(Json(req): Json<TipPoolDistributeReq>) -> i
     let mut total_score = 0.0_f64;
     for p in req.participants {
         let h = p.hours.filter(|v| v.is_finite() && *v > 0.0).unwrap_or(8.0);
-        let w = p.weight.filter(|v| v.is_finite() && *v > 0.0).unwrap_or(1.0);
+        let w = p
+            .weight
+            .filter(|v| v.is_finite() && *v > 0.0)
+            .unwrap_or(1.0);
         let score = h * w;
         total_score += score;
         let uid = match p.user_id {
@@ -1201,11 +1247,10 @@ async fn public_kiosk_menu_handler(
         )
             .into_response();
     }
-    let tok = q.get("token").map(String::as_str).or_else(|| {
-        headers
-            .get("x-kiosk-token")
-            .and_then(|v| v.to_str().ok())
-    });
+    let tok = q
+        .get("token")
+        .map(String::as_str)
+        .or_else(|| headers.get("x-kiosk-token").and_then(|v| v.to_str().ok()));
 
     match st.db.read(|conn| {
         if let Err(err_resp) = verify_guest_scope_token(conn, "kiosk_access_token", tok) {
@@ -1392,7 +1437,10 @@ async fn public_pay_at_table_bill_handler(
         )
             .into_response();
     }
-    let table_ref = q.get("table").map(|s| s.trim().to_string()).unwrap_or_default();
+    let table_ref = q
+        .get("table")
+        .map(|s| s.trim().to_string())
+        .unwrap_or_default();
     if table_ref.is_empty() {
         return bad_request("table query parameter is required").into_response();
     }

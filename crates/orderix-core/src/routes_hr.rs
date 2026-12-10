@@ -15,13 +15,21 @@ use crate::accounting_statutory::{
     ensure_statutory_config_tables, export_ksa_wps_sif, normalize_iban, run_mena_statutory_payroll,
     validate_ksa_iban,
 };
-use crate::routes_integrations::{ApiError, db_read, ensure_w2b_tables, hash_secret, map_write_err};
+use crate::routes_integrations::{
+    ApiError, db_read, ensure_w2b_tables, hash_secret, map_write_err,
+};
 use crate::server::AppState;
 
 pub fn router() -> Router<AppState> {
     Router::new()
-        .route("/api/staff", get(list_staff_handler).post(create_staff_handler))
-        .route("/api/staff/{id}", get(get_staff_handler).put(update_staff_handler))
+        .route(
+            "/api/staff",
+            get(list_staff_handler).post(create_staff_handler),
+        )
+        .route(
+            "/api/staff/{id}",
+            get(get_staff_handler).put(update_staff_handler),
+        )
         .route("/api/staff/{id}/deactivate", post(deactivate_staff_handler))
         .route("/api/staff/{id}/reactivate", post(reactivate_staff_handler))
         .route(
@@ -32,7 +40,10 @@ pub fn router() -> Router<AppState> {
             "/api/hr/employees/{id}",
             get(get_hr_employee_handler).put(update_hr_employee_handler),
         )
-        .route("/api/hr/employees/{id}/iban", put(upsert_employee_iban_handler))
+        .route(
+            "/api/hr/employees/{id}/iban",
+            put(upsert_employee_iban_handler),
+        )
         .route(
             "/api/hr/advances",
             get(list_hr_advances_handler).post(create_hr_advance_handler),
@@ -44,7 +55,10 @@ pub fn router() -> Router<AppState> {
         .route("/api/hr/attendance", get(list_hr_attendance_handler))
         .route("/api/hr/attendance/clock-in", post(clock_in_handler))
         .route("/api/hr/attendance/clock-out", post(clock_out_handler))
-        .route("/api/hr/payroll/calculate", post(calculate_hr_payroll_handler))
+        .route(
+            "/api/hr/payroll/calculate",
+            post(calculate_hr_payroll_handler),
+        )
         .route(
             "/api/hr/payroll/runs",
             get(list_hr_payroll_runs_handler).post(create_hr_payroll_run_handler),
@@ -54,7 +68,10 @@ pub fn router() -> Router<AppState> {
             get(list_hr_employees_handler).post(create_hr_employee_handler),
         )
         .route("/api/hrm/attendance", get(list_hr_attendance_handler))
-        .route("/api/hrm/attendance/{id}", put(update_hrm_attendance_handler))
+        .route(
+            "/api/hrm/attendance/{id}",
+            put(update_hrm_attendance_handler),
+        )
         .route(
             "/api/hrm/loans",
             get(list_hr_advances_handler).post(create_hr_advance_handler),
@@ -270,16 +287,18 @@ async fn create_staff_handler(
         .map(ToString::to_string);
 
     if let Some(ref p) = pin
-        && (p.len() < 4 || p.len() > 12 || !p.chars().all(|c| c.is_ascii_digit())) {
-            return err_resp(StatusCode::BAD_REQUEST, "PIN must be 4-12 digits");
-        }
+        && (p.len() < 4 || p.len() > 12 || !p.chars().all(|c| c.is_ascii_digit()))
+    {
+        return err_resp(StatusCode::BAD_REQUEST, "PIN must be 4-12 digits");
+    }
     if let Some(ref pw) = password
-        && pw.len() < 6 {
-            return err_resp(
-                StatusCode::BAD_REQUEST,
-                "Password must be at least 6 characters",
-            );
-        }
+        && pw.len() < 6
+    {
+        return err_resp(
+            StatusCode::BAD_REQUEST,
+            "Password must be at least 6 characters",
+        );
+    }
 
     let pin_hash = pin.as_deref().map(hash_secret);
     let password_hash = password.as_deref().map(hash_secret);
@@ -330,9 +349,10 @@ async fn update_staff_handler(
         .and_then(|v| v.as_str())
         .map(|s| s.trim().to_ascii_lowercase());
     if let Some(ref r) = role_opt
-        && !is_valid_role(r) {
-            return err_resp(StatusCode::BAD_REQUEST, "Invalid staff role");
-        }
+        && !is_valid_role(r)
+    {
+        return err_resp(StatusCode::BAD_REQUEST, "Invalid staff role");
+    }
     let pin_opt = body
         .get("pin")
         .and_then(|v| v.as_str())
@@ -340,9 +360,10 @@ async fn update_staff_handler(
         .filter(|s| !s.is_empty())
         .map(ToString::to_string);
     if let Some(ref p) = pin_opt
-        && (p.len() < 4 || p.len() > 12 || !p.chars().all(|c| c.is_ascii_digit())) {
-            return err_resp(StatusCode::BAD_REQUEST, "PIN must be 4-12 digits");
-        }
+        && (p.len() < 4 || p.len() > 12 || !p.chars().all(|c| c.is_ascii_digit()))
+    {
+        return err_resp(StatusCode::BAD_REQUEST, "PIN must be 4-12 digits");
+    }
     let pw_opt = body
         .get("password")
         .and_then(|v| v.as_str())
@@ -350,12 +371,13 @@ async fn update_staff_handler(
         .filter(|s| !s.is_empty())
         .map(ToString::to_string);
     if let Some(ref pw) = pw_opt
-        && pw.len() < 6 {
-            return err_resp(
-                StatusCode::BAD_REQUEST,
-                "Password must be at least 6 characters",
-            );
-        }
+        && pw.len() < 6
+    {
+        return err_resp(
+            StatusCode::BAD_REQUEST,
+            "Password must be at least 6 characters",
+        );
+    }
 
     let name_opt = body
         .get("name")
@@ -656,12 +678,13 @@ async fn create_hr_employee_handler(
         .map(normalize_iban)
         .filter(|s| !s.is_empty());
     if let Some(ref iban) = iban_opt
-        && !validate_ksa_iban(iban) {
-            return err_resp(
-                StatusCode::UNPROCESSABLE_ENTITY,
-                "Invalid KSA IBAN format (expected 24-character SA IBAN passing MOD 97)",
-            );
-        }
+        && !validate_ksa_iban(iban)
+    {
+        return err_resp(
+            StatusCode::UNPROCESSABLE_ENTITY,
+            "Invalid KSA IBAN format (expected 24-character SA IBAN passing MOD 97)",
+        );
+    }
     let user_id = body
         .get("user_id")
         .and_then(|v| v.as_str())
@@ -732,12 +755,13 @@ async fn update_hr_employee_handler(
         .map(normalize_iban)
         .filter(|s| !s.is_empty());
     if let Some(ref iban) = iban_opt
-        && !validate_ksa_iban(iban) {
-            return err_resp(
-                StatusCode::UNPROCESSABLE_ENTITY,
-                "Invalid KSA IBAN format (expected 24-character SA IBAN passing MOD 97)",
-            );
-        }
+        && !validate_ksa_iban(iban)
+    {
+        return err_resp(
+            StatusCode::UNPROCESSABLE_ENTITY,
+            "Invalid KSA IBAN format (expected 24-character SA IBAN passing MOD 97)",
+        );
+    }
 
     match state
         .db
@@ -1215,7 +1239,10 @@ async fn update_hrm_attendance_handler(
     Json(body): Json<Value>,
 ) -> (StatusCode, Json<Value>) {
     let minutes_worked = body.get("minutes_worked").and_then(|v| v.as_i64());
-    let notes = body.get("notes").and_then(|v| v.as_str()).map(ToString::to_string);
+    let notes = body
+        .get("notes")
+        .and_then(|v| v.as_str())
+        .map(ToString::to_string);
     match state
         .db
         .write(move |conn| {

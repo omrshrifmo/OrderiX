@@ -59,7 +59,10 @@ pub fn router() -> Router<AppState> {
             post(trigger_multibranch_eod_handler),
         )
         .route("/api/finance/safe-vault", get(safe_vault_summary_handler))
-        .route("/api/finance/safe-vault/drop", post(safe_vault_drop_handler))
+        .route(
+            "/api/finance/safe-vault/drop",
+            post(safe_vault_drop_handler),
+        )
         .route(
             "/api/finance/safe-vault/transaction",
             post(safe_vault_tx_handler),
@@ -161,7 +164,11 @@ fn err_500(e: anyhow::Error) -> axum::response::Response {
 }
 
 fn err_400(msg: impl Into<String>) -> axum::response::Response {
-    (StatusCode::BAD_REQUEST, Json(json!({ "error": msg.into() }))).into_response()
+    (
+        StatusCode::BAD_REQUEST,
+        Json(json!({ "error": msg.into() })),
+    )
+        .into_response()
 }
 
 fn today_ymd() -> String {
@@ -1428,7 +1435,11 @@ async fn list_cash_movements_handler(
 
     match db_read(&st.db, move |conn| {
         let has_mtype = has_column(conn, "cash_movements", "movement_type");
-        let type_col = if has_mtype { "cm.movement_type" } else { "cm.type" };
+        let type_col = if has_mtype {
+            "cm.movement_type"
+        } else {
+            "cm.type"
+        };
         let notes_col = if has_column(conn, "cash_movements", "notes") {
             "COALESCE(cm.notes, '')"
         } else {
@@ -1699,9 +1710,11 @@ async fn create_expense_handler(
     } else {
         format!("{title}: {raw_notes}")
     };
-    let paid_from_session_id = body
-        .get("paid_from_session_id")
-        .and_then(|v| v.as_str().map(str::to_string).or_else(|| v.as_i64().map(|n| n.to_string())));
+    let paid_from_session_id = body.get("paid_from_session_id").and_then(|v| {
+        v.as_str()
+            .map(str::to_string)
+            .or_else(|| v.as_i64().map(|n| n.to_string()))
+    });
 
     match st
         .db
@@ -2215,8 +2228,7 @@ async fn safe_vault_tx_handler(
         || matches!(
             mapped_type.as_str(),
             "owner_withdrawal" | "safe_expense_payout"
-        )
-    {
+        ) {
         "out"
     } else {
         "in"
@@ -2451,7 +2463,11 @@ async fn anti_theft_summary_handler(
     }
 }
 
-async fn insert_anomaly_log(st: &AppState, body: Value, default_type: &str) -> anyhow::Result<Value> {
+async fn insert_anomaly_log(
+    st: &AppState,
+    body: Value,
+    default_type: &str,
+) -> anyhow::Result<Value> {
     let event_type = body
         .get("event_type")
         .and_then(|v| v.as_str())
@@ -2853,7 +2869,11 @@ async fn owner_pulse_quick_action_handler(
         let backup_dir = st.data_dir.join("backups");
         let stamp = chrono::Utc::now().format("%Y%m%d-%H%M%S").to_string();
         let dst = backup_dir.join(format!("orderix-manual-{stamp}.db"));
-        return match tokio::task::spawn_blocking(move || create_sqlite_snapshot(&db_path, &dst).map(|sha| (dst, sha))).await {
+        return match tokio::task::spawn_blocking(move || {
+            create_sqlite_snapshot(&db_path, &dst).map(|sha| (dst, sha))
+        })
+        .await
+        {
             Ok(Ok((path, sha))) => (
                 StatusCode::OK,
                 Json(json!({
@@ -3225,7 +3245,20 @@ async fn price_exceptions_handler(
             .collect::<std::result::Result<Vec<_>, _>>()?
             .into_iter()
             .map(
-                |(id, oid, onum, pid, pname, orig_m, over_m, qty_micro, delta_m, reason, app_by, cat)| {
+                |(
+                    id,
+                    oid,
+                    onum,
+                    pid,
+                    pname,
+                    orig_m,
+                    over_m,
+                    qty_micro,
+                    delta_m,
+                    reason,
+                    app_by,
+                    cat,
+                )| {
                     total_delta_minor += delta_m;
                     json!({
                         "id": id,
@@ -3261,7 +3294,9 @@ async fn price_exceptions_handler(
 
 // ── 8. Payment Methods CRUD + Merge ───────────────────────────────────────────
 
-fn normalize_payment_method_name(raw: Option<&str>) -> std::result::Result<String, (StatusCode, &'static str)> {
+fn normalize_payment_method_name(
+    raw: Option<&str>,
+) -> std::result::Result<String, (StatusCode, &'static str)> {
     let Some(s) = raw else {
         return Err((StatusCode::BAD_REQUEST, "Name is required"));
     };
@@ -3294,7 +3329,10 @@ fn count_payment_method_usage(conn: &Connection, method_id: i64) -> i64 {
     .unwrap_or(0)
 }
 
-fn list_payment_methods_from_db(conn: &Connection, include_inactive: bool) -> anyhow::Result<Vec<Value>> {
+fn list_payment_methods_from_db(
+    conn: &Connection,
+    include_inactive: bool,
+) -> anyhow::Result<Vec<Value>> {
     if !table_exists(conn, "payment_methods") {
         return Ok(Vec::new());
     }

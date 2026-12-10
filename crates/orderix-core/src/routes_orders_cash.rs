@@ -11,7 +11,7 @@ use serde_json::{Map, Value, json};
 use sha2::{Digest, Sha256};
 use uuid::Uuid;
 
-use crate::bom::{resolve_item_bom_lines, BomDeductionLine, RefundBomAction};
+use crate::bom::{BomDeductionLine, RefundBomAction, resolve_item_bom_lines};
 use crate::server::AppState;
 use crate::z_report::{
     build_blind_shift_z_report, build_shift_z_report, compute_cash_session_expected_cash_cents,
@@ -101,9 +101,19 @@ pub fn ensure_w3_schema(conn: &Connection) -> anyhow::Result<()> {
     ensure_column(conn, "orders", "delivery_fee", "REAL NOT NULL DEFAULT 0")?;
     ensure_column(conn, "orders", "courier_name", "TEXT")?;
     ensure_column(conn, "orders", "courier_staff_id", "TEXT")?;
-    ensure_column(conn, "orders", "courier_settled", "INTEGER NOT NULL DEFAULT 0")?;
+    ensure_column(
+        conn,
+        "orders",
+        "courier_settled",
+        "INTEGER NOT NULL DEFAULT 0",
+    )?;
     ensure_column(conn, "orders", "settled_at", "TEXT")?;
-    ensure_column(conn, "orders", "pre_bill_printed", "INTEGER NOT NULL DEFAULT 0")?;
+    ensure_column(
+        conn,
+        "orders",
+        "pre_bill_printed",
+        "INTEGER NOT NULL DEFAULT 0",
+    )?;
     ensure_column(conn, "orders", "notes", "TEXT DEFAULT ''")?;
     ensure_column(conn, "orders", "guest_count", "INTEGER NOT NULL DEFAULT 1")?;
     ensure_column(conn, "orders", "updated_at", "TEXT")?;
@@ -130,15 +140,35 @@ pub fn ensure_w3_schema(conn: &Connection) -> anyhow::Result<()> {
     ensure_column(conn, "refunds", "refund_number", "TEXT")?;
     ensure_column(conn, "refunds", "reason", "TEXT")?;
     ensure_column(conn, "refunds", "items_json", "TEXT")?;
-    ensure_column(conn, "refunds", "bom_action", "TEXT DEFAULT 'return_to_stock'")?;
+    ensure_column(
+        conn,
+        "refunds",
+        "bom_action",
+        "TEXT DEFAULT 'return_to_stock'",
+    )?;
     ensure_column(conn, "refunds", "processed_by", "TEXT")?;
-    ensure_column(conn, "refunds", "manager_pin_verified", "INTEGER NOT NULL DEFAULT 0")?;
+    ensure_column(
+        conn,
+        "refunds",
+        "manager_pin_verified",
+        "INTEGER NOT NULL DEFAULT 0",
+    )?;
 
     ensure_column(conn, "cash_sessions", "opened_by", "TEXT")?;
     ensure_column(conn, "cash_sessions", "opened_by_name", "TEXT")?;
     ensure_column(conn, "cash_sessions", "opened_at", "TEXT")?;
-    ensure_column(conn, "cash_sessions", "opening_float_cents", "INTEGER NOT NULL DEFAULT 0")?;
-    ensure_column(conn, "cash_sessions", "status", "TEXT NOT NULL DEFAULT 'open'")?;
+    ensure_column(
+        conn,
+        "cash_sessions",
+        "opening_float_cents",
+        "INTEGER NOT NULL DEFAULT 0",
+    )?;
+    ensure_column(
+        conn,
+        "cash_sessions",
+        "status",
+        "TEXT NOT NULL DEFAULT 'open'",
+    )?;
     ensure_column(conn, "cash_sessions", "closed_at", "TEXT")?;
     ensure_column(conn, "cash_sessions", "closed_by", "TEXT")?;
     ensure_column(conn, "cash_sessions", "closure_id", "TEXT")?;
@@ -147,24 +177,74 @@ pub fn ensure_w3_schema(conn: &Connection) -> anyhow::Result<()> {
     ensure_column(conn, "cash_closures", "cash_session_id", "TEXT")?;
     ensure_column(conn, "cash_closures", "closed_by_name", "TEXT")?;
     ensure_column(conn, "cash_closures", "closed_by_role", "TEXT")?;
-    ensure_column(conn, "cash_closures", "counted_cash_cents", "INTEGER DEFAULT 0")?;
+    ensure_column(
+        conn,
+        "cash_closures",
+        "counted_cash_cents",
+        "INTEGER DEFAULT 0",
+    )?;
     ensure_column(conn, "cash_closures", "declared_cash", "REAL DEFAULT 0")?;
-    ensure_column(conn, "cash_closures", "expected_cash_cents", "INTEGER DEFAULT 0")?;
+    ensure_column(
+        conn,
+        "cash_closures",
+        "expected_cash_cents",
+        "INTEGER DEFAULT 0",
+    )?;
     ensure_column(conn, "cash_closures", "variance_cents", "INTEGER DEFAULT 0")?;
     ensure_column(conn, "cash_closures", "variance", "REAL DEFAULT 0")?;
-    ensure_column(conn, "cash_closures", "total_sales_cents", "INTEGER DEFAULT 0")?;
-    ensure_column(conn, "cash_closures", "gross_collected_cents", "INTEGER DEFAULT 0")?;
-    ensure_column(conn, "cash_closures", "net_collected_cents", "INTEGER DEFAULT 0")?;
+    ensure_column(
+        conn,
+        "cash_closures",
+        "total_sales_cents",
+        "INTEGER DEFAULT 0",
+    )?;
+    ensure_column(
+        conn,
+        "cash_closures",
+        "gross_collected_cents",
+        "INTEGER DEFAULT 0",
+    )?;
+    ensure_column(
+        conn,
+        "cash_closures",
+        "net_collected_cents",
+        "INTEGER DEFAULT 0",
+    )?;
     ensure_column(conn, "cash_closures", "dine_in_sales", "REAL DEFAULT 0")?;
     ensure_column(conn, "cash_closures", "takeaway_sales", "REAL DEFAULT 0")?;
     ensure_column(conn, "cash_closures", "delivery_sales", "REAL DEFAULT 0")?;
     ensure_column(conn, "cash_closures", "wallet_sales", "REAL DEFAULT 0")?;
-    ensure_column(conn, "cash_closures", "total_orders_count", "INTEGER DEFAULT 0")?;
+    ensure_column(
+        conn,
+        "cash_closures",
+        "total_orders_count",
+        "INTEGER DEFAULT 0",
+    )?;
     ensure_column(conn, "cash_closures", "expected_bom_cost", "REAL DEFAULT 0")?;
-    ensure_column(conn, "cash_closures", "expected_gross_profit", "REAL DEFAULT 0")?;
-    ensure_column(conn, "cash_closures", "expected_net_profit", "REAL DEFAULT 0")?;
-    ensure_column(conn, "cash_closures", "declared_card_slips", "REAL DEFAULT 0")?;
-    ensure_column(conn, "cash_closures", "declared_wallet_slips", "REAL DEFAULT 0")?;
+    ensure_column(
+        conn,
+        "cash_closures",
+        "expected_gross_profit",
+        "REAL DEFAULT 0",
+    )?;
+    ensure_column(
+        conn,
+        "cash_closures",
+        "expected_net_profit",
+        "REAL DEFAULT 0",
+    )?;
+    ensure_column(
+        conn,
+        "cash_closures",
+        "declared_card_slips",
+        "REAL DEFAULT 0",
+    )?;
+    ensure_column(
+        conn,
+        "cash_closures",
+        "declared_wallet_slips",
+        "REAL DEFAULT 0",
+    )?;
     ensure_column(conn, "cash_closures", "linked_preblind_id", "TEXT")?;
     ensure_column(conn, "cash_closures", "z_number", "INTEGER DEFAULT 1")?;
     ensure_column(conn, "cash_closures", "notes", "TEXT")?;
@@ -187,11 +267,26 @@ pub fn ensure_w3_schema(conn: &Connection) -> anyhow::Result<()> {
     ensure_column(conn, "tables", "pos_y", "REAL")?;
     ensure_column(conn, "tables", "is_active", "INTEGER NOT NULL DEFAULT 1")?;
 
-    ensure_column(conn, "kitchen_stations", "category_ids", "TEXT DEFAULT '[]'")?;
+    ensure_column(
+        conn,
+        "kitchen_stations",
+        "category_ids",
+        "TEXT DEFAULT '[]'",
+    )?;
     ensure_column(conn, "kitchen_stations", "table_ids", "TEXT DEFAULT '[]'")?;
     ensure_column(conn, "kitchen_stations", "order_types", "TEXT DEFAULT '[]'")?;
-    ensure_column(conn, "kitchen_stations", "is_active", "INTEGER NOT NULL DEFAULT 1")?;
-    ensure_column(conn, "kitchen_stations", "sort_order", "INTEGER NOT NULL DEFAULT 0")?;
+    ensure_column(
+        conn,
+        "kitchen_stations",
+        "is_active",
+        "INTEGER NOT NULL DEFAULT 1",
+    )?;
+    ensure_column(
+        conn,
+        "kitchen_stations",
+        "sort_order",
+        "INTEGER NOT NULL DEFAULT 0",
+    )?;
     ensure_column(conn, "kitchen_stations", "updated_at", "TEXT")?;
 
     Ok(())
@@ -357,7 +452,10 @@ async fn method_not_allowed_json() -> impl IntoResponse {
 }
 
 fn bad_request(msg: impl Into<String>) -> (StatusCode, Json<Value>) {
-    (StatusCode::BAD_REQUEST, Json(json!({ "error": msg.into() })))
+    (
+        StatusCode::BAD_REQUEST,
+        Json(json!({ "error": msg.into() })),
+    )
 }
 
 fn unprocessable(msg: impl Into<String>) -> (StatusCode, Json<Value>) {
@@ -891,7 +989,10 @@ fn execute_bill_payment_txn(
         }));
     }
 
-    let tip_amount = req.tip_amount.filter(|v| v.is_finite() && *v >= 0.0).unwrap_or(0.0);
+    let tip_amount = req
+        .tip_amount
+        .filter(|v| v.is_finite() && *v >= 0.0)
+        .unwrap_or(0.0);
     let details_json = serde_json::to_string(&details_arr).unwrap_or_else(|_| "[]".to_string());
 
     conn.execute(
@@ -1336,7 +1437,14 @@ async fn update_order_status_handler(
     let st_val = req.status.trim().to_ascii_lowercase();
     if !matches!(
         st_val.as_str(),
-        "pending" | "preparing" | "ready" | "served" | "completed" | "cancelled" | "voided" | "held"
+        "pending"
+            | "preparing"
+            | "ready"
+            | "served"
+            | "completed"
+            | "cancelled"
+            | "voided"
+            | "held"
     ) {
         return bad_request("Invalid order status").into_response();
     }
@@ -1950,8 +2058,9 @@ async fn pay_bill_handler(
                     |r| r.get(0),
                 )
                 .map_err(|_| anyhow::anyhow!("ERR_404:Bill not found"))?;
-            let out = execute_bill_payment_txn(&tx, &bill_id, &order_id, &req, &actor, idem.as_deref())
-                .map_err(|(code, msg)| anyhow::anyhow!("ERR_{}:{msg}", code.as_u16()))?;
+            let out =
+                execute_bill_payment_txn(&tx, &bill_id, &order_id, &req, &actor, idem.as_deref())
+                    .map_err(|(code, msg)| anyhow::anyhow!("ERR_{}:{msg}", code.as_u16()))?;
             tx.commit()?;
             Ok(out)
         })
@@ -2200,10 +2309,12 @@ fn execute_refund_txn(
         .as_deref()
         .or(req.manager_pin.as_deref())
         .or(req.pin.as_deref());
-    let approver_id = value_as_string(&req.approver_id).or_else(|| value_as_string(&req.manager_id));
-    let (approver_uid, _approver_name) = verify_manager_pin(conn, pin_supplied, approver_id.as_deref())
-        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?
-        .map_err(|(code, msg)| (code, msg.to_string()))?;
+    let approver_id =
+        value_as_string(&req.approver_id).or_else(|| value_as_string(&req.manager_id));
+    let (approver_uid, _approver_name) =
+        verify_manager_pin(conn, pin_supplied, approver_id.as_deref())
+            .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?
+            .map_err(|(code, msg)| (code, msg.to_string()))?;
 
     let raw_bill_id = value_as_string(&req.bill_id);
     let raw_order_id = path_order_id.or_else(|| value_as_string(&req.order_id));
@@ -3197,7 +3308,9 @@ async fn create_cash_closure_handler(
     }
     let actor = actor_from_headers(&headers);
     let role = role_from_headers(&headers);
-    let ctype = req.closure_type.unwrap_or_else(|| "full_day_close".to_string());
+    let ctype = req
+        .closure_type
+        .unwrap_or_else(|| "full_day_close".to_string());
     let scope = if ctype == "pre_blind_cashier" {
         "pre_blind"
     } else {
@@ -3489,7 +3602,10 @@ async fn cash_closure_z_report_handler(
     );
     if !is_mgr {
         let sid = req.shift_id.clone().unwrap_or_default();
-        return match st.db.read(move |conn| build_blind_shift_z_report(conn, &sid, &role)) {
+        return match st
+            .db
+            .read(move |conn| build_blind_shift_z_report(conn, &sid, &role))
+        {
             Ok(v) => (StatusCode::OK, Json(v)).into_response(),
             Err(e) => bad_request(e.to_string()).into_response(),
         };
@@ -3671,19 +3787,34 @@ async fn update_table_handler(
         .db
         .write(move |conn| {
             if let Some(cap) = req.capacity {
-                conn.execute("UPDATE tables SET capacity = ?1 WHERE CAST(id AS TEXT) = ?2", rusqlite::params![cap, table_id])?;
+                conn.execute(
+                    "UPDATE tables SET capacity = ?1 WHERE CAST(id AS TEXT) = ?2",
+                    rusqlite::params![cap, table_id],
+                )?;
             }
             if let Some(num) = req.number {
-                conn.execute("UPDATE tables SET number = ?1 WHERE CAST(id AS TEXT) = ?2", rusqlite::params![num, table_id])?;
+                conn.execute(
+                    "UPDATE tables SET number = ?1 WHERE CAST(id AS TEXT) = ?2",
+                    rusqlite::params![num, table_id],
+                )?;
             }
             if let Some(fl) = req.floor {
-                conn.execute("UPDATE tables SET floor = ?1 WHERE CAST(id AS TEXT) = ?2", rusqlite::params![fl, table_id])?;
+                conn.execute(
+                    "UPDATE tables SET floor = ?1 WHERE CAST(id AS TEXT) = ?2",
+                    rusqlite::params![fl, table_id],
+                )?;
             }
             if let Some(sec) = req.section {
-                conn.execute("UPDATE tables SET section = ?1 WHERE CAST(id AS TEXT) = ?2", rusqlite::params![sec, table_id])?;
+                conn.execute(
+                    "UPDATE tables SET section = ?1 WHERE CAST(id AS TEXT) = ?2",
+                    rusqlite::params![sec, table_id],
+                )?;
             }
             if let Some(stv) = req.status {
-                conn.execute("UPDATE tables SET status = ?1 WHERE CAST(id AS TEXT) = ?2", rusqlite::params![stv, table_id])?;
+                conn.execute(
+                    "UPDATE tables SET status = ?1 WHERE CAST(id AS TEXT) = ?2",
+                    rusqlite::params![stv, table_id],
+                )?;
             }
             Ok(json!({ "ok": true, "id": table_id }))
         })
@@ -4075,14 +4206,23 @@ pub fn orders_cash_router() -> Router<AppState> {
             "/api/held-orders",
             get(list_held_orders_handler).post(upsert_held_order_handler),
         )
-        .route("/api/held-orders/{tableId}", delete(delete_held_order_handler))
+        .route(
+            "/api/held-orders/{tableId}",
+            delete(delete_held_order_handler),
+        )
         // Cash Sessions & Shifts
         .route(
             "/api/cash-sessions/open",
             post(open_cash_session_handler).get(method_not_allowed_json),
         )
-        .route("/api/cash-sessions/current", get(current_cash_session_handler))
-        .route("/api/cash-sessions/active", get(current_cash_session_handler))
+        .route(
+            "/api/cash-sessions/current",
+            get(current_cash_session_handler),
+        )
+        .route(
+            "/api/cash-sessions/active",
+            get(current_cash_session_handler),
+        )
         .route(
             "/api/cash-sessions/{id}/close",
             post(close_cash_session_handler).get(method_not_allowed_json),
@@ -4097,8 +4237,14 @@ pub fn orders_cash_router() -> Router<AppState> {
             "/api/cash-closures",
             get(list_cash_closures_handler).post(create_cash_closure_handler),
         )
-        .route("/api/cash-closures/history", get(list_cash_closures_handler))
-        .route("/api/cash-closures/preview", get(cash_closure_preview_handler))
+        .route(
+            "/api/cash-closures/history",
+            get(list_cash_closures_handler),
+        )
+        .route(
+            "/api/cash-closures/preview",
+            get(cash_closure_preview_handler),
+        )
         .route(
             "/api/cash-closures/movements",
             get(list_cash_movements_handler).post(create_cash_movement_handler),

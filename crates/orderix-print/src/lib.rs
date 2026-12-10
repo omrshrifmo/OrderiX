@@ -313,7 +313,11 @@ fn send_winspool_raw(printer_name: &str, bytes: &[u8]) -> PrintResult<()> {
 
     #[link(name = "winspool")]
     unsafe extern "system" {
-        fn OpenPrinterW(pPrinterName: *const u16, phPrinter: *mut *mut c_void, pDefault: *mut c_void) -> i32;
+        fn OpenPrinterW(
+            pPrinterName: *const u16,
+            phPrinter: *mut *mut c_void,
+            pDefault: *mut c_void,
+        ) -> i32;
         fn ClosePrinter(hPrinter: *mut c_void) -> i32;
         fn StartDocPrinterW(hPrinter: *mut c_void, Level: u32, pDocInfo: *const DocInfo1W) -> u32;
         fn EndDocPrinter(hPrinter: *mut c_void) -> i32;
@@ -369,7 +373,9 @@ fn send_winspool_raw(printer_name: &str, bytes: &[u8]) -> PrintResult<()> {
             unsafe {
                 EndDocPrinter(handle);
             }
-            return Err(PrintError::Transport(format!("StartPagePrinter failed: {err}")));
+            return Err(PrintError::Transport(format!(
+                "StartPagePrinter failed: {err}"
+            )));
         }
 
         let mut written_total = 0usize;
@@ -413,7 +419,9 @@ pub fn dispatch_escpos_bytes(
     timeout_ms: u64,
 ) -> PrintResult<()> {
     match transport {
-        PrinterTransportKind::Tcp9100 => TcpEscPosTransport { timeout_ms }.send_bytes(endpoint, bytes),
+        PrinterTransportKind::Tcp9100 => {
+            TcpEscPosTransport { timeout_ms }.send_bytes(endpoint, bytes)
+        }
         PrinterTransportKind::UsbDevice => {
             let trimmed = endpoint.trim();
             let looks_like_path = trimmed.starts_with('/')
@@ -430,7 +438,9 @@ pub fn dispatch_escpos_bytes(
                 ))
             }
         }
-        PrinterTransportKind::OsSpooler => OsSpoolerTransport::default().send_bytes(endpoint, bytes),
+        PrinterTransportKind::OsSpooler => {
+            OsSpoolerTransport::default().send_bytes(endpoint, bytes)
+        }
         PrinterTransportKind::BluetoothSpp => UsbEscPosTransport.send_bytes(endpoint, bytes),
         PrinterTransportKind::LoopbackDryRun => Ok(()),
     }
@@ -808,11 +818,7 @@ pub fn process_print_jobs_routed_once(
                 ep,
                 fb,
             ),
-            None => (
-                PrinterTransportKind::Tcp9100,
-                job.printer_id.clone(),
-                None,
-            ),
+            None => (PrinterTransportKind::Tcp9100, job.printer_id.clone(), None),
         };
 
         match dispatch_escpos_bytes(transport_kind, &endpoint, &job.payload_bytes, timeout_ms) {

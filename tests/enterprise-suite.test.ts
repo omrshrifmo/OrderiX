@@ -2662,6 +2662,11 @@ async function main() {
           fileCode.includes("useTranslations('finance')") && !fileCode.includes('tr('),
           `${relPath} must use useTranslations('finance') with zero hardcoded tr() calls`
         );
+      } else if (relPath === 'frontend/src/app/(dashboard)/owner-pulse/page.tsx') {
+        assertOrThrow(
+          fileCode.includes("useTranslations('ownerPulse')") && !fileCode.includes('tr('),
+          `${relPath} must use useTranslations('ownerPulse') with zero hardcoded tr() calls`
+        );
       } else {
         assertOrThrow(
           fileCode.includes('useAppLanguage') && fileCode.includes('@/lib/i18n/bilingual'),
