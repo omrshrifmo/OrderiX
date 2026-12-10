@@ -29,7 +29,7 @@ fn test_intel_v60_hardening_and_append_only_ledger() {
     // 3. Verify 601_intel_v60_hardening.sql view & append-only triggers
     conn.execute(
         "INSERT INTO di_decision_outcomes (decision_id, horizon_days, realized_minor, counterfactual_minor, recorded_at_ms)
-         VALUES (1, 7, 16000, 12000, 1700000000000)",
+         VALUES (1, 7, 16000, 12000, 9999999999999)",
         [],
     )
     .expect("insert outcome");

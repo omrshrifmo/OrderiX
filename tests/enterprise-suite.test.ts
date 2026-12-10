@@ -2715,15 +2715,17 @@ async function main() {
       const targetFullPath = path.resolve(__dirname, '..', target.path);
       assertOrThrow(fs.existsSync(targetFullPath), `Localized target exists: ${target.path}`);
       const code = fs.readFileSync(targetFullPath, 'utf8');
-      const isUseTranslationsHaccp = target.path === 'frontend/src/app/(dashboard)/haccp/page.tsx';
-      const matches = isUseTranslationsHaccp
+      const isUseTranslations =
+        target.path === 'frontend/src/app/(dashboard)/haccp/page.tsx' ||
+        target.path === 'frontend/src/app/(dashboard)/owner-pulse/page.tsx';
+      const matches = isUseTranslations
         ? code.match(/\bt\(['"]/g) || []
         : code.match(/tr\([^)]*[\u0600-\u06FF]/g) || [];
       assertOrThrow(
         matches.length >= target.min,
         `Localization threshold satisfied for ${target.path}: expected >= ${target.min}, got ${matches.length}`
       );
-      console.log(`   ✓ ${target.path}: ${matches.length} ${isUseTranslationsHaccp ? 't()' : 'tr() Arabic'} occurrences (min: ${target.min})`);
+      console.log(`   ✓ ${target.path}: ${matches.length} ${isUseTranslations ? 't()' : 'tr() Arabic'} occurrences (min: ${target.min})`);
     }
     console.log('   All 10 dashboard pages and components strictly meet deep Arabic localization thresholds.');
 
