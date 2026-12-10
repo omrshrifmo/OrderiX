@@ -194,7 +194,7 @@ export default function FloorplanEditor({ mode, canManage = false, tables, order
   const [isOverTray, setIsOverTray] = useState(false);
   const [saving, setSaving] = useState(false);
   const [dragId, setDragId] = useState<string | null>(null);
-  const [activeFloor, setActiveFloor] = useState<string>('');
+  const [activeFloor, setActiveFloor] = useState<string | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [formOpen, setFormOpen] = useState(false);
   const [form, setForm] = useState<TableForm>(EMPTY_FORM);
@@ -296,7 +296,7 @@ export default function FloorplanEditor({ mode, canManage = false, tables, order
   }, [tables]);
 
   const overview = activeFloor === ALL_FLOORS;
-  const floor = overview ? '' : (floors.includes(activeFloor) ? activeFloor : (floors[0] ?? ''));
+  const floor = overview ? '' : (activeFloor !== null && floors.includes(activeFloor) ? activeFloor : (floors[0] ?? ''));
   const namedFloors = floors.filter((f) => f !== '');
 
   // Load per-floor canvas size from localStorage when the active floor changes,
@@ -626,7 +626,7 @@ export default function FloorplanEditor({ mode, canManage = false, tables, order
       toast.success(t('floorDeleted'), { position: 'top-center' });
       const target = floorDeleteTarget;
       setFloorDeleteTarget(null);
-      setActiveFloor((cur) => (cur === target ? '' : cur));
+      setActiveFloor((cur) => (cur === target ? null : cur));
       onSaved?.();
     } catch {
       toast.error(t('floorDeleteFailed'), { position: 'top-center' });

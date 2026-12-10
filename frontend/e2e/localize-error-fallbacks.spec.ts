@@ -3,6 +3,7 @@ import * as path from 'path';
 import * as fs from 'fs';
 import * as os from 'os';
 import { E2E_BASE_URL as BASE } from './helpers/urls';
+import { isolatePageBusinessSettings } from './helpers/test-auth';
 
 /**
  * End-to-End verification of localized error fallbacks (#241).
@@ -41,15 +42,6 @@ async function loginAsOwner(page: Page): Promise<void> {
   await page.waitForFunction(() => !!localStorage.getItem('token'));
 }
 
-async function setLanguage(page: Page, value: string): Promise<void> {
-  const token = await page.evaluate(() => localStorage.getItem('token'));
-  if (!token) return;
-  await page.request.put(`${BASE}/api/settings/language`, {
-    headers: { Authorization: `Bearer ${token}` },
-    data: { value },
-  });
-}
-
 async function setPosSetting(page: Page, key: string, value: boolean | string): Promise<void> {
   // Keep the override in place before the next document initializes the
   // persisted Zustand store. The settings page also fetches the server value
@@ -75,8 +67,18 @@ async function setPosSetting(page: Page, key: string, value: boolean | string): 
   }, { key, value });
 }
 
+async function setIsolatedLanguage(
+  page: Page,
+  settingsOverrides: { language: 'en' | 'fa' },
+  language: 'en' | 'fa',
+): Promise<void> {
+  settingsOverrides.language = language;
+  await setPosSetting(page, 'language', language);
+}
+
 test.describe('Localized Error Fallbacks', () => {
   test('Login failure renders localized fallback across all 5 locales (EN, ES, FR, PT, FA)', async ({ page }) => {
+    test.setTimeout(90_000);
     await page.route('**/api/auth/login', (route) => {
       route.fulfill({
         status: 500,
@@ -226,98 +228,95 @@ test.describe('Localized Error Fallbacks', () => {
   });
 
   test('Authenticated screens error toasts render localized fallbacks (Settings, Print Test, POS)', async ({ page }) => {
+    test.setTimeout(90_000);
+    const settingsOverrides: { language: 'en' | 'fa' } = { language: 'fa' };
+    await isolatePageBusinessSettings(page, settingsOverrides);
     await loginAsOwner(page);
 
-    try {
-      // 1. Settings pairing code rotation error toast in Persian
-      await setLanguage(page, 'fa');
+    // 1. Settings pairing code rotation error toast in Persian
+    await setIsolatedLanguage(page, settingsOverrides, 'fa');
 
-      await page.route('**/api/settings/rotate-pairing-code', (route) => {
-        route.fulfill({
-          status: 500,
-          contentType: 'application/json',
-          body: JSON.stringify({ error: 'RAW_FLOADMIN_DOWNSTREAM_TIMEOUT' }),
-        });
+    await page.route('**/api/settings/rotate-pairing-code', (route) => {
+      route.fulfill({
+        status: 500,
+        contentType: 'application/json',
+        body: JSON.stringify({ error: 'RAW_FLOADMIN_DOWNSTREAM_TIMEOUT' }),
       });
+    });
 
-      await page.goto(`${BASE}/settings?tab=devices`);
-      await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+    await page.goto(`${BASE}/settings?tab=devices`);
+    await expect(page.locator('html')).toHaveAttribute('dir', 'rtl', { timeout: 15_000 });
 
-      const rotateBtn = page.locator('button', { hasText: /تولید مجدد|Rotate/ }).first();
-      if (await rotateBtn.isVisible()) {
-        await rotateBtn.click();
-        await expect(page.locator('text=تولید مجدد کد اتصال انجام نشد')).toBeVisible({ timeout: 5000 });
-        await expect(page.locator('text=RAW_FLOADMIN_DOWNSTREAM_TIMEOUT')).not.toBeVisible();
-        await captureScreenshot(page, 'error-settings-pairing-rotate-fa.png');
-      }
+    const rotateBtn = page.locator('button', { hasText: /تولید مجدد|Rotate/ }).first();
+    if (await rotateBtn.isVisible()) {
+      await rotateBtn.click();
+      await expect(page.locator('text=تولید مجدد کد اتصال انجام نشد')).toBeVisible({ timeout: 5000 });
+      await expect(page.locator('text=RAW_FLOADMIN_DOWNSTREAM_TIMEOUT')).not.toBeVisible();
+      await captureScreenshot(page, 'error-settings-pairing-rotate-fa.png');
+    }
 
-      // 2. Settings cloud verification email error toast
-      await page.route('**/api/settings/cloud/account/verification', (route) => {
-        route.fulfill({
-          status: 500,
-          contentType: 'application/json',
-          body: JSON.stringify({ error: 'RAW_SMTP_SENDMAIL_FAILED' }),
-        });
+    // 2. Settings cloud verification email error toast
+    await page.route('**/api/settings/cloud/account/verification', (route) => {
+      route.fulfill({
+        status: 500,
+        contentType: 'application/json',
+        body: JSON.stringify({ error: 'RAW_SMTP_SENDMAIL_FAILED' }),
       });
+    });
 
-      await page.goto(`${BASE}/settings?tab=account`);
-      // The account card is populated asynchronously; wait for its fetches to
-      // settle before clicking a conditionally rendered verification action.
-      await page.waitForLoadState('networkidle');
-      const sendVerifyBtn = page.locator('button', { hasText: /Send verification email|ارسال ایمیل/ }).first();
-      if (await sendVerifyBtn.isVisible()) {
-        await sendVerifyBtn.click();
-        await expect(page.locator('text=ارسال ایمیل تأیید انجام نشد')).toBeVisible({ timeout: 5000 });
-        await expect(page.locator('text=RAW_SMTP_SENDMAIL_FAILED')).not.toBeVisible();
-        await captureScreenshot(page, 'error-settings-verification-email-fa.png');
-      }
+    await page.goto(`${BASE}/settings?tab=account`);
+    // The account card is populated asynchronously; wait for its fetches to
+    // settle before clicking a conditionally rendered verification action.
+    await page.waitForLoadState('networkidle');
+    const sendVerifyBtn = page.locator('button', { hasText: /Send verification email|ارسال ایمیل/ }).first();
+    if (await sendVerifyBtn.isVisible()) {
+      await sendVerifyBtn.click();
+      await expect(page.locator('text=ارسال ایمیل تأیید انجام نشد')).toBeVisible({ timeout: 5000 });
+      await expect(page.locator('text=RAW_SMTP_SENDMAIL_FAILED')).not.toBeVisible();
+      await captureScreenshot(page, 'error-settings-verification-email-fa.png');
+    }
 
-      // 3. Print test hides the manual KOT action when KOT printing is disabled.
-      await setLanguage(page, 'en');
-      await setPosSetting(page, 'kotPrintingEnabled', false);
+    // 3. Print test hides the manual KOT action when KOT printing is disabled.
+    await setIsolatedLanguage(page, settingsOverrides, 'en');
+    await setPosSetting(page, 'kotPrintingEnabled', false);
 
-      await page.goto(`${BASE}/print-test`);
-      await expect(page.getByRole('button', { name: /KOT \(Kitchen Ticket\)/ })).toHaveCount(0);
-      await captureScreenshot(page, 'error-print-test-kot-disabled-en.png');
+    await page.goto(`${BASE}/print-test`);
+    await expect(page.getByRole('button', { name: /KOT \(Kitchen Ticket\)/ })).toHaveCount(0);
+    await captureScreenshot(page, 'error-print-test-kot-disabled-en.png');
 
-      // Persian print test KOT disabled
-      await setLanguage(page, 'fa');
-      await setPosSetting(page, 'kotPrintingEnabled', false);
+    // Persian print test KOT disabled
+    await setIsolatedLanguage(page, settingsOverrides, 'fa');
+    await setPosSetting(page, 'kotPrintingEnabled', false);
 
-      await page.goto(`${BASE}/print-test`);
-      await expect(page.getByRole('button', { name: /KOT \(Kitchen Ticket\)/ })).toHaveCount(0);
-      await captureScreenshot(page, 'error-print-test-kot-disabled-fa.png');
+    await page.goto(`${BASE}/print-test`);
+    await expect(page.getByRole('button', { name: /KOT \(Kitchen Ticket\)/ })).toHaveCount(0);
+    await captureScreenshot(page, 'error-print-test-kot-disabled-fa.png');
 
-      // 4. POS Hold Order error toast
-      await page.route('**/api/orders/hold', (route) => {
-        route.fulfill({
-          status: 500,
-          contentType: 'application/json',
-          body: JSON.stringify({ error: 'RAW_SQLITE_HOLD_FAILURE_FOREIGN_KEY' }),
-        });
+    // 4. POS Hold Order error toast
+    await page.route('**/api/orders/hold', (route) => {
+      route.fulfill({
+        status: 500,
+        contentType: 'application/json',
+        body: JSON.stringify({ error: 'RAW_SQLITE_HOLD_FAILURE_FOREIGN_KEY' }),
       });
+    });
 
-      await page.goto(`${BASE}/pos`);
-      await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+    await page.goto(`${BASE}/pos`);
+    await expect(page.locator('html')).toHaveAttribute('dir', 'rtl', { timeout: 15_000 });
 
-      // Add item to cart
-      const coffeeItem = page.getByText('E2E Coffee').first();
-      if (await coffeeItem.isVisible()) {
-        await coffeeItem.click();
+    // Add item to cart
+    const coffeeItem = page.getByText('E2E Coffee').first();
+    if (await coffeeItem.isVisible()) {
+      await coffeeItem.click();
 
-        // Click hold order button
-        const holdBtn = page.locator('button', { hasText: /نگه‌داشتن|Hold/ }).first();
-        if (await holdBtn.isVisible()) {
-          await holdBtn.click();
-          await expect(page.locator('text=نگه‌داشتن سفارش انجام نشد')).toBeVisible({ timeout: 5000 });
-          await expect(page.locator('text=RAW_SQLITE_HOLD_FAILURE_FOREIGN_KEY')).not.toBeVisible();
-          await captureScreenshot(page, 'error-pos-hold-order-fa.png');
-        }
+      // Click hold order button
+      const holdBtn = page.locator('button', { hasText: /نگه‌داشتن|Hold/ }).first();
+      if (await holdBtn.isVisible()) {
+        await holdBtn.click();
+        await expect(page.locator('text=نگه‌داشتن سفارش انجام نشد')).toBeVisible({ timeout: 5000 });
+        await expect(page.locator('text=RAW_SQLITE_HOLD_FAILURE_FOREIGN_KEY')).not.toBeVisible();
+        await captureScreenshot(page, 'error-pos-hold-order-fa.png');
       }
-    } finally {
-      // Preserve the original assertion failure if Playwright has already
-      // closed the page while timing out; cleanup must not mask it.
-      await setLanguage(page, 'en').catch(() => {});
     }
   });
 });

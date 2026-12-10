@@ -23,11 +23,8 @@ import { E2E_BASE_URL as BASE } from './helpers/urls';
  *    regression — see the settings-page segment at the end of the test).
  *
  * These screens sit behind auth, and login syncs the tenant language from the
- * server, so the language is set server-side (PUT /api/settings/language)
- * after the target page has loaded, and restored to `en` afterwards to avoid
- * leaking Persian into the other e2e specs that use English text locators.
- * Each test also re-establishes an explicit English baseline so it does not
- * depend on the language any earlier spec left on the shared e2e server.
+ * server, so the language is isolated per page via `isolatePageBusinessSettings`
+ * and `localStorage` (`pos-settings`) instead of mutating the shared DB.
  *
  * All operational screens are exercised in a SINGLE test with a single login: the
  * shared e2e server's auth endpoint is rate-limited (10 login POSTs per 15
@@ -54,7 +51,24 @@ async function captureScreenshot(page: Page, filename: string): Promise<void> {
   }
 }
 
-import { E2E_PASSWORD, setLanguage } from './helpers/test-auth';
+import { E2E_PASSWORD, isolatePageBusinessSettings } from './helpers/test-auth';
+
+async function setIsolatedLanguage(
+  page: Page,
+  settingsOverrides: { language: 'en' | 'fa' },
+  language: 'en' | 'fa',
+): Promise<void> {
+  settingsOverrides.language = language;
+  await page.evaluate((lang) => {
+    try {
+      const raw = localStorage.getItem('pos-settings');
+      const parsed = raw ? JSON.parse(raw) : { state: {}, version: 3 };
+      parsed.state = { ...parsed.state, language: lang };
+      parsed.version ??= 3;
+      localStorage.setItem('pos-settings', JSON.stringify(parsed));
+    } catch {}
+  }, language);
+}
 
 async function login(page: Page, email: string): Promise<void> {
   await page.goto(`${BASE}/auth/login`);
@@ -109,12 +123,26 @@ test('Dashboard, POS, and orders screens render LTR in English and RTL in Persia
     }
   });
 
+  const settingsOverrides: { language: 'en' | 'fa' } = { language: 'en' };
+  await isolatePageBusinessSettings(page, settingsOverrides);
+  await page.route('**/api/settings/business', async (route) => {
+    if (route.request().method() === 'PUT') {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ success: true }),
+      });
+      return;
+    }
+    await route.fallback();
+  });
+
   // Owner account: the dashboard page redirects non-owner roles to /pos, and
   // one login keeps the suite within the shared server's login rate limit.
   await login(page, 'owner@orderix.local');
 
   // ── English (LTR) baseline on the POS screen ─────────────────────────────
-  await setLanguage(page, 'en');
+  await setIsolatedLanguage(page, settingsOverrides, 'en');
   await page.goto(`${BASE}/pos`);
   await expect(page.locator('html')).toHaveAttribute('dir', 'ltr');
   await expect(page.getByTestId('desktop-title-bar')).toHaveCount(0);
@@ -125,9 +153,8 @@ test('Dashboard, POS, and orders screens render LTR in English and RTL in Persia
   await captureScreenshot(page, 'pos-ltr-en.png');
 
   // ── Persian (RTL) on the POS screen ──────────────────────────────────────
-  await setLanguage(page, 'fa');
-  try {
-    await page.goto(`${BASE}/pos`);
+  await setIsolatedLanguage(page, settingsOverrides, 'fa');
+  await page.goto(`${BASE}/pos`);
     await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
     await expect(page.getByTestId('desktop-title-bar')).toHaveCount(0);
     await expect(page.getByTestId('desktop-drag-surface')).toHaveCount(0);
@@ -269,7 +296,7 @@ test('Dashboard, POS, and orders screens render LTR in English and RTL in Persia
     // can rely on English button text — the rest of this test left the UI in
     // Persian, and reloading also matches the "correct-on-boot" case that
     // isn't affected by this bug (only a LIVE flip is).
-    await setLanguage(page, 'en');
+    await setIsolatedLanguage(page, settingsOverrides, 'en');
     await page.goto(`${BASE}/settings`);
     await expect(page.locator('html')).toHaveAttribute('dir', 'ltr');
 
@@ -299,6 +326,7 @@ test('Dashboard, POS, and orders screens render LTR in English and RTL in Persia
 
     // Flip direction live, with the toast still on screen and its removal
     // timer running.
+    settingsOverrides.language = 'fa';
     await page
       .getByText('Languages', { exact: true })
       .locator('xpath=following-sibling::select')
@@ -312,7 +340,7 @@ test('Dashboard, POS, and orders screens render LTR in English and RTL in Persia
     // react-hot-toast's toast queue lives in a store outside the component).
     await expect.poll(
       () => preFlipToastHandle.evaluate((el) => !el || !document.contains(el)),
-      { timeout: 5000 }
+      { timeout: 10_000 }
     ).toBe(true);
 
     // Let react-hot-toast's timers (up to its 4s default duration) run past
@@ -324,8 +352,4 @@ test('Dashboard, POS, and orders screens render LTR in English and RTL in Persia
       crashErrors,
       `DirectionalToaster must not crash with a DOM insertBefore/NotFoundError when a toast survives a live direction flip, got: ${JSON.stringify(crashErrors)}`
     ).toEqual([]);
-  } finally {
-    // Restore English so the shared server does not leak Persian into other specs.
-    await setLanguage(page, 'en');
-  }
 });

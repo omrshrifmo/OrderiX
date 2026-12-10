@@ -168,3 +168,67 @@ export async function setLanguage(
     } catch {}
   }, value).catch(() => {});
 }
+
+export interface PageBusinessSettingsOverrides {
+  billing_type?: 'prepaid' | 'postpaid';
+  tables_required?: boolean;
+  language?: string;
+}
+
+/**
+ * Scopes business settings and tenant language overrides to a single Playwright
+ * page so parallel workers sharing one E2E server never race on global DB rows.
+ */
+export async function isolatePageBusinessSettings(
+  page: Page,
+  overrides: PageBusinessSettingsOverrides,
+): Promise<void> {
+  await page.route('**/api/settings/business', async (route) => {
+    try {
+      if (route.request().method() !== 'GET') {
+        await route.continue();
+        return;
+      }
+      const response = await route.fetch();
+      const contentType = response.headers()['content-type'] || '';
+      if (!contentType.includes('application/json')) {
+        await route.fulfill({ response });
+        return;
+      }
+      const json = (await response.json()) as Record<string, unknown>;
+      await route.fulfill({ response, json: { ...json, ...overrides } });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      if (/disposed|already handled|closed|aborted/i.test(msg)) return;
+      throw err;
+    }
+  });
+
+  if (overrides.language) {
+    await page.route(/\/api\/auth\/(login|me)$/, async (route) => {
+      try {
+        const lang = overrides.language;
+        const response = await route.fetch();
+        const contentType = response.headers()['content-type'] || '';
+        if (!contentType.includes('application/json') || !lang) {
+          await route.fulfill({ response });
+          return;
+        }
+        const json = (await response.json()) as Record<string, unknown>;
+        if (Array.isArray(json.tenants)) {
+          json.tenants = json.tenants.map((t) =>
+            t && typeof t === 'object' ? { ...(t as Record<string, unknown>), language: lang } : t,
+          );
+        }
+        if (json.tenant && typeof json.tenant === 'object') {
+          json.tenant = { ...(json.tenant as Record<string, unknown>), language: lang };
+        }
+        await route.fulfill({ response, json });
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : String(err);
+        if (/disposed|already handled|closed|aborted/i.test(msg)) return;
+        throw err;
+      }
+    });
+  }
+}

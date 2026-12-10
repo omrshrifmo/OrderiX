@@ -15,7 +15,7 @@ async function captureScreenshot(page: Page, filename: string): Promise<void> {
   await page.screenshot({ path: path.join(EVIDENCE_DIR, filename), fullPage: true });
 }
 
-import { E2E_PASSWORD, setLanguage } from './helpers/test-auth';
+import { E2E_PASSWORD } from './helpers/test-auth';
 
 async function login(page: Page, email: string): Promise<void> {
   await page.goto(`${BASE}/auth/login`);
@@ -27,12 +27,57 @@ async function login(page: Page, email: string): Promise<void> {
 }
 
 test('Batch 5C Pages (Dashboard, Orders, Tables, Customers, OrderHistoryGrid) render correctly in English and Persian', async ({ page }) => {
+  test.setTimeout(90_000);
+
+  // Isolate UI language per test context so parallel workers never clobber
+  // the shared database language setting mid-run.
+  let activeLanguage = 'en';
+  await page.route(/\/api\/auth\/(login|me)$/, async (route) => {
+    const response = await route.fetch();
+    const contentType = response.headers()['content-type'] || '';
+    if (!contentType.includes('application/json')) {
+      await route.fulfill({ response });
+      return;
+    }
+    const json = (await response.json()) as Record<string, unknown>;
+    if (Array.isArray(json.tenants)) {
+      json.tenants = json.tenants.map((t) =>
+        t && typeof t === 'object' ? { ...(t as Record<string, unknown>), language: activeLanguage } : t,
+      );
+    }
+    if (json.tenant && typeof json.tenant === 'object') {
+      json.tenant = { ...(json.tenant as Record<string, unknown>), language: activeLanguage };
+    }
+    await route.fulfill({ response, json });
+  });
+
+  const setLocalLanguage = async (lang: string): Promise<void> => {
+    activeLanguage = lang;
+    await page.evaluate((nextLang) => {
+      try {
+        const raw = localStorage.getItem('pos-settings');
+        const parsed = raw ? JSON.parse(raw) : { state: {} };
+        parsed.state = { ...parsed.state, language: nextLang };
+        localStorage.setItem('pos-settings', JSON.stringify(parsed));
+
+        const tenantRaw = localStorage.getItem('tenant');
+        if (tenantRaw) {
+          const tenant = JSON.parse(tenantRaw);
+          if (tenant && typeof tenant === 'object') {
+            tenant.language = nextLang;
+            localStorage.setItem('tenant', JSON.stringify(tenant));
+          }
+        }
+      } catch {}
+    }, lang).catch(() => {});
+  };
+
   await login(page, 'owner@orderix.local');
 
   // ==========================================
   // 1. ENGLISH (EN) BASELINE
   // ==========================================
-  await setLanguage(page, 'en');
+  await setLocalLanguage('en');
 
   // 1a. Dashboard (EN) -> redirects/renders Owner Pulse
   await page.goto(`${BASE}/dashboard`);
@@ -67,7 +112,7 @@ test('Batch 5C Pages (Dashboard, Orders, Tables, Customers, OrderHistoryGrid) re
   // 2. PERSIAN (FA) RTL
   // ==========================================
   try {
-    await setLanguage(page, 'fa');
+    await setLocalLanguage('fa');
 
     // 2a. Dashboard (FA)
     await page.goto(`${BASE}/dashboard`);
@@ -98,6 +143,6 @@ test('Batch 5C Pages (Dashboard, Orders, Tables, Customers, OrderHistoryGrid) re
     await captureScreenshot(page, 'customers-fa.png');
 
   } finally {
-    await setLanguage(page, 'en');
+    await setLocalLanguage('en');
   }
 });

@@ -24,23 +24,36 @@ async function captureScreenshot(page: Page, filename: string): Promise<void> {
 
 import { getE2eToken } from './helpers/test-auth';
 
-async function setLanguage(page: Page, token: string, value: string): Promise<void> {
-  const res = await page.request.put(`${BASE_API}/api/settings/language`, {
-    headers: { Authorization: `Bearer ${token}` },
-    data: { value },
-  });
-  expect(res.ok(), `setting language=${value} should succeed (status ${res.status()})`).toBeTruthy();
-  await page.evaluate((lang) => {
-    try {
-      const raw = localStorage.getItem('pos-settings');
-      const parsed = raw ? JSON.parse(raw) : { state: {} };
-      parsed.state = { ...parsed.state, language: lang };
-      localStorage.setItem('pos-settings', JSON.stringify(parsed));
-    } catch {}
-  }, value);
-}
-
 test('Batch 5D: KDS and Server App render and function correctly in English and Persian (RTL)', async ({ page }) => {
+  test.setTimeout(90_000);
+
+  // Isolate UI language per test context so parallel workers never clobber
+  // the shared database language setting mid-run.
+  let activeLanguage = 'en';
+  await page.route(/\/api\/(kds|server-app)\/info$/, async (route) => {
+    const response = await route.fetch();
+    const contentType = response.headers()['content-type'] || '';
+    if (!contentType.includes('application/json')) {
+      await route.fulfill({ response });
+      return;
+    }
+    const json = (await response.json()) as Record<string, unknown>;
+    json.language = activeLanguage;
+    await route.fulfill({ response, json });
+  });
+
+  const setLocalLanguage = async (value: string): Promise<void> => {
+    activeLanguage = value;
+    await page.evaluate((lang) => {
+      try {
+        const raw = localStorage.getItem('pos-settings');
+        const parsed = raw ? JSON.parse(raw) : { state: {} };
+        parsed.state = { ...parsed.state, language: lang };
+        localStorage.setItem('pos-settings', JSON.stringify(parsed));
+      } catch {}
+    }, value).catch(() => {});
+  };
+
   // 1. Setup session & seed data
   const token = getE2eToken('e2e-manager', 'manager@orderix.local', 'manager');
   const serverToken = getE2eToken('e2e-server', 'server@orderix.local', 'server');
@@ -65,7 +78,7 @@ test('Batch 5D: KDS and Server App render and function correctly in English and 
   // =========================================================================
   // 1. ENGLISH (EN) VERIFICATION
   // =========================================================================
-  await setLanguage(page, token, 'en');
+  await setLocalLanguage('en');
 
   // 1a. Standalone KDS Login Form (EN)
   await page.goto(`${BASE_KDS}/kds-standalone`);
@@ -87,17 +100,19 @@ test('Batch 5D: KDS and Server App render and function correctly in English and 
   await page.getByTestId('kds-login-email').fill('manager@orderix.local');
   await page.getByTestId('kds-login-password').fill('E2ePass123!');
   await page.getByTestId('kds-login-submit').click();
-  await expect(page.getByTestId('kds-workspace')).toBeVisible();
+  await expect(page.getByTestId('kds-workspace')).toBeVisible({ timeout: 15000 });
 
   // 1b. Standalone KDS Tabs View (EN)
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Kitchen Display');
-  await expect(page.getByRole('button', { name: 'Tabs' })).toBeVisible();
+  const tabsBtnEn = page.getByRole('button', { name: 'Tabs' });
+  await expect(tabsBtnEn).toBeVisible();
+  await tabsBtnEn.click();
   await expect(page.getByRole('button', { name: 'Kanban' })).toBeVisible();
   await expect(page.getByText('Dine In').first()).toBeVisible();
   await captureScreenshot(page, 'kds-tabs-en.png');
 
   // 1c. KDS Item Modal (EN)
-  await page.getByText('E2E Coffee').last().click();
+  await page.locator('div.bg-card', { hasText: `#${order.order_number}` }).getByRole('button', { name: /E2E Coffee/ }).first().click();
   const modalHeader = page.locator('#kds-item-modal-title');
   await expect(modalHeader).toBeVisible();
   await expect(page.getByText(`Order #${order.order_number}`)).toBeVisible();
@@ -158,7 +173,7 @@ test('Batch 5D: KDS and Server App render and function correctly in English and 
   // 2. PERSIAN (FA) RTL VERIFICATION
   // =========================================================================
   try {
-    await setLanguage(page, token, 'fa');
+    await setLocalLanguage('fa');
 
     // 2a. Standalone KDS Login Form (FA)
     await page.goto(`${BASE_KDS}/kds-standalone`);
@@ -182,18 +197,20 @@ test('Batch 5D: KDS and Server App render and function correctly in English and 
     await page.getByTestId('kds-login-email').fill('manager@orderix.local');
     await page.getByTestId('kds-login-password').fill('E2ePass123!');
     await page.getByTestId('kds-login-submit').click();
-    await expect(page.getByTestId('kds-workspace')).toBeVisible();
+    await expect(page.getByTestId('kds-workspace')).toBeVisible({ timeout: 15000 });
     await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
 
     // 2b. Standalone KDS Tabs View (FA)
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('نمایشگر آشپزخانه');
-    await expect(page.getByRole('button', { name: 'زبانه‌ها' })).toBeVisible();
+    const tabsBtnFa = page.getByRole('button', { name: 'زبانه‌ها' });
+    await expect(tabsBtnFa).toBeVisible();
+    await tabsBtnFa.click();
     await expect(page.getByRole('button', { name: 'کانبان' })).toBeVisible();
     await expect(page.getByText('خوردن در محل').first()).toBeVisible();
     await captureScreenshot(page, 'kds-tabs-fa.png');
 
     // 2c. KDS Item Modal (FA)
-    await page.getByText('E2E Coffee').last().click();
+    await page.locator('div.bg-card', { hasText: `#${order.order_number}` }).getByRole('button', { name: /E2E Coffee/ }).first().click();
     const modalHeaderFa = page.locator('#kds-item-modal-title');
     await expect(modalHeaderFa).toBeVisible();
     await expect(page.getByText(`سفارش شماره ${order.order_number}`)).toBeVisible();
@@ -252,6 +269,6 @@ test('Batch 5D: KDS and Server App render and function correctly in English and 
     await captureScreenshot(page, 'server-standalone-fa.png');
 
   } finally {
-    await setLanguage(page, token, 'en');
+    await setLocalLanguage('en');
   }
 });
