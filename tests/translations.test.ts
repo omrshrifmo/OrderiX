@@ -403,6 +403,9 @@ function tagParityErrors(enFlat: Record<string, string>, localeFlat: Record<stri
  * must be fixed (or added here with a comment explaining why it is shared).
  */
 const AR_INTENTIONAL_IDENTICAL: ReadonlySet<string> = new Set([
+  'common.appTitle', // brand name "OrderiX"
+  'common.brandName', // brand name "OrderiX"
+  'common.logoAlt', // brand name "OrderiX"
   'auth.emailPlaceholder', // example email
   'dashboard.exportCsv', // format label "CSV (.csv)"
   'dashboard.ticketMethodCount', // pure format: {count} ×
