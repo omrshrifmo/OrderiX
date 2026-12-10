@@ -23,6 +23,9 @@ function flattenMessages(obj, prefix = '') {
 }
 
 const AR_INTENTIONAL_IDENTICAL = new Set([
+  'common.appTitle',
+  'common.brandName',
+  'common.logoAlt',
   'auth.emailPlaceholder',
   'dashboard.exportCsv',
   'dashboard.ticketMethodCount',
@@ -68,7 +71,7 @@ const W5_LOCALIZED_TSX_FILES = [
   'frontend/src/app/customer-display/page.tsx',
   'frontend/src/app/pay-at-table/page.tsx',
   'frontend/src/app/kiosk/page.tsx',
-  'frontend/src/app/finance-pulse/page.tsx',
+  'frontend/src/app/(dashboard)/finance-pulse/page.tsx',
   'frontend/src/app/(dashboard)/finance/page.tsx',
   'frontend/src/components/settings/ReceiptBrandingSettings.tsx',
   'frontend/src/components/dashboard/CashDrawerMovementModal.tsx',
