@@ -98,7 +98,6 @@ export const test = base.extend<{ baseURL: string }, { serverEnv: WorkerServerEn
         process.env.E2E_LEGACY_SINGLE_SERVER === '1';
 
       if (useExternal) {
-        // eslint-disable-next-line react-hooks/rules-of-hooks
         await use({
           baseUrl: E2E_BASE_URL,
           kdsUrl: E2E_KDS_BASE_URL,

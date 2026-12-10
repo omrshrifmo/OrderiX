@@ -28,10 +28,39 @@ export default function B9ProductizationPanel() {
       return false;
     }
   });
-  const [tableFirstPos, setTableFirstPos] = useState(false);
-  const [addonQty, setAddonQty] = useState(true);
-  const [onlinePay, setOnlinePay] = useState(false);
-  const [checklist, setChecklist] = useState<Record<string, boolean>>({});
+  const [tableFirstPos, setTableFirstPos] = useState(() => {
+    if (typeof window === 'undefined') return false;
+    try {
+      return localStorage.getItem('orderix_table_first_pos') === '1';
+    } catch {
+      return false;
+    }
+  });
+  const [addonQty, setAddonQty] = useState(() => {
+    if (typeof window === 'undefined') return true;
+    try {
+      return localStorage.getItem('orderix_addon_qty_enabled') !== '0';
+    } catch {
+      return true;
+    }
+  });
+  const [onlinePay, setOnlinePay] = useState(() => {
+    if (typeof window === 'undefined') return false;
+    try {
+      return localStorage.getItem('orderix_online_pay_enabled') === '1';
+    } catch {
+      return false;
+    }
+  });
+  const [checklist, setChecklist] = useState<Record<string, boolean>>(() => {
+    if (typeof window === 'undefined') return {};
+    try {
+      const saved = localStorage.getItem('orderix_practice_checklist');
+      return saved ? JSON.parse(saved) : {};
+    } catch {
+      return {};
+    }
+  });
   const [wizard, setWizard] = useState({
     name: 'OrderiX Cafe',
     currency: 'EGP',
@@ -43,15 +72,6 @@ export default function B9ProductizationPanel() {
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
 
   useEffect(() => {
-    try {
-      setTableFirstPos(localStorage.getItem('orderix_table_first_pos') === '1');
-      setAddonQty(localStorage.getItem('orderix_addon_qty_enabled') !== '0');
-      setOnlinePay(localStorage.getItem('orderix_online_pay_enabled') === '1');
-      const saved = localStorage.getItem('orderix_practice_checklist');
-      if (saved) setChecklist(JSON.parse(saved));
-    } catch {
-      // ignore storage errors
-    }
     fetch('/api/v6/license/status')
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => d && setLicense(d))
