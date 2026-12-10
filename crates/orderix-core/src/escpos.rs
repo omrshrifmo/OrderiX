@@ -1391,10 +1391,10 @@ mod tests {
 
         let shaped_hello = shape_arabic_presentation_forms("مرحبا");
         let hello_chars: Vec<char> = shaped_hello.chars().collect();
-        // م initial (FEE3), ر final (FEAE), ح isolated (FEA1), ب initial (FE91), ا final (FE8E)
+        // م initial (FEE3), ر final (FEAE), ح initial (FEA3), ب medial (FE92), ا final (FE8E)
         assert_eq!(
             hello_chars,
-            vec!['\u{FEE3}', '\u{FEAE}', '\u{FEA1}', '\u{FE91}', '\u{FE8E}']
+            vec!['\u{FEE3}', '\u{FEAE}', '\u{FEA3}', '\u{FE92}', '\u{FE8E}']
         );
     }
 
