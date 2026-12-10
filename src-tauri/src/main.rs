@@ -178,7 +178,11 @@ fn main() {
                 .plugin(tauri_plugin_dialog::init())
                 .build(tauri::generate_context!())
             {
-                show_app_error_dialog(&dialog_app.handle().clone(), "OrderiX Desktop Shell Warning", &msg);
+                show_app_error_dialog(
+                    &dialog_app.handle().clone(),
+                    "OrderiX Desktop Shell Warning",
+                    &msg,
+                );
             } else {
                 show_native_startup_error_dialog("OrderiX Desktop Shell Warning", &msg);
             }

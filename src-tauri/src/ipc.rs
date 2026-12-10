@@ -5,7 +5,9 @@ use std::sync::Mutex;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Instant;
 
-use orderix_core::backup::{create_sqlite_snapshot, verify_and_restore_encrypted_backup, write_encrypted_usb_mirror};
+use orderix_core::backup::{
+    create_sqlite_snapshot, verify_and_restore_encrypted_backup, write_encrypted_usb_mirror,
+};
 use orderix_core::db::OrderixDb;
 use orderix_core::escpos::{rasterize_kot_document_json, rasterize_print_document_json};
 use orderix_core::schema_health::run_safe_schema_health;
@@ -13,7 +15,9 @@ use rusqlite::{Connection, OptionalExtension};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use tauri::menu::{MenuBuilder, MenuItemBuilder};
-use tauri::{AppHandle, Emitter, LogicalPosition, Manager, Position, Theme, WebviewUrl, WebviewWindowBuilder};
+use tauri::{
+    AppHandle, Emitter, LogicalPosition, Manager, Position, Theme, WebviewUrl, WebviewWindowBuilder,
+};
 use tauri_plugin_dialog::{DialogExt, MessageDialogKind};
 use tauri_plugin_opener::OpenerExt;
 use tauri_plugin_updater::UpdaterExt;
@@ -184,7 +188,8 @@ pub fn show_native_startup_error_dialog(title: &str, message: &str) {
     {
         let escaped_msg = message.replace('"', "\\\"");
         let escaped_title = title.replace('"', "\\\"");
-        let script = format!("display alert \"{escaped_title}\" message \"{escaped_msg}\" as critical");
+        let script =
+            format!("display alert \"{escaped_title}\" message \"{escaped_msg}\" as critical");
         let _ = std::process::Command::new("osascript")
             .args(["-e", &script])
             .status();
@@ -212,11 +217,7 @@ pub fn show_native_startup_error_dialog(title: &str, message: &str) {
     }
 }
 
-pub fn show_app_error_dialog<R: tauri::Runtime>(
-    app: &AppHandle<R>,
-    title: &str,
-    message: &str,
-) {
+pub fn show_app_error_dialog<R: tauri::Runtime>(app: &AppHandle<R>, title: &str, message: &str) {
     tracing::error!(title, "{message}");
     let _ = app
         .dialog()
@@ -236,23 +237,65 @@ pub fn build_application_menu_entries(
     let is_ar = locale.is_some_and(|l| l.starts_with("ar"));
     if is_ar {
         vec![
-            ApplicationMenuEntry { key: "file".into(), label: "ملف".into() },
-            ApplicationMenuEntry { key: "edit".into(), label: "تعديل".into() },
-            ApplicationMenuEntry { key: "orders".into(), label: "الطلبات".into() },
-            ApplicationMenuEntry { key: "reports".into(), label: "التقارير".into() },
-            ApplicationMenuEntry { key: "settings".into(), label: "الإعدادات".into() },
-            ApplicationMenuEntry { key: "window".into(), label: "نافذة".into() },
-            ApplicationMenuEntry { key: "help".into(), label: "مساعدة".into() },
+            ApplicationMenuEntry {
+                key: "file".into(),
+                label: "ملف".into(),
+            },
+            ApplicationMenuEntry {
+                key: "edit".into(),
+                label: "تعديل".into(),
+            },
+            ApplicationMenuEntry {
+                key: "orders".into(),
+                label: "الطلبات".into(),
+            },
+            ApplicationMenuEntry {
+                key: "reports".into(),
+                label: "التقارير".into(),
+            },
+            ApplicationMenuEntry {
+                key: "settings".into(),
+                label: "الإعدادات".into(),
+            },
+            ApplicationMenuEntry {
+                key: "window".into(),
+                label: "نافذة".into(),
+            },
+            ApplicationMenuEntry {
+                key: "help".into(),
+                label: "مساعدة".into(),
+            },
         ]
     } else {
         vec![
-            ApplicationMenuEntry { key: "file".into(), label: "File".into() },
-            ApplicationMenuEntry { key: "edit".into(), label: "Edit".into() },
-            ApplicationMenuEntry { key: "orders".into(), label: "Orders".into() },
-            ApplicationMenuEntry { key: "reports".into(), label: "Reports".into() },
-            ApplicationMenuEntry { key: "settings".into(), label: "Settings".into() },
-            ApplicationMenuEntry { key: "window".into(), label: "Window".into() },
-            ApplicationMenuEntry { key: "help".into(), label: "Help".into() },
+            ApplicationMenuEntry {
+                key: "file".into(),
+                label: "File".into(),
+            },
+            ApplicationMenuEntry {
+                key: "edit".into(),
+                label: "Edit".into(),
+            },
+            ApplicationMenuEntry {
+                key: "orders".into(),
+                label: "Orders".into(),
+            },
+            ApplicationMenuEntry {
+                key: "reports".into(),
+                label: "Reports".into(),
+            },
+            ApplicationMenuEntry {
+                key: "settings".into(),
+                label: "Settings".into(),
+            },
+            ApplicationMenuEntry {
+                key: "window".into(),
+                label: "Window".into(),
+            },
+            ApplicationMenuEntry {
+                key: "help".into(),
+                label: "Help".into(),
+            },
         ]
     }
 }
@@ -283,15 +326,9 @@ fn submenu_items_for_key(key: &str, is_ar: bool) -> Vec<(&'static str, &'static 
         }
         "orders" => {
             if is_ar {
-                vec![
-                    ("new-order", "طلب جديد"),
-                    ("view-orders", "عرض الطلبات"),
-                ]
+                vec![("new-order", "طلب جديد"), ("view-orders", "عرض الطلبات")]
             } else {
-                vec![
-                    ("new-order", "New Order"),
-                    ("view-orders", "View Orders"),
-                ]
+                vec![("new-order", "New Order"), ("view-orders", "View Orders")]
             }
         }
         "reports" => {
@@ -400,10 +437,7 @@ pub fn read_log_tail(log_path: &Path, max_bytes: usize) -> Result<LogTailRespons
     }
     let mut file =
         std::fs::File::open(log_path).map_err(|e| format!("failed opening log file: {e}"))?;
-    let total_len = file
-        .metadata()
-        .map(|m| m.len() as usize)
-        .unwrap_or(0);
+    let total_len = file.metadata().map(|m| m.len() as usize).unwrap_or(0);
     let truncated = total_len > max_bytes;
     let start = total_len.saturating_sub(max_bytes);
     if start > 0 {
@@ -469,7 +503,11 @@ fn read_master_pin_hash(conn: &Connection, data_dir: &Path) -> Option<String> {
     None
 }
 
-fn verify_master_or_manager_pin(conn: &Connection, data_dir: &Path, pin: Option<&str>) -> Result<(), String> {
+fn verify_master_or_manager_pin(
+    conn: &Connection,
+    data_dir: &Path,
+    pin: Option<&str>,
+) -> Result<(), String> {
     let Some(stored) = read_master_pin_hash(conn, data_dir) else {
         return Ok(());
     };
@@ -555,10 +593,7 @@ pub fn desktop_get_status(state: tauri::State<'_, DesktopState>) -> serde_json::
 }
 
 #[tauri::command]
-pub fn desktop_window_action(
-    app: AppHandle,
-    action: String,
-) -> serde_json::Value {
+pub fn desktop_window_action(app: AppHandle, action: String) -> serde_json::Value {
     let Some(win) = app.get_webview_window("main") else {
         return serde_json::json!({ "success": false, "error": "Main window not found" });
     };
@@ -566,7 +601,11 @@ pub fn desktop_window_action(
         "minimize" => win.minimize(),
         "toggle-maximize" => {
             let max = win.is_maximized().unwrap_or(false);
-            if max { win.unmaximize() } else { win.maximize() }
+            if max {
+                win.unmaximize()
+            } else {
+                win.maximize()
+            }
         }
         "close" => win.close(),
         other => {
@@ -622,13 +661,9 @@ pub fn desktop_get_application_menu(
     state: tauri::State<'_, DesktopState>,
     locale: Option<String>,
 ) -> serde_json::Value {
-    let resolved_locale = locale.or_else(|| {
-        state.menu_locale.lock().ok().map(|g| g.clone())
-    });
-    let entries = build_application_menu_entries(
-        resolved_locale.as_deref(),
-        current_platform_name(),
-    );
+    let resolved_locale = locale.or_else(|| state.menu_locale.lock().ok().map(|g| g.clone()));
+    let entries =
+        build_application_menu_entries(resolved_locale.as_deref(), current_platform_name());
     serde_json::json!({ "entries": entries })
 }
 
@@ -655,10 +690,7 @@ pub fn desktop_open_application_menu(
     let Some(win) = app.get_webview_window("main") else {
         return serde_json::json!({ "success": false, "error": "Main window not found" });
     };
-    let is_ar = state
-        .menu_locale
-        .lock()
-        .is_ok_and(|g| g.starts_with("ar"));
+    let is_ar = state.menu_locale.lock().is_ok_and(|g| g.starts_with("ar"));
     let items = submenu_items_for_key(&key, is_ar);
     let mut builder = MenuBuilder::new(&app);
     for (id, label) in items {
@@ -743,13 +775,10 @@ pub async fn desktop_backup_database(
 ) -> Result<serde_json::Value, String> {
     let data_dir = state.data_dir.clone();
     let pin_check = pin.clone();
-    if let Err(err) = state
-        .db
-        .read(move |conn| {
-            verify_master_or_manager_pin(conn, &data_dir, pin_check.as_deref())
-                .map_err(|e| anyhow::anyhow!(e))
-        })
-    {
+    if let Err(err) = state.db.read(move |conn| {
+        verify_master_or_manager_pin(conn, &data_dir, pin_check.as_deref())
+            .map_err(|e| anyhow::anyhow!(e))
+    }) {
         return Ok(serde_json::json!({ "success": false, "error": err.to_string() }));
     }
 
@@ -780,7 +809,8 @@ pub async fn desktop_backup_database(
             .parent()
             .map(Path::to_path_buf)
             .unwrap_or_else(|| PathBuf::from("."));
-        let (staged_path, manifest) = write_encrypted_usb_mirror(&src_db, &target_dir, &passphrase)?;
+        let (staged_path, manifest) =
+            write_encrypted_usb_mirror(&src_db, &target_dir, &passphrase)?;
         if staged_path != dest_path {
             std::fs::rename(&staged_path, &dest_path)?;
             let staged_manifest = PathBuf::from(format!("{}.manifest.json", staged_path.display()));
@@ -814,13 +844,10 @@ pub async fn desktop_restore_backup(
 ) -> Result<serde_json::Value, String> {
     let data_dir = state.data_dir.clone();
     let pin_check = pin.clone();
-    if let Err(err) = state
-        .db
-        .read(move |conn| {
-            verify_master_or_manager_pin(conn, &data_dir, pin_check.as_deref())
-                .map_err(|e| anyhow::anyhow!(e))
-        })
-    {
+    if let Err(err) = state.db.read(move |conn| {
+        verify_master_or_manager_pin(conn, &data_dir, pin_check.as_deref())
+            .map_err(|e| anyhow::anyhow!(e))
+    }) {
         return Ok(serde_json::json!({ "success": false, "error": err.to_string() }));
     }
 
@@ -837,7 +864,9 @@ pub async fn desktop_restore_backup(
             return Ok(serde_json::json!({ "success": false, "error": "Cancelled" }));
         };
         let Ok(p) = fp.into_path() else {
-            return Ok(serde_json::json!({ "success": false, "error": "Invalid backup file path" }));
+            return Ok(
+                serde_json::json!({ "success": false, "error": "Invalid backup file path" }),
+            );
         };
         p
     };
@@ -863,11 +892,19 @@ pub async fn desktop_restore_backup(
         let manifest_path = PathBuf::from(format!("{}.manifest.json", selected_path.display()));
         let staged_db = safety_dir.join(format!(".restore-staged-{stamp}.db"));
         if manifest_path.exists() {
-            verify_and_restore_encrypted_backup(&selected_path, &manifest_path, &passphrase, &staged_db)?;
+            verify_and_restore_encrypted_backup(
+                &selected_path,
+                &manifest_path,
+                &passphrase,
+                &staged_db,
+            )?;
         } else {
             let conn = Connection::open(&selected_path)?;
             let integrity: String = conn.query_row("PRAGMA integrity_check;", [], |r| r.get(0))?;
-            anyhow::ensure!(integrity == "ok", "backup integrity check failed: {integrity}");
+            anyhow::ensure!(
+                integrity == "ok",
+                "backup integrity check failed: {integrity}"
+            );
             drop(conn);
             std::fs::copy(&selected_path, &staged_db)?;
         }
@@ -962,10 +999,7 @@ pub fn desktop_report_renderer_error(
         .get("message")
         .and_then(|v| v.as_str())
         .unwrap_or("Unknown renderer error");
-    let route = report
-        .get("route")
-        .and_then(|v| v.as_str())
-        .unwrap_or("/");
+    let route = report.get("route").and_then(|v| v.as_str()).unwrap_or("/");
     let digest = report.get("digest").and_then(|v| v.as_str()).unwrap_or("");
     tracing::error!(route, digest, "Renderer error reported: {message}");
 
@@ -978,7 +1012,10 @@ pub fn desktop_report_renderer_error(
         .open(err_log)
     {
         let ts = chrono::Utc::now().to_rfc3339();
-        let _ = writeln!(f, "[{ts}] [renderer] route={route} digest={digest} error={message}");
+        let _ = writeln!(
+            f,
+            "[{ts}] [renderer] route={route} digest={digest} error={message}"
+        );
     }
     serde_json::json!({ "success": true })
 }
@@ -1002,7 +1039,8 @@ pub fn desktop_get_update_status(state: tauri::State<'_, DesktopState>) -> serde
         .lock()
         .map(|g| g.clone())
         .unwrap_or_default();
-    let mut val = serde_json::to_value(&snap).unwrap_or_else(|_| serde_json::json!({ "status": "not-checked-yet" }));
+    let mut val = serde_json::to_value(&snap)
+        .unwrap_or_else(|_| serde_json::json!({ "status": "not-checked-yet" }));
     if let Some(obj) = val.as_object_mut() {
         obj.insert(
             "info".to_string(),
@@ -1025,10 +1063,12 @@ pub async fn desktop_set_beta_channel(
     state: tauri::State<'_, DesktopState>,
     enabled: bool,
 ) -> Result<serde_json::Value, String> {
-    let in_flight = state
-        .update_status
-        .lock()
-        .is_ok_and(|g| matches!(g.status.as_str(), "checking" | "downloading" | "ready-to-install"));
+    let in_flight = state.update_status.lock().is_ok_and(|g| {
+        matches!(
+            g.status.as_str(),
+            "checking" | "downloading" | "ready-to-install"
+        )
+    });
     if in_flight {
         return Ok(serde_json::json!({
             "success": false,
@@ -1054,11 +1094,7 @@ pub async fn desktop_set_beta_channel(
     }
 }
 
-fn emit_update_snapshot(
-    app: &AppHandle,
-    state: &DesktopState,
-    snapshot: UpdateStateSnapshot,
-) {
+fn emit_update_snapshot(app: &AppHandle, state: &DesktopState, snapshot: UpdateStateSnapshot) {
     if let Ok(mut guard) = state.update_status.lock() {
         *guard = snapshot.clone();
     }
@@ -1269,11 +1305,7 @@ pub async fn desktop_restart_and_install(
         return Ok(serde_json::json!({ "success": false, "error": err.to_string() }));
     }
 
-    let staged = state
-        .staged_update
-        .lock()
-        .ok()
-        .and_then(|mut g| g.take());
+    let staged = state.staged_update.lock().ok().and_then(|mut g| g.take());
     let Some((update, bytes)) = staged else {
         return Ok(serde_json::json!({
             "success": false,
@@ -1284,7 +1316,9 @@ pub async fn desktop_restart_and_install(
     // Fail closed if the pre-update SQLite backup cannot be created and verified.
     let db_path = state.db.db_path().to_path_buf();
     let backup_data_dir = state.data_dir.clone();
-    match tokio::task::spawn_blocking(move || create_pre_update_backup(&db_path, &backup_data_dir)).await {
+    match tokio::task::spawn_blocking(move || create_pre_update_backup(&db_path, &backup_data_dir))
+        .await
+    {
         Ok(Ok(_snap_path)) => {}
         Ok(Err(e)) => {
             return Ok(serde_json::json!({
@@ -1465,7 +1499,9 @@ pub fn desktop_get_daily_summary(state: tauri::State<'_, DesktopState>) -> serde
 }
 
 #[tauri::command]
-pub async fn desktop_db_health_check(state: tauri::State<'_, DesktopState>) -> Result<serde_json::Value, String> {
+pub async fn desktop_db_health_check(
+    state: tauri::State<'_, DesktopState>,
+) -> Result<serde_json::Value, String> {
     let res = state
         .db
         .write(|conn| {
@@ -1524,17 +1560,16 @@ pub async fn desktop_db_initialize(
     }
     let data_dir = state.data_dir.clone();
     if let Err(err) = state.db.read(move |conn| {
-        verify_master_or_manager_pin(conn, &data_dir, Some(&pin))
-            .map_err(|e| anyhow::anyhow!(e))
+        verify_master_or_manager_pin(conn, &data_dir, Some(&pin)).map_err(|e| anyhow::anyhow!(e))
     }) {
         return Ok(serde_json::json!({ "success": false, "error": err.to_string() }));
     }
 
     let src_db = state.db.db_path().to_path_buf();
-    let backup_path = state
-        .data_dir
-        .join("backups")
-        .join(format!("pre-init-{}.db", chrono::Utc::now().format("%Y%m%d-%H%M%S")));
+    let backup_path = state.data_dir.join("backups").join(format!(
+        "pre-init-{}.db",
+        chrono::Utc::now().format("%Y%m%d-%H%M%S")
+    ));
     match tokio::task::spawn_blocking(move || -> anyhow::Result<String> {
         let _ = create_sqlite_snapshot(&src_db, &backup_path)?;
         Ok(backup_path.to_string_lossy().to_string())
@@ -1559,7 +1594,8 @@ mod tests {
         assert!(db_msg.contains("orderix.db"));
         assert!(db_msg.contains("Another OrderiX instance"));
 
-        let port_msg = format_startup_error_message("server_bind", "Address already in use (port 3001)", &dir);
+        let port_msg =
+            format_startup_error_message("server_bind", "Address already in use (port 3001)", &dir);
         assert!(port_msg.contains("3001–3009"));
         assert!(port_msg.contains("Address already in use"));
 
@@ -1614,9 +1650,18 @@ mod tests {
 
     #[test]
     fn test_updater_error_classification() {
-        assert_eq!(classify_updater_error("Connection refused", "check"), ("offline", "unknown"));
-        assert_eq!(classify_updater_error("HTTP 404 Not Found latest.json", "check"), ("check-failed", "manifest-missing"));
-        assert_eq!(classify_updater_error("corrupt signature", "download"), ("check-failed", "download-failed"));
+        assert_eq!(
+            classify_updater_error("Connection refused", "check"),
+            ("offline", "unknown")
+        );
+        assert_eq!(
+            classify_updater_error("HTTP 404 Not Found latest.json", "check"),
+            ("check-failed", "manifest-missing")
+        );
+        assert_eq!(
+            classify_updater_error("corrupt signature", "download"),
+            ("check-failed", "download-failed")
+        );
     }
 
     #[test]
@@ -1757,7 +1802,11 @@ mod tests {
 
         let snap_conn = Connection::open(&snap_path).unwrap();
         let val: String = snap_conn
-            .query_row("SELECT value FROM settings WHERE key = 'store_name'", [], |r| r.get(0))
+            .query_row(
+                "SELECT value FROM settings WHERE key = 'store_name'",
+                [],
+                |r| r.get(0),
+            )
             .unwrap();
         assert_eq!(val, "PreUpdateCafe");
     }

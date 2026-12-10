@@ -20,7 +20,14 @@ const CHECKLIST_ITEMS = [
 ];
 
 export default function B9ProductizationPanel() {
-  const [demoMode, setDemoMode] = useState(false);
+  const [demoMode, setDemoMode] = useState(() => {
+    if (typeof window === 'undefined') return false;
+    try {
+      return localStorage.getItem('orderix_demo_mode') === '1';
+    } catch {
+      return false;
+    }
+  });
   const [tableFirstPos, setTableFirstPos] = useState(false);
   const [addonQty, setAddonQty] = useState(true);
   const [onlinePay, setOnlinePay] = useState(false);
@@ -37,7 +44,6 @@ export default function B9ProductizationPanel() {
 
   useEffect(() => {
     try {
-      setDemoMode(localStorage.getItem('orderix_demo_mode') === '1');
       setTableFirstPos(localStorage.getItem('orderix_table_first_pos') === '1');
       setAddonQty(localStorage.getItem('orderix_addon_qty_enabled') !== '0');
       setOnlinePay(localStorage.getItem('orderix_online_pay_enabled') === '1');
