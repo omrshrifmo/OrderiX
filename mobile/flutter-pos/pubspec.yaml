@@ -1,6 +1,6 @@
 name: orderix_flutter_pos
 description: Zero-WebView Flutter Impeller POS powered by orderix-uniffi
-version: 6.0.0+1
+version: 6.1.1+1
 publish_to: none
 
 environment:

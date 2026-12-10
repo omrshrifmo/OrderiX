@@ -1,7 +1,7 @@
 name: orderix
 base: core24
-version: '6.1.0'
-summary: OrderiX v6.1.0 Offline-First POS & ERP Kernel
+version: '6.1.1'
+summary: OrderiX v6.1.1 Offline-First POS & ERP Kernel
 description: |
   OrderiX is a self-hosted, offline-first POS, KDS, and ERP runtime
   with zero mandatory cloud dependencies.

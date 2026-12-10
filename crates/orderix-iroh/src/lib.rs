@@ -258,7 +258,12 @@ mod android_jni {
         _class: JClass<'caller>,
     ) -> JString<'caller> {
         unowned_env
-            .with_env(|env| JString::from_str(env, "orderix-iroh/5.0.0 (iroh-1.5)"))
+            .with_env(|env| {
+                JString::from_str(
+                    env,
+                    concat!("orderix-iroh/", env!("CARGO_PKG_VERSION"), " (iroh-1.5)"),
+                )
+            })
             .resolve::<jni::errors::ThrowRuntimeExAndDefault>()
     }
 

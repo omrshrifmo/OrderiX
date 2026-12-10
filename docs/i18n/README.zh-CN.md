@@ -1,4 +1,4 @@
-# OrderiX v6.0.0 — 离线优先 POS 与 ERP 系统
+# OrderiX v6.1.1 — 离线优先 POS 与 ERP 系统
 
 基于 Tauri 2、Rust (`orderix-core`) 与 SQLite WAL 构建的餐饮零售离线优先 POS/ERP 平台。
 

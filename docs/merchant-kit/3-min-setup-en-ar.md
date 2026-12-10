@@ -1,4 +1,4 @@
-# OrderiX `v6.0.0` 3-Minute Setup Walkthrough (EN / AR)
+# OrderiX `v6.1.1` 3-Minute Setup Walkthrough (EN / AR)
 
 ## English Walkthrough
 

@@ -680,7 +680,7 @@ async fn health_handler(State(st): State<AppState>) -> impl IntoResponse {
     Json(serde_json::json!({
         "status": "ok",
         "service": "orderix-core",
-        "version": "5.0.0",
+        "version": env!("CARGO_PKG_VERSION"),
         "hwid": get_hardware_fingerprint(),
         "topology": topology,
     }))
@@ -2374,7 +2374,7 @@ async fn pos_checkout_v6_handler(
                     entry_date: &entry_date,
                     source_type: "POS_SALE",
                     source_id: &req.order_id,
-                    memo: "POS v6.0.0 Checkout",
+                    memo: "POS v6.1.1 Checkout",
                     created_by: &req.cashier_id,
                     lines: &gl_lines,
                 },

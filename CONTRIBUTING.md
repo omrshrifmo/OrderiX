@@ -1,4 +1,4 @@
-# Contributing to OrderiX (`v6.0.0`)
+# Contributing to OrderiX (`v6.1.1`)
 
 OrderiX is a proprietary commercial POS/ERP platform (`omrshrifmo/OrderiX`) governed by [LICENSE](LICENSE).
 

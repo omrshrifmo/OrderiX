@@ -1,6 +1,6 @@
 {
   "name": "orderix",
-  "version": "6.1.0",
+  "version": "6.1.1",
   "private": true,
   "license": "UNLICENSED",
   "description": "OrderiX — Self-Hosted, Offline-First POS/Sales-First ERP, Operations & Business Intelligence Platform (iX Core Kernel).",

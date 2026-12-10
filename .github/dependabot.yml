@@ -30,6 +30,10 @@ updates:
       - "dependencies"
     commit-message:
       prefix: "chore(deps):"
+    ignore:
+      # Hold ESLint 10 major bump until eslint-config-next supports ESLint 10
+      - dependency-name: "eslint"
+        versions: [">= 10.0.0"]
     groups:
       minor-and-patch:
         patterns:

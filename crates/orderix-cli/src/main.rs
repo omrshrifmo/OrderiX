@@ -257,7 +257,10 @@ fn cmd_serve(args: &[String]) -> Result<()> {
 
     rt.block_on(async move {
         orderix_core::server::start_unified_servers(state, [127, 0, 0, 1]).await?;
-        println!("OrderiX v6.0.0 pure-Rust servers listening on 127.0.0.1:3001/3002/3003/3009");
+        println!(
+            "OrderiX v{} pure-Rust servers listening on 127.0.0.1:3001/3002/3003/3009",
+            env!("CARGO_PKG_VERSION")
+        );
         tokio::signal::ctrl_c().await?;
         Ok::<(), anyhow::Error>(())
     })?;

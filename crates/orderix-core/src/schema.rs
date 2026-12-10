@@ -30,7 +30,10 @@ pub fn init_schema(conn: &Connection) -> Result<()> {
     conn.execute_batch(SCHEMA_SQL)?;
     crate::schema_v6_ext::ensure_v6_extended_tables(conn)?;
     ensure_forward_compatible_columns(conn)?;
-    conn.pragma_update(None, "user_version", LATEST_SCHEMA_VERSION)?;
+    let existing_ver: i32 = conn.pragma_query_value(None, "user_version", |r| r.get(0))?;
+    if existing_ver < LATEST_SCHEMA_VERSION {
+        conn.pragma_update(None, "user_version", LATEST_SCHEMA_VERSION)?;
+    }
     Ok(())
 }
 
@@ -873,7 +876,7 @@ CREATE TABLE IF NOT EXISTS core_admin_nodes (
     role TEXT NOT NULL DEFAULT 'terminal',
     iroh_endpoint_id TEXT,
     lan_ip TEXT,
-    app_version TEXT NOT NULL DEFAULT '5.0.0',
+    app_version TEXT NOT NULL DEFAULT '6.1.1',
     last_seen_at TEXT DEFAULT (datetime('now'))
 );
 

@@ -1,4 +1,4 @@
-# OrderiX v6.0.0 — TPV y ERP Offline-First
+# OrderiX v6.1.1 — TPV y ERP Offline-First
 
 Plataforma TPV y ERP para restaurantes y cafeterías con Tauri 2, Rust (`orderix-core`) y SQLite WAL.
 

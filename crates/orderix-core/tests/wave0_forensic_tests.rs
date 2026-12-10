@@ -322,7 +322,7 @@ fn wave0_importers_orxlic_abi_and_100k_bench_and_backup_restore() {
     // 6. Settings search & telemetry scrubbing
     assert!(!search_settings("refund").is_empty());
     let tel = build_scrubbed_telemetry(UpdateChannel::Stable, "print_err", "E_TIMEOUT", "escpos");
-    assert_eq!(tel.app_version, "6.1.0");
+    assert_eq!(tel.app_version, env!("CARGO_PKG_VERSION"));
 }
 
 #[tokio::test]

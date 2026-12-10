@@ -14,7 +14,7 @@ Module._load = function (request: string, parent: unknown, isMain: boolean) {
       app: {
         isPackaged: true,
         getPath: () => testDir,
-        getVersion: () => '6.0.0',
+        getVersion: () => '6.1.1',
       },
     };
   }

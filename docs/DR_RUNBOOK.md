@@ -1,6 +1,6 @@
 # Disaster Recovery Runbook (`DR_RUNBOOK.md`)
 
-This runbook documents automated and manual recovery procedures for OrderiX `v6.0.0` installations.
+This runbook documents automated and manual recovery procedures for OrderiX `v6.1.1` installations.
 
 ## Pre-Upgrade Snapshots & 1-Click Rollback
 
@@ -11,7 +11,7 @@ This runbook documents automated and manual recovery procedures for OrderiX `v6.
 
 1. Nightly 24h backups write encrypted `.orxbak` archives to local USB / backup storage with 30-day daily and 12-month monthly retention.
 2. To restore onto a clean machine:
-   - Install OrderiX `v6.0.0`.
+   - Install OrderiX `v6.1.1`.
    - Run `orderix-cli restore --backup <file.orxbak> --passphrase <passphrase> --out <orderix.db>`.
    - Verify `PRAGMA integrity_check = ok` (automatically enforced by `restore`).
 

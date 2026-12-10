@@ -1,6 +1,6 @@
 # Maintainer: Omar Shrif <https://github.com/omrshrifmo>
 pkgname=orderix-sentinel
-pkgver=6.1.0
+pkgver=6.1.1
 pkgrel=1
 pkgdesc="OrderiX Sovereign Offline-First POS & Sentinel OS Daemon"
 arch=('x86_64')

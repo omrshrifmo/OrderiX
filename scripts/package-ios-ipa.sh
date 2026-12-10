@@ -20,6 +20,11 @@ if [ ! -f "$STATIC_LIB" ]; then
   echo "Building orderix-uniffi for aarch64-apple-ios..."
   cargo build --release --target aarch64-apple-ios -p orderix-uniffi
 fi
+if command -v xcrun >/dev/null 2>&1; then
+  xcrun strip -S -x "$STATIC_LIB" || true
+elif command -v strip >/dev/null 2>&1; then
+  strip -S -x "$STATIC_LIB" || true
+fi
 
 rm -rf "$GEN_DIR" "$STAGE_DIR"
 mkdir -p "$GEN_DIR" "$APP_BUNDLE" "$OUT_DIR"

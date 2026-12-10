@@ -1,6 +1,6 @@
 $ErrorActionPreference = 'Stop'
 $DataDir = Join-Path $env:APPDATA 'com.orderix.pos'
-Write-Host 'OrderiX v6.0.0 Windows Uninstaller'
+Write-Host 'OrderiX v6.1.1 Windows Uninstaller'
 $Answer = Read-Host "Preserve SQLite database & encrypted backups in $DataDir? [Y/n]"
 if ($Answer -match '^[Nn]$') {
     if (Test-Path $DataDir) {

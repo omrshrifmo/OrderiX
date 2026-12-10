@@ -108,7 +108,9 @@ jobs:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
         run: npx tauri build --config src-tauri/tauri.offline.conf.json --target universal-apple-darwin --bundles dmg,app
       - name: Build Swift iOS orderix-uniffi staticlib
-        run: cargo build --release --target aarch64-apple-ios -p orderix-uniffi
+        run: |
+          cargo build --release --target aarch64-apple-ios -p orderix-uniffi
+          xcrun strip -S -x target/aarch64-apple-ios/release/liborderix_uniffi.a
       - name: Build & Package Runnable iOS .ipa
         run: bash scripts/package-ios-ipa.sh
       - uses: actions/upload-artifact@v4
@@ -146,7 +148,7 @@ jobs:
           strip target/x86_64-unknown-linux-musl/release/orderix-cli
           mkdir -p dist-linux
           cp target/x86_64-unknown-linux-musl/release/orderix-cli dist-linux/orderix-cli-linux-x64-musl
-          tar --zstd -cf dist-linux/orderix-6.1.0-1-x86_64.pkg.tar.zst -C dist-linux orderix-cli-linux-x64-musl
+          tar --zstd -cf dist-linux/orderix-6.1.1-1-x86_64.pkg.tar.zst -C dist-linux orderix-cli-linux-x64-musl
           curl -sL https://ziglang.org/download/0.13.0/zig-linux-x86_64-0.13.0.tar.xz | tar -xJ -C /tmp
           cat <<'EOF' > /tmp/aarch64-musl-cc
           #!/usr/bin/env bash
@@ -168,7 +170,7 @@ jobs:
           cargo build --release --target aarch64-unknown-linux-musl -p orderix-cli
           aarch64-linux-gnu-strip target/aarch64-unknown-linux-musl/release/orderix-cli
           cp target/aarch64-unknown-linux-musl/release/orderix-cli dist-linux/orderix-cli-linux-arm64-musl
-          tar --zstd -cf dist-linux/orderix-6.1.0-1-aarch64.pkg.tar.zst -C dist-linux orderix-cli-linux-arm64-musl
+          tar --zstd -cf dist-linux/orderix-6.1.1-1-aarch64.pkg.tar.zst -C dist-linux orderix-cli-linux-arm64-musl
       - name: Package Snap (.snap)
         run: |
           sudo snap install snapcraft --classic
@@ -178,6 +180,21 @@ jobs:
         env:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
         run: npm run build:frontend && npx tauri build --config src-tauri/tauri.offline.conf.json --bundles appimage,deb,rpm
+      - name: Verify & normalize Debian (.deb) control metadata
+        run: |
+          for deb in target/release/bundle/deb/*.deb; do
+            [ -f "$deb" ] || continue
+            tmp_dir="$(mktemp -d)"
+            dpkg-deb -R "$deb" "$tmp_dir"
+            sed -i 's/^Package:.*/Package: orderix/' "$tmp_dir/DEBIAN/control"
+            grep -q '^Package: orderix$' "$tmp_dir/DEBIAN/control"
+            grep -q '^Maintainer: ' "$tmp_dir/DEBIAN/control"
+            grep -q '^Homepage: https://github.com/omrshrifmo/OrderiX$' "$tmp_dir/DEBIAN/control"
+            grep -q '^Description: ' "$tmp_dir/DEBIAN/control"
+            dpkg-deb --root-owner-group -b "$tmp_dir" "$deb"
+            rm -rf "$tmp_dir"
+            dpkg-deb -I "$deb"
+          done
       - uses: actions/upload-artifact@v4
         with:
           name: linux-artifacts
@@ -288,14 +305,14 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           TAG="${GITHUB_REF_NAME:-${{ inputs.release_tag }}}"
-          TAG="${TAG:-v6.1.0}"
+          TAG="${TAG:-v6.1.1}"
           mkdir -p release-upload
           find dist-release -type f \( -name '*.exe' -o -name '*.zip' -o -name '*.blockmap' -o -name '*.dmg' -o -name '*.tar.gz' -o -name '*.a' -o -name '*.ipa' -o -name '*.AppImage' -o -name '*.deb' -o -name '*.rpm' -o -name '*.snap' -o -name '*.pkg.tar.zst' -o -name '*.apk' -o -name '*.idsig' -o -name '*.sig' -o -name '*.sha256' \) -exec cp {} release-upload/ \;
           cp owner-system/orderix-owner-mcp.cjs release-upload/
           node -e '
             const fs = require("fs");
             const path = require("path");
-            const tag = process.env.TAG || "v6.1.0";
+            const tag = process.env.TAG || "v6.1.1";
             const version = tag.replace(/^v/, "");
             const dir = "release-upload";
             const files = fs.readdirSync(dir);

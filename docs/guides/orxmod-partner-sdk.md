@@ -1,6 +1,6 @@
 # `ix-abi v1` `.orxmod` Partner SDK & Signing Guide
 
-Third-party resellers and vertical integrators can extend OrderiX (`v6.1.0+`) using sandboxed `.orxmod` (`wasm32-wasip2`) modules without modifying the core `9.90 MB` binary.
+Third-party resellers and vertical integrators can extend OrderiX (`v6.1.1+`) using sandboxed `.orxmod` (`wasm32-wasip2`) modules without modifying the core `9.90 MB` binary.
 
 ## Architecture & Zero-Idle Guarantee
 

@@ -1,4 +1,4 @@
-# OrderiX v6.0.0 — POS et ERP Hors-Ligne
+# OrderiX v6.1.1 — POS et ERP Hors-Ligne
 
 Système de caisse et ERP restaurant/café hors-ligne propulsé par Tauri 2, Rust (`orderix-core`) et SQLite WAL.
 

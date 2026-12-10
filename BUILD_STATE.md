@@ -1,6 +1,6 @@
-# OrderiX `v6.0.0` Build State
+# OrderiX `v6.1.1` Build State
 
-- **Active Version:** `6.0.0` (strict version lock, Proprietary Commercial License in `LICENSE`)
+- **Active Version:** `6.1.1` (strict version lock, Proprietary Commercial License in `LICENSE`)
 - **Waves Completed (Rust Kernel + Axum + SQLite WAL + Next.js Frontend + UniFFI):**
   - Wave 0 (`ae26717`): Modular Cargo workspace (`orderix-db`, `orderix-fiscal`, `orderix-print`, `orderix-abi`, `orderix-sync`, `orderix-core`, `orderix-iroh`, `orderix-cli`), `501`–`600` migrations, `/lite` ES5 POS (`< 51,200` bytes), Layer 1 Kiosk Rescue
   - Wave 1 (`cfa31ea`): Zero-Entry EAS 1–51 GL, Egypt/ZATCA fiscal + TLV QR, 5-layer card replacement, durable `print_jobs`, `/finance-pulse` UI

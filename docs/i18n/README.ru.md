@@ -1,4 +1,4 @@
-# OrderiX v6.0.0 — Офлайн-POS и ERP система
+# OrderiX v6.1.1 — Офлайн-POS и ERP система
 
 Автономная POS- и ERP-платформа для ресторанов и кафе на базе Tauri 2, Rust (`orderix-core`) и SQLite WAL.
 

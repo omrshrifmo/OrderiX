@@ -1,6 +1,6 @@
 # Data and migrations
 
-OrderiX stores everything in one SQLite WAL database managed by `crates/orderix-db` (`rusqlite` WAL) and legacy `main/db.ts` compatibility bindings. Schema change is append-only and versioned (`500` -> `600` in `v6.0.0`). This page covers where the file lives, how a version becomes a migration, what protects customer data on the way, and how to verify all of it.
+OrderiX stores everything in one SQLite WAL database managed by `crates/orderix-db` (`rusqlite` WAL) and legacy `main/db.ts` compatibility bindings. Schema change is append-only and versioned (`500` -> `604` in `v6.1.1`). This page covers where the file lives, how a version becomes a migration, what protects customer data on the way, and how to verify all of it.
 
 The code is [`main/db.ts`](../../main/db.ts). It is large and owns more than the schema; the
 sections below are the parts a contributor needs in order to change it safely.

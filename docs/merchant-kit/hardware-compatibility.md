@@ -1,4 +1,4 @@
-# Certified Hardware Compatibility Sheet (`v6.0.0`)
+# Certified Hardware Compatibility Sheet (`v6.1.1`)
 
 - **Receipt & Kitchen Printers:** Epson TM-T20/T88, Star TSP100/SP700 (76mm impact), Bixolon SRP-350, Xprinter XP-80, Rongta RP80 (USB, LAN TCP `9100`, Bluetooth BLE/SPP).
 - **Cash Drawers:** Standard RJ11 24V drawers connected via printer kick port (`ESC p 0/1`).

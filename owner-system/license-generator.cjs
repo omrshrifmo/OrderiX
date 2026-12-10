@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 /**
- * OrderiX v5.0.0 Ed25519 License Keypair & License File Generator (.orxkey / .orxlic)
+ * OrderiX v6.1.1 Ed25519 License Keypair & License File Generator (.orxkey / .orxlic)
  * Supports standard / pro / enterprise editions + features[] + duration tiers.
- * Legacy FloCafe2 .flokey / .flolic keys remain 100% unlocked in OrderiX v5.0.0.
+ * Legacy FloCafe2 .flokey / .flolic keys remain 100% unlocked in OrderiX v6.1.1.
  */
 const crypto = require('node:crypto');
 const fs = require('node:fs');
@@ -31,7 +31,7 @@ function signLicense(privateKeyPem, { tier = 'forever', edition = 'enterprise', 
   if (!EDITIONS[edition]) throw new Error(`Invalid edition: ${edition}`);
   const payloadObj = {
     product: 'OrderiX',
-    version: '5.0.0',
+    version: '6.1.1',
     edition,
     tier,
     features: EDITIONS[edition],

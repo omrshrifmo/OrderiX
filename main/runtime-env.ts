@@ -23,7 +23,7 @@ export const runtimeApp = {
     return true;
   },
   getVersion(): string {
-    return '5.0.0';
+    return '6.1.1';
   },
   getName(): string {
     return 'OrderiX';

@@ -15,7 +15,7 @@ struct OwnerStatus {
 #[tauri::command]
 fn get_owner_status() -> OwnerStatus {
     OwnerStatus {
-        version: "5.0.0".to_string(),
+        version: env!("CARGO_PKG_VERSION").to_string(),
         iroh_enabled: true,
     }
 }

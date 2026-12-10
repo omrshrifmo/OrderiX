@@ -1,6 +1,6 @@
-# Pending Physical Hardware & External VM Bench Items (`v6.0.0`)
+# Pending Physical Hardware & External VM Bench Items (`v6.1.1`)
 
-All software drivers and deterministic local harnesses are implemented; run these 1-command scripts on your physical hardware desk before tagging `v6.0.0` GA:
+All software drivers and deterministic local harnesses are implemented; run these 1-command scripts on your physical hardware desk before tagging `v6.1.1` GA:
 
 1. **Egypt ETA Live USB Token Bench:** `bash scripts/bench/bench-eta-pkcs11.sh` (requires physical ePass2003 / WatchData PKCS#11 USB e-Seal token).
 2. **KSA ZATCA E-Invoicing Sandbox Bench:** `bash scripts/bench/bench-zatca-csid.sh` (export `ZATCA_CSID_PEM` for live ZATCA sandbox submission & validator app TLV QR scan).

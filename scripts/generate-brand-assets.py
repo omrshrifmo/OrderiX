@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-OrderiX v5.0.0 Brand Asset Pack Generator
+OrderiX v6.1.1 Brand Asset Pack Generator
 Palette: Deep Teal (#0F766E / #134E4A) + Copper/Amber (#B45309 / #D97706)
 Generates SVG logos, Windows .ico, Linux PNGs, Android adaptive icons & splash screens.
 """

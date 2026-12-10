@@ -98,7 +98,7 @@ pub fn register_mdns_hub(instance_name: &str, port: u16, role: &str) -> Result<S
     let mdns = ServiceDaemon::new()?;
     let service_type = "_orderix._tcp.local.";
     let host_name = format!("{}.local.", instance_name.replace(' ', "-").to_lowercase());
-    let props = [("role", role), ("version", "5.0.0")];
+    let props = [("role", role), ("version", env!("CARGO_PKG_VERSION"))];
     let info = ServiceInfo::new(
         service_type,
         instance_name,

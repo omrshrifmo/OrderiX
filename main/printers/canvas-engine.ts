@@ -17,8 +17,8 @@ import {
   type RasterImageTransport,
 } from '../../shared/print/raster';
 
-export const CANONICAL_RENDERER_ID = 'OrderiX-Chromium-Canvas-v6.1.0';
-export const CANONICAL_RENDERER_VERSION = '6.1.0';
+export const CANONICAL_RENDERER_ID = 'OrderiX-Chromium-Canvas-v6.1.1';
+export const CANONICAL_RENDERER_VERSION = '6.1.1';
 
 // ── In-Memory Font Cache ────────────────────────────────────────────────────
 
@@ -459,7 +459,7 @@ export function getCanvasDocumentRenderFunction(): string {
           y += 18;
           drawText('WIDTH: ' + width + ' dots (' + Math.round(width / 8) + ' bytes/row)', contentLeft + contentWidth / 2, y, { align: 'center', size: 13 });
           y += 18;
-          drawText('RENDERER: OrderiX-Chromium-Canvas-v6.1.0', contentLeft + contentWidth / 2, y, { align: 'center', size: 13 });
+          drawText('RENDERER: OrderiX-Chromium-Canvas-v6.1.1', contentLeft + contentWidth / 2, y, { align: 'center', size: 13 });
           y += 22;
           drawLine(y, 1);
           y += 12;

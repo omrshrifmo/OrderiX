@@ -1,4 +1,4 @@
-# OrderiX v6.0.0 — Çevrimdışı Öncelikli POS ve ERP
+# OrderiX v6.1.1 — Çevrimdışı Öncelikli POS ve ERP
 
 Tauri 2, Rust (`orderix-core`) ve SQLite WAL tabanlı çevrimdışı restoran ve kafe POS/ERP platformu.
 

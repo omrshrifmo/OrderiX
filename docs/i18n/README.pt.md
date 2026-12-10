@@ -1,4 +1,4 @@
-# OrderiX v6.0.0 — PDV e ERP Offline-First
+# OrderiX v6.1.1 — PDV e ERP Offline-First
 
 Sistema PDV e ERP offline-first para restaurantes e cafés com Tauri 2, Rust (`orderix-core`) e SQLite WAL.
 

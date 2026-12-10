@@ -1,7 +1,7 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "OrderiX",
-  "version": "6.1.0",
+  "version": "6.1.1",
   "identifier": "com.orderix.pos",
   "build": {
     "frontendDist": "../frontend/out",
@@ -29,6 +29,17 @@
     "active": true,
     "createUpdaterArtifacts": true,
     "targets": ["nsis", "appimage"],
+    "publisher": "OrderiX Engineering <support@orderix.local>",
+    "homepage": "https://github.com/omrshrifmo/OrderiX",
+    "shortDescription": "Offline-first POS, KDS, and Unified BOM/ERP platform",
+    "longDescription": "OrderiX is a self-hosted, offline-first Point of Sale (POS), Kitchen Display System (KDS), automated BOM inventory, and multi-terminal ERP suite powered by Tauri 2 and pure Rust.",
+    "category": "Utility",
+    "linux": {
+      "deb": {
+        "section": "utils",
+        "priority": "optional"
+      }
+    },
     "externalBin": ["binaries/orderix-wa-worker"],
     "icon": [
       "icons/32x32.png",

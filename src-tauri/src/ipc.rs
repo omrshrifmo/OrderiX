@@ -1224,6 +1224,36 @@ pub async fn desktop_check_for_updates(
     Ok(())
 }
 
+pub fn create_pre_update_backup(db_path: &Path, data_dir: &Path) -> anyhow::Result<PathBuf> {
+    anyhow::ensure!(
+        db_path.exists(),
+        "Cannot back up missing database before update: {}",
+        db_path.display()
+    );
+    let backups_dir = data_dir.join("backups");
+    std::fs::create_dir_all(&backups_dir)?;
+    let pre_update_snap = backups_dir.join(format!(
+        "pre-update-{}.db",
+        chrono::Utc::now().format("%Y%m%d-%H%M%S-%3f")
+    ));
+    let sha = create_sqlite_snapshot(db_path, &pre_update_snap)?;
+    let snap_conn = Connection::open(&pre_update_snap)?;
+    let integrity: String = snap_conn.query_row("PRAGMA integrity_check;", [], |r| r.get(0))?;
+    anyhow::ensure!(
+        integrity == "ok",
+        "pre-update snapshot integrity check failed: {integrity}"
+    );
+    let sha_path = backups_dir.join(format!(
+        "{}.sha256",
+        pre_update_snap
+            .file_name()
+            .and_then(|n| n.to_str())
+            .unwrap_or("pre-update.db")
+    ));
+    std::fs::write(sha_path, format!("{sha}  {}\n", pre_update_snap.display()))?;
+    Ok(pre_update_snap)
+}
+
 #[tauri::command]
 pub async fn desktop_restart_and_install(
     app: AppHandle,
@@ -1251,16 +1281,24 @@ pub async fn desktop_restart_and_install(
         }));
     };
 
-    // Always snapshot SQLite before installing an update.
+    // Fail closed if the pre-update SQLite backup cannot be created and verified.
     let db_path = state.db.db_path().to_path_buf();
-    let pre_update_snap = state
-        .data_dir
-        .join("backups")
-        .join(format!(
-            "pre-update-{}.db",
-            chrono::Utc::now().format("%Y%m%d-%H%M%S")
-        ));
-    let _ = tokio::task::spawn_blocking(move || create_sqlite_snapshot(&db_path, &pre_update_snap)).await;
+    let backup_data_dir = state.data_dir.clone();
+    match tokio::task::spawn_blocking(move || create_pre_update_backup(&db_path, &backup_data_dir)).await {
+        Ok(Ok(_snap_path)) => {}
+        Ok(Err(e)) => {
+            return Ok(serde_json::json!({
+                "success": false,
+                "error": format!("Pre-update database backup failed: {e}")
+            }));
+        }
+        Err(e) => {
+            return Ok(serde_json::json!({
+                "success": false,
+                "error": format!("Pre-update database backup task failed: {e}")
+            }));
+        }
+    }
 
     if let Err(e) = update.install(bytes) {
         return Ok(serde_json::json!({ "success": false, "error": e.to_string() }));
@@ -1683,5 +1721,44 @@ mod tests {
                 })
                 .is_err()
         );
+    }
+
+    #[allow(clippy::unwrap_used, clippy::expect_used)]
+    #[test]
+    fn test_pre_update_backup_creates_verified_snapshot_before_install() {
+        let dir = tempdir().unwrap();
+        let missing_db = dir.path().join("missing.db");
+        assert!(
+            create_pre_update_backup(&missing_db, dir.path()).is_err(),
+            "missing DB must fail closed before update install"
+        );
+
+        let db_path = dir.path().join("orderix.db");
+        let db = OrderixDb::open(&db_path, 4).unwrap();
+        let conn = Connection::open(&db_path).unwrap();
+        conn.execute(
+            "INSERT INTO settings (key, value) VALUES ('store_name', 'PreUpdateCafe')",
+            [],
+        )
+        .unwrap();
+        drop(conn);
+        drop(db);
+
+        let snap_path = create_pre_update_backup(&db_path, dir.path()).unwrap();
+        assert!(snap_path.exists());
+        assert!(
+            snap_path
+                .file_name()
+                .and_then(|n| n.to_str())
+                .is_some_and(|n| n.starts_with("pre-update-") && n.ends_with(".db"))
+        );
+        let sha_path = PathBuf::from(format!("{}.sha256", snap_path.display()));
+        assert!(sha_path.exists());
+
+        let snap_conn = Connection::open(&snap_path).unwrap();
+        let val: String = snap_conn
+            .query_row("SELECT value FROM settings WHERE key = 'store_name'", [], |r| r.get(0))
+            .unwrap();
+        assert_eq!(val, "PreUpdateCafe");
     }
 }

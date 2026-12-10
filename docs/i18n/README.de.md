@@ -1,4 +1,4 @@
-# OrderiX v6.0.0 — Offline-First POS & ERP
+# OrderiX v6.1.1 — Offline-First POS & ERP
 
 Offline-fähiges Kassensystem und Warenwirtschaft für Gastronomie auf Basis von Tauri 2, Rust (`orderix-core`) und SQLite WAL.
 

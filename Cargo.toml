@@ -19,9 +19,11 @@ exclude = [
 ]
 
 [workspace.package]
-version = "6.1.0"
+version = "6.1.1"
 edition = "2024"
-authors = ["OrderiX Engineering"]
+authors = ["OrderiX Engineering <support@orderix.local>"]
+description = "OrderiX — Self-Hosted, Offline-First POS, KDS, and Unified BOM/ERP Platform"
+homepage = "https://github.com/omrshrifmo/OrderiX"
 license-file = "LICENSE"
 
 [workspace.dependencies]
@@ -58,3 +60,7 @@ ring = "0.17"
 unwrap_used = "deny"
 expect_used = "deny"
 panic = "deny"
+
+[profile.release]
+lto = "thin"
+strip = "debuginfo"

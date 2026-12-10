@@ -37,13 +37,32 @@ impl OrderixDb {
         if let Some(parent) = db_path.parent() {
             std::fs::create_dir_all(parent)?;
         }
+        let had_existing_db = db_path.exists()
+            && std::fs::metadata(&db_path)
+                .map(|m| m.len() > 0)
+                .unwrap_or(false);
 
         // Primary writer connection initializes WAL + schema + v6 migrations once
         let mut writer_conn = Connection::open(&db_path)
             .with_context(|| format!("failed opening {}", db_path.display()))?;
-        init_schema(&writer_conn)?;
         let tier = orderix_db::detect_ram_tier();
         orderix_db::configure_connection_pragmas(&writer_conn, false, tier)?;
+        let existing_ver: i64 = writer_conn.pragma_query_value(None, "user_version", |r| r.get(0))?;
+        if existing_ver > orderix_db::LATEST_SCHEMA_VERSION {
+            anyhow::bail!(
+                "Database schema version {} is newer than supported {}",
+                existing_ver,
+                orderix_db::LATEST_SCHEMA_VERSION
+            );
+        }
+        // Snapshot pre-existing databases before schema initialization or migrations mutate tables.
+        if had_existing_db
+            && existing_ver < orderix_db::LATEST_SCHEMA_VERSION
+            && let Some(backup_dir) = db_path.parent().map(|p| p.join("backups"))
+        {
+            orderix_db::create_pre_upgrade_snapshot(&writer_conn, &backup_dir)?;
+        }
+        init_schema(&writer_conn)?;
         orderix_db::migrate_to_v6(&mut writer_conn, None)?;
 
         let count = reader_count.max(4);
@@ -128,5 +147,54 @@ impl OrderixDb {
         })
         .await
         .map(|v| v["integrity"].as_str().unwrap_or("unknown").to_string())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[allow(clippy::unwrap_used, clippy::expect_used)]
+    #[test]
+    fn open_backs_up_existing_db_before_running_migrations() {
+        let tmp = tempfile::tempdir().expect("tempdir");
+        let db_path = tmp.path().join("orderix.db");
+        {
+            let conn = Connection::open(&db_path).expect("seed pre-upgrade db");
+            conn.execute_batch(
+                "CREATE TABLE products (
+                    id TEXT PRIMARY KEY,
+                    name TEXT NOT NULL,
+                    price REAL NOT NULL DEFAULT 10.0
+                );
+                INSERT INTO products (id, name, price) VALUES ('p-pre', 'Turkish Coffee', 25.0);
+                PRAGMA user_version = 500;",
+            )
+            .expect("seed rows");
+        }
+
+        let db = OrderixDb::open(&db_path, 4).expect("OrderixDb::open upgrades cleanly");
+        let uv: i64 = db
+            .read(|c| Ok(c.pragma_query_value(None, "user_version", |r| r.get(0))?))
+            .expect("read user_version");
+        assert_eq!(uv, orderix_db::LATEST_SCHEMA_VERSION);
+
+        let backups_dir = tmp.path().join("backups");
+        let snaps: Vec<PathBuf> = std::fs::read_dir(&backups_dir)
+            .expect("backups dir created")
+            .filter_map(|e| e.ok().map(|x| x.path()))
+            .filter(|p| p.extension().and_then(|e| e.to_str()) == Some("db"))
+            .collect();
+        assert_eq!(snaps.len(), 1, "expected 1 pre-migration snapshot");
+
+        let snap_conn = Connection::open(&snaps[0]).expect("open snapshot");
+        let snap_uv: i64 = snap_conn
+            .pragma_query_value(None, "user_version", |r| r.get(0))
+            .expect("snapshot user_version");
+        assert_eq!(snap_uv, 500, "snapshot must reflect pre-migration state");
+        let prod_name: String = snap_conn
+            .query_row("SELECT name FROM products WHERE id = 'p-pre'", [], |r| r.get(0))
+            .expect("snapshot preserves row data");
+        assert_eq!(prod_name, "Turkish Coffee");
     }
 }

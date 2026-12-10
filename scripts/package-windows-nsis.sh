@@ -6,7 +6,7 @@ cd "$ROOT_DIR"
 
 export PATH="$HOME/.local/bin:$HOME/.cargo/bin:$PATH"
 
-VERSION="${ORDERIX_VERSION:-6.1.0}"
+VERSION="${ORDERIX_VERSION:-6.1.1}"
 WIN_BIN="target/x86_64-pc-windows-msvc/release/orderix-desktop.exe"
 STAGE_DIR="target/nsis-stage"
 OUT_DIR="release"

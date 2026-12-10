@@ -115,7 +115,7 @@ struct OrderixPosRootView: View {
                     .font(.caption)
                     .padding(.bottom, 8)
             }
-            .navigationTitle(tr("نقطة بيع OrderiX v6.1.0", "نقطة بيع OrderiX v6.1.0"))
+            .navigationTitle(tr("OrderiX POS v6.1.1", "نقطة بيع OrderiX v6.1.1"))
             .onAppear(perform: loadKernel)
         }
     }
