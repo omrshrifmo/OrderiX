@@ -65,8 +65,9 @@ async fn test_print_bill_tcp_mock_listener_success_and_arabic_cp864() {
     let addr = listener.local_addr().unwrap();
     let handle = std::thread::spawn(move || {
         let (mut sock, _) = listener.accept().unwrap();
+        let _ = sock.set_read_timeout(Some(std::time::Duration::from_secs(5)));
         let mut buf = Vec::new();
-        sock.read_to_end(&mut buf).unwrap();
+        let _ = sock.read_to_end(&mut buf);
         buf
     });
 
