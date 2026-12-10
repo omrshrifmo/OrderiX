@@ -445,6 +445,33 @@ export default function FinancePulsePage() {
             >
               {t('finEas24Deferred')}
             </button>
+            <button
+              onClick={async () => {
+                const r = await fetch('/api/v6/finance/eas13-fx-reval', {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify({ currency: 'USD', closing_rate_bps: 5050, book_rate_bps: 4950, balance_minor: 100000 }),
+                });
+                if (r.ok) setStatus(`EAS 13 FX Reval: ${await r.text()}`);
+              }}
+              className="px-3 py-1 rounded bg-[#3BA1E3] text-[#090A0F] text-sm font-semibold"
+            >
+              EAS 13 FX Reval
+            </button>
+            <button
+              onClick={async () => {
+                const period = new Date().toISOString().slice(0, 7);
+                const r = await fetch('/api/v6/finance/period-lock', {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify({ period_label: period, locked_by: 'owner', reason: 'Statutory Month Close' }),
+                });
+                if (r.ok) setStatus(`Period Locked (${period}): ${await r.text()}`);
+              }}
+              className="px-3 py-1 rounded bg-[#EF4444] text-[#F0F4FF] text-sm font-semibold"
+            >
+              Lock Fiscal Period
+            </button>
           </div>
 
           {overheads.length > 0 && (

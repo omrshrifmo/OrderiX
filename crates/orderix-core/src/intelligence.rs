@@ -256,8 +256,94 @@ fn load_live_daily_demand_series(conn: &Connection) -> Result<Vec<f64>> {
     Ok(rows)
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct SolverConfig {
+    pub branch_id: String,
+    pub sku_id: String,
+    pub moq: i64,
+    pub case_pack: i64,
+    pub price_endings: Vec<i64>,
+    pub driver_capacity: i64,
+    pub sla_window_min: i64,
+}
+
+impl Default for SolverConfig {
+    fn default() -> Self {
+        Self {
+            branch_id: "branch-1".to_string(),
+            sku_id: "*".to_string(),
+            moq: 12,
+            case_pack: 6,
+            price_endings: vec![95, 99, 50],
+            driver_capacity: 4,
+            sla_window_min: 30,
+        }
+    }
+}
+
+/// Loads per-SKU/branch solver config from `di_solver_config`, falling back to branch default (`*`) then built-in defaults.
+pub fn load_solver_config(conn: &Connection, branch_id: &str, sku_id: Option<&str>) -> SolverConfig {
+    let sku = sku_id.unwrap_or("*");
+    let mut cfg = SolverConfig {
+        branch_id: branch_id.to_string(),
+        sku_id: sku.to_string(),
+        ..Default::default()
+    };
+    let row = conn.query_row(
+        "SELECT moq, case_pack, price_endings_json, driver_capacity, sla_window_min
+         FROM di_solver_config
+         WHERE branch_id = ?1 AND sku_id IN (?2, '*')
+         ORDER BY CASE WHEN sku_id = ?2 THEN 0 ELSE 1 END
+         LIMIT 1",
+        rusqlite::params![branch_id, sku],
+        |r| {
+            Ok((
+                r.get::<_, i64>(0)?,
+                r.get::<_, i64>(1)?,
+                r.get::<_, String>(2)?,
+                r.get::<_, i64>(3)?,
+                r.get::<_, i64>(4)?,
+            ))
+        },
+    );
+    if let Ok((moq, case_pack, endings_json, driver_cap, sla_min)) = row {
+        cfg.moq = moq.max(1);
+        cfg.case_pack = case_pack.max(1);
+        if let Ok(parsed) = serde_json::from_str::<Vec<i64>>(&endings_json) {
+            if !parsed.is_empty() {
+                cfg.price_endings = parsed;
+            }
+        }
+        cfg.driver_capacity = driver_cap.max(1);
+        cfg.sla_window_min = sla_min.max(1);
+    }
+    cfg
+}
+
+pub fn upsert_solver_config(conn: &Connection, cfg: &SolverConfig) -> Result<()> {
+    let now_ms = chrono::Utc::now().timestamp_millis();
+    let endings_json = serde_json::to_string(&cfg.price_endings)?;
+    conn.execute(
+        "INSERT OR REPLACE INTO di_solver_config
+         (branch_id, sku_id, moq, case_pack, price_endings_json, driver_capacity, sla_window_min, updated_at_ms)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
+        rusqlite::params![
+            cfg.branch_id,
+            cfg.sku_id,
+            cfg.moq.max(1),
+            cfg.case_pack.max(1),
+            endings_json,
+            cfg.driver_capacity.max(1),
+            cfg.sla_window_min.max(1),
+            now_ms
+        ],
+    )?;
+    Ok(())
+}
+
 /// Pure-Rust `orx-or-solver` suite querying live SQLite tables (`orders`, `order_items`, `inventory_ledger`, `shifts`, `products`, `ba_data_readiness`).
 pub fn run_all_five_or_solvers(conn: &Connection, branch_id: &str) -> Result<Vec<OrSolverOutput>> {
+    let solver_cfg = load_solver_config(conn, branch_id, None);
     let t0 = std::time::Instant::now();
     let now_ms = chrono::Utc::now().timestamp_millis();
 
@@ -278,9 +364,9 @@ pub fn run_all_five_or_solvers(conn: &Connection, branch_id: &str) -> Result<Vec
         .predict(1, 0.95)
         .map_err(|e| anyhow::anyhow!("ets predict: {e}"))?;
     let raw_units = fc.point.first().copied().unwrap_or(10.0).max(1.0).round() as i64;
-    // Supplier MOQ (12) and case-pack (6) integer rounding
-    let moq: i64 = 12;
-    let case_pack: i64 = 6;
+    // Supplier MOQ and case-pack integer rounding from per-SKU/branch solver config
+    let moq: i64 = solver_cfg.moq;
+    let case_pack: i64 = solver_cfg.case_pack;
     let forecasted_units = ((raw_units.max(moq) + case_pack - 1) / case_pack) * case_pack;
     let prep_micro = forecasted_units * 18_000;
 
@@ -351,8 +437,8 @@ pub fn run_all_five_or_solvers(conn: &Connection, branch_id: &str) -> Result<Vec
     qp_solver.solve();
     let x0: f64 = qp_solver.solution.x.first().copied().unwrap_or(1.0);
     let raw_bundle_minor = (((p0_price + p1_price) as f64 * 0.90) + x0 * 50.0).round() as i64;
-    // Configurable i64 minor-unit psychological price ending (.00, .50, .95)
-    let ending_minor: i64 = 95;
+    // Configurable i64 minor-unit psychological price ending (.00, .50, .95, .99)
+    let ending_minor: i64 = solver_cfg.price_endings.first().copied().unwrap_or(95);
     let base_whole = (raw_bundle_minor / 100).max(1) * 100;
     let bundle_price_minor = base_whole + ending_minor;
     let bundle_names: Vec<String> = if top_prods.is_empty() {
@@ -505,7 +591,7 @@ pub fn run_all_five_or_solvers(conn: &Connection, branch_id: &str) -> Result<Vec
             solver_name: "VRP_DISPATCH".to_string(),
             summary_en: format!(
                 "EDD/SPT VRP batch: {dispatch_stops} active queue stops across {} driver(s)",
-                ((dispatch_stops + 3) / 4).max(1)
+                ((dispatch_stops + solver_cfg.driver_capacity - 1) / solver_cfg.driver_capacity).max(1)
             ),
             summary_ar: format!("تجميع {dispatch_stops} طلبات توصيل بأقرب موعد تسليم"),
             projected_impact_minor: dispatch_stops * 4500,
@@ -514,9 +600,9 @@ pub fn run_all_five_or_solvers(conn: &Connection, branch_id: &str) -> Result<Vec
             action_json: serde_json::json!({
                 "sequencing": "EDD_SPT",
                 "stops": dispatch_stops,
-                "driver_capacity": 4,
-                "driver_batches": ((dispatch_stops + 3) / 4).max(1),
-                "sla_window_min": 30
+                "driver_capacity": solver_cfg.driver_capacity,
+                "driver_batches": ((dispatch_stops + solver_cfg.driver_capacity - 1) / solver_cfg.driver_capacity).max(1),
+                "sla_window_min": solver_cfg.sla_window_min
             }),
         },
     ];
@@ -596,36 +682,34 @@ pub fn evaluate_dmn15_policy(
     }
 }
 
-/// Records owner approval/rejection and reconciles realized EAS P&L in append-only `di_decision_ledger`.
+/// Reconciles realized EAS P&L by appending 7d and 30d horizon rows to `di_decision_outcomes`.
 pub fn reconcile_di_decision_ledger(
     conn: &Connection,
     decision_id: i64,
-    owner_action: &str,
+    _owner_action: &str,
     realized_minor: i64,
-    actor_id: &str,
+    _actor_id: &str,
 ) -> Result<()> {
-    let (rec_id, policy_id, execution_tier, projected_minor): (i64, String, String, i64) =
-        conn.query_row(
-            "SELECT rec_id, policy_id, execution_tier, projected_minor FROM di_decision_ledger WHERE decision_id = ?1",
-            [decision_id],
-            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)),
-        )?;
-    let now_ms = chrono::Utc::now().timestamp_millis();
-    conn.execute(
-        "INSERT INTO di_decision_ledger
-         (rec_id, policy_id, execution_tier, owner_action, actor_id, projected_minor, realized_7d_minor, realized_30d_minor, decided_at_ms)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?7, ?8)",
-        rusqlite::params![
-            rec_id,
-            policy_id,
-            execution_tier,
-            owner_action,
-            actor_id,
-            projected_minor,
-            realized_minor,
-            now_ms
-        ],
+    let projected_minor: i64 = conn.query_row(
+        "SELECT projected_minor FROM di_decision_ledger WHERE decision_id = ?1",
+        [decision_id],
+        |r| r.get(0),
     )?;
+    let now_ms = chrono::Utc::now().timestamp_millis();
+    for horizon_days in [7_i64, 30_i64] {
+        conn.execute(
+            "INSERT INTO di_decision_outcomes
+             (decision_id, horizon_days, realized_minor, counterfactual_minor, recorded_at_ms)
+             VALUES (?1, ?2, ?3, ?4, ?5)",
+            rusqlite::params![
+                decision_id,
+                horizon_days,
+                realized_minor,
+                projected_minor,
+                now_ms
+            ],
+        )?;
+    }
     Ok(())
 }
 

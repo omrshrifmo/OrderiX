@@ -363,6 +363,19 @@ pub fn ensure_v6_extended_tables(conn: &Connection) -> Result<()> {
             [],
         );
     }
+    conn.execute_batch(
+        "CREATE TABLE IF NOT EXISTS di_solver_config (
+            branch_id TEXT NOT NULL,
+            sku_id TEXT NOT NULL DEFAULT '*',
+            moq INTEGER NOT NULL DEFAULT 12,
+            case_pack INTEGER NOT NULL DEFAULT 6,
+            price_endings_json TEXT NOT NULL DEFAULT '[95, 99, 50]',
+            driver_capacity INTEGER NOT NULL DEFAULT 4,
+            sla_window_min INTEGER NOT NULL DEFAULT 30,
+            updated_at_ms INTEGER NOT NULL DEFAULT 0,
+            PRIMARY KEY (branch_id, sku_id)
+        );",
+    )?;
     crate::routes_orders_cash::ensure_w3_schema(conn)?;
     Ok(())
 }
