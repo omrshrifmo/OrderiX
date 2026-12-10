@@ -15,13 +15,40 @@ use crate::server::AppState;
 
 pub fn build_parity_router() -> Router<AppState> {
     Router::new()
-        .route("/api/license/renewal-banner", any(native_parity_handler))
+        .route("/api/license/renewal-banner", get(license_renewal_banner_handler))
         .route("/api/license/revoke", post(license_revoke_handler))
         .route("/api/printers/print-bill", any(crate::print_routes::print_bill_handler))
         .route("/api/printers/print-kot", any(crate::print_routes::print_kot_handler))
         .merge(crate::routes_finance::router())
         .merge(crate::routes_hr::router())
         .merge(crate::routes_integrations::router())
+}
+
+async fn license_renewal_banner_handler(State(st): State<AppState>) -> impl IntoResponse {
+    match st.db.read(|conn| {
+        let row: Option<(Option<String>, Option<String>, Option<String>)> = conn
+            .query_row(
+                "SELECT status, plan, expires_at FROM license_state ORDER BY rowid DESC LIMIT 1",
+                [],
+                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+            )
+            .ok();
+        let (status, plan, expires_at) = row.unwrap_or((None, None, None));
+        let show_banner = matches!(status.as_deref(), Some("expiring_soon" | "expired" | "grace"));
+        Ok(json!({
+            "show": show_banner,
+            "status": status.unwrap_or_else(|| "active".to_string()),
+            "plan": plan,
+            "expires_at": expires_at,
+        }))
+    }) {
+        Ok(v) => (StatusCode::OK, Json(v)).into_response(),
+        Err(e) => (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(json!({ "error": e.to_string() })),
+        )
+            .into_response(),
+    }
 }
 
 fn query_rows_json(conn: &rusqlite::Connection, sql: &str) -> Vec<Value> {

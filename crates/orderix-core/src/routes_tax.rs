@@ -4,7 +4,7 @@ use axum::Router;
 use axum::extract::{Path as AxumPath, State};
 use axum::http::StatusCode;
 use axum::response::Json;
-use axum::routing::{delete, get, post};
+use axum::routing::{delete, get, post, put};
 use rusqlite::{Connection, OptionalExtension};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
@@ -124,7 +124,7 @@ pub fn build_tax_router() -> Router<AppState> {
         )
         .route(
             "/api/tax-packs/overrides/{id}",
-            delete(delete_tax_override),
+            put(update_tax_override).delete(delete_tax_override),
         )
         .route("/api/tax-packs/audit", get(list_tax_audit))
         .route("/api/tax-packs/test-calculation", post(test_tax_calculation))
@@ -1343,6 +1343,57 @@ async fn create_tax_override(
     .await?;
 
     Ok((StatusCode::CREATED, Json(created)))
+}
+
+async fn update_tax_override(
+    State(st): State<AppState>,
+    AxumPath(id): AxumPath<String>,
+    Json(body): Json<Value>,
+) -> Result<Json<Value>, ApiError> {
+    let oid = validate_id_str(&id, "override id")?;
+    let rate_bps = body.get("rate_bps").and_then(|v| v.as_i64());
+    let is_active = body
+        .get("is_active")
+        .and_then(|v| v.as_bool())
+        .map(|b| if b { 1i64 } else { 0i64 });
+    run_write_api(&st.db, move |conn| {
+        let tx = conn.transaction()?;
+        let pvid: Option<String> = tx
+            .query_row(
+                "SELECT pack_version_id FROM tax_overrides WHERE id = ?1",
+                [&oid],
+                |r| r.get(0),
+            )
+            .optional()?;
+        let Some(pack_version_id) = pvid else {
+            return Err(ApiError::not_found("Tax override not found"));
+        };
+        if let Some(bps) = rate_bps {
+            tx.execute(
+                "UPDATE tax_overrides SET rate_bps = ?1 WHERE id = ?2",
+                rusqlite::params![bps, &oid],
+            )?;
+        }
+        if let Some(active) = is_active {
+            tx.execute(
+                "UPDATE tax_overrides SET is_active = ?1 WHERE id = ?2",
+                rusqlite::params![active, &oid],
+            )?;
+        }
+        insert_tax_audit(
+            &tx,
+            "update_override",
+            None,
+            Some(&pack_version_id),
+            None,
+            None,
+            &json!({}),
+        )?;
+        tx.commit()?;
+        Ok(json!({ "id": oid, "updated": true }))
+    })
+    .await
+    .map(Json)
 }
 
 async fn delete_tax_override(

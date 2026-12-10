@@ -3391,8 +3391,62 @@ async fn print_cash_closure_handler(
     }
 }
 
-async fn print_thermal_closure_handler() -> impl IntoResponse {
-    (StatusCode::OK, Json(json!({ "ok": true, "printed": true })))
+async fn print_thermal_closure_handler(
+    State(st): State<AppState>,
+    Json(body): Json<Value>,
+) -> impl IntoResponse {
+    let printer_target = st.db.read(|conn| {
+        let row: Option<(String, Option<i64>)> = conn
+            .query_row(
+                "SELECT ip_address, port FROM printers WHERE is_active = 1 AND (printer_type = 'receipt' OR is_default = 1) ORDER BY is_default DESC LIMIT 1",
+                [],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )
+            .ok();
+        Ok(row)
+    });
+    let (ip, port) = match printer_target {
+        Ok(Some((ip, port))) if !ip.trim().is_empty() => (ip, port.unwrap_or(9100) as u16),
+        _ => {
+            return (
+                StatusCode::OK,
+                Json(json!({
+                    "ok": false,
+                    "printed": false,
+                    "reason": "No active thermal receipt printer configured"
+                })),
+            )
+                .into_response();
+        }
+    };
+    let addr = format!("{}:{}", ip.trim(), port);
+    let summary = body
+        .get("summary")
+        .and_then(|v| v.as_str())
+        .unwrap_or("CASH CLOSURE Z-REPORT");
+    let mut payload = Vec::new();
+    payload.extend_from_slice(&[0x1B, 0x40]); // ESC @ initialize
+    payload.extend_from_slice(summary.as_bytes());
+    payload.extend_from_slice(b"\n\n\n\x1D\x56\x00"); // GS V 0 cut
+
+    match tokio::net::TcpStream::connect(&addr).await {
+        Ok(mut stream) => {
+            use tokio::io::AsyncWriteExt;
+            if let Err(e) = stream.write_all(&payload).await {
+                return (
+                    StatusCode::OK,
+                    Json(json!({ "ok": false, "printed": false, "reason": e.to_string() })),
+                )
+                    .into_response();
+            }
+            (StatusCode::OK, Json(json!({ "ok": true, "printed": true }))).into_response()
+        }
+        Err(e) => (
+            StatusCode::OK,
+            Json(json!({ "ok": false, "printed": false, "reason": e.to_string() })),
+        )
+            .into_response(),
+    }
 }
 
 async fn purchase_options_handler(State(st): State<AppState>) -> impl IntoResponse {
@@ -3832,6 +3886,26 @@ async fn update_table_positions_handler(
     }
 }
 
+async fn delete_table_floor_handler(
+    State(st): State<AppState>,
+    AxumPath(floor_name): AxumPath<String>,
+) -> impl IntoResponse {
+    match st
+        .db
+        .write(move |conn| {
+            let affected = conn.execute(
+                "UPDATE tables SET floor = 'Main' WHERE LOWER(COALESCE(floor, 'Main')) = LOWER(?1)",
+                rusqlite::params![floor_name],
+            )?;
+            Ok(json!({ "deleted": true, "reassigned_tables": affected }))
+        })
+        .await
+    {
+        Ok(v) => (StatusCode::OK, Json(v)).into_response(),
+        Err(e) => internal_err(e.to_string()).into_response(),
+    }
+}
+
 async fn table_floor_handler(
     State(st): State<AppState>,
     AxumPath(floor_name): AxumPath<String>,
@@ -3935,7 +4009,9 @@ pub fn orders_cash_router() -> Router<AppState> {
         )
         .route(
             "/api/orders/{id}/convert-to-takeaway",
-            post(convert_to_takeaway_handler).get(method_not_allowed_json),
+            post(convert_to_takeaway_handler)
+                .patch(convert_to_takeaway_handler)
+                .get(method_not_allowed_json),
         )
         .route(
             "/api/orders/{id}/defer-payment",
@@ -4061,7 +4137,10 @@ pub fn orders_cash_router() -> Router<AppState> {
                 .get(method_not_allowed_json),
         )
         .route("/api/tables/floors", get(list_table_floors_handler))
-        .route("/api/tables/floors/{p0}", get(table_floor_handler))
+        .route(
+            "/api/tables/floors/{p0}",
+            get(table_floor_handler).delete(delete_table_floor_handler),
+        )
         .route(
             "/api/tables/{id}",
             get(get_table_handler)

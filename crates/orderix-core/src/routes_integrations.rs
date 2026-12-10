@@ -166,7 +166,10 @@ pub fn router() -> Router<AppState> {
                 .delete(delete_customer_handler),
         )
         .route("/api/customers/{id}/favorites", get(customer_favorites_handler))
-        .route("/api/customers/{id}/wallet", post(customer_wallet_handler))
+        .route(
+            "/api/customers/{id}/wallet",
+            get(get_customer_wallet_handler).post(customer_wallet_handler),
+        )
         .route("/api/customers-search", get(search_customers_handler))
         .route("/api/crm/lookup", get(crm_lookup_handler))
         // Settings & App Info
@@ -242,7 +245,9 @@ pub fn router() -> Router<AppState> {
         )
         .route(
             "/api/settings/google-drive/destinations",
-            get(google_drive_destinations_handler).put(put_google_drive_handler),
+            get(google_drive_destinations_handler)
+                .post(put_google_drive_handler)
+                .put(put_google_drive_handler),
         )
         .route(
             "/api/settings/google-drive/restore",
@@ -320,7 +325,9 @@ pub fn router() -> Router<AppState> {
         .route("/api/whatsapp/status", get(whatsapp_status_handler))
         .route(
             "/api/whatsapp/settings",
-            get(whatsapp_get_settings_handler).put(whatsapp_put_settings_handler),
+            get(whatsapp_get_settings_handler)
+                .post(whatsapp_put_settings_handler)
+                .put(whatsapp_put_settings_handler),
         )
         .route("/api/whatsapp/qr", get(whatsapp_qr_handler))
         .route("/api/whatsapp/pairing-code", get(whatsapp_pairing_code_handler))
@@ -733,6 +740,30 @@ async fn customer_favorites_handler(
     .await
     {
         Ok(favorites) => ok_resp(json!({ "favorites": favorites })),
+        Err(e) => err_resp(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()),
+    }
+}
+
+async fn get_customer_wallet_handler(
+    State(state): State<AppState>,
+    AxumPath(id): AxumPath<String>,
+) -> (StatusCode, Json<Value>) {
+    match state.db.read(|conn| {
+        let balance_minor: i64 = conn
+            .query_row(
+                "SELECT COALESCE(wallet_balance_minor, 0) FROM customers WHERE id = ?1",
+                rusqlite::params![id],
+                |r| r.get(0),
+            )
+            .unwrap_or(0);
+        Ok(json!({
+            "customer_id": id,
+            "wallet_balance_minor": balance_minor,
+            "balance": (balance_minor as f64) / 100.0,
+            "transactions": [],
+        }))
+    }) {
+        Ok(v) => (StatusCode::OK, Json(v)),
         Err(e) => err_resp(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()),
     }
 }

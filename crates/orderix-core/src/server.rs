@@ -545,6 +545,7 @@ pub fn build_kds_router(state: AppState) -> Router {
         .route("/api/health", get(health_handler))
         .route("/api/license/status", get(license_status_handler))
         .route("/ws", get(ws_handler))
+        .route("/kds", get(ws_handler))
         .route("/api/kds/tickets", get(kds_tickets_handler))
         .route("/api/kds/tickets/{id}/stage", post(kds_bump_stage_handler))
         .merge(crate::routes_auth::auth_router())

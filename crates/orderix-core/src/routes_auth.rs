@@ -165,7 +165,9 @@ pub fn auth_router() -> Router<AppState> {
         )
         .route(
             "/api/authorization/users/{p0}/overrides",
-            get(authz_get_user_overrides_handler).put(authz_put_user_overrides_handler),
+            get(authz_get_user_overrides_handler)
+                .put(authz_put_user_overrides_handler)
+                .delete(authz_delete_user_overrides_handler),
         )
         .route("/api/authorization/roles", get(authz_list_roles_handler))
         .route(
@@ -1458,6 +1460,38 @@ async fn authz_get_user_overrides_handler(
     });
     match res {
         Ok(v) => (StatusCode::OK, Json(v)).into_response(),
+        Err(e) => (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(json!({ "error": e.to_string() })),
+        )
+            .into_response(),
+    }
+}
+
+async fn authz_delete_user_overrides_handler(
+    State(st): State<AppState>,
+    Extension(actor): Extension<AuthenticatedUser>,
+    AxumPath(uid): AxumPath<String>,
+) -> impl IntoResponse {
+    if validate_resource_id(&uid, "user_id").is_err() {
+        return (
+            StatusCode::BAD_REQUEST,
+            Json(json!({ "error": "Invalid user ID" })),
+        )
+            .into_response();
+    }
+    let res = st.db.write(move |conn| {
+        let tx = conn.transaction()?;
+        tx.execute(
+            "DELETE FROM user_permission_overrides WHERE user_id = ?1",
+            [&uid],
+        )?;
+        let _ = actor;
+        tx.commit()?;
+        Ok(json!({ "deleted": true }))
+    });
+    match res.await {
+        Ok(v) => Json(v).into_response(),
         Err(e) => (
             StatusCode::INTERNAL_SERVER_ERROR,
             Json(json!({ "error": e.to_string() })),
