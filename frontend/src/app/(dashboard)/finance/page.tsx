@@ -8,7 +8,6 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import toast from 'react-hot-toast';
 import { useTranslations } from 'use-intl';
-import { useAppLanguage } from '@/lib/i18n/bilingual';
 import {
   Wallet,
   ArrowUpRight,
@@ -119,7 +118,6 @@ export default function FinancePage() {
   const tCommon = useTranslations('common');
   const tSettings = useTranslations('settings');
   const tPos = useTranslations('pos');
-  const { tr } = useAppLanguage();
   const fmtCurrency = useFormatCurrency();
   const { formatDate } = useFormatDate();
 
@@ -668,7 +666,7 @@ export default function FinancePage() {
   });
 
   return (
-    <div className="space-y-6 p-4 sm:p-6 max-w-7xl mx-auto" aria-label={tr('Finance', 'المالية')}>
+    <div className="space-y-6 p-4 sm:p-6 max-w-7xl mx-auto">
       {/* Top Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>

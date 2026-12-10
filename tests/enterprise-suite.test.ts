@@ -2648,16 +2648,25 @@ async function main() {
       const fullPath = path.resolve(__dirname, '..', relPath);
       assertOrThrow(fs.existsSync(fullPath), `Audit file exists: ${relPath}`);
       const fileCode = fs.readFileSync(fullPath, 'utf8');
-      assertOrThrow(
-        fileCode.includes('useAppLanguage') && fileCode.includes('@/lib/i18n/bilingual'),
-        `${relPath} must import useAppLanguage from '@/lib/i18n/bilingual'`
-      );
       if (relPath === 'frontend/src/app/(dashboard)/haccp/page.tsx') {
+        assertOrThrow(
+          fileCode.includes('useAppLanguage') && fileCode.includes('@/lib/i18n/bilingual'),
+          `${relPath} must import useAppLanguage from '@/lib/i18n/bilingual'`
+        );
         assertOrThrow(
           fileCode.includes("useTranslations('haccp')") && !fileCode.includes('tr('),
           `${relPath} must use useTranslations('haccp') with zero hardcoded tr() calls`
         );
+      } else if (relPath === 'frontend/src/app/(dashboard)/finance/page.tsx') {
+        assertOrThrow(
+          fileCode.includes("useTranslations('finance')") && !fileCode.includes('tr('),
+          `${relPath} must use useTranslations('finance') with zero hardcoded tr() calls`
+        );
       } else {
+        assertOrThrow(
+          fileCode.includes('useAppLanguage') && fileCode.includes('@/lib/i18n/bilingual'),
+          `${relPath} must import useAppLanguage from '@/lib/i18n/bilingual'`
+        );
         assertOrThrow(
           fileCode.includes('tr('),
           `${relPath} must invoke tr() for 100% Arabic localization`
