@@ -456,7 +456,7 @@ export default function FinancePulsePage() {
               }}
               className="px-3 py-1 rounded bg-[#3BA1E3] text-[#090A0F] text-sm font-semibold"
             >
-              EAS 13 FX Reval
+              {'EAS 13 FX Reval'}
             </button>
             <button
               onClick={async () => {
@@ -470,7 +470,7 @@ export default function FinancePulsePage() {
               }}
               className="px-3 py-1 rounded bg-[#EF4444] text-[#F0F4FF] text-sm font-semibold"
             >
-              Lock Fiscal Period
+              {'Lock Fiscal Period'}
             </button>
           </div>
 
