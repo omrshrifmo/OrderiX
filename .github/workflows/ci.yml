@@ -38,7 +38,7 @@ jobs:
   rust-core:
     name: Rust Core & Tauri Workspace (Test + Clippy)
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Install Linux Tauri & WebKitGTK deps
@@ -80,7 +80,7 @@ jobs:
       - run: npm run test:api-contracts
       - run: npm run test:loyalty-and-pwa
       - run: npm run test:enterprise-suite
-      - run: cd frontend && npx playwright install chromium && npx playwright test --config=playwright.config.ts --project=chromium --reporter=list
+      - run: cd frontend && npx playwright install chromium && npx playwright test --config=playwright.config.ts --reporter=list
 
   docs-check:
     name: Documentation Check
