@@ -52,7 +52,10 @@ fn wave0_v5_to_v6_migration_snapshot_append_only_and_rollback() {
     // 2. Migrate 500 -> 600 with VACUUM INTO pre-upgrade snapshot
     configure_connection_pragmas(&conn, false, RamTier::Tier2Full).expect("pragmas");
     let report = migrate_to_v6(&mut conn, Some(&backup_dir)).expect("migrate_to_v6");
-    assert_eq!(report.to_version, 600);
+    assert_eq!(
+        report.to_version,
+        orderix_core::orderix_db::LATEST_SCHEMA_VERSION
+    );
     assert_eq!(report.integrity_check, "ok");
     let snap_path = report.snapshot_path.expect("snapshot created");
     assert!(snap_path.exists());
@@ -341,7 +344,7 @@ async fn wave0_runtime_startup_lite_pos_and_event_bus_wiring() {
     let uv: i64 = db
         .read(|conn| Ok(conn.pragma_query_value(None, "user_version", |r| r.get(0))?))
         .expect("read user_version");
-    assert_eq!(uv, 601);
+    assert_eq!(uv, orderix_core::orderix_db::LATEST_SCHEMA_VERSION);
 
     // Seed an open order
     db.write(|conn| {
@@ -355,8 +358,44 @@ async fn wave0_runtime_startup_lite_pos_and_event_bus_wiring() {
     .await
     .expect("seed order");
 
-    let state = AppState::new(db, tmp.path().to_path_buf(), NodeTopologyRole::PrimaryHub)
-        .expect("AppState");
+    let state = AppState::new(
+        db.clone(),
+        tmp.path().to_path_buf(),
+        NodeTopologyRole::PrimaryHub,
+    )
+    .expect("AppState");
+    let jwt_secret = state.jwt_secret;
+    let db_token = {
+        let now = chrono::Utc::now().timestamp();
+        let claims = orderix_core::security::SessionClaims {
+            user_id: "e2e-owner".to_string(),
+            email: "owner@orderix.local".to_string(),
+            role: "owner".to_string(),
+            tenant_id: 1,
+            jti: format!("wave0-test-jti-{now}"),
+            iat: now,
+            exp: now + 3600,
+        };
+        let token =
+            orderix_core::security::sign_session_jwt(&jwt_secret, &claims).expect("sign test jwt");
+        let token_hash = orderix_core::security::sha256_hex(&token);
+        db.write(move |conn| {
+            conn.execute(
+                "INSERT INTO users (id, name, email, password_hash, role, is_active)
+                 VALUES ('e2e-owner', 'E2E Owner', 'owner@orderix.local', 'e2e-hash', 'owner', 1)",
+                [],
+            )?;
+            conn.execute(
+                "INSERT INTO user_sessions (session_id, token_hash, user_id, role, tenant_id, expires_at_ms, created_at_ms)
+                 VALUES ('wave0-test-session', ?1, 'e2e-owner', 'owner', 1, ?2, ?3)",
+                rusqlite::params![token_hash, (now + 3600) * 1000, now * 1000],
+            )?;
+            Ok(serde_json::json!({}))
+        })
+        .await
+        .expect("seed auth user/session");
+        token
+    };
     let app = build_api_router(state);
 
     // 2. Verify /lite is < 50 KB (51,200 bytes) ES5 POS
@@ -390,6 +429,7 @@ async fn wave0_runtime_startup_lite_pos_and_event_bus_wiring() {
                 .method("POST")
                 .uri("/api/orders/ord-rt-1/settle")
                 .header("content-type", "application/json")
+                .header("authorization", format!("Bearer {db_token}"))
                 .body(Body::from(
                     r#"{"paid_amount":75.0,"payment_method":"cash","shift_id":"shift-1"}"#,
                 ))
@@ -403,6 +443,7 @@ async fn wave0_runtime_startup_lite_pos_and_event_bus_wiring() {
         .oneshot(
             Request::builder()
                 .uri("/api/event-bus/recent")
+                .header("authorization", format!("Bearer {db_token}"))
                 .body(Body::empty())
                 .expect("build events"),
         )

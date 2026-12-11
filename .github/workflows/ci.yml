@@ -80,7 +80,7 @@ jobs:
       - run: npm run test:api-contracts
       - run: npm run test:loyalty-and-pwa
       - run: npm run test:enterprise-suite
-      - run: cd frontend && npx playwright install chromium && E2E_LEGACY_SINGLE_SERVER=1 npx playwright test --config=playwright.config.ts --project=legacy-e2e --reporter=list
+      - run: cd frontend && npx playwright install chromium && E2E_LEGACY_SINGLE_SERVER=1 E2E_WORKERS=1 npx playwright test --config=playwright.config.ts --project=legacy-e2e --reporter=list
 
   docs-check:
     name: Documentation Check
