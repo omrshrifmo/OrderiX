@@ -5,12 +5,13 @@ use axum::body::Body;
 use axum::http::{Request, StatusCode};
 use orderix_core::db::OrderixDb;
 use orderix_core::replication::NodeTopologyRole;
+use orderix_core::security::{SessionClaims, sha256_hex, sign_session_jwt};
 use orderix_core::server::{AppState, build_api_router};
 use serde_json::{Value, json};
 use tempfile::tempdir;
 use tower::ServiceExt;
 
-async fn setup_test_app() -> (tempfile::TempDir, OrderixDb, axum::Router) {
+async fn setup_test_app() -> (tempfile::TempDir, OrderixDb, axum::Router, String) {
     let dir = tempdir().unwrap();
     let db = OrderixDb::open(dir.path().join("print-test.db"), 4).unwrap();
     let state = AppState::new(
@@ -19,15 +20,58 @@ async fn setup_test_app() -> (tempfile::TempDir, OrderixDb, axum::Router) {
         NodeTopologyRole::PrimaryHub,
     )
     .unwrap();
+    let jwt_secret = state.jwt_secret;
+    db.write(move |conn| {
+        conn.execute(
+            "INSERT INTO users (id, name, email, password_hash, role, is_active)
+             VALUES ('e2e-owner', 'E2E Owner', 'owner@orderix.local', 'e2e-hash', 'owner', 1)",
+            [],
+        )?;
+        Ok(serde_json::json!({}))
+    })
+    .await
+    .unwrap();
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap()
+        .as_secs() as i64;
+    let jti = format!("print-test-jti-{now}");
+    let claims = SessionClaims {
+        user_id: "e2e-owner".to_string(),
+        email: "owner@orderix.local".to_string(),
+        role: "owner".to_string(),
+        tenant_id: 1,
+        jti: jti.clone(),
+        iat: now,
+        exp: now + 3600,
+    };
+    let token = sign_session_jwt(&jwt_secret, &claims).unwrap();
+    let token_hash = sha256_hex(&token);
+    db.write(move |conn| {
+        conn.execute(
+            "INSERT INTO user_sessions (session_id, token_hash, user_id, role, tenant_id, expires_at_ms, created_at_ms)
+             VALUES ('print-test-session', ?1, 'e2e-owner', 'owner', 1, ?2, ?3)",
+            rusqlite::params![token_hash, (now + 3600) * 1000, now * 1000],
+        )?;
+        Ok(serde_json::json!({}))
+    })
+    .await
+    .unwrap();
     let app = build_api_router(state);
-    (dir, db, app)
+    (dir, db, app, token)
 }
 
-async fn post_json(app: &axum::Router, uri: &str, body: Value) -> (StatusCode, Value) {
+async fn post_json_auth(
+    app: &axum::Router,
+    token: &str,
+    uri: &str,
+    body: Value,
+) -> (StatusCode, Value) {
     let req = Request::builder()
         .method("POST")
         .uri(uri)
         .header("content-type", "application/json")
+        .header("authorization", format!("Bearer {token}"))
         .body(Body::from(body.to_string()))
         .unwrap();
     let resp = app.clone().oneshot(req).await.unwrap();
@@ -41,17 +85,27 @@ async fn post_json(app: &axum::Router, uri: &str, body: Value) -> (StatusCode, V
 
 #[tokio::test]
 async fn test_print_bill_and_kot_no_printer_returns_printed_false() {
-    let (_dir, _db, app) = setup_test_app().await;
+    let (_dir, _db, app, token) = setup_test_app().await;
 
-    let (status, body) =
-        post_json(&app, "/api/printers/print-bill", json!({ "text": "Hello" })).await;
+    let (status, body) = post_json_auth(
+        &app,
+        &token,
+        "/api/printers/print-bill",
+        json!({ "text": "Hello" }),
+    )
+    .await;
     assert_eq!(status, StatusCode::BAD_REQUEST);
     assert_eq!(body["printed"], Value::Bool(false));
     assert_eq!(body["ok"], Value::Bool(false));
     assert_eq!(body["reason"], "no_printer_configured");
 
-    let (kot_status, kot_body) =
-        post_json(&app, "/api/printers/print-kot", json!({ "orderId": "o1" })).await;
+    let (kot_status, kot_body) = post_json_auth(
+        &app,
+        &token,
+        "/api/printers/print-kot",
+        json!({ "orderId": "o1" }),
+    )
+    .await;
     assert_eq!(kot_status, StatusCode::BAD_REQUEST);
     assert_eq!(kot_body["printed"], Value::Bool(false));
     assert_eq!(kot_body["reason"], "no_printer_configured");
@@ -59,7 +113,7 @@ async fn test_print_bill_and_kot_no_printer_returns_printed_false() {
 
 #[tokio::test]
 async fn test_print_bill_tcp_mock_listener_success_and_arabic_cp864() {
-    let (_dir, db, app) = setup_test_app().await;
+    let (_dir, db, app, token) = setup_test_app().await;
 
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
     let addr = listener.local_addr().unwrap();
@@ -101,8 +155,9 @@ async fn test_print_bill_tcp_mock_listener_success_and_arabic_cp864() {
     .await
     .unwrap();
 
-    let (status, body) = post_json(
+    let (status, body) = post_json_auth(
         &app,
+        &token,
         "/api/printers/print-bill",
         json!({
             "billId": "bill-1",
@@ -112,8 +167,8 @@ async fn test_print_bill_tcp_mock_listener_success_and_arabic_cp864() {
     )
     .await;
 
-    let received = handle.join().unwrap();
     assert_eq!(status, StatusCode::OK, "response body: {body}");
+    let received = handle.join().unwrap();
     assert_eq!(body["printed"], Value::Bool(true));
     assert_eq!(body["ok"], Value::Bool(true));
     assert!(received.starts_with(b"\x1b\x40"));
@@ -130,7 +185,7 @@ async fn test_print_bill_tcp_mock_listener_success_and_arabic_cp864() {
 
 #[tokio::test]
 async fn test_print_bill_and_kot_unreachable_tcp_returns_printed_false() {
-    let (_dir, db, app) = setup_test_app().await;
+    let (_dir, db, app, token) = setup_test_app().await;
 
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
     let dead_addr = listener.local_addr().unwrap();
@@ -157,8 +212,9 @@ async fn test_print_bill_and_kot_unreachable_tcp_returns_printed_false() {
     .await
     .unwrap();
 
-    let (bill_status, bill_body) = post_json(
+    let (bill_status, bill_body) = post_json_auth(
         &app,
+        &token,
         "/api/printers/print-bill",
         json!({ "orderId": "ord-2" }),
     )
@@ -168,8 +224,9 @@ async fn test_print_bill_and_kot_unreachable_tcp_returns_printed_false() {
     assert_eq!(bill_body["ok"], Value::Bool(false));
     assert!(bill_body["error"].as_str().is_some_and(|s| !s.is_empty()));
 
-    let (kot_status, kot_body) = post_json(
+    let (kot_status, kot_body) = post_json_auth(
         &app,
+        &token,
         "/api/printers/print-kot",
         json!({ "orderId": "ord-2" }),
     )
@@ -182,7 +239,7 @@ async fn test_print_bill_and_kot_unreachable_tcp_returns_printed_false() {
 
 #[tokio::test]
 async fn test_print_kot_usb_device_and_disabled_setting() {
-    let (dir, db, app) = setup_test_app().await;
+    let (dir, db, app, token) = setup_test_app().await;
     let usb_mock = dir.path().join("usb-lp0.bin");
     std::fs::write(&usb_mock, b"").unwrap();
     let usb_path = usb_mock.to_string_lossy().to_string();
@@ -208,8 +265,9 @@ async fn test_print_kot_usb_device_and_disabled_setting() {
     .await
     .unwrap();
 
-    let (status, body) = post_json(
+    let (status, body) = post_json_auth(
         &app,
+        &token,
         "/api/printers/print-kot",
         json!({ "orderId": "ord-3", "stationName": "Hot Bar" }),
     )
@@ -230,8 +288,9 @@ async fn test_print_kot_usb_device_and_disabled_setting() {
     })
     .await
     .unwrap();
-    let (dis_status, dis_body) = post_json(
+    let (dis_status, dis_body) = post_json_auth(
         &app,
+        &token,
         "/api/printers/print-kot",
         json!({ "orderId": "ord-3" }),
     )

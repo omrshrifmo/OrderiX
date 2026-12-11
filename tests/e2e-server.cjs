@@ -231,7 +231,6 @@ const requestStop = createExitCodeAwareShutdown(async () => {
       console.error('[E2E] Database cleanup failed:', error);
     }
   }
-  Module._load = originalLoad;
   try { fs.rmSync(testDir, { recursive: true, force: true }); } catch (error) {
     cleanupFailed = true;
     console.error('[E2E] Fixture cleanup failed:', error);
