@@ -368,6 +368,8 @@ fn value_id_string(v: Option<&Value>) -> Option<String> {
     None
 }
 
+type OrderMetaRow = Option<(String, Option<String>, Option<String>, Option<String>)>;
+
 fn build_bill_lines_from_db(
     conn: &Connection,
     settings: &HashMap<String, String>,
@@ -458,7 +460,7 @@ fn build_bill_lines_from_db(
         )));
     }
 
-    let order_meta: Option<(String, Option<String>, Option<String>, Option<String>)> = conn
+    let order_meta: OrderMetaRow = conn
         .query_row(
             "SELECT order_number, table_id, customer_id, created_at FROM orders WHERE id = ?1",
             [&resolved_order_id],

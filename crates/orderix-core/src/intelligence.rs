@@ -313,10 +313,10 @@ pub fn load_solver_config(
     if let Ok((moq, case_pack, endings_json, driver_cap, sla_min)) = row {
         cfg.moq = moq.max(1);
         cfg.case_pack = case_pack.max(1);
-        if let Ok(parsed) = serde_json::from_str::<Vec<i64>>(&endings_json) {
-            if !parsed.is_empty() {
-                cfg.price_endings = parsed;
-            }
+        if let Ok(parsed) = serde_json::from_str::<Vec<i64>>(&endings_json)
+            && !parsed.is_empty()
+        {
+            cfg.price_endings = parsed;
         }
         cfg.driver_capacity = driver_cap.max(1);
         cfg.sla_window_min = sla_min.max(1);

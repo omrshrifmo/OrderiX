@@ -992,53 +992,6 @@ async fn crm_lookup_handler(
     }
 }
 
-async fn apply_global_loyalty_rate_handler(
-    State(state): State<AppState>,
-    Json(body): Json<Value>,
-) -> (StatusCode, Json<Value>) {
-    let rate = body
-        .get("rate")
-        .or_else(|| body.get("points_per_currency"))
-        .and_then(|v| v.as_f64())
-        .unwrap_or(-1.0);
-    if !rate.is_finite() || rate < 0.0 || rate > 100.0 {
-        return err_resp(
-            StatusCode::BAD_REQUEST,
-            "rate must be a finite number between 0 and 100",
-        );
-    }
-
-    match state
-        .db
-        .write(move |conn| {
-            let val = rate.to_string();
-            conn.execute(
-                "INSERT INTO settings (key, value, updated_at) VALUES ('loyalty_points_per_currency', ?1, datetime('now'))
-                 ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = datetime('now')",
-                [&val],
-            )?;
-            let updated_products: i64 = conn.query_row(
-                "SELECT COUNT(*) FROM products WHERE is_active = 1 AND deleted_at IS NULL",
-                [],
-                |r| r.get(0),
-            )?;
-            Ok(json!({
-                "applied": true,
-                "rate": rate,
-                "affected_products": updated_products,
-            }))
-        })
-        .await
-    {
-        Ok(v) => ok_resp(v),
-        Err(e) => map_write_err(e),
-    }
-}
-
-// ---------------------------------------------------------------------------
-// Settings + KDS / Server-App / POS Info
-// ---------------------------------------------------------------------------
-
 async fn get_all_settings_handler(State(state): State<AppState>) -> (StatusCode, Json<Value>) {
     match db_read(&state.db, |conn| {
         let mut map = load_settings_map(conn)?;
@@ -1490,62 +1443,6 @@ async fn put_printing_settings_handler(
         ],
     )
     .await
-}
-
-async fn get_receipt_logo_settings_handler(State(s): State<AppState>) -> (StatusCode, Json<Value>) {
-    get_settings_subset(&s, &["receipt_logo_path", "receipt_logo_enabled"]).await
-}
-
-async fn put_receipt_logo_settings_handler(
-    State(s): State<AppState>,
-    Json(body): Json<Value>,
-) -> (StatusCode, Json<Value>) {
-    put_settings_subset(&s, body, &["receipt_logo_path", "receipt_logo_enabled"]).await
-}
-
-async fn delete_receipt_logo_settings_handler(
-    State(state): State<AppState>,
-) -> (StatusCode, Json<Value>) {
-    match state
-        .db
-        .write(|conn| {
-            conn.execute(
-                "DELETE FROM settings WHERE key IN ('receipt_logo_path', 'receipt_logo_enabled')",
-                [],
-            )?;
-            Ok(json!({ "deleted": true }))
-        })
-        .await
-    {
-        Ok(v) => ok_resp(v),
-        Err(e) => map_write_err(e),
-    }
-}
-
-async fn receipt_preview_handler(State(state): State<AppState>) -> (StatusCode, Json<Value>) {
-    match db_read(&state.db, |conn| {
-        let map = load_settings_map(conn)?;
-        Ok(json!({
-            "store_name": map.get("store_name").or_else(|| map.get("business_name")).cloned().unwrap_or_else(|| "OrderiX Store".to_string()),
-            "header": map.get("receipt_header").cloned().unwrap_or_default(),
-            "footer": map.get("receipt_footer").cloned().unwrap_or_else(|| "Thank you!".to_string()),
-            "currency": map.get("currency").cloned().unwrap_or_else(|| "EGP".to_string()),
-            "paper_width_mm": map.get("receipt_paper_width_mm").and_then(|s| s.parse::<i64>().ok()).unwrap_or(80),
-        }))
-    })
-    .await
-    {
-        Ok(v) => ok_resp(v),
-        Err(e) => err_resp(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()),
-    }
-}
-
-async fn kds_info_handler(State(state): State<AppState>) -> (StatusCode, Json<Value>) {
-    read_surface_info(&state, "kds", 3002).await
-}
-
-async fn server_app_info_handler(State(state): State<AppState>) -> (StatusCode, Json<Value>) {
-    read_surface_info(&state, "server-app", 3003).await
 }
 
 async fn pos_info_handler(State(state): State<AppState>) -> (StatusCode, Json<Value>) {

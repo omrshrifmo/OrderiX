@@ -13,13 +13,14 @@ use serde_json::Value;
 use tempfile::TempDir;
 use tower::ServiceExt;
 
-async fn post_json(app: axum::Router, uri: &str, body: Value) -> (StatusCode, Value) {
+async fn post_json(app: axum::Router, token: &str, uri: &str, body: Value) -> (StatusCode, Value) {
     let resp = app
         .oneshot(
             Request::builder()
                 .method("POST")
                 .uri(uri)
                 .header("content-type", "application/json")
+                .header("authorization", format!("Bearer {token}"))
                 .body(Body::from(body.to_string()))
                 .expect("build post"),
         )
@@ -33,11 +34,12 @@ async fn post_json(app: axum::Router, uri: &str, body: Value) -> (StatusCode, Va
     (status, json)
 }
 
-async fn get_json(app: axum::Router, uri: &str) -> (StatusCode, Value) {
+async fn get_json(app: axum::Router, token: &str, uri: &str) -> (StatusCode, Value) {
     let resp = app
         .oneshot(
             Request::builder()
                 .uri(uri)
+                .header("authorization", format!("Bearer {token}"))
                 .body(Body::empty())
                 .expect("build get"),
         )
@@ -51,6 +53,75 @@ async fn get_json(app: axum::Router, uri: &str) -> (StatusCode, Value) {
     (status, json)
 }
 
+async fn seed_owner_token(
+    db: &OrderixDb,
+    jwt_secret: &[u8; 32],
+    jti: String,
+    session_id: String,
+) -> String {
+    let now = chrono::Utc::now().timestamp();
+    let claims = orderix_core::security::SessionClaims {
+        user_id: "e2e-owner".to_string(),
+        email: "owner@orderix.local".to_string(),
+        role: "owner".to_string(),
+        tenant_id: 1,
+        jti,
+        iat: now,
+        exp: now + 3600,
+    };
+    let token =
+        orderix_core::security::sign_session_jwt(jwt_secret, &claims).expect("sign test jwt");
+    let token_hash = orderix_core::security::sha256_hex(&token);
+    db.write(move |conn| {
+        conn.execute(
+            "INSERT INTO users (id, name, email, password_hash, role, is_active)
+             VALUES ('e2e-owner', 'E2E Owner', 'owner@orderix.local', 'e2e-hash', 'owner', 1)",
+            [],
+        )?;
+        conn.execute(
+            "INSERT INTO user_sessions (session_id, token_hash, user_id, role, tenant_id, expires_at_ms, created_at_ms)
+             VALUES (?1, ?2, 'e2e-owner', 'owner', 1, ?3, ?4)",
+            rusqlite::params![session_id, token_hash, (now + 3600) * 1000, now * 1000],
+        )?;
+        Ok(Value::Null)
+    })
+    .await
+    .expect("seed auth user/session");
+    token
+}
+
+async fn seed_cashier_token(db: &OrderixDb, jwt_secret: &[u8; 32]) -> String {
+    let now = chrono::Utc::now().timestamp();
+    let claims = orderix_core::security::SessionClaims {
+        user_id: "e2e-cashier".to_string(),
+        email: "cashier@orderix.local".to_string(),
+        role: "cashier".to_string(),
+        tenant_id: 1,
+        jti: format!("wave1-cashier-jti-{now}"),
+        iat: now,
+        exp: now + 3600,
+    };
+    let token =
+        orderix_core::security::sign_session_jwt(jwt_secret, &claims).expect("sign cashier jwt");
+    let token_hash = orderix_core::security::sha256_hex(&token);
+    db.write(move |conn| {
+        conn.execute(
+            "INSERT INTO users (id, name, email, password_hash, role, is_active)
+             VALUES ('e2e-cashier', 'E2E Cashier', 'cashier@orderix.local', 'e2e-hash', 'cashier', 1)",
+            [],
+        )?;
+        conn.execute(
+            "INSERT INTO user_sessions (session_id, token_hash, user_id, role, tenant_id, expires_at_ms, created_at_ms)
+             VALUES ('wave1-cashier-session', ?1, 'e2e-cashier', 'cashier', 1, ?2, ?3)",
+            rusqlite::params![token_hash, (now + 3600) * 1000, now * 1000],
+        )?;
+        Ok(Value::Null)
+    })
+    .await
+    .expect("seed cashier");
+    token
+}
+
 #[tokio::test]
 async fn wave1_zero_mock_e2e_finance_fiscal_print_refund_z_and_card_replacement() {
     let tmp = TempDir::new().expect("tempdir");
@@ -61,11 +132,21 @@ async fn wave1_zero_mock_e2e_finance_fiscal_print_refund_z_and_card_replacement(
         NodeTopologyRole::PrimaryHub,
     )
     .expect("AppState");
+    let jwt_secret = state.jwt_secret;
+    let token = seed_owner_token(
+        &db,
+        &jwt_secret,
+        format!("wave1-test-jti-{}", chrono::Utc::now().timestamp()),
+        "wave1-test-session".to_string(),
+    )
+    .await;
+    let cashier_token = seed_cashier_token(&db, &jwt_secret).await;
     let app = build_api_router(state);
 
     // 1. 3-Minute Onboarding Wizard + 1/30th Overhead Accrual
     let (st, wiz) = post_json(
         app.clone(),
+        &token,
         "/api/finance/wizard",
         serde_json::json!({
             "business_type": "cafe",
@@ -86,6 +167,7 @@ async fn wave1_zero_mock_e2e_finance_fiscal_print_refund_z_and_card_replacement(
 
     let (st, acc) = post_json(
         app.clone(),
+        &token,
         "/api/finance/accrue-overhead",
         serde_json::json!({ "branch_id": "branch-1" }),
     )
@@ -101,6 +183,7 @@ async fn wave1_zero_mock_e2e_finance_fiscal_print_refund_z_and_card_replacement(
 
     let (st, chk) = post_json(
         app.clone(),
+        &token,
         "/api/pos/checkout-v6",
         serde_json::json!({
             "order_id": "ORD-W1-1",
@@ -151,6 +234,7 @@ async fn wave1_zero_mock_e2e_finance_fiscal_print_refund_z_and_card_replacement(
     // 3. Mixed-Tender Partial Refund & Credit Note 381 (reverses non-cash INSTAPAY_QR first)
     let (st, ref_res) = post_json(
         app.clone(),
+        &token,
         "/api/pos/partial-refund-v6",
         serde_json::json!({
             "order_id": "ORD-W1-1",
@@ -175,6 +259,7 @@ async fn wave1_zero_mock_e2e_finance_fiscal_print_refund_z_and_card_replacement(
     // 3b. Cashier cannot read expected_cash prior to submitting blind declaration
     let (st, pre_blind) = post_json(
         app.clone(),
+        &cashier_token,
         "/api/cash-closures/z-report",
         serde_json::json!({
             "shift_id": "shift-w1",
@@ -194,6 +279,7 @@ async fn wave1_zero_mock_e2e_finance_fiscal_print_refund_z_and_card_replacement(
     // 4. Blind Cash Declaration Z-Report (5000 cash paid, 0 cash refunded -> expected 5000)
     let (st, z_res) = post_json(
         app.clone(),
+        &token,
         "/api/pos/blind-z-report",
         serde_json::json!({
             "shift_id": "shift-w1",
@@ -211,6 +297,7 @@ async fn wave1_zero_mock_e2e_finance_fiscal_print_refund_z_and_card_replacement(
     // 4b. After blind declaration, cashier sees expected_cash_minor but variance remains hidden
     let (st, post_blind_cashier) = post_json(
         app.clone(),
+        &cashier_token,
         "/api/cash-closures/z-report",
         serde_json::json!({
             "shift_id": "shift-w1",
@@ -227,11 +314,11 @@ async fn wave1_zero_mock_e2e_finance_fiscal_print_refund_z_and_card_replacement(
     assert!(post_blind_cashier["variance_minor"].is_null());
 
     // 5. Human Pulse & 1-Click CPA Vault
-    let (st, pulse) = get_json(app.clone(), "/api/finance/pulse").await;
+    let (st, pulse) = get_json(app.clone(), &token, "/api/finance/pulse").await;
     assert_eq!(st, StatusCode::OK);
     assert!(pulse["real_cash_now_minor"].as_i64().is_some());
 
-    let (st, vault) = get_json(app.clone(), "/api/finance/cpa-vault").await;
+    let (st, vault) = get_json(app.clone(), &token, "/api/finance/cpa-vault").await;
     assert_eq!(st, StatusCode::OK);
     assert_eq!(vault["balanced"], true);
     assert!(
@@ -251,6 +338,7 @@ async fn wave1_zero_mock_e2e_finance_fiscal_print_refund_z_and_card_replacement(
     ] {
         let (st, qr) = post_json(
             app.clone(),
+            &token,
             "/api/payments/qr-intent",
             serde_json::json!({
                 "layer": layer,
@@ -298,6 +386,14 @@ async fn test_thin_client_offline_replay_zero_duplicate_orders() {
         NodeTopologyRole::PrimaryHub,
     )
     .unwrap();
+    let jwt_secret = state.jwt_secret;
+    let token = seed_owner_token(
+        &db,
+        &jwt_secret,
+        format!("wave1-replay-jti-{}", chrono::Utc::now().timestamp()),
+        "wave1-replay-session".to_string(),
+    )
+    .await;
     let app = build_api_router(state);
 
     let idem_key = uuid::Uuid::new_v4().to_string();
@@ -312,6 +408,7 @@ async fn test_thin_client_offline_replay_zero_duplicate_orders() {
         .uri("/api/orders")
         .header("content-type", "application/json")
         .header("Idempotency-Key", &idem_key)
+        .header("authorization", format!("Bearer {token}"))
         .body(Body::from(payload.to_string()))
         .unwrap();
     let resp1 = app.clone().oneshot(req1).await.unwrap();
@@ -329,6 +426,7 @@ async fn test_thin_client_offline_replay_zero_duplicate_orders() {
         .uri("/api/orders")
         .header("content-type", "application/json")
         .header("Idempotency-Key", &idem_key)
+        .header("authorization", format!("Bearer {token}"))
         .body(Body::from(payload.to_string()))
         .unwrap();
     let resp2 = app.clone().oneshot(req2).await.unwrap();

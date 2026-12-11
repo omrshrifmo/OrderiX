@@ -16,6 +16,43 @@ use serde_json::Value;
 use tempfile::TempDir;
 use tower::ServiceExt;
 
+async fn seed_owner_token(
+    db: &OrderixDb,
+    jwt_secret: &[u8; 32],
+    jti: String,
+    session_id: String,
+) -> String {
+    let now = chrono::Utc::now().timestamp();
+    let claims = orderix_core::security::SessionClaims {
+        user_id: "e2e-owner".to_string(),
+        email: "owner@orderix.local".to_string(),
+        role: "owner".to_string(),
+        tenant_id: 1,
+        jti,
+        iat: now,
+        exp: now + 3600,
+    };
+    let token =
+        orderix_core::security::sign_session_jwt(jwt_secret, &claims).expect("sign test jwt");
+    let token_hash = orderix_core::security::sha256_hex(&token);
+    db.write(move |conn| {
+        conn.execute(
+            "INSERT INTO users (id, name, email, password_hash, role, is_active)
+             VALUES ('e2e-owner', 'E2E Owner', 'owner@orderix.local', 'e2e-hash', 'owner', 1)",
+            [],
+        )?;
+        conn.execute(
+            "INSERT INTO user_sessions (session_id, token_hash, user_id, role, tenant_id, expires_at_ms, created_at_ms)
+             VALUES (?1, ?2, 'e2e-owner', 'owner', 1, ?3, ?4)",
+            rusqlite::params![session_id, token_hash, (now + 3600) * 1000, now * 1000],
+        )?;
+        Ok(Value::Null)
+    })
+    .await
+    .expect("seed auth user/session");
+    token
+}
+
 #[tokio::test]
 async fn wave2_intelligence_verticals_payroll_cctv_and_rbac_matrix() {
     let tmp = TempDir::new().expect("tempdir");
@@ -26,6 +63,14 @@ async fn wave2_intelligence_verticals_payroll_cctv_and_rbac_matrix() {
         NodeTopologyRole::PrimaryHub,
     )
     .expect("AppState");
+    let jwt_secret = state.jwt_secret;
+    let token = seed_owner_token(
+        &db,
+        &jwt_secret,
+        format!("wave2-test-jti-{}", chrono::Utc::now().timestamp()),
+        "wave2-test-session".to_string(),
+    )
+    .await;
     let app = build_api_router(state);
 
     // 1. Cold-start data readiness gate (<14 days -> solver_eligible = 0)
@@ -45,6 +90,7 @@ async fn wave2_intelligence_verticals_payroll_cctv_and_rbac_matrix() {
                 .method("POST")
                 .uri("/api/intel/run")
                 .header("content-type", "application/json")
+                .header("authorization", format!("Bearer {token}"))
                 .body(Body::from(r#"{"branch_id":"branch-1"}"#))
                 .expect("build intel/run"),
         )
@@ -104,6 +150,7 @@ async fn wave2_intelligence_verticals_payroll_cctv_and_rbac_matrix() {
                 .method("POST")
                 .uri("/api/supply/three-way-match")
                 .header("content-type", "application/json")
+                .header("authorization", format!("Bearer {token}"))
                 .body(Body::from(
                     r#"{"po_id":"PO-1","item_id":"beans","branch_id":"branch-1","po_qty_micro":10000000,"grn_qty_micro":10000000,"bill_qty_micro":10000000,"po_unit_cost_minor":40000,"bill_unit_cost_minor":40000,"landed_cost_minor":2000}"#,
                 ))
@@ -147,6 +194,7 @@ async fn wave2_intelligence_verticals_payroll_cctv_and_rbac_matrix() {
                 .method("POST")
                 .uri("/api/cctv/event")
                 .header("content-type", "application/json")
+                .header("authorization", format!("Bearer {token}"))
                 .body(Body::from(
                     r#"{"camera_id":"cam-pos-1","event_kind":"DRAWER_NO_SALE","pos_entity_type":"DRAWER","pos_entity_id":"drw-1","rtsp_bookmark":"rtsp://192.168.1.50:554/ch1?t=1700000000","retention_days":7}"#,
                 ))

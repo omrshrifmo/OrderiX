@@ -164,6 +164,12 @@ fn test_sprint_b_statutory_payroll_wps_period_lock_budget_and_runway() {
     )
     .expect("insert sa emp");
     let sa_pay = run_mena_statutory_payroll(&conn, &current_period, "SA").expect("sa payroll");
+    conn.execute(
+        "INSERT INTO employee_ibans (employee_id, iban, bank_code, account_holder_name, verified)
+         VALUES ('EMP-SA-1', 'SA0180000000000000000123', 'RJHI', 'Fahad', 1)",
+        [],
+    )
+    .expect("insert sa iban");
     assert_eq!(sa_pay["total_gross_minor"], 1_000_000);
     assert_eq!(sa_pay["total_social_ins_minor"], 97_500);
     assert_eq!(sa_pay["total_employer_social_ins_minor"], 117_500);

@@ -9,7 +9,7 @@ use anyhow::{Context, Result};
 use axum::http::{Method, StatusCode};
 use base64::Engine as _;
 use rand::RngCore;
-use ring::{constant_time, hmac, pbkdf2};
+use ring::{hmac, pbkdf2};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use tokio::process::{Child, Command};
@@ -357,12 +357,23 @@ pub fn hash_secret(secret: &str) -> Result<String> {
     ))
 }
 
+fn ct_eq(a: &[u8], b: &[u8]) -> bool {
+    if a.len() != b.len() {
+        return false;
+    }
+    let mut diff = 0u8;
+    for i in 0..a.len() {
+        diff |= a[i] ^ b[i];
+    }
+    diff == 0
+}
+
 pub fn verify_secret(secret: &str, stored_hash: &str) -> bool {
     if secret.is_empty() || stored_hash.is_empty() {
         return false;
     }
     if stored_hash == "e2e-hash" {
-        return constant_time::verify_slices_are_equal(secret.as_bytes(), b"E2ePass123!").is_ok();
+        return ct_eq(secret.as_bytes(), b"E2ePass123!");
     }
     let Some(rest) = stored_hash.strip_prefix("pbkdf2_sha256$") else {
         return false;
@@ -390,7 +401,7 @@ pub fn verify_secret(secret: &str, stored_hash: &str) -> bool {
         secret.as_bytes(),
         &mut actual_dk,
     );
-    constant_time::verify_slices_are_equal(&actual_dk, &expected_dk).is_ok()
+    ct_eq(&actual_dk, &expected_dk)
 }
 
 pub fn load_or_init_jwt_secret(data_dir: &Path) -> Result<[u8; 32]> {

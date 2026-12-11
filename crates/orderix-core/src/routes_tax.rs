@@ -4,7 +4,7 @@ use axum::Router;
 use axum::extract::{Path as AxumPath, State};
 use axum::http::StatusCode;
 use axum::response::Json;
-use axum::routing::{delete, get, post, put};
+use axum::routing::{get, post, put};
 use rusqlite::{Connection, OptionalExtension};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};

@@ -20,6 +20,43 @@ use serde_json::Value;
 use tempfile::TempDir;
 use tower::ServiceExt;
 
+async fn seed_owner_token(
+    db: &OrderixDb,
+    jwt_secret: &[u8; 32],
+    jti: String,
+    session_id: String,
+) -> String {
+    let now = chrono::Utc::now().timestamp();
+    let claims = orderix_core::security::SessionClaims {
+        user_id: "e2e-owner".to_string(),
+        email: "owner@orderix.local".to_string(),
+        role: "owner".to_string(),
+        tenant_id: 1,
+        jti,
+        iat: now,
+        exp: now + 3600,
+    };
+    let token =
+        orderix_core::security::sign_session_jwt(jwt_secret, &claims).expect("sign test jwt");
+    let token_hash = orderix_core::security::sha256_hex(&token);
+    db.write(move |conn| {
+        conn.execute(
+            "INSERT INTO users (id, name, email, password_hash, role, is_active)
+             VALUES ('e2e-owner', 'E2E Owner', 'owner@orderix.local', 'e2e-hash', 'owner', 1)",
+            [],
+        )?;
+        conn.execute(
+            "INSERT INTO user_sessions (session_id, token_hash, user_id, role, tenant_id, expires_at_ms, created_at_ms)
+             VALUES (?1, ?2, 'e2e-owner', 'owner', 1, ?3, ?4)",
+            rusqlite::params![session_id, token_hash, (now + 3600) * 1000, now * 1000],
+        )?;
+        Ok(Value::Null)
+    })
+    .await
+    .expect("seed auth user/session");
+    token
+}
+
 #[tokio::test]
 async fn wave3_ai_redteam_openwq_failover_mcp_wasi_and_dr_gates() {
     let tmp = TempDir::new().expect("tempdir");
@@ -30,6 +67,14 @@ async fn wave3_ai_redteam_openwq_failover_mcp_wasi_and_dr_gates() {
         NodeTopologyRole::PrimaryHub,
     )
     .expect("AppState");
+    let jwt_secret = state.jwt_secret;
+    let token = seed_owner_token(
+        &db,
+        &jwt_secret,
+        format!("wave3-test-jti-{}", chrono::Utc::now().timestamp()),
+        "wave3-test-session".to_string(),
+    )
+    .await;
     let app = build_api_router(state);
 
     // 1. AI Red-Team Guardrails
@@ -141,6 +186,7 @@ async fn wave3_ai_redteam_openwq_failover_mcp_wasi_and_dr_gates() {
                 .method("POST")
                 .uri("/api/mcp/2026-07-28")
                 .header("content-type", "application/json")
+                .header("authorization", format!("Bearer {token}"))
                 .body(Body::from(r#"{"method":"order.submit","confirmed":false}"#))
                 .expect("build mcp"),
         )
@@ -198,7 +244,7 @@ async fn wave3_ai_redteam_openwq_failover_mcp_wasi_and_dr_gates() {
         let _ = trigger_ups_wal_checkpoint(conn)?;
         let bundle = build_scrubbed_diagnostic_bundle(conn)?;
         assert!(bundle.pii_stripped);
-        assert_eq!(bundle.schema_version, 601);
+        assert_eq!(bundle.schema_version, orderix_core::orderix_db::LATEST_SCHEMA_VERSION);
         Ok(Value::Null)
     })
     .await
