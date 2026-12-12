@@ -24,7 +24,8 @@ const CHECKLIST_ITEMS = [
 
 export default function B9ProductizationPanel() {
   const user = useAuthStore((s) => s.user);
-  if (user && (user as unknown as { role?: string }).role !== 'owner' && (user as unknown as { role?: string }).role !== 'admin') return null;
+  const role = (user as unknown as { role?: string } | null)?.role;
+  const isOwnerOrAdmin = !user || role === 'owner' || role === 'admin';
   const [demoMode, setDemoMode] = useState(() => {
     if (typeof window === 'undefined') return false;
     try {
@@ -77,11 +78,12 @@ export default function B9ProductizationPanel() {
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
 
   useEffect(() => {
+    if (!isOwnerOrAdmin) return;
     fetch('/api/v6/license/status')
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => d && setLicense(d))
       .catch(() => {});
-  }, []);
+  }, [isOwnerOrAdmin]);
 
   const togglePref = (key: string, val: boolean, setter: (v: boolean) => void) => {
     setter(val);
@@ -122,6 +124,8 @@ export default function B9ProductizationPanel() {
       setStatusMsg(`Encrypted shift-close backup created: ${data.backup_id}`);
     }
   };
+
+  if (!isOwnerOrAdmin) return null;
 
   return (
     <div className="space-y-4 rounded-xl border border-[#1E2438] bg-[#121521] p-4 text-[#F0F4FF]">

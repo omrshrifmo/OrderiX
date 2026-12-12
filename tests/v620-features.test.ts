@@ -46,7 +46,7 @@ function main() {
   );
   const panel = read('frontend/src/components/B9ProductizationPanel.tsx');
   assertIncludesOrThrow(panel, "role?: string", 'panel owner-gated (typed role read)');
-  assertIncludesOrThrow(panel, "!== 'owner'", 'panel owner-gated');
+  assertIncludesOrThrow(panel, "role === 'owner'", 'panel owner-gated');
   assertIncludesOrThrow(panel, '/api/v6/demo/activate', 'panel demo calls backend');
 
   const pkg = JSON.parse(read('package.json'));
