@@ -913,17 +913,16 @@ async fn create_order_handler(
                 Ok((tier, Some(exp))) if tier != "COMMUNITY" => Ok(now_ms > exp + grace_ms),
                 _ => Ok(false),
             }
-        }) {
-            if license_expired {
-                return (
-                    StatusCode::PAYMENT_REQUIRED,
-                    Json(serde_json::json!({
-                        "error": "license_expired",
-                        "upgrade_url": "https://orderix.app/pricing"
-                    })),
-                )
-                    .into_response();
-            }
+        }) && license_expired
+        {
+            return (
+                StatusCode::PAYMENT_REQUIRED,
+                Json(serde_json::json!({
+                    "error": "license_expired",
+                    "upgrade_url": "https://orderix.app/pricing"
+                })),
+            )
+                .into_response();
         }
     }
     // ── end license check ─────────────────────────────────────────────────

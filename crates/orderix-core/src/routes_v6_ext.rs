@@ -2606,14 +2606,14 @@ async fn v6_backup_restore_handler(
             |r| r.get::<_, i64>(0),
         )?)
     });
-    if let Ok(n) = open_shifts {
-        if n > 0 {
-            return (
-                StatusCode::CONFLICT,
-                Json(serde_json::json!({ "error": "open_cash_session_blocks_restore" })),
-            )
-                .into_response();
-        }
+    if let Ok(n) = open_shifts
+        && n > 0
+    {
+        return (
+            StatusCode::CONFLICT,
+            Json(serde_json::json!({ "error": "open_cash_session_blocks_restore" })),
+        )
+            .into_response();
     }
     let backup_dir = backup_dir_for(&st);
     let target_db = st.db.db_path().to_path_buf();
