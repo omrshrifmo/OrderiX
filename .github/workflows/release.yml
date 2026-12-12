@@ -126,7 +126,7 @@ jobs:
   build-linux-packages:
     name: Build Linux x64/arm64 (musl headless, deb, rpm, AppImage, snap, pkg.tar.zst)
     needs: verify-gates
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
