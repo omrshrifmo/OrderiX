@@ -665,8 +665,8 @@ export function buildBrandedDiagnosticRequest(options: {
 
   const isEscStar = options.transport === 'esc_star_24';
   const transportBanner = isEscStar
-    ? '▲ TOP MARKER / بداية الفحص النقطي\nTRANSPORT: ESC * 24-DOT COMPATIBILITY / وضع التوافق ESC *\nORDERIX PRINTER DIAGNOSTIC — NOT A SALES RECEIPT (v6.1.1)\nاختبار طابعة OrderiX — ليست فاتورة بيع'
-    : '▲ TOP MARKER / بداية الفحص النقطي\nTRANSPORT: GS v 0 RASTER / نمط الصور النقطية GS v 0\nORDERIX PRINTER DIAGNOSTIC — NOT A SALES RECEIPT (v6.1.1)\nاختبار طابعة OrderiX — ليست فاتورة بيع';
+    ? '▲ TOP MARKER / بداية الفحص النقطي\nTRANSPORT: ESC * 24-DOT COMPATIBILITY / وضع التوافق ESC *\nORDERIX PRINTER DIAGNOSTIC — NOT A SALES RECEIPT (v6.2.0)\nاختبار طابعة OrderiX — ليست فاتورة بيع'
+    : '▲ TOP MARKER / بداية الفحص النقطي\nTRANSPORT: GS v 0 RASTER / نمط الصور النقطية GS v 0\nORDERIX PRINTER DIAGNOSTIC — NOT A SALES RECEIPT (v6.2.0)\nاختبار طابعة OrderiX — ليست فاتورة بيع';
   const transportLabel = isEscStar ? 'ESC * 24-Dot Mode' : 'GS v 0 Raster Mode';
 
   const items: BrandedReceiptItem[] = [

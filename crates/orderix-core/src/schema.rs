@@ -876,7 +876,7 @@ CREATE TABLE IF NOT EXISTS core_admin_nodes (
     role TEXT NOT NULL DEFAULT 'terminal',
     iroh_endpoint_id TEXT,
     lan_ip TEXT,
-    app_version TEXT NOT NULL DEFAULT '6.1.1',
+    app_version TEXT NOT NULL DEFAULT '6.2.0',
     last_seen_at TEXT DEFAULT (datetime('now'))
 );
 

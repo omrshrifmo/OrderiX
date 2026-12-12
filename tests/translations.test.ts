@@ -441,6 +441,7 @@ const AR_INTENTIONAL_IDENTICAL: ReadonlySet<string> = new Set([
   'tax.auditUpdateOverride', // pure format: {entityType} {entityId}: {before} → {after}
   'update.downloadingBadge', // pure format: ↓ {percent}%
   'whatsapp.connect.pairingPhonePlaceholder', // pure format: {dialCode}XXXXXXXXXX
+  'v6Suite.biLtv', // abbreviation LTV (lifetime value) — kept international
 ]);
 
 function arFallbackErrors(arFlat: Record<string, string>, enFlat: Record<string, string>): string[] {
@@ -503,6 +504,7 @@ const FA_INTENTIONAL_IDENTICAL: ReadonlySet<string> = new Set([
   'settings.revflo', // brand
   'settings.tabOrderflow', // brand
   'whatsapp.connect.pairingPhonePlaceholder', // pure format: {dialCode}XXXXXXXXXX
+  'v6Suite.biLtv', // abbreviation LTV (lifetime value) — kept international
 ]);
 
 function faFallbackErrors(faFlat: Record<string, string>, enFlat: Record<string, string>): string[] {
@@ -619,6 +621,7 @@ const FR_INTENTIONAL_IDENTICAL: ReadonlySet<string> = new Set([
   'tax.type', // same word in French
   'update.downloadingBadge', // symbol + placeholder
   'whatsapp.connect.pairingPhonePlaceholder', // pure format: {dialCode}XXXXXXXXXX
+  'v6Suite.biLtv', // abbreviation LTV (lifetime value) — kept international
 ]);
 
 function frFallbackErrors(frFlat: Record<string, string>, enFlat: Record<string, string>): string[] {
@@ -672,6 +675,7 @@ const TR_INTENTIONAL_IDENTICAL = new Set<string>([
   'tax.auditCreateOverride', // pure format with identifiers
   'tax.auditUpdateOverride', // pure format with identifiers
   'whatsapp.connect.pairingPhonePlaceholder', // pure format: {dialCode}XXXXXXXXXX
+  'v6Suite.biLtv', // abbreviation LTV (lifetime value) — kept international
 ]);
 
 function trFallbackErrors(trFlat: Record<string, string>, enFlat: Record<string, string>): string[] {
@@ -931,6 +935,24 @@ const FIL_INTENTIONAL_IDENTICAL = new Set<string>([
   'whatsapp.connect.qrMethodTitle',
   'whatsapp.sent.timeline',
   'whatsapp.tabs.inbox',
+  'v6Suite.biLtv', // abbreviation LTV (lifetime value) — kept international
+  'v6Suite.solverBranchId', // English loanword in Filipino UI
+  'v6Suite.solverCasePack', // English loanword in Filipino UI
+  'v6Suite.solverSlaWindow', // English loanword in Filipino UI
+  'v6Suite.egyptStatReports', // English loanword in Filipino UI
+  'v6Suite.importPreview', // English loanword in Filipino UI
+  'v6Suite.biRevenueTrend', // English loanword in Filipino UI
+  'v6Suite.biTopSkus', // English loanword in Filipino UI
+  'v6Suite.biUnits', // English loanword in Filipino UI
+  'v6Suite.biRevenue', // English loanword in Filipino UI
+  'v6Suite.biInventoryHealth', // English loanword in Filipino UI
+  'v6Suite.biLowStock', // English loanword in Filipino UI
+  'v6Suite.biHealthPct', // English loanword in Filipino UI
+  'v6Suite.biStaffPerf', // English loanword in Filipino UI
+  'v6Suite.biOrdersHandled', // English loanword in Filipino UI
+  'v6Suite.biCustomerLtv', // English loanword in Filipino UI
+  'v6Suite.biVisits', // English loanword in Filipino UI
+  'v6Suite.restorePassphrase', // English loanword in Filipino UI
 ]);
 
 function filFallbackErrors(filFlat: Record<string, string>, enFlat: Record<string, string>): string[] {
@@ -1049,6 +1071,7 @@ const DE_INTENTIONAL_IDENTICAL = new Set<string>([
   'update.downloadingBadge',
   'whatsapp.connect.pairingPhonePlaceholder',
   'whatsapp.sent.colStatus',
+  'v6Suite.biLtv', // abbreviation LTV (lifetime value) — kept international
 ]);
 
 function deFallbackErrors(deFlat: Record<string, string>, enFlat: Record<string, string>): string[] {
@@ -1165,6 +1188,7 @@ const IT_INTENTIONAL_IDENTICAL = new Set<string>([
   'tax.auditUpdateOverride', // pure format: {entityType} {entityId}: {before} → {after}
   'update.downloadingBadge', // pure format: ↓ {percent}%
   'whatsapp.connect.pairingPhonePlaceholder', // pure format: {dialCode}XXXXXXXXXX
+  'v6Suite.biLtv', // abbreviation LTV (lifetime value) — kept international
 ]);
 
 function itFallbackErrors(itFlat: Record<string, string>, enFlat: Record<string, string>): string[] {
@@ -1195,6 +1219,7 @@ const RU_INTENTIONAL_IDENTICAL = new Set<string>([
   'setup.finedineLabel', 'setup.ownerEmailPlaceholder', 'setup.qsrLabel',
   'tax.auditCreateOverride', 'tax.auditUpdateOverride', 'update.downloadingBadge',
   'whatsapp.connect.pairingPhonePlaceholder',
+  'v6Suite.biLtv', // abbreviation LTV (lifetime value) — kept international
 ]);
 
 function ruFallbackErrors(ruFlat: Record<string, string>, enFlat: Record<string, string>): string[] {
@@ -1238,6 +1263,7 @@ const UR_INTENTIONAL_IDENTICAL = new Set<string>([
   'setup.languageEnglish', 'setup.ownerEmailPlaceholder', 'setup.pinLabel', 'setup.qsrLabel',
   'tax.auditCreateOverride', 'tax.auditUpdateOverride', 'update.downloadingBadge',
   'whatsapp.connect.pairingPhonePlaceholder',
+  'v6Suite.biLtv', // abbreviation LTV (lifetime value) — kept international
 ]);
 
 function urFallbackErrors(urFlat: Record<string, string>, enFlat: Record<string, string>): string[] {
@@ -1271,6 +1297,7 @@ const JA_INTENTIONAL_IDENTICAL = new Set<string>([
   'setup.finedineLabel', 'setup.ownerEmailPlaceholder', 'setup.qsrLabel',
   'tax.auditCreateOverride', 'tax.auditUpdateOverride', 'update.downloadingBadge',
   'whatsapp.connect.pairingPhonePlaceholder',
+  'v6Suite.biLtv', // abbreviation LTV (lifetime value) — kept international
 ]);
 
 function jaFallbackErrors(jaFlat: Record<string, string>, enFlat: Record<string, string>): string[] {
@@ -1304,6 +1331,7 @@ const ZH_INTENTIONAL_IDENTICAL = new Set<string>([
   'settings.tabWhatsapp', 'settings.unicode', 'settings.whatsapp', 'setup.finedineLabel',
   'setup.ownerEmailPlaceholder', 'setup.pinLabel', 'tax.auditCreateOverride',
   'tax.auditUpdateOverride', 'update.downloadingBadge', 'whatsapp.connect.pairingPhonePlaceholder',
+  'v6Suite.biLtv', // abbreviation LTV (lifetime value) — kept international
 ]);
 
 function zhFallbackErrors(zhFlat: Record<string, string>, enFlat: Record<string, string>): string[] {
@@ -1353,6 +1381,7 @@ const KO_INTENTIONAL_IDENTICAL = new Set<string>([
   'setup.ownerEmailPlaceholder', 'setup.pinLabel', 'setup.qsrLabel',
   'tax.auditCreateOverride', 'tax.auditUpdateOverride', 'update.downloadingBadge',
   'whatsapp.connect.pairingPhonePlaceholder',
+  'v6Suite.biLtv', // abbreviation LTV (lifetime value) — kept international
 ]);
 
 function koFallbackErrors(koFlat: Record<string, string>, enFlat: Record<string, string>): string[] {
@@ -1392,6 +1421,7 @@ const ID_INTENTIONAL_IDENTICAL = new Set<string>([
   'setup.demoLabel', 'setup.expressLabel', 'setup.qsrLabel', 'permissionMatrix.areas.menu', 'support.email',
   'tax.auditCreateOverride', 'tax.auditUpdateOverride', 'tax.target', 'update.downloadingBadge',
   'whatsapp.sent.colStatus', 'receipt.item',
+  'v6Suite.biLtv', // abbreviation LTV (lifetime value) — kept international
 ]);
 
 function idFallbackErrors(idFlat: Record<string, string>, enFlat: Record<string, string>): string[] {
@@ -1440,6 +1470,7 @@ const NL_INTENTIONAL_IDENTICAL = new Set<string>([
   'tables.floorplanAuto', 'tax.auditCreateOverride', 'tax.auditUpdateOverride', 'tax.entityAddon',
   'tax.entityProduct', 'tax.type', 'update.downloadingBadge', 'whatsapp.inbox.title',
   'whatsapp.sent.colStatus', 'whatsapp.tabs.inbox',
+  'v6Suite.biLtv', // abbreviation LTV (lifetime value) — kept international
 ]);
 
 function nlFallbackErrors(nlFlat: Record<string, string>, enFlat: Record<string, string>): string[] {
@@ -1472,6 +1503,7 @@ const HI_INTENTIONAL_IDENTICAL = new Set<string>([
   'settings.registrationLastError', 'settings.revflo', 'settings.tabOrderflow', 'settings.tabWhatsapp',
   'settings.whatsapp', 'setup.ownerEmailPlaceholder', 'setup.qsrLabel', 'tax.auditCreateOverride',
   'tax.auditUpdateOverride', 'update.downloadingBadge', 'whatsapp.connect.pairingPhonePlaceholder',
+  'v6Suite.biLtv', // abbreviation LTV (lifetime value) — kept international
 ]);
 
 function hiFallbackErrors(hiFlat: Record<string, string>, enFlat: Record<string, string>): string[] {
@@ -1498,6 +1530,7 @@ const BN_INTENTIONAL_IDENTICAL = new Set<string>([
   'settings.languageEs', 'settings.portPlaceholder', 'settings.registrationEmailPlaceholder',
   'settings.registrationLastError', 'settings.revflo', 'setup.ownerEmailPlaceholder', 'setup.qsrLabel',
   'tax.auditCreateOverride', 'tax.auditUpdateOverride', 'whatsapp.connect.pairingPhonePlaceholder',
+  'v6Suite.biLtv', // abbreviation LTV (lifetime value) — kept international
 ]);
 
 function bnFallbackErrors(bnFlat: Record<string, string>, enFlat: Record<string, string>): string[] {
@@ -1531,6 +1564,7 @@ const SQ_INTENTIONAL_IDENTICAL = new Set<string>([
   'settings.unicode', 'settings.whatsapp', 'setup.demoLabel', 'setup.expressLabel', 'setup.finedineLabel',
   'setup.ownerEmailPlaceholder', 'setup.pinLabel', 'setup.qsrLabel', 'settings.paymentMethodUpi',
   'support.email', 'tax.auditCreateOverride', 'tax.auditUpdateOverride', 'update.downloadingBadge',
+  'v6Suite.biLtv', // abbreviation LTV (lifetime value) — kept international
 ]);
 
 function sqFallbackErrors(sqFlat: Record<string, string>, enFlat: Record<string, string>): string[] {
@@ -1620,6 +1654,7 @@ const VI_INTENTIONAL_IDENTICAL = new Set<string>([
   'tax.auditUpdateOverride',
   'update.downloadingBadge',
   'whatsapp.connect.pairingPhonePlaceholder',
+  'v6Suite.biLtv', // abbreviation LTV (lifetime value) — kept international
 ]);
 
 function viFallbackErrors(viFlat: Record<string, string>, enFlat: Record<string, string>): string[] {
@@ -1658,6 +1693,7 @@ const TH_INTENTIONAL_IDENTICAL = new Set<string>([
   'setup.finedineLabel', 'setup.ownerEmailPlaceholder', 'setup.pinLabel', 'setup.qsrLabel',
   'tax.auditCreateOverride', 'tax.auditUpdateOverride', 'update.downloadingBadge',
   'whatsapp.connect.pairingPhonePlaceholder',
+  'v6Suite.biLtv', // abbreviation LTV (lifetime value) — kept international
 ]);
 
 function thFallbackErrors(thFlat: Record<string, string>, enFlat: Record<string, string>): string[] {
@@ -1695,6 +1731,7 @@ const NE_INTENTIONAL_IDENTICAL = new Set<string>([
   'setup.pinLabel', 'setup.qsrLabel', 'tax.auditCreateOverride',
   'tax.auditUpdateOverride', 'update.downloadingBadge',
   'whatsapp.connect.pairingPhonePlaceholder',
+  'v6Suite.biLtv', // abbreviation LTV (lifetime value) — kept international
 ]);
 
 function neFallbackErrors(neFlat: Record<string, string>, enFlat: Record<string, string>): string[] {

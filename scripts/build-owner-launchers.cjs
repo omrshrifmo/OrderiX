@@ -19,7 +19,7 @@ if (fs.existsSync(ownerHtml)) {
 const batPath = path.join(releaseDir, 'Launch-OrderiX-Owner-Control-Windows.bat');
 const batContent = `@echo off
 setlocal
-title OrderiX Owner Control System v6.1.1
+title OrderiX Owner Control System v6.2.0
 
 if exist "%~dp0OrderiX.exe" (
     start "" "%~dp0OrderiX.exe" --owner-app

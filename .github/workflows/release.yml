@@ -148,7 +148,7 @@ jobs:
           strip target/x86_64-unknown-linux-musl/release/orderix-cli
           mkdir -p dist-linux
           cp target/x86_64-unknown-linux-musl/release/orderix-cli dist-linux/orderix-cli-linux-x64-musl
-          tar --zstd -cf dist-linux/orderix-6.1.1-1-x86_64.pkg.tar.zst -C dist-linux orderix-cli-linux-x64-musl
+          tar --zstd -cf dist-linux/orderix-6.2.0-1-x86_64.pkg.tar.zst -C dist-linux orderix-cli-linux-x64-musl
           curl -sL https://ziglang.org/download/0.13.0/zig-linux-x86_64-0.13.0.tar.xz | tar -xJ -C /tmp
           cat <<'EOF' > /tmp/aarch64-musl-cc
           #!/usr/bin/env bash
@@ -170,7 +170,7 @@ jobs:
           cargo build --release --target aarch64-unknown-linux-musl -p orderix-cli
           aarch64-linux-gnu-strip target/aarch64-unknown-linux-musl/release/orderix-cli
           cp target/aarch64-unknown-linux-musl/release/orderix-cli dist-linux/orderix-cli-linux-arm64-musl
-          tar --zstd -cf dist-linux/orderix-6.1.1-1-aarch64.pkg.tar.zst -C dist-linux orderix-cli-linux-arm64-musl
+          tar --zstd -cf dist-linux/orderix-6.2.0-1-aarch64.pkg.tar.zst -C dist-linux orderix-cli-linux-arm64-musl
       - name: Package Snap (.snap)
         run: |
           sudo snap install snapcraft --classic
@@ -305,14 +305,14 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           TAG="${GITHUB_REF_NAME:-${{ inputs.release_tag }}}"
-          TAG="${TAG:-v6.1.1}"
+          TAG="${TAG:-v6.2.0}"
           mkdir -p release-upload
           find dist-release -type f \( -name '*.exe' -o -name '*.zip' -o -name '*.blockmap' -o -name '*.dmg' -o -name '*.tar.gz' -o -name '*.a' -o -name '*.ipa' -o -name '*.AppImage' -o -name '*.deb' -o -name '*.rpm' -o -name '*.snap' -o -name '*.pkg.tar.zst' -o -name '*.apk' -o -name '*.idsig' -o -name '*.sig' -o -name '*.sha256' \) -exec cp {} release-upload/ \;
           cp owner-system/orderix-owner-mcp.cjs release-upload/
           node -e '
             const fs = require("fs");
             const path = require("path");
-            const tag = process.env.TAG || "v6.1.1";
+            const tag = process.env.TAG || "v6.2.0";
             const version = tag.replace(/^v/, "");
             const dir = "release-upload";
             const files = fs.readdirSync(dir);

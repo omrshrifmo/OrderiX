@@ -152,7 +152,7 @@ export function startKdsServer(): Promise<void> {
       res.json({
         status: 'ok',
         service: 'OrderiX KDS Server',
-        version: process.env.npm_package_version || '6.1.1',
+        version: process.env.npm_package_version || '6.2.0',
         timestamp: new Date().toISOString(),
       });
     });

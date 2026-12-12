@@ -23,7 +23,7 @@ function createMockTauriEnv(userAgent = 'Mozilla/5.0 (Windows NT 10.0; Win64; x6
         invocations.push({ cmd, payload });
         switch (cmd) {
           case 'desktop_get_app_info':
-            return { version: '6.1.1', name: 'OrderiX', electron: 'tauri-2', node: 'rust-core', platform: 'win32' } as T;
+            return { version: '6.2.0', name: 'OrderiX', electron: 'tauri-2', node: 'rust-core', platform: 'win32' } as T;
           case 'desktop_get_status':
             return {
               server: 'running',
@@ -68,7 +68,7 @@ function createMockTauriEnv(userAgent = 'Mozilla/5.0 (Windows NT 10.0; Win64; x6
           case 'desktop_get_settings':
             return { theme_mode: 'dark', language: 'ar' } as T;
           case 'desktop_get_update_status':
-            return { status: 'up-to-date', info: { version: '6.1.1' } } as T;
+            return { status: 'up-to-date', info: { version: '6.2.0' } } as T;
           case 'desktop_get_beta_channel':
             return true as T;
           case 'desktop_check_for_updates':
@@ -143,7 +143,7 @@ test('createTauriElectronApi implements all 28+ window.electronAPI members and r
 
   assert.equal(api.platform, 'win32');
   const appInfo = await api.getAppInfo();
-  assert.ok(!('error' in appInfo) && appInfo.version === '6.1.1');
+  assert.ok(!('error' in appInfo) && appInfo.version === '6.2.0');
 
   await api.checkForUpdates();
   const upd = await api.getUpdateStatus();

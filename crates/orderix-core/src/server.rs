@@ -2448,7 +2448,7 @@ async fn pos_checkout_v6_handler(
                     entry_date: &entry_date,
                     source_type: "POS_SALE",
                     source_id: &req.order_id,
-                    memo: "POS v6.1.1 Checkout",
+                    memo: "POS v6.2.0 Checkout",
                     created_by: &req.cashier_id,
                     lines: &gl_lines,
                 },
