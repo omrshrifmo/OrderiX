@@ -81,7 +81,7 @@ pub fn v6_ext_router() -> Router<AppState> {
             get(v6_list_solver_config_branches_handler),
         )
         .route(
-            "/api/v6/intel/solver-config/:branch_id",
+            "/api/v6/intel/solver-config/{branch_id}",
             delete(v6_delete_solver_config_handler),
         )
         .route(

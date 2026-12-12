@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useTranslations } from 'use-intl';
 
 interface RevenuePoint { day: string; revenue_minor: number }
@@ -24,31 +24,33 @@ export default function BiCards() {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
 
-  const load = useCallback(async (d: number) => {
-    setLoading(true);
-    setError('');
-    try {
-      const [r1, r2, r3, r4, r5] = await Promise.all([
-        fetch(`/api/v6/intelligence/revenue-trend?days=${d}`),
-        fetch('/api/v6/intelligence/top-skus?limit=10'),
-        fetch('/api/v6/intelligence/inventory-health'),
-        fetch('/api/v6/intelligence/staff-performance'),
-        fetch('/api/v6/intelligence/customer-ltv'),
-      ]);
-      if (!r1.ok || !r2.ok || !r3.ok || !r4.ok || !r5.ok) throw new Error('load failed');
-      setTrend((await r1.json()).points ?? []);
-      setSkus((await r2.json()).skus ?? []);
-      setInv(await r3.json());
-      setStaff((await r4.json()).staff ?? []);
-      setCustomers((await r5.json()).customers ?? []);
-    } catch {
-      setError(t('biError'));
-    } finally {
-      setLoading(false);
-    }
-  }, [t]);
-
-  useEffect(() => { void load(days); }, [days, load]);
+  useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      try {
+        const [r1, r2, r3, r4, r5] = await Promise.all([
+          fetch(`/api/v6/intelligence/revenue-trend?days=${days}`),
+          fetch('/api/v6/intelligence/top-skus?limit=10'),
+          fetch('/api/v6/intelligence/inventory-health'),
+          fetch('/api/v6/intelligence/staff-performance'),
+          fetch('/api/v6/intelligence/customer-ltv'),
+        ]);
+        if (cancelled) return;
+        if (!r1.ok || !r2.ok || !r3.ok || !r4.ok || !r5.ok) throw new Error('load failed');
+        setTrend((await r1.json()).points ?? []);
+        setSkus((await r2.json()).skus ?? []);
+        setInv(await r3.json());
+        setStaff((await r4.json()).staff ?? []);
+        setCustomers((await r5.json()).customers ?? []);
+        setError('');
+      } catch {
+        if (!cancelled) setError(t('biError'));
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [days, t]);
 
   const maxRevenue = Math.max(1, ...trend.map((p) => p.revenue_minor));
 
@@ -61,9 +63,9 @@ export default function BiCards() {
         <div className="flex items-center justify-between">
           <h3 className="font-semibold text-sm">{t('biRevenueTrend')}</h3>
           <div className="flex gap-1" role="group" aria-label={t('biRevenueTrend')}>
-            <button type="button" onClick={() => setDays(7)} aria-pressed={days === 7}
+            <button type="button" onClick={() => { setDays(7); setLoading(true); setError(''); }} aria-pressed={days === 7}
               className={`px-2 py-1 rounded text-xs ${days === 7 ? 'bg-primary text-primary-foreground' : 'bg-muted'}`}>{t('bi7Day')}</button>
-            <button type="button" onClick={() => setDays(30)} aria-pressed={days === 30}
+            <button type="button" onClick={() => { setDays(30); setLoading(true); setError(''); }} aria-pressed={days === 30}
               className={`px-2 py-1 rounded text-xs ${days === 30 ? 'bg-primary text-primary-foreground' : 'bg-muted'}`}>{t('bi30Day')}</button>
           </div>
         </div>

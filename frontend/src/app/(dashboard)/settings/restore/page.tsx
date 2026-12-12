@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useTranslations } from 'use-intl';
 import { useAuthStore } from '@/store/auth';
 
@@ -14,12 +14,14 @@ export default function RestorePage() {
   const [msg, setMsg] = useState('');
   const [err, setErr] = useState('');
 
-  const load = useCallback(async () => {
-    const res = await fetch('/api/v6/backup/list').catch(() => null);
-    if (res?.ok) setBackups(((await res.json()).backups ?? []) as BackupFile[]);
+  useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      const res = await fetch('/api/v6/backup/list').catch(() => null);
+      if (!cancelled && res?.ok) setBackups(((await res.json()).backups ?? []) as BackupFile[]);
+    })();
+    return () => { cancelled = true; };
   }, []);
-
-  useEffect(() => { void load(); }, [load]);
 
   if (user && (user as unknown as { role?: string }).role !== 'owner' && (user as unknown as { role?: string }).role !== 'admin') {
     return <main className="p-6 text-sm" role="alert">403</main>;

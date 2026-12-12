@@ -205,7 +205,14 @@ function SolverConfigSection({ t }: { t: ReturnType<typeof useTranslations> }) {
     const r = await fetch('/api/v6/intel/solver-config/list').catch(() => null);
     if (r?.ok) setBranches(((await r.json()).branches ?? []) as string[]);
   };
-  useEffect(() => { void loadBranches(); }, []);
+  useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      const r = await fetch('/api/v6/intel/solver-config/list').catch(() => null);
+      if (!cancelled && r?.ok) setBranches(((await r.json()).branches ?? []) as string[]);
+    })();
+    return () => { cancelled = true; };
+  }, []);
 
   const save = async () => {
     const payload = {

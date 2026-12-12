@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import { useTranslations } from 'use-intl';
 
 const STORAGE_KEY = 'orderix_tour_done';
@@ -9,15 +9,13 @@ export default function GuidedTour() {
   const t = useTranslations('v6Suite');
   const steps = [t('tourStep1'), t('tourStep2'), t('tourStep3'), t('tourStep4'), t('tourStep5'), t('tourStep6')];
   const [step, setStep] = useState(0);
-  const [visible, setVisible] = useState(false);
-
-  useEffect(() => {
+  const [visible, setVisible] = useState(() => {
     try {
-      if (localStorage.getItem(STORAGE_KEY) !== '1') setVisible(true);
+      return localStorage.getItem(STORAGE_KEY) !== '1';
     } catch {
-      setVisible(true);
+      return true;
     }
-  }, []);
+  });
 
   const dismiss = () => {
     try { localStorage.setItem(STORAGE_KEY, '1'); } catch { /* storage unavailable */ }
