@@ -26,6 +26,7 @@ import toast from 'react-hot-toast';
 import { normalizeOptionalPhone } from '@/lib/phone';
 import { useConfirm } from '@/hooks/use-confirm';
 import { MasterPinPrompt } from '@/components/settings/MasterPinPrompt';
+import B9ProductizationPanel from '@/components/B9ProductizationPanel';
 import BetaChannelToggle from '@/components/settings/BetaChannelToggle';
 import { HealthCheckDialog } from '@/components/settings/HealthCheckDialog';
 import { InitializeDatabaseDialog } from '@/components/settings/InitializeDatabaseDialog';
@@ -2940,6 +2941,7 @@ export default function SettingsPage() {
 
   return (
     <div className="md:h-full md:min-h-0">
+      <B9ProductizationPanel />
       <Tabs orientation="vertical" value={activeTab} onValueChange={handleSettingsTabChange} className="flex flex-col md:flex-row gap-6 items-start md:h-full md:min-h-0">
 
         {/* Settings sidebar nav */}

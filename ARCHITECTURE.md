@@ -1,4 +1,4 @@
-# OrderiX Architecture (`v6.1.1`)
+# OrderiX Architecture (`v6.2.0`)
 
 OrderiX is a self-hosted, offline- and local-first, then internet-connected POS/sales-first ERP, Operations Management, and Business Intelligence platform (`iX` Family Core Kernel + Flagship Vertical #1 `orderiX` F&B & Retail).
 

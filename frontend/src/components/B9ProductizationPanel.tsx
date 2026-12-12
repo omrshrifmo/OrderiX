@@ -1,6 +1,9 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
+import Link from 'next/link';
+import { useAuthStore } from '@/store/auth';
+import GuidedTour from '@/components/GuidedTour';
 
 interface LicenseStatus {
   tier: string;
@@ -20,6 +23,8 @@ const CHECKLIST_ITEMS = [
 ];
 
 export default function B9ProductizationPanel() {
+  const user = useAuthStore((s) => s.user);
+  if (user && (user as unknown as { role?: string }).role !== 'owner' && (user as unknown as { role?: string }).role !== 'admin') return null;
   const [demoMode, setDemoMode] = useState(() => {
     if (typeof window === 'undefined') return false;
     try {
@@ -129,8 +134,10 @@ export default function B9ProductizationPanel() {
         </div>
         <div className="flex flex-wrap gap-2">
           <button
-            onClick={() => {
+            onClick={async () => {
               const next = !demoMode;
+              const r = await fetch(next ? '/api/v6/demo/activate' : '/api/v6/demo/exit', { method: 'POST' }).catch(() => null);
+              if (!r?.ok) { setStatusMsg(`Demo ${next ? 'activate' : 'exit'} failed (${r?.status ?? 'network'}).`); return; }
               togglePref('orderix_demo_mode', next, setDemoMode);
               setStatusMsg(next ? 'Sample Cafe Demo Mode active (isolated DB).' : 'Exited Demo Mode.');
             }}
@@ -217,6 +224,14 @@ export default function B9ProductizationPanel() {
           <div>Status: <span className="text-[#F0F4FF]">{license?.expired ? 'Expired' : license?.grace_period_active ? 'Grace Period Active' : 'Active'}</span></div>
         </div>
       </div>
+
+      <div className="flex flex-wrap gap-2 text-xs">
+        <Link href="/setup" className="underline text-[#00F0FF]">Open Setup Wizard</Link>
+        <Link href="/settings/restore" className="underline text-[#00F0FF]">Open Restore Screen</Link>
+        <Link href="/products/import" className="underline text-[#00F0FF]">Import Products (CSV)</Link>
+        <button type="button" onClick={() => { try { localStorage.removeItem('orderix_tour_done'); } catch { /* ignore */ } window.location.reload(); }} className="underline text-[#00F0FF]">Start Guided Tour</button>
+      </div>
+      <GuidedTour />
 
       {/* 5-Minute Setup Wizard */}
       <div className="rounded-lg border border-[#1E2438] bg-[#090A0F] p-3 space-y-2">
