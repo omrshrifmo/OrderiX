@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * OrderiX v6.1.1 Anti-Stub & Security Scanner (Gate 3 / CI Gate)
+ * OrderiX v6.2.0 Anti-Stub & Security Scanner (Gate 3 / CI Gate)
  * Verifies zero stub/TODO/mock handlers, zero insecure Android flags,
  * zero legacy Electron/FloCafe runtime paths, and zero EventSource SSE usage.
  */

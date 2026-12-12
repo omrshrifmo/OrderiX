@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * OrderiX v6.1.1 — Native Android APK Compiler & Signer (Owner + Customer)
+ * OrderiX v6.2.0 — Native Android APK Compiler & Signer (Owner + Customer)
  * Uses official Android SDK Build-Tools (ecj + d8 + aapt + zipalign + apksigner)
  * and embeds Rust JNI liborderix_iroh.so (arm64-v8a + armeabi-v7a) into OrderiX Owner.
  */
@@ -21,7 +21,7 @@ const apksignerJar = path.join(sdkDir, 'build-tools', 'lib', 'apksigner.jar');
 const aaptBin = path.join(sdkDir, 'build-tools', 'aapt');
 const zipalignBin = path.join(sdkDir, 'build-tools', 'zipalign');
 
-const VERSION_NAME = '6.1.1';
+const VERSION_NAME = '6.2.0';
 const VERSION_CODE = '60101';
 
 function loadSigningEnv() {

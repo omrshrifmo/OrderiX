@@ -340,7 +340,7 @@ async fn pwa_customer_proxies_real_html_and_manifest() {
         )
         .route(
             "/customer-app/sw.js",
-            get(|| async { "const CACHE_NAME = 'orderix-customer-pwa-v6.1.1';" }),
+            get(|| async { "const CACHE_NAME = 'orderix-customer-pwa-v6.2.0';" }),
         );
 
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
@@ -431,7 +431,7 @@ async fn pwa_customer_proxies_real_html_and_manifest() {
         .await
         .expect("read sw.js body");
     assert!(
-        String::from_utf8_lossy(&sw_bytes).contains("orderix-customer-pwa-v6.1.1"),
+        String::from_utf8_lossy(&sw_bytes).contains("orderix-customer-pwa-v6.2.0"),
         "/customer-app/sw.js did not return real service worker"
     );
 

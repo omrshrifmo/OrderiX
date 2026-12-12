@@ -12,7 +12,7 @@ if (!fs.existsSync(htmlFile)) {
 }
 
 const fileUrl = 'file:///' + htmlFile.replace(/\\/g, '/');
-console.log('OrderiX Owner Control System v6.1.1');
+console.log('OrderiX Owner Control System v6.2.0');
 console.log('Opening:', fileUrl);
 
 const platform = process.platform;

@@ -19,7 +19,7 @@ exclude = [
 ]
 
 [workspace.package]
-version = "6.1.1"
+version = "6.2.0"
 edition = "2024"
 authors = ["OrderiX Engineering <support@orderix.local>"]
 description = "OrderiX — Self-Hosted, Offline-First POS, KDS, and Unified BOM/ERP Platform"

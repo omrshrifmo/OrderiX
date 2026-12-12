@@ -3,7 +3,7 @@
   "storeSlug": "orderix-flagship",
   "iosBundleId": "com.orderix.whitelabel.pos",
   "androidApplicationId": "com.orderix.whitelabel.pos",
-  "versionName": "6.1.1",
+  "versionName": "6.2.0",
   "versionCode": 611,
   "apiBaseUrl": "https://pos.example.com",
   "primaryColor": "#00F0FF",

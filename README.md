@@ -2,7 +2,7 @@
   <img src="logo/OrderiX.svg" alt="OrderiX Logo" width="120" />
 </p>
 
-<h1 align="center">OrderiX v6.1.1</h1>
+<h1 align="center">OrderiX v6.2.0</h1>
 
 <p align="center">
   <strong>Offline-First Restaurant &amp; Cafe POS, Unified BOM/ERP, and Multi-Device Operations Platform</strong><br />
@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/omrshrifmo/OrderiX/releases/tag/v6.1.1">Release v6.1.1</a> •
+  <a href="https://github.com/omrshrifmo/OrderiX/releases/tag/v6.2.0">Release v6.2.0</a> •
   <a href="docs/README.md">Documentation</a> •
   <a href="CHANGELOG.md">Changelog</a> •
   <a href="SECURITY.md">Security</a> •
@@ -21,7 +21,7 @@
 
 ## Architecture Overview
 
-OrderiX v6.1.1 runs on a native **Tauri 2 + pure-Rust (`orderix-core`)** 11-crate desktop core with an optional lazy-loaded WhatsApp sidecar:
+OrderiX v6.2.0 runs on a native **Tauri 2 + pure-Rust (`orderix-core`)** 11-crate desktop core with an optional lazy-loaded WhatsApp sidecar:
 
 - **`orderix-core` (Rust / Tauri 2):** Native desktop shell, SQLite WAL engine, thermal rasterizer, and local HTTP/WebSocket orchestration on ports `:3001` (API), `:3002` (KDS), `:3003` (Server App), and `:3009` (Control/Health) — no Node SEA runtime required for core routes.
 - **`orderix-wa-worker` (Optional Lazy-Loaded Sidecar):** On-demand WhatsApp integration worker, spawned only when configured.
@@ -51,15 +51,15 @@ OrderiX v6.1.1 runs on a native **Tauri 2 + pure-Rust (`orderix-core`)** 11-crat
 
 ## Download &amp; Installation
 
-Pre-built binaries, installers, mobile packages, and checksums for **v6.1.1** are available on the [v6.1.1 Release Page](https://github.com/omrshrifmo/OrderiX/releases/tag/v6.1.1), including:
+Pre-built binaries, installers, mobile packages, and checksums for **v6.2.0** are available on the [v6.2.0 Release Page](https://github.com/omrshrifmo/OrderiX/releases/tag/v6.2.0), including:
 
-- `OrderiX_6.1.1_x64-setup.exe` (+ `.sig`, `< 65 MB`) — Windows Desktop POS NSIS Installer
-- `OrderiX_6.1.1_universal.dmg` (`OrderiX.app.tar.gz` + `.sig`) — macOS Universal Desktop POS
-- `OrderiX_6.1.1_amd64.AppImage` (+ `.sig`), `.deb`, `.rpm`, `.pkg.tar.zst` — Linux Desktop &amp; CLI Packages
-- `OrderiX.Owner_6.1.1_x64-setup.exe` — Windows Owner Desktop
+- `OrderiX_6.2.0_x64-setup.exe` (+ `.sig`, `< 65 MB`) — Windows Desktop POS NSIS Installer
+- `OrderiX_6.2.0_universal.dmg` (`OrderiX.app.tar.gz` + `.sig`) — macOS Universal Desktop POS
+- `OrderiX_6.2.0_amd64.AppImage` (+ `.sig`), `.deb`, `.rpm`, `.pkg.tar.zst` — Linux Desktop &amp; CLI Packages
+- `OrderiX.Owner_6.2.0_x64-setup.exe` — Windows Owner Desktop
 - `app-arm64-v8a-release.apk`, `app-armeabi-v7a-release.apk`, `app-x86_64-release.apk` (+ `.idsig`) — Android Split-ABI APKs
 - `OrderiX-ios-pos.ipa` (+ `.sha256`) &amp; `liborderix_uniffi.a` — iOS POS Package with linked UniFFI kernel
-- `orderix-owner-mcp.cjs` — Owner MCP Server (`v6.1.1`)
+- `orderix-owner-mcp.cjs` — Owner MCP Server (`v6.2.0`)
 - `SHA256SUMS.txt` &amp; `latest.json` — Checksums and Ed25519-signed 3-OS updater manifest
 
 Verify downloads against `SHA256SUMS.txt` before deployment.

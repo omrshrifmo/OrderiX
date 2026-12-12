@@ -1,6 +1,6 @@
 # Maintainer: Omar Shrif <https://github.com/omrshrifmo>
 pkgname=orderix-owner-control
-pkgver=6.1.1
+pkgver=6.2.0
 pkgrel=1
 pkgdesc="OrderiX Owner Control — Standalone remote fleet management for OrderiX POS (Windows/Linux/Android)"
 arch=('any')

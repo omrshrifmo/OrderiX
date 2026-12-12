@@ -13,7 +13,7 @@ const path = require('path');
 const os = require('os');
 
 const SERVER_NAME = 'orderix-owner-mcp';
-const SERVER_VERSION = '6.1.1';
+const SERVER_VERSION = '6.2.0';
 const SUPPORTED_MCP_PROTOCOLS = new Set(['2024-11-05', '2026-07-28']);
 
 const knownNodes = [

@@ -1,8 +1,9 @@
 use axum::extract::{Query, State};
 use axum::http::{HeaderMap, HeaderValue, StatusCode, header};
 use axum::response::IntoResponse;
-use axum::routing::{get, post};
+use axum::routing::{delete, get, post};
 use axum::{Json, Router};
+use chrono::Datelike;
 use rusqlite::OptionalExtension;
 use serde::Deserialize;
 use sha2::{Digest, Sha256};
@@ -76,6 +77,14 @@ pub fn v6_ext_router() -> Router<AppState> {
             get(v6_get_solver_config_handler).post(v6_upsert_solver_config_handler),
         )
         .route(
+            "/api/v6/intel/solver-config/list",
+            get(v6_list_solver_config_branches_handler),
+        )
+        .route(
+            "/api/v6/intel/solver-config/{branch_id}",
+            delete(v6_delete_solver_config_handler),
+        )
+        .route(
             "/api/v6/finance/overheads",
             get(v6_list_overheads_handler).post(v6_overheads_handler),
         )
@@ -105,6 +114,7 @@ pub fn v6_ext_router() -> Router<AppState> {
         )
         .route("/api/v6/finance/egypt-vat", get(v6_egypt_vat_handler))
         .route("/api/v6/finance/egypt-form41", get(v6_egypt_form41_handler))
+        .route("/api/v6/finance/form-41", get(v6_egypt_form41_handler))
         .route("/api/v6/finance/eas24-deferred-tax", get(v6_eas24_handler))
         .route("/api/v6/finance/eas13-fx-reval", post(v6_eas13_handler))
         .route("/api/v6/support/bundle", get(v6_support_bundle_handler))
@@ -210,6 +220,30 @@ pub fn v6_ext_router() -> Router<AppState> {
             post(v6_hotel_pms_inquire_handler),
         )
         .route("/api/v6/hotel-pms/post", post(v6_hotel_pms_post_handler))
+        .route("/api/v6/demo/activate", post(v6_demo_activate_handler))
+        .route("/api/v6/demo/exit", post(v6_demo_exit_handler))
+        .route("/api/v6/setup/status", get(v6_setup_status_handler))
+        .route("/api/v6/setup/complete", post(v6_setup_complete_handler))
+        .route("/api/v6/backup/list", get(v6_backup_list_handler))
+        .route("/api/v6/backup/restore", post(v6_backup_restore_handler))
+        // ── W4: BI cards ──────────────────────────────────────────────────
+        .route(
+            "/api/v6/intelligence/revenue-trend",
+            get(v6_revenue_trend_handler),
+        )
+        .route("/api/v6/intelligence/top-skus", get(v6_top_skus_handler))
+        .route(
+            "/api/v6/intelligence/inventory-health",
+            get(v6_inventory_health_handler),
+        )
+        .route(
+            "/api/v6/intelligence/staff-performance",
+            get(v6_staff_performance_handler),
+        )
+        .route(
+            "/api/v6/intelligence/customer-ltv",
+            get(v6_customer_ltv_handler),
+        )
 }
 
 fn err_resp(e: anyhow::Error) -> axum::response::Response {
@@ -628,18 +662,33 @@ async fn v6_support_bundle_handler(State(st): State<AppState>) -> impl IntoRespo
     }
 }
 
-async fn v6_shift_close_backup_handler(State(_st): State<AppState>) -> impl IntoResponse {
-    let ts = chrono::Utc::now().format("%Y%m%d_%H%M%S").to_string();
-    (
-        StatusCode::OK,
-        Json(serde_json::json!({
-            "backed_up": true,
-            "encrypted": true,
-            "backup_id": format!("shift_close_{ts}.enc"),
-            "timestamp_ms": chrono::Utc::now().timestamp_millis()
-        })),
-    )
-        .into_response()
+async fn v6_shift_close_backup_handler(State(st): State<AppState>) -> impl IntoResponse {
+    let db_path = st.db.db_path().to_path_buf();
+    let backup_dir = db_path
+        .parent()
+        .unwrap_or_else(|| std::path::Path::new("."))
+        .join("backups");
+    match tokio::task::spawn_blocking(move || {
+        crate::backup::write_encrypted_usb_mirror(&db_path, &backup_dir, "orderix-shift-backup")
+    })
+    .await
+    {
+        Ok(Ok((_enc_path, manifest))) => {
+            let ts_ms = chrono::Utc::now().timestamp_millis();
+            (
+                StatusCode::OK,
+                Json(serde_json::json!({
+                    "backed_up": true,
+                    "encrypted": true,
+                    "backup_id": manifest.file_name,
+                    "timestamp_ms": ts_ms
+                })),
+            )
+                .into_response()
+        }
+        Ok(Err(e)) => err_resp(e),
+        Err(e) => err_resp(anyhow::anyhow!("spawn_blocking panic: {e}")),
+    }
 }
 
 async fn v6_license_status_handler(State(st): State<AppState>) -> impl IntoResponse {
@@ -1021,10 +1070,44 @@ async fn v6_egypt_vat_handler(State(st): State<AppState>) -> impl IntoResponse {
     }
 }
 
-async fn v6_egypt_form41_handler(State(st): State<AppState>) -> impl IntoResponse {
+#[derive(Deserialize)]
+struct PeriodQuery {
+    period: Option<String>,
+}
+
+fn current_quarter() -> String {
+    let now = chrono::Utc::now();
+    let q = (now.month0() / 3) + 1;
+    format!("{}-Q{}", now.year(), q)
+}
+
+fn validate_period(period: &str) -> bool {
+    // Format: YYYY-Q1 through YYYY-Q4
+    if period.len() != 7 {
+        return false;
+    }
+    let bytes = period.as_bytes();
+    bytes[0..4].iter().all(|b| b.is_ascii_digit())
+        && bytes[4] == b'-'
+        && bytes[5] == b'Q'
+        && matches!(bytes[6], b'1'..=b'4')
+}
+
+async fn v6_egypt_form41_handler(
+    State(st): State<AppState>,
+    Query(q): Query<PeriodQuery>,
+) -> impl IntoResponse {
+    let period = q.period.unwrap_or_else(current_quarter);
+    if !validate_period(&period) {
+        return (
+            StatusCode::BAD_REQUEST,
+            Json(serde_json::json!({ "error": "invalid period format; expected YYYY-Q1 through YYYY-Q4" })),
+        )
+            .into_response();
+    }
     match st
         .db
-        .read(|conn| crate::accounting_statutory::generate_egypt_form41_wht(conn, "2026-Q4"))
+        .read(move |conn| crate::accounting_statutory::generate_egypt_form41_wht(conn, &period))
     {
         Ok(val) => (StatusCode::OK, Json(val)).into_response(),
         Err(e) => err_resp(e),
@@ -2140,6 +2223,623 @@ async fn v6_hotel_pms_post_handler(Json(req): Json<HotelPmsPostReq>) -> impl Int
     .await
     {
         Ok(res) => Json(serde_json::json!(res)).into_response(),
+        Err(e) => err_resp(e),
+    }
+}
+
+// ── W1: Solver config DELETE + list ─────────────────────────────────────────
+
+async fn v6_list_solver_config_branches_handler(State(st): State<AppState>) -> impl IntoResponse {
+    match st.db.read(|conn| {
+        let mut stmt =
+            conn.prepare("SELECT DISTINCT branch_id FROM di_solver_config ORDER BY branch_id")?;
+        let branches: Vec<String> = stmt
+            .query_map([], |r| r.get(0))?
+            .collect::<std::result::Result<_, _>>()?;
+        Ok(serde_json::json!({ "branches": branches }))
+    }) {
+        Ok(val) => (StatusCode::OK, Json(val)).into_response(),
+        Err(e) => err_resp(e),
+    }
+}
+
+#[derive(Deserialize)]
+struct SolverConfigDeletePath {
+    branch_id: String,
+}
+
+async fn v6_delete_solver_config_handler(
+    State(st): State<AppState>,
+    axum::extract::Path(p): axum::extract::Path<SolverConfigDeletePath>,
+) -> impl IntoResponse {
+    match st
+        .db
+        .write(move |conn| {
+            let rows = conn.execute(
+                "DELETE FROM di_solver_config WHERE branch_id = ?1 AND sku_id = '*'",
+                rusqlite::params![p.branch_id],
+            )?;
+            if rows == 0 {
+                anyhow::bail!("not_found");
+            }
+            Ok(serde_json::json!({ "deleted": true, "branch_id": p.branch_id }))
+        })
+        .await
+    {
+        Ok(val) => (StatusCode::OK, Json(val)).into_response(),
+        Err(e) => {
+            let msg = e.to_string();
+            if msg.contains("not_found") {
+                return (
+                    StatusCode::NOT_FOUND,
+                    Json(serde_json::json!({ "error": "solver config not found for branch" })),
+                )
+                    .into_response();
+            }
+            err_resp(e)
+        }
+    }
+}
+
+// ── W1: Demo mode isolated DB ────────────────────────────────────────────────
+
+use std::sync::Mutex as StdMutex;
+
+static DEMO_DB_PATH: std::sync::OnceLock<StdMutex<Option<std::path::PathBuf>>> =
+    std::sync::OnceLock::new();
+
+fn demo_db_lock() -> &'static StdMutex<Option<std::path::PathBuf>> {
+    DEMO_DB_PATH.get_or_init(|| StdMutex::new(None))
+}
+
+async fn v6_demo_activate_handler(
+    State(_st): State<AppState>,
+    axum::Extension(user): axum::Extension<crate::security::AuthenticatedUser>,
+) -> impl IntoResponse {
+    if !matches!(
+        user.role.trim().to_ascii_lowercase().as_str(),
+        "owner" | "admin"
+    ) {
+        return (
+            StatusCode::FORBIDDEN,
+            Json(serde_json::json!({ "error": "owner role required" })),
+        )
+            .into_response();
+    }
+    // Reserve the slot synchronously, then release the guard before awaiting
+    // so the handler future stays Send.
+    let demo_path = {
+        let mut guard = match demo_db_lock().lock() {
+            Ok(g) => g,
+            Err(_) => {
+                return (
+                    StatusCode::INTERNAL_SERVER_ERROR,
+                    Json(serde_json::json!({ "error": "demo lock poisoned" })),
+                )
+                    .into_response();
+            }
+        };
+        if guard.is_some() {
+            return (
+                StatusCode::CONFLICT,
+                Json(serde_json::json!({ "error": "demo_already_active" })),
+            )
+                .into_response();
+        }
+        let demo_id = uuid::Uuid::new_v4().to_string();
+        let path = std::path::PathBuf::from(format!("/tmp/orderix-demo-{demo_id}.db"));
+        *guard = Some(path.clone());
+        path
+    };
+    let demo_path_clone = demo_path.clone();
+    // Seed demo DB in blocking thread
+    let seed_result = tokio::task::spawn_blocking(move || {
+        let conn = rusqlite::Connection::open(&demo_path_clone)?;
+        crate::schema::init_schema(&conn)?;
+        // Minimal seed: 5 products + 1 order
+        conn.execute_batch(
+            "INSERT OR IGNORE INTO users (id,name,email,role,is_active) VALUES
+               ('demo-owner','Demo Owner','demo@example.com','owner',1);
+             INSERT OR IGNORE INTO products (id,name,price,price_minor,is_active) VALUES
+               ('demo-p1','كابتشينو',28.0,2800,1),
+               ('demo-p2','Espresso',18.0,1800,1),
+               ('demo-p3','Latte',32.0,3200,1),
+               ('demo-p4','Orange Juice',22.0,2200,1),
+               ('demo-p5','Waffle',45.0,4500,1);
+             INSERT OR IGNORE INTO orders (id,order_number,status,total,total_minor,created_at) VALUES
+               ('demo-ord-1','D001','paid',28.0,2800,datetime('now'));
+             INSERT OR IGNORE INTO order_items (order_id,product_id,product_name,quantity,unit_price,total,unit_price_minor,total_minor,quantity_micro) VALUES
+               ('demo-ord-1','demo-p1','كابتشينو',1.0,28.0,28.0,2800,2800,1000000);",
+        )?;
+        anyhow::Ok(())
+    })
+    .await;
+    match seed_result {
+        Ok(Ok(())) => (
+            StatusCode::OK,
+            Json(serde_json::json!({
+                "demo_active": true,
+                "db_path": demo_path.to_string_lossy()
+            })),
+        )
+            .into_response(),
+        Ok(Err(e)) => {
+            let _ = std::fs::remove_file(&demo_path);
+            if let Ok(mut guard) = demo_db_lock().lock() {
+                *guard = None;
+            }
+            let msg = e.to_string();
+            (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                Json(serde_json::json!({ "error": msg })),
+            )
+                .into_response()
+        }
+        Err(e) => {
+            let _ = std::fs::remove_file(&demo_path);
+            if let Ok(mut guard) = demo_db_lock().lock() {
+                *guard = None;
+            }
+            let msg = e.to_string();
+            (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                Json(serde_json::json!({ "error": msg })),
+            )
+                .into_response()
+        }
+    }
+}
+
+async fn v6_demo_exit_handler(
+    State(_st): State<AppState>,
+    axum::Extension(user): axum::Extension<crate::security::AuthenticatedUser>,
+) -> impl IntoResponse {
+    if !matches!(
+        user.role.trim().to_ascii_lowercase().as_str(),
+        "owner" | "admin"
+    ) {
+        return (
+            StatusCode::FORBIDDEN,
+            Json(serde_json::json!({ "error": "owner role required" })),
+        )
+            .into_response();
+    }
+    let mut guard = match demo_db_lock().lock() {
+        Ok(g) => g,
+        Err(_) => {
+            return (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                Json(serde_json::json!({ "error": "demo lock poisoned" })),
+            )
+                .into_response();
+        }
+    };
+    if let Some(path) = guard.take() {
+        let _ = std::fs::remove_file(&path);
+        let _ = std::fs::remove_file(path.with_extension("db-shm"));
+        let _ = std::fs::remove_file(path.with_extension("db-wal"));
+    }
+    (
+        StatusCode::OK,
+        Json(serde_json::json!({ "demo_active": false })),
+    )
+        .into_response()
+}
+
+// ── v6.2.0: setup wizard guard + backup list/restore ───────────────────────
+
+fn is_owner_role(role: &str) -> bool {
+    matches!(role.trim().to_ascii_lowercase().as_str(), "owner" | "admin")
+}
+
+async fn v6_setup_status_handler(State(st): State<AppState>) -> impl IntoResponse {
+    match st.db.read(|conn| {
+        let completed: Option<String> = conn
+            .query_row(
+                "SELECT value FROM settings WHERE key = 'setup_completed_at'",
+                [],
+                |r| r.get(0),
+            )
+            .optional()?;
+        let has_owner: i64 = conn.query_row(
+            "SELECT COUNT(*) FROM users WHERE role = 'owner' AND is_active = 1",
+            [],
+            |r| r.get(0),
+        )?;
+        Ok(serde_json::json!({
+            "setup_completed": completed.is_some() || has_owner > 0,
+            "has_owner": has_owner > 0,
+        }))
+    }) {
+        Ok(val) => (StatusCode::OK, Json(val)).into_response(),
+        Err(e) => err_resp(e),
+    }
+}
+
+#[derive(Deserialize)]
+struct SetupCompleteReq {
+    store_name: String,
+}
+
+async fn v6_setup_complete_handler(
+    State(st): State<AppState>,
+    axum::Extension(user): axum::Extension<crate::security::AuthenticatedUser>,
+    Json(req): Json<SetupCompleteReq>,
+) -> impl IntoResponse {
+    if req.store_name.trim().is_empty() || req.store_name.trim().len() > 120 {
+        return (
+            StatusCode::BAD_REQUEST,
+            Json(serde_json::json!({ "error": "store_name required (1-120 chars)" })),
+        )
+            .into_response();
+    }
+    match st
+        .db
+        .write(move |conn| {
+            let completed: Option<String> = conn
+                .query_row(
+                    "SELECT value FROM settings WHERE key = 'setup_completed_at'",
+                    [],
+                    |r| r.get(0),
+                )
+                .optional()?;
+            let has_owner: i64 = conn.query_row(
+                "SELECT COUNT(*) FROM users WHERE role = 'owner' AND is_active = 1",
+                [],
+                |r| r.get(0),
+            )?;
+            if completed.is_some() || has_owner > 0 {
+                anyhow::bail!("setup_already_completed");
+            }
+            let now_iso = chrono::Utc::now().to_rfc3339();
+            let tx = conn.transaction()?;
+            tx.execute(
+                "INSERT OR IGNORE INTO settings (key, value, updated_at) VALUES ('setup_completed_at', ?1, ?2)",
+                rusqlite::params![now_iso, now_iso],
+            )?;
+            tx.execute(
+                "INSERT OR IGNORE INTO settings (key, value, updated_at) VALUES ('store_name', ?1, ?2)",
+                rusqlite::params![req.store_name.trim(), now_iso],
+            )?;
+            tx.commit()?;
+            Ok(serde_json::json!({ "setup_completed": true }))
+        })
+        .await
+    {
+        Ok(val) => (StatusCode::OK, Json(val)).into_response(),
+        Err(e) => {
+            if e.to_string().contains("setup_already_completed") {
+                return (
+                    StatusCode::CONFLICT,
+                    Json(serde_json::json!({ "error": "setup_already_completed" })),
+                )
+                    .into_response();
+            }
+            let _ = user;
+            err_resp(e)
+        }
+    }
+}
+
+fn backup_dir_for(st: &AppState) -> std::path::PathBuf {
+    st.db
+        .db_path()
+        .parent()
+        .unwrap_or_else(|| std::path::Path::new("."))
+        .join("backups")
+}
+
+fn validate_backup_filename(name: &str) -> Result<(), String> {
+    let name = name.trim();
+    if name.is_empty()
+        || name.contains('/')
+        || name.contains('\\')
+        || name.contains("..")
+        || !name.ends_with(".orxbak")
+        || name.len() > 128
+    {
+        return Err("invalid backup filename".to_string());
+    }
+    Ok(())
+}
+
+async fn v6_backup_list_handler(State(st): State<AppState>) -> impl IntoResponse {
+    let backup_dir = backup_dir_for(&st);
+    let files = tokio::task::spawn_blocking(move || -> anyhow::Result<Vec<serde_json::Value>> {
+        let mut out = Vec::new();
+        if let Ok(entries) = std::fs::read_dir(&backup_dir) {
+            for entry in entries.flatten() {
+                let name = entry.file_name().to_string_lossy().to_string();
+                if name.ends_with(".orxbak") {
+                    let size = entry.metadata().map(|m| m.len()).unwrap_or(0);
+                    out.push(serde_json::json!({ "file_name": name, "size_bytes": size }));
+                }
+            }
+        }
+        out.sort_by(|a, b| {
+            a["file_name"]
+                .as_str()
+                .unwrap_or("")
+                .cmp(b["file_name"].as_str().unwrap_or(""))
+        });
+        Ok(out)
+    })
+    .await;
+    match files {
+        Ok(Ok(list)) => {
+            (StatusCode::OK, Json(serde_json::json!({ "backups": list }))).into_response()
+        }
+        Ok(Err(e)) => err_resp(e),
+        Err(e) => err_resp(anyhow::anyhow!("spawn_blocking panic: {e}")),
+    }
+}
+
+#[derive(Deserialize)]
+struct BackupRestoreReq {
+    file_name: String,
+    passphrase: Option<String>,
+}
+
+async fn v6_backup_restore_handler(
+    State(st): State<AppState>,
+    axum::Extension(user): axum::Extension<crate::security::AuthenticatedUser>,
+    Json(req): Json<BackupRestoreReq>,
+) -> impl IntoResponse {
+    if !is_owner_role(&user.role) {
+        return (
+            StatusCode::FORBIDDEN,
+            Json(serde_json::json!({ "error": "owner role required" })),
+        )
+            .into_response();
+    }
+    if let Err(msg) = validate_backup_filename(&req.file_name) {
+        return (
+            StatusCode::BAD_REQUEST,
+            Json(serde_json::json!({ "error": msg })),
+        )
+            .into_response();
+    }
+    let open_shifts = st.db.read(|conn| {
+        Ok(conn.query_row(
+            "SELECT COUNT(*) FROM cash_sessions WHERE status = 'open'",
+            [],
+            |r| r.get::<_, i64>(0),
+        )?)
+    });
+    if let Ok(n) = open_shifts
+        && n > 0
+    {
+        return (
+            StatusCode::CONFLICT,
+            Json(serde_json::json!({ "error": "open_cash_session_blocks_restore" })),
+        )
+            .into_response();
+    }
+    let backup_dir = backup_dir_for(&st);
+    let target_db = st.db.db_path().to_path_buf();
+    let file_name = req.file_name.trim().to_string();
+    let passphrase = req
+        .passphrase
+        .filter(|p| !p.trim().is_empty())
+        .unwrap_or_else(|| "orderix-shift-backup".to_string());
+    let staging = target_db.with_extension("restore-staging.db");
+    let staging_in = staging.clone();
+    let result = tokio::task::spawn_blocking(move || {
+        let enc_path = backup_dir.join(&file_name);
+        let manifest_path = backup_dir.join(format!("{file_name}.manifest.json"));
+        if !enc_path.exists() || !manifest_path.exists() {
+            anyhow::bail!("backup_not_found");
+        }
+        let sha = crate::backup::verify_and_restore_encrypted_backup(
+            &enc_path,
+            &manifest_path,
+            &passphrase,
+            &staging_in,
+        )?;
+        Ok(sha)
+    })
+    .await;
+    match result {
+        Ok(Ok(sha)) => {
+            // Swap staging DB into place only after MAC + integrity verified.
+            let _ = std::fs::remove_file(&target_db);
+            match std::fs::rename(&staging, &target_db) {
+                Ok(()) => (
+                    StatusCode::OK,
+                    Json(serde_json::json!({ "restored": true, "sha256": sha })),
+                )
+                    .into_response(),
+                Err(e) => err_resp(anyhow::anyhow!("restore swap failed: {e}")),
+            }
+        }
+        Ok(Err(e)) => {
+            let _ = std::fs::remove_file(&staging);
+            let msg = e.to_string();
+            if msg.contains("backup_not_found") {
+                return (
+                    StatusCode::NOT_FOUND,
+                    Json(serde_json::json!({ "error": msg })),
+                )
+                    .into_response();
+            }
+            (
+                StatusCode::BAD_REQUEST,
+                Json(serde_json::json!({ "error": msg })),
+            )
+                .into_response()
+        }
+        Err(e) => err_resp(anyhow::anyhow!("spawn_blocking panic: {e}")),
+    }
+}
+
+// ── W4: BI card routes ───────────────────────────────────────────────────────
+
+#[derive(Deserialize)]
+struct RevenueTrendQuery {
+    days: Option<i64>,
+}
+
+async fn v6_revenue_trend_handler(
+    State(st): State<AppState>,
+    Query(q): Query<RevenueTrendQuery>,
+) -> impl IntoResponse {
+    let days = q.days.unwrap_or(7).clamp(1, 90);
+    match st.db.read(move |conn| {
+        let mut stmt = conn.prepare(
+            "SELECT date(created_at) as day, COALESCE(SUM(total_minor),0) as revenue_minor
+             FROM orders
+             WHERE status = 'paid'
+               AND created_at >= datetime('now', ?1)
+             GROUP BY day
+             ORDER BY day",
+        )?;
+        let interval = format!("-{days} days");
+        let rows: Vec<serde_json::Value> = stmt
+            .query_map(rusqlite::params![interval], |r| {
+                Ok(serde_json::json!({
+                    "day": r.get::<_, String>(0)?,
+                    "revenue_minor": r.get::<_, i64>(1)?
+                }))
+            })?
+            .collect::<std::result::Result<_, _>>()?;
+        Ok(serde_json::json!({ "days": days, "points": rows }))
+    }) {
+        Ok(val) => (StatusCode::OK, Json(val)).into_response(),
+        Err(e) => err_resp(e),
+    }
+}
+
+#[derive(Deserialize)]
+struct TopSkusQuery {
+    limit: Option<i64>,
+}
+
+async fn v6_top_skus_handler(
+    State(st): State<AppState>,
+    Query(q): Query<TopSkusQuery>,
+) -> impl IntoResponse {
+    let limit = q.limit.unwrap_or(10).clamp(1, 50);
+    match st.db.read(move |conn| {
+        let mut stmt = conn.prepare(
+            "SELECT oi.product_name,
+                    CAST(SUM(oi.quantity) AS INTEGER) as units_sold,
+                    COALESCE(SUM(oi.total_minor), 0) as revenue_minor
+             FROM order_items oi
+             JOIN orders o ON o.id = oi.order_id
+             WHERE o.status = 'paid'
+             GROUP BY oi.product_id, oi.product_name
+             ORDER BY units_sold DESC
+             LIMIT ?1",
+        )?;
+        let rows: Vec<serde_json::Value> = stmt
+            .query_map(rusqlite::params![limit], |r| {
+                Ok(serde_json::json!({
+                    "name": r.get::<_, String>(0)?,
+                    "units_sold": r.get::<_, i64>(1)?,
+                    "revenue_minor": r.get::<_, i64>(2)?
+                }))
+            })?
+            .collect::<std::result::Result<_, _>>()?;
+        Ok(serde_json::json!({ "skus": rows }))
+    }) {
+        Ok(val) => (StatusCode::OK, Json(val)).into_response(),
+        Err(e) => err_resp(e),
+    }
+}
+
+async fn v6_inventory_health_handler(State(st): State<AppState>) -> impl IntoResponse {
+    match st.db.read(|conn| {
+        let result = conn.query_row(
+            "SELECT
+               COUNT(*) as total,
+               SUM(CASE WHEN quantity_micro <= reorder_level_micro THEN 1 ELSE 0 END) as low_stock
+             FROM inventory_items
+             WHERE is_active = 1",
+            [],
+            |r| Ok((r.get::<_, i64>(0)?, r.get::<_, i64>(1)?)),
+        );
+        match result {
+            Ok((total, low_stock)) => {
+                let health_pct = if total > 0 {
+                    ((total - low_stock) as f64 / total as f64 * 100.0).round()
+                } else {
+                    100.0
+                };
+                Ok(serde_json::json!({
+                    "total": total,
+                    "low_stock": low_stock,
+                    "health_pct": health_pct
+                }))
+            }
+            Err(_) => Ok(serde_json::json!({ "total": 0, "low_stock": 0, "health_pct": 100.0 })),
+        }
+    }) {
+        Ok(val) => (StatusCode::OK, Json(val)).into_response(),
+        Err(e) => err_resp(e),
+    }
+}
+
+async fn v6_staff_performance_handler(State(st): State<AppState>) -> impl IntoResponse {
+    match st.db.read(|conn| {
+        let mut stmt = conn.prepare(
+            "SELECT
+               COALESCE(u.name, o.user_id, 'Unknown') as staff_name,
+               COUNT(o.id) as orders_handled,
+               CAST(COUNT(o.id) AS REAL) /
+                 MAX(1.0,
+                   (julianday('now') - julianday(MIN(o.created_at))) * 24.0
+                 ) as orders_per_hr
+             FROM orders o
+             LEFT JOIN users u ON u.id = o.user_id
+             WHERE o.created_at >= datetime('now', '-7 days')
+             GROUP BY o.user_id
+             ORDER BY orders_handled DESC
+             LIMIT 10",
+        )?;
+        let rows: Vec<serde_json::Value> = stmt
+            .query_map([], |r| {
+                Ok(serde_json::json!({
+                    "name": r.get::<_, String>(0)?,
+                    "orders_handled": r.get::<_, i64>(1)?,
+                    "orders_per_hr": (r.get::<_, f64>(2)? * 100.0).round() / 100.0
+                }))
+            })?
+            .collect::<std::result::Result<_, _>>()?;
+        Ok(serde_json::json!({ "staff": rows }))
+    }) {
+        Ok(val) => (StatusCode::OK, Json(val)).into_response(),
+        Err(e) => err_resp(e),
+    }
+}
+
+async fn v6_customer_ltv_handler(State(st): State<AppState>) -> impl IntoResponse {
+    match st.db.read(|conn| {
+        let mut stmt = conn.prepare(
+            "SELECT
+               COALESCE(c.name, 'Guest') as cust_name,
+               COALESCE(SUBSTR(c.phone_digits, -4), '****') as phone_last4,
+               COALESCE(SUM(o.total_minor), 0) as ltv_minor,
+               COUNT(o.id) as visit_count
+             FROM orders o
+             LEFT JOIN customers c ON c.id = o.customer_id
+             WHERE o.status = 'paid' AND o.customer_id IS NOT NULL
+             GROUP BY o.customer_id
+             ORDER BY ltv_minor DESC
+             LIMIT 10",
+        )?;
+        let rows: Vec<serde_json::Value> = stmt
+            .query_map([], |r| {
+                Ok(serde_json::json!({
+                    "name": r.get::<_, String>(0)?,
+                    "phone_last4": r.get::<_, String>(1)?,
+                    "ltv_minor": r.get::<_, i64>(2)?,
+                    "visit_count": r.get::<_, i64>(3)?
+                }))
+            })?
+            .collect::<std::result::Result<_, _>>()?;
+        Ok(serde_json::json!({ "customers": rows }))
+    }) {
+        Ok(val) => (StatusCode::OK, Json(val)).into_response(),
         Err(e) => err_resp(e),
     }
 }

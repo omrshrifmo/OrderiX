@@ -98,7 +98,7 @@ coreAdminRoutes.get(['/stats', '/overview'], asyncHandler(async (_req: Request, 
 
   res.json({
     status: 'ok',
-    version: '6.1.1',
+    version: '6.2.0',
     stats: {
       revenueToday,
       ordersToday,
@@ -128,7 +128,7 @@ coreAdminRoutes.post('/sync-catalog', asyncHandler(async (_req: Request, res: Re
   const products = db.prepare('SELECT * FROM products WHERE is_active = 1').all();
   res.json({
     status: 'ok',
-    version: '6.1.1',
+    version: '6.2.0',
     exported_at: new Date().toISOString(),
     catalog: { categories, products },
   });

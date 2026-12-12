@@ -5080,7 +5080,7 @@ dependencies = [
 
 [[package]]
 name = "orderix-abi"
-version = "6.1.1"
+version = "6.2.0"
 dependencies = [
  "chrono",
  "ed25519-dalek",
@@ -5095,7 +5095,7 @@ dependencies = [
 
 [[package]]
 name = "orderix-cli"
-version = "6.1.1"
+version = "6.2.0"
 dependencies = [
  "anyhow",
  "chrono",
@@ -5111,7 +5111,7 @@ dependencies = [
 
 [[package]]
 name = "orderix-core"
-version = "6.1.1"
+version = "6.2.0"
 dependencies = [
  "aes-gcm",
  "anyhow",
@@ -5159,7 +5159,7 @@ dependencies = [
 
 [[package]]
 name = "orderix-db"
-version = "6.1.1"
+version = "6.2.0"
 dependencies = [
  "chrono",
  "hex",
@@ -5174,7 +5174,7 @@ dependencies = [
 
 [[package]]
 name = "orderix-desktop"
-version = "6.1.1"
+version = "6.2.0"
 dependencies = [
  "anyhow",
  "chrono",
@@ -5201,7 +5201,7 @@ dependencies = [
 
 [[package]]
 name = "orderix-fiscal"
-version = "6.1.1"
+version = "6.2.0"
 dependencies = [
  "base64 0.22.1",
  "hex",
@@ -5216,7 +5216,7 @@ dependencies = [
 
 [[package]]
 name = "orderix-iroh"
-version = "6.1.1"
+version = "6.2.0"
 dependencies = [
  "anyhow",
  "base64 0.22.1",
@@ -5234,7 +5234,7 @@ dependencies = [
 
 [[package]]
 name = "orderix-owner-desktop"
-version = "6.1.1"
+version = "6.2.0"
 dependencies = [
  "anyhow",
  "orderix-iroh",
@@ -5249,7 +5249,7 @@ dependencies = [
 
 [[package]]
 name = "orderix-print"
-version = "6.1.1"
+version = "6.2.0"
 dependencies = [
  "chrono",
  "mdns-sd",
@@ -5262,7 +5262,7 @@ dependencies = [
 
 [[package]]
 name = "orderix-sync"
-version = "6.1.1"
+version = "6.2.0"
 dependencies = [
  "orderix-iroh",
  "serde",
@@ -5273,7 +5273,7 @@ dependencies = [
 
 [[package]]
 name = "orderix-uniffi"
-version = "6.1.1"
+version = "6.2.0"
 dependencies = [
  "chrono",
  "orderix-core",

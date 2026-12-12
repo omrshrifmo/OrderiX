@@ -1,7 +1,9 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useTranslations } from 'use-intl';
+import BiCards from '@/components/BiCards';
+import GuidedTour from '@/components/GuidedTour';
 
 interface SolverRec {
   solver_name: string;
@@ -182,7 +184,81 @@ export default function IntelligencePage() {
           </div>
           {status && <div className="text-xs text-muted-foreground break-all">{status}</div>}
         </section>
+
+        <BiCards />
+        <SolverConfigSection t={t} />
+        <GuidedTour />
       </div>
     </main>
+  );
+}
+
+function SolverConfigSection({ t }: { t: ReturnType<typeof useTranslations> }) {
+  const [cfg, setCfg] = useState({
+    branch_id: 'branch-1', sku_id: '*', moq: 12, case_pack: 6,
+    price_endings: '95,99,50', driver_capacity: 4, sla_window_min: 30,
+  });
+  const [branches, setBranches] = useState<string[]>([]);
+  const [msg, setMsg] = useState('');
+
+  const loadBranches = async () => {
+    const r = await fetch('/api/v6/intel/solver-config/list').catch(() => null);
+    if (r?.ok) setBranches(((await r.json()).branches ?? []) as string[]);
+  };
+  useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      const r = await fetch('/api/v6/intel/solver-config/list').catch(() => null);
+      if (!cancelled && r?.ok) setBranches(((await r.json()).branches ?? []) as string[]);
+    })();
+    return () => { cancelled = true; };
+  }, []);
+
+  const save = async () => {
+    const payload = {
+      branch_id: cfg.branch_id, sku_id: cfg.sku_id || '*',
+      moq: Number(cfg.moq), case_pack: Number(cfg.case_pack),
+      price_endings: cfg.price_endings.split(',').map((s) => Number(s.trim())).filter((n) => Number.isFinite(n)),
+      driver_capacity: Number(cfg.driver_capacity), sla_window_min: Number(cfg.sla_window_min),
+    };
+    const r = await fetch('/api/v6/intel/solver-config', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload),
+    }).catch(() => null);
+    if (r?.ok) { setMsg(t('solverSaved')); void loadBranches(); }
+  };
+
+  const remove = async () => {
+    const r = await fetch(`/api/v6/intel/solver-config/${encodeURIComponent(cfg.branch_id)}`, { method: 'DELETE' }).catch(() => null);
+    if (r?.ok) { setMsg(t('solverDeleted')); void loadBranches(); }
+  };
+
+  const field = (label: string, key: keyof typeof cfg, type: string = 'text') => (
+    <label className="block text-xs space-y-1 text-muted-foreground">
+      <span>{label}</span>
+      <input type={type} value={String(cfg[key])}
+        onChange={(e) => setCfg({ ...cfg, [key]: type === 'number' ? Number(e.target.value) : e.target.value })}
+        className="block w-full rounded border border-border bg-background px-2 py-1.5 text-foreground" />
+    </label>
+  );
+
+  return (
+    <section className="bg-card p-4 rounded-lg border border-border space-y-3" aria-label={t('solverConfigTitle')}>
+      <h2 className="font-semibold text-primary">{t('solverConfigTitle')}</h2>
+      {branches.length > 0 && <div className="text-xs text-muted-foreground">{branches.join(', ')}</div>}
+      <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
+        {field(t('solverBranchId'), 'branch_id')}
+        {field(t('solverSkuId'), 'sku_id')}
+        {field(t('solverMoq'), 'moq', 'number')}
+        {field(t('solverCasePack'), 'case_pack', 'number')}
+        {field(t('solverPriceEndings'), 'price_endings')}
+        {field(t('solverDriverCap'), 'driver_capacity', 'number')}
+        {field(t('solverSlaWindow'), 'sla_window_min', 'number')}
+      </div>
+      <div className="flex gap-2">
+        <button type="button" onClick={() => void save()} className="px-3 py-1.5 rounded bg-primary text-primary-foreground text-xs font-semibold">{t('solverSave')}</button>
+        <button type="button" onClick={() => void remove()} className="px-3 py-1.5 rounded border border-border text-xs">{t('solverDeleteBranch')}</button>
+      </div>
+      {msg && <div className="text-xs text-green-600" role="status">{msg}</div>}
+    </section>
   );
 }

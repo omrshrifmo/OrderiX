@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import toast from 'react-hot-toast';
 import { useTranslations } from 'use-intl';
+import EgyptStatutoryReports from '@/components/EgyptStatutoryReports';
 import {
   Wallet,
   ArrowUpRight,
@@ -667,6 +668,7 @@ export default function FinancePage() {
 
   return (
     <div className="space-y-6 p-4 sm:p-6 max-w-7xl mx-auto">
+      <EgyptStatutoryReports />
       {/* Top Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>

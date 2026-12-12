@@ -1331,7 +1331,7 @@ async function main() {
     const initOutput = execSync(`echo '${initJson}' | node "${mcpScriptPath}"`, { encoding: 'utf8' });
     const parsedInit = JSON.parse(initOutput.trim());
     assertEqualOrThrow(parsedInit.result?.serverInfo?.name, 'orderix-owner-mcp', 'MCP server name is orderix-owner-mcp');
-    assertEqualOrThrow(parsedInit.result?.serverInfo?.version, '6.1.1', 'MCP server version is 6.1.1');
+    assertEqualOrThrow(parsedInit.result?.serverInfo?.version, '6.2.0', 'MCP server version is 6.2.0');
 
     const toolsJson = JSON.stringify({ jsonrpc: '2.0', id: 2, method: 'tools/list', params: {} });
     const toolsOutput = execSync(`echo '${toolsJson}' | node "${mcpScriptPath}"`, { encoding: 'utf8' });
@@ -1819,12 +1819,12 @@ async function main() {
     assertOrThrow(fs.existsSync(launcherPath), 'scripts/launch-owner-control.cjs exists');
 
     const rootPackageJson = JSON.parse(fs.readFileSync(path.resolve(__dirname, '../package.json'), 'utf8'));
-    assertEqualOrThrow(rootPackageJson.version, '6.1.1', 'package.json version is 6.1.1');
+    assertEqualOrThrow(rootPackageJson.version, '6.2.0', 'package.json version is 6.2.0');
     assertEqualOrThrow(rootPackageJson.scripts?.['owner:app'], 'node scripts/launch-owner-control.cjs', 'owner:app script configured in package.json');
 
     const ownerTauriConf = JSON.parse(fs.readFileSync(path.resolve(__dirname, '../owner-system/src-tauri/tauri.conf.json'), 'utf8'));
     assertEqualOrThrow(ownerTauriConf.identifier, 'com.orderix.ownerdesktop', 'owner Tauri appId is com.orderix.ownerdesktop');
-    assertEqualOrThrow(ownerTauriConf.version, '6.1.1', 'owner Tauri config version is 6.1.1');
+    assertEqualOrThrow(ownerTauriConf.version, '6.2.0', 'owner Tauri config version is 6.2.0');
 
     const buildDesktopScript = path.resolve(__dirname, '../scripts/build-owner-desktop.cjs');
     assertOrThrow(fs.existsSync(buildDesktopScript), 'scripts/build-owner-desktop.cjs exists');
@@ -2912,16 +2912,16 @@ async function main() {
     assertOrThrow(cartPanelTrCount >= 10, `CartPanel.tsx contains at least 10 tr( calls (found ${cartPanelTrCount})`);
     console.log('   ✓ 23.4: Complete Arabic & bilingual localization across POS topbar and cart panel verified.');
 
-    // 23.5 Windows Build Configuration & Version 6.1.1 (Tauri 2 NSIS + AppImage, zero appx)
+    // 23.5 Windows Build Configuration & Version 6.2.0 (Tauri 2 NSIS + AppImage, zero appx)
     const pkgPath23 = path.resolve(__dirname, '..', 'package.json');
     const pkgJson23 = JSON.parse(fs.readFileSync(pkgPath23, 'utf8'));
-    assertOrThrow(pkgJson23.version === '6.1.1', 'package.json version is 6.1.1');
+    assertOrThrow(pkgJson23.version === '6.2.0', 'package.json version is 6.2.0');
     const tauriConfPath23 = path.resolve(__dirname, '..', 'src-tauri/tauri.conf.json');
     const tauriConf23 = JSON.parse(fs.readFileSync(tauriConfPath23, 'utf8'));
     const tauriTargets = tauriConf23.bundle?.targets;
     assertOrThrow(Array.isArray(tauriTargets), 'src-tauri/tauri.conf.json bundle.targets is array');
     assertOrThrow(tauriTargets.includes('nsis') && tauriTargets.includes('appimage') && !tauriTargets.includes('appx'), 'bundle.targets contains nsis and appimage (zero appx)');
-    console.log('   ✓ 23.5: Package version 6.1.1 and clean Tauri NSIS/AppImage targets verified.');
+    console.log('   ✓ 23.5: Package version 6.2.0 and clean Tauri NSIS/AppImage targets verified.');
 
     // ── Section 24: v4.9.1 Shift Close, Pre-Blind Cashier & Full Day Close Unbreakable Suite ──
     console.log('\n--- Section 24: v4.9.1 Unbreakable Shift Close & Self-Healing Schema Health ---');
@@ -3026,18 +3026,18 @@ async function main() {
 
     const pkgPath24 = path.resolve(__dirname, '..', 'package.json');
     const pkgJson24 = JSON.parse(fs.readFileSync(pkgPath24, 'utf8'));
-    assertOrThrow(pkgJson24.version === '6.1.1', 'package.json version is 6.1.1');
+    assertOrThrow(pkgJson24.version === '6.2.0', 'package.json version is 6.2.0');
 
-    const winPosExe24 = path.resolve(__dirname, '..', 'release/OrderiX_6.1.1_x64-setup.exe');
+    const winPosExe24 = path.resolve(__dirname, '..', 'release/OrderiX_6.2.0_x64-setup.exe');
     const winPosSha24 = path.resolve(__dirname, '..', 'release/SHA256SUMS.txt');
     if (fs.existsSync(winPosExe24)) {
       const exeSize = fs.statSync(winPosExe24).size;
       assertOrThrow(exeSize > 5 * 1024 * 1024, `OrderiX Windows NSIS exe size > 5MB (found ${exeSize} bytes)`);
       if (fs.existsSync(winPosSha24)) {
-        assertOrThrow(fs.readFileSync(winPosSha24, 'utf8').includes('OrderiX_6.1.1_x64-setup.exe'), 'SHA256SUMS.txt includes OrderiX_6.1.1_x64-setup.exe');
+        assertOrThrow(fs.readFileSync(winPosSha24, 'utf8').includes('OrderiX_6.2.0_x64-setup.exe'), 'SHA256SUMS.txt includes OrderiX_6.2.0_x64-setup.exe');
       }
     }
-    console.log('   ✓ 24.4: Hidden-iframe Z-report printer & OrderiX v6.1.1 Windows build checks verified.');
+    console.log('   ✓ 24.4: Hidden-iframe Z-report printer & OrderiX v6.2.0 Windows build checks verified.');
 
     // ── Section 25: Pure Center-Column Z-Report Slip & Granular Deficit/Surplus Suite ──
     console.log('\n--- Section 25: v4.9.2 Pure Center-Column Slip & Granular Breakdown Audit ---');

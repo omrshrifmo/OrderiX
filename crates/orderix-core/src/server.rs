@@ -897,6 +897,35 @@ async fn create_order_handler(
     State(st): State<AppState>,
     Json(req): Json<CreateOrderReq>,
 ) -> impl IntoResponse {
+    // ── License grace enforcement (A1-10) ────────────────────────────────
+    // COMMUNITY tier has no expiry. All other tiers block order creation
+    // when the license has been expired beyond the 7-day grace window.
+    {
+        let now_ms = chrono::Utc::now().timestamp_millis();
+        let grace_ms: i64 = 7 * 24 * 60 * 60 * 1_000;
+        if let Ok(license_expired) = st.db.read(move |conn| {
+            let row = conn.query_row(
+                "SELECT tier, expires_at FROM license_state ORDER BY id DESC LIMIT 1",
+                [],
+                |r| Ok((r.get::<_, String>(0)?, r.get::<_, Option<i64>>(1)?)),
+            );
+            match row {
+                Ok((tier, Some(exp))) if tier != "COMMUNITY" => Ok(now_ms > exp + grace_ms),
+                _ => Ok(false),
+            }
+        }) && license_expired
+        {
+            return (
+                StatusCode::PAYMENT_REQUIRED,
+                Json(serde_json::json!({
+                    "error": "license_expired",
+                    "upgrade_url": "https://orderix.app/pricing"
+                })),
+            )
+                .into_response();
+        }
+    }
+    // ── end license check ─────────────────────────────────────────────────
     if req.items.is_empty() || req.items.len() > 200 {
         return (
             StatusCode::UNPROCESSABLE_ENTITY,
@@ -2418,7 +2447,7 @@ async fn pos_checkout_v6_handler(
                     entry_date: &entry_date,
                     source_type: "POS_SALE",
                     source_id: &req.order_id,
-                    memo: "POS v6.1.1 Checkout",
+                    memo: "POS v6.2.0 Checkout",
                     created_by: &req.cashier_id,
                     lines: &gl_lines,
                 },

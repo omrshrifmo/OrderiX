@@ -30,6 +30,13 @@ import * as path from 'node:path';
 const Module = require('module');
 const originalLoad = Module._load;
 const testDir = fs.mkdtempSync(path.join(os.tmpdir(), 'flo-merchant-transfer-'));
+// This suite runs under bare ts-node (no electron test runner), so
+// runtimeApp.isPackaged is false and main/db.ts getDbPath() would fall back
+// to the shared development <repo>/flo.db — making the suite's row counts
+// depend on that database's history. ORDERIX_DB_PATH is read first by
+// getDbPath(), so point it at an isolated temp database.
+process.env.ORDERIX_DATA_DIR = testDir;
+process.env.ORDERIX_DB_PATH = path.join(testDir, 'flo.db');
 Module._load = function (request: string, parent: unknown, isMain: boolean) {
   if (request === 'electron') {
     return { app: { isPackaged: true, getPath: () => testDir, getVersion: () => 'test' } };
