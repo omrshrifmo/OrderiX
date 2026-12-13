@@ -15,3 +15,17 @@
   mirroring `ALLOWED_GENUI_COMPONENTS`. Default OFF; static `BiCards` unchanged offline.
   Installing `@openuidev/react-lang`+`lang-core` and swapping the renderer is a follow-up once
   the frontend lockfile can be regenerated (CI).
+
+
+## Frontend lockfile regen re-verified blocked (2026-12-13, retry)
+
+- Retried `npm install --package-lock-only` in `frontend/` and in isolated scratch copies,
+  including with the tailwind trio pinned to the exact installed `4.3.3`.
+- Every attempt fails identically: `EALLOWREMOTE — Refusing to fetch
+  https://registry.npmjs.org/@tailwindcss/oxide-wasm32-wasi/-/oxide-wasm32-wasi-<ver>.tgz`
+  (4.3.3 and 4.3.5 alike). The sandbox egress policy refuses that package type regardless of
+  version; no npm config in the repo controls it (`npm config get allow-remote` → none).
+- Not bypassed (egress/proxy controls are not ours to defeat). Fallback stands: regenerate
+  `frontend/package-lock.json` on a normal machine / in CI before pushing `feat/v6.3.0`,
+  since `npm run build:frontend` runs `npm ci` and the in-tree lockfile does not yet match the
+  bumped ranges (25 root-spec mismatches measured).
