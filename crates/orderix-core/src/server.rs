@@ -392,7 +392,10 @@ pub fn build_api_router(state: AppState) -> Router {
         )
         .route("/api/cctv/event", post(cctv_event_handler))
         .route("/api/messaging/dispatch", post(messaging_dispatch_handler))
-        .route("/api/mcp/2026-07-28", post(external_mcp_handler))
+        .route(
+            "/api/mcp/2026-07-28",
+            post(crate::mcp_native::handle_mcp_request),
+        )
         .route("/api/security/break-glass", post(break_glass_handler))
         .route(
             "/api/diagnostics/scrubbed-bundle",
@@ -658,21 +661,15 @@ pub fn build_pwa_router_with_worker_port(state: AppState, worker_port: Option<u1
         )
         .route(
             "/shift-manager",
-            get(|| async {
-                axum::response::Redirect::temporary("/server-standalone/")
-            }),
+            get(|| async { axum::response::Redirect::temporary("/server-standalone/") }),
         )
         .route(
             "/waiter",
-            get(|| async {
-                axum::response::Redirect::temporary("/server-standalone/")
-            }),
+            get(|| async { axum::response::Redirect::temporary("/server-standalone/") }),
         )
         .route(
             "/menu",
-            get(|| async {
-                axum::response::Redirect::temporary("/kiosk")
-            }),
+            get(|| async { axum::response::Redirect::temporary("/kiosk") }),
         )
         .fallback_service(
             tower_http::services::ServeDir::new(resolve_frontend_out_dir())
@@ -2035,15 +2032,22 @@ pub struct CoreBootstrapConfig {
     pub role: NodeTopologyRole,
 }
 
-const LITE_POS_HTML: &str = r#"<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>OrderiX Lite POS</title><style>body{font-family:sans-serif;background:#090A0F;color:#F0F4FF;margin:0;padding:12px}.bar{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #242A3D;padding-bottom:8px;margin-bottom:12px}input,button{padding:8px 12px;border-radius:6px;border:1px solid #3BA1E3;background:#121521;color:#F0F4FF}button{background:#00F0FF;color:#090A0F;font-weight:700;cursor:pointer}.grid{display:grid;grid-template-columns:1fr 320px;gap:12px}.card{background:#121521;padding:10px;border-radius:8px;border:1px solid #1E2438}.row{display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid #1E2438}</style></head><body><div class="bar"><b>OrderiX Lite POS (ES5)</b><div><span id="st">Checking...</span> <button onclick="toggleDir()">AR/EN</button></div></div><div class="grid"><div class="card"><input id="q" placeholder="Search SKU / Barcode..." onkeyup="search()" style="width:94%;margin-bottom:8px"><div id="items"></div></div><div class="card"><h3>Ticket</h3><div id="cart"></div><p>Total: <b id="tot">0.00</b></p><button onclick="pay()">Settle Cash</button><div id="msg"></div></div></div><script>
+const LITE_POS_HTML: &str = r#"<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>OrderiX Lite POS</title><style>body{font-family:sans-serif;background:#090A0F;color:#F0F4FF;margin:0;padding:12px}.bar{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #242A3D;padding-bottom:8px;margin-bottom:12px}input,button{padding:8px 12px;border-radius:6px;border:1px solid #3BA1E3;background:#121521;color:#F0F4FF}button{background:#00F0FF;color:#090A0F;font-weight:700;cursor:pointer}.grid{display:grid;grid-template-columns:1fr 320px;gap:12px}.card{background:#121521;padding:10px;border-radius:8px;border:1px solid #1E2438}.row{display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid #1E2438}.err{color:#EF4444}.ok{color:#10B981}</style></head><body><div class="bar"><b id="brand">OrderiX Lite POS (ES5)</b><div><span id="st">Checking...</span> <button onclick="toggleDir()">AR/EN</button></div></div><div class="grid"><div class="card"><input id="q" placeholder="Search SKU / Barcode..." onkeyup="search()" style="width:94%;margin-bottom:8px"><div id="items"></div></div><div class="card"><h3 id="ticketH">Ticket</h3><div id="cart"></div><p><span id="totLabel">Total</span>: <b id="tot">0.00</b></p><button id="payBtn" onclick="pay()">Settle Cash</button><div id="msg"></div></div></div><script>
 var cart=[];
-function req(m,u,b,cb){var x=new XMLHttpRequest();x.open(m,u,true);if(b){x.setRequestHeader("Content-Type","application/json");}x.onreadystatechange=function(){if(x.readyState===4){cb(x.status,x.responseText);}};x.send(b?JSON.stringify(b):null);}
-function toggleDir(){var d=document.documentElement;d.dir=d.dir==="rtl"?"ltr":"rtl";}
-function search(){var q=document.getElementById("q").value||"";req("GET","/api/catalog/search?q="+encodeURIComponent(q),null,function(s,t){if(s===200){var d=JSON.parse(t);var arr=d.items||d||[];var box=document.getElementById("items");while(box.firstChild){box.removeChild(box.firstChild);}window._items=arr;for(var i=0;i<arr.length&&i<20;i++){(function(idx,it){var row=document.createElement("div");row.className="row";var sp=document.createElement("span");sp.textContent=(it.name||"")+" ("+(it.price||0)+")";var btn=document.createElement("button");btn.textContent="+";btn.onclick=function(){add(idx);};row.appendChild(sp);row.appendChild(btn);box.appendChild(row);})(i,arr[i]);}}});}
-function add(i){var it=window._items[i];if(!it)return;cart.push(it);render();}
-function render(){var box=document.getElementById("cart");while(box.firstChild){box.removeChild(box.firstChild);}var tot=0;for(var i=0;i<cart.length;i++){tot+=Number(cart[i].price||0);var row=document.createElement("div");row.className="row";var s1=document.createElement("span");s1.textContent=cart[i].name||"";var s2=document.createElement("span");s2.textContent=String(cart[i].price||0);row.appendChild(s1);row.appendChild(s2);box.appendChild(row);}document.getElementById("tot").textContent=tot.toFixed(2);}
-function pay(){if(!cart.length)return;document.getElementById("msg").textContent="Ready to settle "+cart.length+" item(s).";cart=[];render();}
-req("GET","/api/health",null,function(s){document.getElementById("st").textContent=s===200?"ONLINE":"OFFLINE";});
+var STR={en:{search:"Search SKU / Barcode...",ticket:"Ticket",total:"Total",settle:"Settle Cash",online:"ONLINE",offline:"OFFLINE",empty:"Cart is empty.",sending:"Sending order...",done:"Order created — thank you!",failed:"Order failed — check connection and retry.",denied:"Not signed in. Open Lite POS from the OrderiX app first."},ar:{search:"ابحث بالرمز أو الباركود...",ticket:"فاتورة",total:"الإجمالي",settle:"تسوية كاش",online:"متصل",offline:"غير متصل",empty:"السلة فارغة.",sending:"جاري إرسال الطلب...",done:"تم إنشاء الطلب — شكراً!",failed:"فشل الطلب — تحقق من الاتصال وحاول مجدداً.",denied:"غير مسجل — افتح نقطة البيع الخفيفة من تطبيق OrderiX أولاً."}};
+function lang(){try{return localStorage.getItem("orderix:liteLang")==="ar"?"ar":"en";}catch(e){return "en";}}
+function t(k){return STR[lang()][k]||STR.en[k]||k;}
+function applyLang(){var l=lang(),d=document.documentElement;d.lang=l;d.dir=l==="ar"?"rtl":"ltr";document.getElementById("q").placeholder=t("search");document.getElementById("ticketH").textContent=t("ticket");document.getElementById("totLabel").textContent=t("total");document.getElementById("payBtn").textContent=t("settle");}
+function setMsg(txt,ok){var m=document.getElementById("msg");m.textContent=txt;m.className=ok?"ok":"err";}
+function req(m,u,b,cb){var x=new XMLHttpRequest();x.open(m,u,true);if(b){x.setRequestHeader("Content-Type","application/json");}try{var tok=localStorage.getItem("token");if(tok&&u.indexOf("/api/")===0){x.setRequestHeader("Authorization","Bearer "+tok);}}catch(e){}x.onreadystatechange=function(){if(x.readyState===4){cb(x.status,x.responseText);}};x.onerror=function(){cb(0,"");};x.send(b?JSON.stringify(b):null);}
+function toggleDir(){var n=lang()==="ar"?"en":"ar";try{localStorage.setItem("orderix:liteLang",n);}catch(e){}applyLang();health();}
+function search(){var q=document.getElementById("q").value||"";req("GET","/api/catalog/search?q="+encodeURIComponent(q),null,function(s,txt){if(s===200){var d=JSON.parse(txt);var arr=d.items||d||[];var box=document.getElementById("items");while(box.firstChild){box.removeChild(box.firstChild);}window._items=arr;for(var i=0;i<arr.length&&i<20;i++){(function(idx,it){var row=document.createElement("div");row.className="row";var sp=document.createElement("span");sp.textContent=(it.name||"")+" ("+(it.price||0)+")";var btn=document.createElement("button");btn.textContent="+";btn.onclick=function(){add(idx);};row.appendChild(sp);row.appendChild(btn);box.appendChild(row);})(i,arr[i]);}}});}
+function add(i){var it=window._items[i];if(!it||!it.id)return;for(var j=0;j<cart.length;j++){if(cart[j].id===it.id){cart[j].qty+=1;render();return;}}cart.push({id:it.id,name:it.name,price:Number(it.price||0),qty:1});render();}
+function render(){var box=document.getElementById("cart");while(box.firstChild){box.removeChild(box.firstChild);}var tot=0;for(var i=0;i<cart.length;i++){tot+=Number(cart[i].price||0)*cart[i].qty;var row=document.createElement("div");row.className="row";var s1=document.createElement("span");s1.textContent=cart[i].name+" x"+cart[i].qty;var s2=document.createElement("span");s2.textContent=(Number(cart[i].price||0)*cart[i].qty).toFixed(2);row.appendChild(s1);row.appendChild(s2);box.appendChild(row);}document.getElementById("tot").textContent=tot.toFixed(2);}
+function pay(){if(!cart.length){setMsg(t("empty"),false);return;}var tok=null;try{tok=localStorage.getItem("token");}catch(e){}if(!tok){setMsg(t("denied"),false);return;}var items=[];for(var i=0;i<cart.length;i++){items.push({product_id:cart[i].id,product_name:cart[i].name,quantity:cart[i].qty});}setMsg(t("sending"),true);req("POST","/api/orders",{type:"takeaway",items:items},function(s,txt){if(s===200||s===201){cart=[];render();setMsg(t("done"),true);}else{setMsg(t("failed")+" ("+s+")",false);}});}
+function health(){req("GET","/api/health",null,function(s){document.getElementById("st").textContent=s===200?t("online"):t("offline");});}
+applyLang();
+health();
 search();
 </script></body></html>"#;
 
@@ -2779,37 +2783,6 @@ async fn messaging_dispatch_handler(
         Err(e) => (
             StatusCode::BAD_REQUEST,
             Json(serde_json::json!({ "error": e.to_string() })),
-        )
-            .into_response(),
-    }
-}
-
-#[derive(Deserialize)]
-struct McpReq {
-    method: String,
-    confirmed: Option<bool>,
-}
-
-async fn external_mcp_handler(Json(req): Json<McpReq>) -> impl IntoResponse {
-    match req.method.as_str() {
-        "menu.list" => (
-            StatusCode::OK,
-            Json(serde_json::json!({ "protocol": "2026-07-28", "status": "ok" })),
-        )
-            .into_response(),
-        "order.submit" if req.confirmed == Some(true) => (
-            StatusCode::OK,
-            Json(serde_json::json!({ "protocol": "2026-07-28", "accepted": true })),
-        )
-            .into_response(),
-        "order.submit" => (
-            StatusCode::PRECONDITION_REQUIRED,
-            Json(serde_json::json!({ "error": "explicit customer confirmation required" })),
-        )
-            .into_response(),
-        _ => (
-            StatusCode::NOT_FOUND,
-            Json(serde_json::json!({ "error": "unknown mcp method" })),
         )
             .into_response(),
     }

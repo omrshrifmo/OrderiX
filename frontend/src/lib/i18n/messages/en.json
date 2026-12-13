@@ -3992,7 +3992,10 @@
     "b9CheckSetup": "Complete 5-minute store setup wizard",
     "b9CheckImport": "Import menu, modifiers & BOM (CSV/Excel)",
     "b9CheckOrder": "Place a practice order with per-add-on quantities",
-    "b9CheckBackup": "Verify encrypted backup on shift close"
+    "b9CheckBackup": "Verify encrypted backup on shift close",
+    "finReverseJournal": "Reverse Journal Entry",
+    "finReverseConfirm": "Post a reversing entry for this journal? The original entry stays untouched.",
+    "finReverseDone": "Reversing entry posted."
   },
   "customerDisplay": {
     "tvBoardSubtitle": "TV Customer Notifier Board",

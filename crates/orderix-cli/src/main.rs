@@ -73,6 +73,8 @@ fn cmd_keygen(args: &[String]) -> Result<()> {
     let vk = sk.verifying_key();
     let now_ms = chrono::Utc::now().timestamp_millis();
     let payload = OrxLicV6Payload {
+        // License wire-format schema version — intentionally NOT the app
+        // version: license.rs rejects any value != "6.0.0".
         schema_version: "6.0.0".to_string(),
         hwid: hwid.to_string(),
         edition: edition.to_string(),
@@ -89,7 +91,7 @@ fn cmd_keygen(args: &[String]) -> Result<()> {
     println!(
         "{}",
         serde_json::to_string_pretty(&serde_json::json!({
-            "version": "6.0.0",
+            "version": env!("CARGO_PKG_VERSION"),
             "public_key_hex": hex::encode(vk.to_bytes()),
             "token": token,
             "verified_hwid": verified.hwid,

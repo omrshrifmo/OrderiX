@@ -34,7 +34,7 @@ jobs:
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '22'
           cache: 'npm'
@@ -49,13 +49,13 @@ jobs:
       - run: npm run test:release-config
 
   build-windows-nsis:
-    name: Build Windows x64 NSIS (.exe + Portable .zip + .blockmap)
+    name: Build Windows x64 NSIS (.exe + Portable .zip)
     needs: verify-gates
     runs-on: windows-2022
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '22'
           cache: 'npm'
@@ -67,13 +67,41 @@ jobs:
         env:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
         run: npx tauri build --config src-tauri/tauri.lean.conf.json --bundles nsis
-      - name: Package Portable .zip & .blockmap
+      - name: Stash lean installer under distinct name
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path dist-win-lean | Out-Null
+          Get-ChildItem target/release/bundle/nsis/*-setup.exe | ForEach-Object {
+            $dest = "dist-win-lean/" + ($_.BaseName + "-lean-setup.exe")
+            Copy-Item $_.FullName $dest -Force
+            if (Test-Path "$($_.FullName).sig") { Copy-Item "$($_.FullName).sig" "$dest.sig" -Force }
+          }
+      - name: Build OrderiX POS NSIS Offline Installer (bundled WebView2)
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+        run: npx tauri build --config src-tauri/tauri.offline.conf.json --bundles nsis
+      - name: Stash offline installer under distinct name
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path dist-win-offline | Out-Null
+          Get-ChildItem target/release/bundle/nsis/*-setup.exe | ForEach-Object {
+            $dest = "dist-win-offline/" + ($_.BaseName + "-offline-setup.exe")
+            Copy-Item $_.FullName $dest -Force
+            if (Test-Path "$($_.FullName).sig") { Copy-Item "$($_.FullName).sig" "$dest.sig" -Force }
+          }
+      - name: Assert offline installer dwarfs lean installer
+        shell: pwsh
+        run: |
+          $lean = (Get-ChildItem dist-win-lean/*.exe)[0].Length
+          $offline = (Get-ChildItem dist-win-offline/*.exe)[0].Length
+          Write-Host "lean=$lean offline=$offline"
+          if ($offline -le $lean * 2) { throw "Offline installer ($offline) must be >> lean ($lean) — likely built from wrong config" }
+      - name: Package Portable .zip
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force -Path dist-win | Out-Null
           Copy-Item target/release/orderix-desktop.exe dist-win/OrderiX.exe
           Compress-Archive -Path dist-win/* -DestinationPath target/release/bundle/nsis/OrderiX-win-x64-portable.zip -Force
-          Get-FileHash target/release/bundle/nsis/*.exe | Out-File target/release/bundle/nsis/OrderiX-win-x64.blockmap
       - name: Build OrderiX Owner Desktop NSIS Installer
         env:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
@@ -82,10 +110,11 @@ jobs:
         with:
           name: windows-nsis-artifacts
           path: |
-            target/**/release/bundle/nsis/*.exe
-            target/**/release/bundle/nsis/*.exe.sig
+            dist-win-lean/*.exe
+            dist-win-lean/*.exe.sig
+            dist-win-offline/*.exe
+            dist-win-offline/*.exe.sig
             target/release/bundle/nsis/*.zip
-            target/release/bundle/nsis/*.blockmap
 
   build-macos-universal:
     name: Build macOS Universal (.dmg)
@@ -94,7 +123,7 @@ jobs:
     timeout-minutes: 120
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '22'
           cache: 'npm'
@@ -108,9 +137,15 @@ jobs:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
         run: npx tauri build --config src-tauri/tauri.offline.conf.json --target universal-apple-darwin --bundles dmg,app
       - name: Build Swift iOS orderix-uniffi staticlib
+        env:
+          RUSTFLAGS: "-C embed-bitcode=no"
+          CARGO_PROFILE_RELEASE_DEBUG: "0"
         run: |
           cargo build --release --target aarch64-apple-ios -p orderix-uniffi
           xcrun strip -S -x target/aarch64-apple-ios/release/liborderix_uniffi.a
+          ls -lh target/aarch64-apple-ios/release/liborderix_uniffi.a
+          echo "liborderix_uniffi.a size (workflow-artifact only, excluded from release assets):" >> $GITHUB_STEP_SUMMARY
+          stat -f "%z bytes" target/aarch64-apple-ios/release/liborderix_uniffi.a >> $GITHUB_STEP_SUMMARY
       - name: Build & Package Runnable iOS .ipa
         run: bash scripts/package-ios-ipa.sh
       - uses: actions/upload-artifact@v4
@@ -133,7 +168,7 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '22'
           cache: 'npm'
@@ -186,7 +221,7 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '22'
           cache: 'npm'
@@ -204,7 +239,7 @@ jobs:
           strip target/x86_64-unknown-linux-musl/release/orderix-cli
           mkdir -p dist-linux
           cp target/x86_64-unknown-linux-musl/release/orderix-cli dist-linux/orderix-cli-linux-x64-musl
-          tar --zstd -cf dist-linux/orderix-6.2.0-1-x86_64.pkg.tar.zst -C dist-linux orderix-cli-linux-x64-musl
+          tar --zstd -cf dist-linux/orderix-6.3.0-1-x86_64.pkg.tar.zst -C dist-linux orderix-cli-linux-x64-musl
           curl -sL https://ziglang.org/download/0.13.0/zig-linux-x86_64-0.13.0.tar.xz | tar -xJ -C /tmp
           cat <<'EOF' > /tmp/aarch64-musl-cc
           #!/usr/bin/env bash
@@ -226,7 +261,7 @@ jobs:
           cargo build --release --target aarch64-unknown-linux-musl -p orderix-cli
           aarch64-linux-gnu-strip target/aarch64-unknown-linux-musl/release/orderix-cli
           cp target/aarch64-unknown-linux-musl/release/orderix-cli dist-linux/orderix-cli-linux-arm64-musl
-          tar --zstd -cf dist-linux/orderix-6.2.0-1-aarch64.pkg.tar.zst -C dist-linux orderix-cli-linux-arm64-musl
+          tar --zstd -cf dist-linux/orderix-6.3.0-1-aarch64.pkg.tar.zst -C dist-linux orderix-cli-linux-arm64-musl
       - name: Package Snap (.snap)
         run: |
           sudo snap install snapcraft --classic
@@ -344,14 +379,20 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           TAG="${GITHUB_REF_NAME:-${{ inputs.release_tag }}}"
-          TAG="${TAG:-v6.2.0}"
+          TAG="${TAG:-v6.3.0}"
           mkdir -p release-upload
-          find dist-release -type f \( -name '*.exe' -o -name '*.zip' -o -name '*.blockmap' -o -name '*.dmg' -o -name '*.tar.gz' -o -name '*.a' -o -name '*.ipa' -o -name '*.AppImage' -o -name '*.deb' -o -name '*.rpm' -o -name '*.snap' -o -name '*.pkg.tar.zst' -o -name '*.apk' -o -name '*.idsig' -o -name '*.sig' -o -name '*.sha256' \) -exec cp {} release-upload/ \;
+          # NOTE: *.a (liborderix_uniffi.a, 570 MiB) deliberately excluded — workflow
+          # artifact only; end users install OrderiX-ios-pos.ipa.
+          find dist-release -type f \( -name '*.exe' -o -name '*.zip' -o -name '*.dmg' -o -name '*.tar.gz' -o -name '*.ipa' -o -name '*.AppImage' -o -name '*.deb' -o -name '*.rpm' -o -name '*.snap' -o -name '*.pkg.tar.zst' -o -name '*.apk' -o -name '*.idsig' -o -name '*.sig' -o -name '*.sha256' \) -exec cp {} release-upload/ \;
+          if find release-upload -name '*.a' | grep -q .; then echo "ERROR: *.a leaked into release-upload" >&2; exit 1; fi
           cp owner-system/orderix-owner-mcp.cjs release-upload/
+          # Buyer-ready release notes from git-cliff (single source: CHANGELOG generator).
+          npx --yes git-cliff@2.8.0 --tag "$TAG" --output release-upload/RELEASE_NOTES.md || echo "# OrderiX $TAG" > release-upload/RELEASE_NOTES.md
+          NOTES_FIRST=$(head -c 400 release-upload/RELEASE_NOTES.md | tr '\n' ' ')
           node -e '
             const fs = require("fs");
             const path = require("path");
-            const tag = process.env.TAG || "v6.2.0";
+            const tag = process.env.TAG || "v6.3.0";
             const version = tag.replace(/^v/, "");
             const dir = "release-upload";
             const files = fs.readdirSync(dir);
@@ -369,12 +410,13 @@ jobs:
                 url: `https://github.com/omrshrifmo/OrderiX/releases/download/${tag}/${f}`,
               };
             };
-            addPlatform("windows-x86_64", (x) => x.startsWith("OrderiX_") && x.endsWith("-setup.exe"));
+            addPlatform("windows-x86_64", (x) => x.endsWith("-lean-setup.exe"));
+            addPlatform("windows-x86_64-offline", (x) => x.endsWith("-offline-setup.exe"));
             addPlatform("darwin-universal", (x) => x.endsWith(".app.tar.gz"));
             addPlatform("linux-x86_64", (x) => x.endsWith(".AppImage"));
             const manifest = {
               version,
-              notes: `OrderiX ${tag}`,
+              notes: process.env.NOTES_FIRST || `OrderiX ${tag}`,
               pub_date: new Date().toISOString(),
               platforms,
             };
@@ -384,5 +426,5 @@ jobs:
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" release-upload/* --clobber
           else
-            gh release create "$TAG" release-upload/* --draft --title "OrderiX $TAG" --generate-notes
+            gh release create "$TAG" release-upload/* --draft --title "OrderiX $TAG" --notes-file release-upload/RELEASE_NOTES.md
           fi

@@ -87,16 +87,27 @@ pub(crate) async fn proxy_to_api_worker_with_options(
             Ok(p) if !p.trim().is_empty() => p,
             _ => {
                 let path = override_path.unwrap_or_else(|| req.uri().path());
-                let body = if path.ends_with("manifest.json") {
-                    r#"{"name":"OrderiX Customer","short_name":"OrderiX","start_url":"/customer","display":"standalone"}"#
-                } else if path.ends_with("sw.js") {
-                    "self.addEventListener('fetch',function(){});"
-                } else {
-                    "<!doctype html><html><head><meta charset=\"utf-8\"><title>OrderiX Customer</title></head><body><h1>OrderiX Customer PWA</h1></body></html>"
-                };
+                // Per-path degradation decision (6.3.0): PWA shell assets
+                // (manifest/sw.js) stay servable offline; everything else
+                // gets an honest 503 instead of a fake-200 placeholder page.
+                if path.ends_with("manifest.json") || path.ends_with("sw.js") {
+                    let body = if path.ends_with("manifest.json") {
+                        r#"{"name":"OrderiX Customer","short_name":"OrderiX","start_url":"/customer","display":"standalone"}"#
+                    } else {
+                        "self.addEventListener('fetch',function(){});"
+                    };
+                    return axum::response::Response::builder()
+                        .status(StatusCode::OK)
+                        .header("content-type", "application/json")
+                        .body(axum::body::Body::from(body))
+                        .unwrap_or_default();
+                }
                 return axum::response::Response::builder()
-                    .status(StatusCode::OK)
-                    .body(axum::body::Body::from(body))
+                    .status(StatusCode::SERVICE_UNAVAILABLE)
+                    .header("content-type", "application/json")
+                    .body(axum::body::Body::from(
+                        r#"{"error":"customer API worker unavailable","code":"WORKER_UNAVAILABLE"}"#,
+                    ))
                     .unwrap_or_default();
             }
         },

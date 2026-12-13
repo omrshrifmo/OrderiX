@@ -292,6 +292,19 @@ router.post('/import', requirePermission('settings.manage'), (req: Request, res:
 
     let batchId: string | null = null;
     if (!dryRun && preview.length > 0 && errors.length === 0) {
+      if (kind === 'opening_balances') {
+        // Parity with Rust execute_opening_balances_import: opening balances post
+        // into the current period and must respect fiscal locks.
+        const curPeriod = new Date().toISOString().slice(0, 7);
+        const fp = db.prepare('SELECT status FROM fiscal_periods WHERE period_code = ?').get(curPeriod) as { status: string } | undefined;
+        if (fp?.status === 'LOCKED') throw new Error(`Fiscal period ${curPeriod} is LOCKED: opening balances cannot post into a locked period`);
+        let lockReason: string | null = null;
+        try {
+          const lk = db.prepare("SELECT COALESCE(reason, 'Fiscal period locked') AS reason FROM fiscal_period_locks WHERE period_label = ? LIMIT 1").get(curPeriod) as { reason: string } | undefined;
+          if (lk) lockReason = lk.reason;
+        } catch { /* fiscal_period_locks may not exist on legacy DBs */ }
+        if (lockReason) throw new Error(`Fiscal period ${curPeriod} is hard-locked: ${lockReason}`);
+      }
       const refs: RollbackRef[] = [];
       const commitTx = db.transaction(() => {
         if (kind === 'catalog') {
@@ -450,7 +463,8 @@ router.post('/import', requirePermission('settings.manage'), (req: Request, res:
     });
   } catch (error: unknown) {
     const message = error instanceof Error ? error.message : 'Migration import failed';
-    return res.status(400).json({ error: message });
+    const status = /LOCKED|hard-locked/i.test(message) ? 409 : 400;
+    return res.status(status).json({ error: message });
   }
 });
 

@@ -8,6 +8,8 @@ use rusqlite::{Connection, OptionalExtension};
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
+pub mod arabic;
+
 #[derive(Debug, Error)]
 pub enum PrintError {
     #[error("sqlite error: {0}")]

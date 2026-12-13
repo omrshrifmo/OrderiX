@@ -5,6 +5,14 @@ import path from 'node:path';
 const useExternalServer = process.env.E2E_USE_EXTERNAL_SERVER === '1';
 const useLegacySingleServer = process.env.E2E_LEGACY_SINGLE_SERVER === '1';
 
+// Loopback health probes / browser navigations must bypass any ambient
+// HTTP(S)_PROXY — otherwise the proxy answers the /api/health probe itself
+// (400) and Playwright believes a server that never bound is "available".
+if (!process.env.NO_PROXY && !process.env.no_proxy) {
+  process.env.NO_PROXY = '127.0.0.1,localhost';
+  process.env.no_proxy = '127.0.0.1,localhost';
+}
+
 export default defineConfig({
   testDir: './e2e',
   testMatch: /.*\.spec\.ts/,

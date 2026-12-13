@@ -1,5 +1,5 @@
 use anyhow::{Context, Result};
-use rusqlite::Connection;
+use rusqlite::{Connection, OptionalExtension};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
@@ -1356,6 +1356,30 @@ pub fn execute_opening_balances_import(
 
     let mut batch_id = None;
     if !dry_run && balanced && errors.is_empty() && !preview.is_empty() {
+        let cur_period = chrono::Utc::now().format("%Y-%m").to_string();
+        let cur_status: Option<String> = conn
+            .query_row(
+                "SELECT status FROM fiscal_periods WHERE period_code = ?1",
+                rusqlite::params![cur_period],
+                |r| r.get(0),
+            )
+            .optional()?;
+        anyhow::ensure!(
+            cur_status.as_deref() != Some("LOCKED"),
+            "Fiscal period {cur_period} is LOCKED: opening balances cannot post into a locked period"
+        );
+        let hard_lock: Option<String> = conn
+            .query_row(
+                "SELECT COALESCE(reason, 'Fiscal period locked') FROM fiscal_period_locks WHERE period_label = ?1 LIMIT 1",
+                rusqlite::params![cur_period],
+                |r| r.get::<_, String>(0),
+            )
+            .optional()?;
+        anyhow::ensure!(
+            hard_lock.is_none(),
+            "Fiscal period {cur_period} is hard-locked: {}",
+            hard_lock.unwrap_or_default()
+        );
         ensure_migration_batch_table(conn)?;
         let tx = conn.transaction()?;
         let mut rollback_records = Vec::new();

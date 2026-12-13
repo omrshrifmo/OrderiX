@@ -2,6 +2,14 @@
 /**
  * OrderiX Sovereign Owner Model Context Protocol (MCP) JSON-RPC 2.0 Server
  * Runs over stdio for AI agent pair-programming and remote fleet operations.
+ *
+ * Twin transports (intentional, not duplication drift):
+ * - stdio (bottom of file): full 22-tool owner surface for local agents.
+ * - --commerce-port HTTP server: external-commerce subset (2 tools) with
+ *   bearer/scope gating; it forwards to the node's native MCP endpoint.
+ * Both share the single TOOLS catalog + handleToolCall dispatch above.
+ * The native Rust MCP (crates/orderix-core/src/mcp_native.rs) embeds a JSON
+ * snapshot of TOOLS (mcp_tools.json) guarded by a drift test.
  */
 'use strict';
 
@@ -13,7 +21,7 @@ const path = require('path');
 const os = require('os');
 
 const SERVER_NAME = 'orderix-owner-mcp';
-const SERVER_VERSION = '6.2.0';
+const SERVER_VERSION = '6.3.0';
 const SUPPORTED_MCP_PROTOCOLS = new Set(['2024-11-05', '2026-07-28']);
 
 const knownNodes = [

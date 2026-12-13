@@ -641,7 +641,31 @@ export default function FinancePulsePage() {
                           {t('finConfirmPostGl')}
                         </button>
                       ) : (
-                        <span className="text-[#10B981]">{rc.posted_journal_id ?? t('finPostedBadge')}</span>
+                        <span className="inline-flex items-center gap-2">
+                          <span className="text-[#10B981]">{rc.posted_journal_id ?? t('finPostedBadge')}</span>
+                          {rc.posted_journal_id ? (
+                            <button
+                              onClick={async () => {
+                                if (!window.confirm(t('finReverseConfirm'))) return;
+                                const r = await authFetch(`/api/v6/finance/journals/${encodeURIComponent(rc.posted_journal_id as string)}/reverse`, {
+                                  method: 'POST',
+                                  headers: { 'Content-Type': 'application/json' },
+                                  body: JSON.stringify({ reason: 'finance-pulse UI' }),
+                                });
+                                if (r.ok) {
+                                  setStatus(t('finReverseDone'));
+                                  await loadZeroEntryData();
+                                  await loadPulse();
+                                } else {
+                                  setStatus(`${r.status}`);
+                                }
+                              }}
+                              className="px-2 py-0.5 rounded border border-[#F59E0B] text-[#F59E0B] font-semibold"
+                            >
+                              {t('finReverseJournal')}
+                            </button>
+                          ) : null}
+                        </span>
                       )}
                     </td>
                   </tr>

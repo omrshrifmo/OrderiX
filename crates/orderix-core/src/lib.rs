@@ -21,6 +21,7 @@ pub mod importers;
 pub mod intelligence;
 pub mod license;
 pub mod loyalty;
+pub mod mcp_native;
 pub mod messaging_omnichannel;
 pub mod migration;
 pub mod print_routes;
