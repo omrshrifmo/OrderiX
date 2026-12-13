@@ -4,6 +4,13 @@ import { enqueueOfflineMutation, registerThinClientReconnectSync } from './thin-
 let authRedirectInProgress = false;
 
 // Base URL derived from window.location.origin so LAN clients connect to host IP.
+declare module 'axios' {
+  interface AxiosRequestConfig {
+    /** Opt out of the global localized error toast (caller reports the error itself). */
+    suppressErrorToast?: boolean;
+  }
+}
+
 const api = axios.create({
   baseURL: typeof window !== 'undefined' ? `${window.location.origin}/api` : '/api',
   headers: {
@@ -45,7 +52,7 @@ api.interceptors.response.use(
     if (error.response?.status === 402 && error.response?.data?.error === 'HARDWARE_LICENSE_LOCKED' && typeof window !== 'undefined') {
       window.dispatchEvent(new CustomEvent('flo:hardware-license-locked', { detail: error.response.data.licenseStatus }));
     }
-    if (error.config && typeof window !== 'undefined' && !(error.config as { suppressErrorToast?: boolean }).suppressErrorToast) {
+    if (error.config && typeof window !== 'undefined' && !error.config.suppressErrorToast) {
       if (error.response?.status !== 401) {
         // Localized actionable toast (§3.3.3 registry); callers with their
         // own handling set `suppressErrorToast` on the request config.

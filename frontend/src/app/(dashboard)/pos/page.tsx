@@ -802,7 +802,7 @@ export default function POSPage() {
         if (!savePostpaidAttempt(orderAttempt)) throw new OrderAttemptStorageError();
         const { data } = orderAttempt.order
           ? { data: { order: orderAttempt.order } }
-          : await api.post('/orders', orderPayload, { headers: { 'Idempotency-Key': orderAttempt.idempotencyKey } });
+          : await api.post('/orders', orderPayload, { headers: { 'Idempotency-Key': orderAttempt.idempotencyKey }, suppressErrorToast: true });
         if (!orderAttempt.order && !savePostpaidAttempt({ ...orderAttempt, order: data.order as Order })) {
           console.error('Failed to cache postpaid attempt after successful order placement');
         }
@@ -994,7 +994,7 @@ export default function POSPage() {
           courier_staff_id: cart.courierStaffId || undefined,
           courier_name: cart.courierName || undefined,
           items: orderItems,
-        }, { headers: { 'Idempotency-Key': attempt.orderIdempotencyKey } });
+        }, { headers: { 'Idempotency-Key': attempt.orderIdempotencyKey }, suppressErrorToast: true });
         orderData = data;
         requirePrepaidAttemptSaved({ ...attempt, order: data.order });
       }
