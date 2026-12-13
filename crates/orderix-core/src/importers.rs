@@ -1357,24 +1357,41 @@ pub fn execute_opening_balances_import(
     let mut batch_id = None;
     if !dry_run && balanced && errors.is_empty() && !preview.is_empty() {
         let cur_period = chrono::Utc::now().format("%Y-%m").to_string();
-        let cur_status: Option<String> = conn
-            .query_row(
+        // Legacy/minimal DBs without the period tables cannot have a locked
+        // period; treat a missing table as "not locked" instead of erroring.
+        let table_exists = |name: &str| -> bool {
+            conn.query_row(
+                "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name=?1",
+                [name],
+                |r| r.get::<_, i64>(0),
+            )
+            .unwrap_or(0)
+                > 0
+        };
+        let cur_status: Option<String> = if table_exists("fiscal_periods") {
+            conn.query_row(
                 "SELECT status FROM fiscal_periods WHERE period_code = ?1",
                 rusqlite::params![cur_period],
                 |r| r.get(0),
             )
-            .optional()?;
+            .optional()?
+        } else {
+            None
+        };
         anyhow::ensure!(
             cur_status.as_deref() != Some("LOCKED"),
             "Fiscal period {cur_period} is LOCKED: opening balances cannot post into a locked period"
         );
-        let hard_lock: Option<String> = conn
-            .query_row(
+        let hard_lock: Option<String> = if table_exists("fiscal_period_locks") {
+            conn.query_row(
                 "SELECT COALESCE(reason, 'Fiscal period locked') FROM fiscal_period_locks WHERE period_label = ?1 LIMIT 1",
                 rusqlite::params![cur_period],
                 |r| r.get::<_, String>(0),
             )
-            .optional()?;
+            .optional()?
+        } else {
+            None
+        };
         anyhow::ensure!(
             hard_lock.is_none(),
             "Fiscal period {cur_period} is hard-locked: {}",
