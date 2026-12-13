@@ -1,0 +1,25 @@
+{
+  "schema_version": "1.0.0",
+  "ix_abi": "1.0.0",
+  "module_id": "orx-aggregator-mena",
+  "vertical": "food-delivery-aggregators",
+  "version": "1.0.0",
+  "runtime": "wasm32-wasip2",
+  "ram_ceiling_mb": 4,
+  "cpu_fuel_limit": 10000000,
+  "epoch_timeout_ms": 1000,
+  "table_prefix": "mod_aggregator_mena_",
+  "subscriptions": [
+    "order.created",
+    "order.paid"
+  ],
+  "capabilities": {
+    "db_read_views": [
+      "v_orders_summary"
+    ],
+    "db_write_prefix": "mod_aggregator_mena_",
+    "network_outbound": false,
+    "fs_access": "none"
+  },
+  "ed25519_signature": "1206e3babded5a8521c0a8fab1f5bd50bcc030c92152bcb9c76d18e36136dd264dcc1a0cb7b515ac600e1b1652f11f7a667f21db27c4d8d08d073c0a3d24d907"
+}

@@ -1,0 +1,26 @@
+{
+  "schema_version": "1.0.0",
+  "ix_abi": "1.0.0",
+  "module_id": "orx-emv-mena",
+  "vertical": "payments-mena",
+  "version": "1.0.0",
+  "runtime": "wasm32-wasip2",
+  "ram_ceiling_mb": 4,
+  "cpu_fuel_limit": 10000000,
+  "epoch_timeout_ms": 1000,
+  "table_prefix": "mod_emv_mena_",
+  "subscriptions": [
+    "order.paid",
+    "shift.closed"
+  ],
+  "capabilities": {
+    "db_read_views": [
+      "v_orders_summary",
+      "v_shift_closures"
+    ],
+    "db_write_prefix": "mod_emv_mena_",
+    "network_outbound": true,
+    "fs_access": "none"
+  },
+  "ed25519_signature": "7094d54ec1b8ab9b58ed3223cc1fb8e2eae432d4a31c1918dff0f306375eba43227e993617c38146ab2fb94205f25c5be0b37faa334f5bf84fbcb6ccbb62cc0e"
+}
