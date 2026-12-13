@@ -140,6 +140,9 @@ jobs:
         env:
           RUSTFLAGS: "-C embed-bitcode=no"
           CARGO_PROFILE_RELEASE_DEBUG: "0"
+          # embed-bitcode=no is incompatible with the workspace lto="thin";
+          # this staticlib is an intermediate (excluded from release assets).
+          CARGO_PROFILE_RELEASE_LTO: "false"
         run: |
           cargo build --release --target aarch64-apple-ios -p orderix-uniffi
           xcrun strip -S -x target/aarch64-apple-ios/release/liborderix_uniffi.a
