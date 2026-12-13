@@ -123,8 +123,64 @@ jobs:
             dist-ios/OrderiX-ios-pos.ipa
             dist-ios/OrderiX-ios-pos.ipa.sha256
 
-  build-linux-packages:
-    name: Build Linux x64/arm64 (musl headless, deb, rpm, AppImage, snap, pkg.tar.zst)
+  build-linux-lts-packages:
+    # LTS .deb/.rpm built on ubuntu-22.04 so the glibc floor stays <= 2.35
+    # (Debian 12 ships 2.36, Ubuntu 22.04 ships 2.35). Building on 24.04 baked
+    # GLIBC_2.39 symbols into the binary and broke those installs (6.3.0 fix).
+    name: Build Linux LTS deb/rpm (ubuntu-22.04, glibc <= 2.35)
+    needs: verify-gates
+    runs-on: ubuntu-22.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: '22'
+          cache: 'npm'
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y libwebkit2gtk-4.1-dev build-essential curl wget file libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev zstd
+      - run: npm ci && npm install -g @tauri-apps/cli
+      - name: Build OrderiX Linux deb / rpm (LTS)
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+        run: npm run build:frontend && npx tauri build --config src-tauri/tauri.offline.conf.json --bundles deb,rpm
+      - name: Verify glibc floor <= 2.35
+        run: |
+          BIN="$(find target/release/bundle -name 'orderix-desktop' -type f | head -n1)"
+          if [ -z "$BIN" ]; then echo "orderix-desktop binary not found in bundle output"; exit 1; fi
+          echo "Checking $BIN"
+          if objdump -T "$BIN" | grep -E 'GLIBC_2\.(3[6-9]|[4-9][0-9])'; then
+            echo "::error::Binary requires GLIBC > 2.35 - LTS compatibility broken"
+            exit 1
+          fi
+          echo "glibc floor OK (<= 2.35)"
+      - name: Verify & normalize Debian (.deb) control metadata
+        run: |
+          for deb in target/release/bundle/deb/*.deb; do
+            [ -f "$deb" ] || continue
+            tmp_dir="$(mktemp -d)"
+            dpkg-deb -R "$deb" "$tmp_dir"
+            sed -i 's/^Package:.*/Package: orderix/' "$tmp_dir/DEBIAN/control"
+            grep -q '^Package: orderix$' "$tmp_dir/DEBIAN/control"
+            grep -q '^Maintainer: ' "$tmp_dir/DEBIAN/control"
+            grep -q '^Homepage: https://github.com/omrshrifmo/OrderiX$' "$tmp_dir/DEBIAN/control"
+            grep -q '^Description: ' "$tmp_dir/DEBIAN/control"
+            dpkg-deb --root-owner-group -b "$tmp_dir" "$deb"
+            rm -rf "$tmp_dir"
+            dpkg-deb -I "$deb"
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux-lts-artifacts
+          path: |
+            target/release/bundle/deb/*.deb
+            target/release/bundle/rpm/*.rpm
+
+  build-linux-appimage:
+    name: Build Linux AppImage + musl CLI + snap + pkg.tar.zst (ubuntu-24.04)
     needs: verify-gates
     runs-on: ubuntu-24.04
     timeout-minutes: 45
@@ -176,25 +232,10 @@ jobs:
           sudo snap install snapcraft --classic
           snapcraft pack --destructive-mode
           cp *.snap dist-linux/
-      - name: Build OrderiX Linux AppImage / deb / rpm
+      - name: Build OrderiX Linux AppImage
         env:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
-        run: npm run build:frontend && npx tauri build --config src-tauri/tauri.offline.conf.json --bundles appimage,deb,rpm
-      - name: Verify & normalize Debian (.deb) control metadata
-        run: |
-          for deb in target/release/bundle/deb/*.deb; do
-            [ -f "$deb" ] || continue
-            tmp_dir="$(mktemp -d)"
-            dpkg-deb -R "$deb" "$tmp_dir"
-            sed -i 's/^Package:.*/Package: orderix/' "$tmp_dir/DEBIAN/control"
-            grep -q '^Package: orderix$' "$tmp_dir/DEBIAN/control"
-            grep -q '^Maintainer: ' "$tmp_dir/DEBIAN/control"
-            grep -q '^Homepage: https://github.com/omrshrifmo/OrderiX$' "$tmp_dir/DEBIAN/control"
-            grep -q '^Description: ' "$tmp_dir/DEBIAN/control"
-            dpkg-deb --root-owner-group -b "$tmp_dir" "$deb"
-            rm -rf "$tmp_dir"
-            dpkg-deb -I "$deb"
-          done
+        run: npm run build:frontend && npx tauri build --config src-tauri/tauri.offline.conf.json --bundles appimage
       - uses: actions/upload-artifact@v4
         with:
           name: linux-artifacts
@@ -202,8 +243,6 @@ jobs:
             dist-linux/*
             target/release/bundle/appimage/*.AppImage
             target/release/bundle/appimage/*.AppImage.sig
-            target/release/bundle/deb/*.deb
-            target/release/bundle/rpm/*.rpm
 
   build-android-split-abi:
     name: Build Android Split-ABI APKs + .idsig
@@ -292,7 +331,7 @@ jobs:
 
   publish-release:
     name: Draft GitHub Release
-    needs: [build-windows-nsis, build-macos-universal, build-linux-packages, build-android-split-abi]
+    needs: [build-windows-nsis, build-macos-universal, build-linux-lts-packages, build-linux-appimage, build-android-split-abi]
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:

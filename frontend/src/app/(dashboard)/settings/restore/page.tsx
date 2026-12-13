@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import { useTranslations } from 'use-intl';
 import { useAuthStore } from '@/store/auth';
+import { authFetch } from '@/lib/api';
 
 interface BackupFile { file_name: string; size_bytes: number }
 
@@ -17,7 +18,7 @@ export default function RestorePage() {
   useEffect(() => {
     let cancelled = false;
     void (async () => {
-      const res = await fetch('/api/v6/backup/list').catch(() => null);
+      const res = await authFetch('/api/v6/backup/list').catch(() => null);
       if (!cancelled && res?.ok) setBackups(((await res.json()).backups ?? []) as BackupFile[]);
     })();
     return () => { cancelled = true; };
@@ -29,7 +30,7 @@ export default function RestorePage() {
 
   const restore = async (fileName: string) => {
     setErr(''); setMsg('');
-    const res = await fetch('/api/v6/backup/restore', {
+    const res = await authFetch('/api/v6/backup/restore', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ file_name: fileName, passphrase: passphrase || undefined }),

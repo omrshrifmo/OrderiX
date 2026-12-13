@@ -24,8 +24,8 @@ use crate::backup::{
     verify_and_restore_encrypted_backup, write_encrypted_usb_mirror,
 };
 use crate::bom::{
-    RefundBomAction, apply_bom_stock_delta, generate_draft_pos_for_low_stock, handle_refund_bom,
-    list_low_stock_alerts, receive_purchase_order, resolve_item_bom_lines,
+    apply_bom_stock_delta, generate_draft_pos_for_low_stock, list_low_stock_alerts,
+    receive_purchase_order, resolve_item_bom_lines,
 };
 use crate::db::OrderixDb;
 use crate::discovery::{LanTlsArtifacts, discover_mdns_services, generate_or_load_lan_tls};
@@ -296,7 +296,9 @@ pub fn build_api_router(state: AppState) -> Router {
         )
         .route("/api/orders/{id}/split", post(split_order_handler))
         .route("/api/orders/{id}/settle", post(settle_order_handler))
-        .route("/api/refunds", post(create_refund_handler))
+        // NOTE: /api/refunds + /api/cash-closures/z-report moved to
+        // routes_orders_cash (v2 refund txn w/ idempotency+PIN policy; z-report is
+        // an `any()` method router there). Legacy POST-only handlers removed 6.3.0.
         .route("/api/purchasing/po/{id}/receive", post(receive_po_handler))
         .route(
             "/api/purchasing/auto-restock-low",
@@ -306,7 +308,6 @@ pub fn build_api_router(state: AppState) -> Router {
             "/api/inventory/low-stock-alerts",
             get(low_stock_alerts_handler),
         )
-        .route("/api/cash-closures/z-report", post(z_report_handler))
         .route("/api/printers/render-z", post(render_z_escpos_handler))
         .route("/api/printers/discover", get(discover_printers_handler))
         .route("/api/owner/pulse", get(owner_pulse_handler))
@@ -405,6 +406,8 @@ pub fn build_api_router(state: AppState) -> Router {
         .merge(crate::routes_inventory::build_inventory_router())
         .merge(crate::routes_printers_assets::build_printers_assets_router())
         .merge(crate::routes_tax::build_tax_router())
+        .merge(crate::routes_orders_cash::orders_cash_router())
+        .merge(crate::routes_kds_public::kds_public_router())
         .fallback_service(
             tower_http::services::ServeDir::new(resolve_frontend_out_dir())
                 .append_index_html_on_directories(true),
@@ -549,11 +552,16 @@ pub fn build_kds_router(state: AppState) -> Router {
         .route("/api/health", get(health_handler))
         .route("/api/license/status", get(license_status_handler))
         .route("/ws", get(ws_handler))
-        .route("/kds", get(ws_handler))
+        .route(
+            "/kds",
+            get(crate::routes_kds_public::kds_upgrade_or_page_handler),
+        )
+        .route("/ws/kds", get(crate::routes_kds_public::kds_ws_handler))
         .route("/api/kds/tickets", get(kds_tickets_handler))
         .route("/api/kds/tickets/{id}/stage", post(kds_bump_stage_handler))
         .merge(crate::routes_auth::auth_router())
         .merge(crate::frontend_parity::build_parity_router())
+        .merge(crate::routes_kds_public::kds_public_router())
         .fallback_service(
             tower_http::services::ServeDir::new(resolve_frontend_out_dir())
                 .append_index_html_on_directories(true),
@@ -573,18 +581,6 @@ pub fn build_pwa_router(state: AppState) -> Router {
 pub fn build_pwa_router_with_worker_port(state: AppState, worker_port: Option<u16>) -> Router {
     Router::new()
         .route("/health", get(health_handler))
-        .route(
-            "/waiter",
-            get(|| async {
-                Html("<!doctype html><html><body><h1>OrderiX Waiter PWA</h1></body></html>")
-            }),
-        )
-        .route(
-            "/menu",
-            get(|| async {
-                Html("<!doctype html><html><body><h1>OrderiX QR Dine-In Menu</h1></body></html>")
-            }),
-        )
         .route(
             "/customer",
             any(move |req| async move {
@@ -663,8 +659,24 @@ pub fn build_pwa_router_with_worker_port(state: AppState, worker_port: Option<u1
         .route(
             "/shift-manager",
             get(|| async {
-                Html("<!doctype html><html><body><h1>OrderiX Shift Manager PWA</h1></body></html>")
+                axum::response::Redirect::temporary("/server-standalone/")
             }),
+        )
+        .route(
+            "/waiter",
+            get(|| async {
+                axum::response::Redirect::temporary("/server-standalone/")
+            }),
+        )
+        .route(
+            "/menu",
+            get(|| async {
+                axum::response::Redirect::temporary("/kiosk")
+            }),
+        )
+        .fallback_service(
+            tower_http::services::ServeDir::new(resolve_frontend_out_dir())
+                .append_index_html_on_directories(true),
         )
         .with_state(state)
 }
@@ -1306,103 +1318,6 @@ async fn settle_order_handler(
     }
 }
 
-#[derive(Deserialize)]
-struct CreateRefundReq {
-    bill_id: String,
-    order_id: Option<String>,
-    order_item_id: Option<i64>,
-    product_id: Option<String>,
-    quantity: Option<f64>,
-    amount: f64,
-    method: Option<String>,
-    reason: Option<String>,
-    bom_action: Option<RefundBomAction>,
-    shift_id: Option<String>,
-    actor_user_id: Option<String>,
-}
-
-async fn create_refund_handler(
-    State(st): State<AppState>,
-    Json(req): Json<CreateRefundReq>,
-) -> impl IntoResponse {
-    if let Err(msg) = validate_resource_id(&req.bill_id, "bill_id") {
-        return (
-            StatusCode::BAD_REQUEST,
-            Json(serde_json::json!({ "error": msg.to_string() })),
-        )
-            .into_response();
-    }
-    if let Err(msg) = validate_positive_f64(req.amount, "amount") {
-        return (
-            StatusCode::UNPROCESSABLE_ENTITY,
-            Json(serde_json::json!({ "error": msg.to_string() })),
-        )
-            .into_response();
-    }
-    if let Some(q) = req.quantity
-        && let Err(msg) = validate_positive_f64(q, "quantity")
-    {
-        return (
-            StatusCode::UNPROCESSABLE_ENTITY,
-            Json(serde_json::json!({ "error": msg.to_string() })),
-        )
-            .into_response();
-    }
-    if let Some(ref reason) = req.reason
-        && let Err(msg) = validate_bounded_str(reason, "reason", 512)
-    {
-        return (
-            StatusCode::UNPROCESSABLE_ENTITY,
-            Json(serde_json::json!({ "error": msg.to_string() })),
-        )
-            .into_response();
-    }
-    let res = st
-        .db
-        .write(move |conn| {
-            let refund_id = Uuid::new_v4().to_string();
-            let action = req.bom_action.unwrap_or(RefundBomAction::ReturnToStock);
-            let actor = req.actor_user_id.unwrap_or_else(|| "manager".to_string());
-            let action_str = match action {
-                RefundBomAction::ReturnToStock => "return_to_stock",
-                RefundBomAction::SpoiledWaste => "spoiled_waste",
-            };
-            conn.execute(
-                "INSERT INTO refunds (id, bill_id, order_id, order_item_id, amount, method, reason, bom_action, shift_id, created_by)
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
-                rusqlite::params![
-                    &refund_id,
-                    &req.bill_id,
-                    &req.order_id,
-                    req.order_item_id,
-                    req.amount,
-                    req.method.unwrap_or_else(|| "cash".to_string()),
-                    req.reason,
-                    action_str,
-                    req.shift_id,
-                    &actor
-                ],
-            )?;
-            if let Some(pid) = req.product_id {
-                let qty = req.quantity.unwrap_or(1.0);
-                let bom_lines = resolve_item_bom_lines(conn, &pid, qty, None, &[])?;
-                if !bom_lines.is_empty() {
-                    handle_refund_bom(conn, &bom_lines, action, &refund_id, &actor)?;
-                }
-            }
-            Ok(serde_json::json!({ "ok": true, "refund_id": refund_id, "bom_action": action_str }))
-        })
-        .await;
-    match res {
-        Ok(v) => (StatusCode::CREATED, Json(v)).into_response(),
-        Err(e) => (
-            StatusCode::BAD_REQUEST,
-            Json(serde_json::json!({ "error": e.to_string() })),
-        )
-            .into_response(),
-    }
-}
-
 async fn receive_po_handler(
     State(st): State<AppState>,
     AxumPath(po_id): AxumPath<String>,
@@ -1448,77 +1363,6 @@ async fn low_stock_alerts_handler(State(st): State<AppState>) -> impl IntoRespon
             .into_response(),
         Err(e) => (
             StatusCode::INTERNAL_SERVER_ERROR,
-            Json(serde_json::json!({ "error": e.to_string() })),
-        )
-            .into_response(),
-    }
-}
-
-#[derive(Deserialize)]
-struct ZReportReq {
-    shift_id: Option<String>,
-    business_date: String,
-    period_start: String,
-    period_end: String,
-    opening_cash_minor: Option<i64>,
-    actual_cash_minor: Option<i64>,
-    opening_cash: Option<f64>,
-    actual_cash: Option<f64>,
-    role: Option<String>,
-}
-
-async fn z_report_handler(
-    State(st): State<AppState>,
-    Extension(auth_user): Extension<AuthenticatedUser>,
-    Json(req): Json<ZReportReq>,
-) -> impl IntoResponse {
-    let role = auth_user.role;
-    let _ = &req.role;
-
-    let is_manager_or_owner = matches!(
-        role.trim().to_ascii_uppercase().as_str(),
-        "MANAGER" | "OWNER" | "ADMIN"
-    );
-    if !is_manager_or_owner {
-        let sid = req.shift_id.clone().unwrap_or_default();
-        return match st
-            .db
-            .read(move |conn| crate::z_report::build_blind_shift_z_report(conn, &sid, &role))
-        {
-            Ok(val) => (StatusCode::OK, Json(val)).into_response(),
-            Err(e) => (
-                StatusCode::BAD_REQUEST,
-                Json(serde_json::json!({ "error": e.to_string() })),
-            )
-                .into_response(),
-        };
-    }
-
-    let opening_minor = req
-        .opening_cash_minor
-        .unwrap_or_else(|| (req.opening_cash.unwrap_or(0.0) * 100.0).round() as i64);
-    let actual_minor = req
-        .actual_cash_minor
-        .unwrap_or_else(|| (req.actual_cash.unwrap_or(0.0) * 100.0).round() as i64);
-
-    match st.db.read(|conn| {
-        build_shift_z_report(
-            conn,
-            req.shift_id.as_deref(),
-            &req.business_date,
-            &req.period_start,
-            &req.period_end,
-            opening_minor,
-            actual_minor,
-        )
-    }) {
-        Ok(report) => (
-            StatusCode::OK,
-            Json(serde_json::to_value(report).unwrap_or_default()),
-        )
-            .into_response(),
-        Err(e) => (
-            StatusCode::BAD_REQUEST,
             Json(serde_json::json!({ "error": e.to_string() })),
         )
             .into_response(),

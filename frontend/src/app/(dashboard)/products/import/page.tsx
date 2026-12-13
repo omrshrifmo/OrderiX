@@ -4,6 +4,7 @@ import React, { useState } from 'react';
 import Link from 'next/link';
 import { useTranslations } from 'use-intl';
 import { useAuthStore } from '@/store/auth';
+import { authFetch } from '@/lib/api';
 
 const MAX_BYTES = 10 * 1024 * 1024;
 
@@ -33,7 +34,7 @@ export default function MenuImportPage() {
 
   const confirm = async () => {
     setErr(''); setMsg('');
-    const res = await fetch('/api/menu-csv/import/products', {
+    const res = await authFetch('/api/menu-csv/import/products', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ csv: csvText }),

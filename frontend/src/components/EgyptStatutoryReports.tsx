@@ -2,6 +2,7 @@
 
 import React, { useState } from 'react';
 import { useTranslations } from 'use-intl';
+import { authFetch } from '@/lib/api';
 
 function downloadText(name: string, text: string) {
   const blob = new Blob([text], { type: 'application/json' });
@@ -25,7 +26,7 @@ export default function EgyptStatutoryReports() {
   };
 
   const runEas13 = async () => {
-    const r = await fetch('/api/v6/finance/eas13-fx-reval', {
+    const r = await authFetch('/api/v6/finance/eas13-fx-reval', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ currency: 'USD', closing_rate_bps: 485000, book_rate_bps: 480000, foreign_balance_minor: 0 }),
     }).catch(() => null);

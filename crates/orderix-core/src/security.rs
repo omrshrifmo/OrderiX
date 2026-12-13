@@ -524,6 +524,13 @@ pub fn is_o1_auth_exempt(method: &Method, path: &str) -> bool {
     if path == "/api/health" && *method == Method::GET {
         return true;
     }
+    // Standalone KDS displays probe readiness before any login exists
+    // (kds-standalone `useKdsDisabledCheck` treats 404 = disabled). Exact
+    // method+path only; payload is non-sensitive (enabled flag, ws path,
+    // port, active station list) — see kds_info_handler.
+    if path == "/api/kds/info" && *method == Method::GET {
+        return true;
+    }
     if path == "/api/auth/login" && *method == Method::POST {
         return true;
     }

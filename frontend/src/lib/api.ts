@@ -81,3 +81,22 @@ if (typeof window !== 'undefined') {
 }
 
 export default api;
+
+/**
+ * Authenticated fetch for call sites that need raw Response semantics
+ * (streaming text, blob downloads, fire-and-forget probes) instead of the
+ * shared axios client. Attaches the same Bearer token the interceptor uses.
+ * Public endpoints (login page probes, kiosk/pay-at-table `/api/public/*`)
+ * should keep using bare fetch — they are auth-exempt server-side.
+ */
+export async function authFetch(input: string, init: RequestInit = {}): Promise<Response> {
+  const token = typeof window !== 'undefined' ? localStorage.getItem('token') : null;
+  const headers = new Headers(init.headers);
+  if (token && !headers.has('Authorization')) {
+    headers.set('Authorization', `Bearer ${token}`);
+  }
+  if (init.body && !headers.has('Content-Type')) {
+    headers.set('Content-Type', 'application/json');
+  }
+  return fetch(input, { ...init, headers });
+}

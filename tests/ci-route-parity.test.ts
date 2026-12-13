@@ -1115,15 +1115,16 @@ export function extractBackendRoutes(repoRoot = REPO_ROOT): BackendRoute[] {
         }
 
         if (handlerName) {
-          const fnBody = rustFns.get(handlerName)?.body || '';
-          if (handlerName.includes('ws_handler') || /\bWebSocketUpgrade\b/.test(fnBody)) {
+          const bareName = handlerName.split('::').pop() || handlerName;
+          const fnBody = rustFns.get(bareName)?.body || rustFns.get(handlerName)?.body || '';
+          if (bareName.includes('ws_handler') || bareName.includes('_ws_') || /WebSocketUpgrade|on_upgrade/.test(fnBody)) {
             isWebSocket = true;
           }
         }
       }
 
       // Check inline closure WebSocketUpgrade or ws_handler reference
-      if (/\bws_handler\b|\bWebSocketUpgrade\b/.test(handlerExpr)) {
+      if (/ws_handler|_ws_|WebSocketUpgrade|on_upgrade/.test(handlerExpr)) {
         isWebSocket = true;
       }
 

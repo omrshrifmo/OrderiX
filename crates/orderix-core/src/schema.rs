@@ -29,6 +29,12 @@ pub fn init_schema(conn: &Connection) -> Result<()> {
     configure_connection_pragmas(conn, false)?;
     conn.execute_batch(SCHEMA_SQL)?;
     crate::schema_v6_ext::ensure_v6_extended_tables(conn)?;
+    // W2B tables (support outbox, statutory configs, finance/HR integrations)
+    // must exist before read-only reader connections serve requests — readers
+    // open SQLITE_OPEN_READ_ONLY and would 500 on missing-table DDL. This is
+    // the single startup guarantee site (idempotent; replaces per-request
+    // ensure calls inside read closures, removed 6.3.0).
+    crate::routes_integrations::ensure_w2b_tables(conn)?;
     ensure_forward_compatible_columns(conn)?;
     let existing_ver: i32 = conn.pragma_query_value(None, "user_version", |r| r.get(0))?;
     if existing_ver < LATEST_SCHEMA_VERSION {
@@ -591,6 +597,7 @@ CREATE TABLE IF NOT EXISTS cash_closures (
     report_json TEXT,
     closed_by TEXT,
     closed_by_name TEXT,
+    closed_at TEXT,
     created_at TEXT DEFAULT (datetime('now'))
 );
 

@@ -110,7 +110,7 @@ export default function PayAtTablePage() {
   };
 
   return (
-    <main className="min-h-screen bg-[#090A0F] text-[#F0F4FF] p-6">
+    <main className="min-h-screen bg-[#090A0F] dark:bg-[#090A0F] bg-slate-100 text-[#F0F4FF] dark:text-[#F0F4FF] text-slate-900 p-6">
       <div className="max-w-xl mx-auto space-y-6">
         <header className="border-b border-[#1E2438] pb-4 flex items-center justify-between gap-3">
           <div>

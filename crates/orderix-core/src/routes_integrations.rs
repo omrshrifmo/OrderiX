@@ -642,7 +642,6 @@ async fn get_customer_handler(
     AxumPath(id): AxumPath<String>,
 ) -> (StatusCode, Json<Value>) {
     match db_read(&state.db, move |conn| {
-        ensure_w2b_tables(conn)?;
         let cust: Option<Value> = conn
             .query_row(
                 "SELECT id, name, phone, phone_digits, email, loyalty_points, wallet_balance, tier, last_visit_at, is_active, created_at
@@ -2484,7 +2483,6 @@ async fn whatsapp_send_handler(
     let is_blocked = db_read(&state.db, {
         let phone_c = phone.clone();
         move |conn| {
-            ensure_w2b_tables(conn)?;
             let count: i64 = conn.query_row(
                 "SELECT COUNT(*) FROM whatsapp_blocklist WHERE phone = ?1",
                 [&phone_c],
@@ -2617,7 +2615,6 @@ async fn list_wa_messages(
     direction: Option<&'static str>,
 ) -> (StatusCode, Json<Value>) {
     match db_read(&state.db, move |conn| {
-        ensure_w2b_tables(conn)?;
         let mut stmt = conn.prepare(
             "SELECT id, phone, direction, message_type, body, status, error_message, created_at
              FROM whatsapp_messages
@@ -2663,7 +2660,6 @@ async fn whatsapp_inbox_reply_handler(
         return err_resp(StatusCode::BAD_REQUEST, "Reply message is required");
     }
     let phone_res = db_read(&state.db, move |conn| {
-        ensure_w2b_tables(conn)?;
         conn.query_row(
             "SELECT phone FROM whatsapp_messages WHERE id = ?1",
             [&message_id],
@@ -2690,7 +2686,6 @@ async fn whatsapp_list_blocklist_handler(
     State(state): State<AppState>,
 ) -> (StatusCode, Json<Value>) {
     match db_read(&state.db, |conn| {
-        ensure_w2b_tables(conn)?;
         let mut stmt = conn.prepare(
             "SELECT phone, reason, created_at FROM whatsapp_blocklist ORDER BY created_at DESC",
         )?;
@@ -2774,7 +2769,6 @@ async fn whatsapp_winback_candidates_handler(
     State(state): State<AppState>,
 ) -> (StatusCode, Json<Value>) {
     match db_read(&state.db, |conn| {
-        ensure_w2b_tables(conn)?;
         let inactive_days: i64 = conn
             .query_row(
                 "SELECT inactive_days_threshold FROM whatsapp_winback_settings WHERE id = 1",
@@ -2906,7 +2900,6 @@ async fn whatsapp_winback_get_settings_handler(
     State(state): State<AppState>,
 ) -> (StatusCode, Json<Value>) {
     match db_read(&state.db, |conn| {
-        ensure_w2b_tables(conn)?;
         conn.query_row(
             "SELECT enabled, inactive_days_threshold, discount_type, discount_value, min_order_total, voucher_expiry_days, message_template
              FROM whatsapp_winback_settings WHERE id = 1",
@@ -3269,7 +3262,6 @@ async fn google_drive_backup_now_handler(
 
 async fn google_drive_backups_handler(State(state): State<AppState>) -> (StatusCode, Json<Value>) {
     match db_read(&state.db, |conn| {
-        ensure_w2b_tables(conn)?;
         let mut stmt = conn.prepare(
             "SELECT id, status, file_name, size_bytes, error_message, created_at, completed_at
              FROM drive_backup_jobs ORDER BY created_at DESC LIMIT 50",
@@ -3301,7 +3293,6 @@ async fn google_drive_job_status_handler(
     AxumPath(job_id): AxumPath<String>,
 ) -> (StatusCode, Json<Value>) {
     match db_read(&state.db, move |conn| {
-        ensure_w2b_tables(conn)?;
         conn.query_row(
             "SELECT id, status, file_name, size_bytes, error_message, created_at, completed_at
              FROM drive_backup_jobs WHERE id = ?1",
@@ -3720,7 +3711,6 @@ async fn cloud_stop_all_handler(State(state): State<AppState>) -> (StatusCode, J
 
 async fn list_mobile_devices_handler(State(state): State<AppState>) -> (StatusCode, Json<Value>) {
     match db_read(&state.db, |conn| {
-        ensure_w2b_tables(conn)?;
         let mut stmt = conn.prepare(
             "SELECT id, device_name, device_role, last_seen_at, is_active, created_at
              FROM mobile_paired_devices WHERE is_active = 1 ORDER BY created_at DESC",
@@ -3913,7 +3903,6 @@ async fn support_ticket_diagnostics_preview_handler(
     State(state): State<AppState>,
 ) -> (StatusCode, Json<Value>) {
     match db_read(&state.db, |conn| {
-        ensure_w2b_tables(conn)?;
         let integrity: String = conn.query_row("PRAGMA integrity_check;", [], |r| r.get(0))?;
         let schema_version: i64 = conn.query_row("PRAGMA user_version;", [], |r| r.get(0))?;
         let orders_count: i64 = conn.query_row("SELECT COUNT(*) FROM orders", [], |r| r.get(0))?;
@@ -3943,7 +3932,6 @@ async fn support_ticket_status_handler(
     AxumPath(client_ticket_id): AxumPath<String>,
 ) -> (StatusCode, Json<Value>) {
     match db_read(&state.db, move |conn| {
-        ensure_w2b_tables(conn)?;
         conn.query_row(
             "SELECT client_ticket_id, status, subject, category, severity, remote_ticket_id, last_error, created_at, updated_at
              FROM support_ticket_outbox WHERE client_ticket_id = ?1",
@@ -3975,7 +3963,6 @@ async fn support_ticket_status_handler(
 
 async fn list_support_tickets_handler(State(state): State<AppState>) -> (StatusCode, Json<Value>) {
     match db_read(&state.db, |conn| {
-        ensure_w2b_tables(conn)?;
         let mut stmt = conn.prepare(
             "SELECT client_ticket_id, status, subject, category, severity, pre_login, created_at, updated_at
              FROM support_ticket_outbox ORDER BY created_at DESC LIMIT 100",
@@ -4105,7 +4092,6 @@ async fn list_diagnostic_events_handler(
     State(state): State<AppState>,
 ) -> (StatusCode, Json<Value>) {
     match db_read(&state.db, |conn| {
-        ensure_w2b_tables(conn)?;
         let mut stmt = conn.prepare(
             "SELECT id, event_type, severity, component, message, context_json, created_at
              FROM diagnostic_events_log ORDER BY created_at DESC LIMIT 100",
@@ -4186,7 +4172,6 @@ async fn owner_assist_diagnostics_handler(
     State(state): State<AppState>,
 ) -> (StatusCode, Json<Value>) {
     match db_read(&state.db, |conn| {
-        ensure_w2b_tables(conn)?;
         let integrity: String = conn.query_row("PRAGMA integrity_check;", [], |r| r.get(0))?;
         let collisions = detect_duplicates_readonly(conn)?;
         let open_shifts: i64 = conn.query_row(

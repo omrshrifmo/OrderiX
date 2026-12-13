@@ -155,6 +155,8 @@ pub fn ensure_w3_schema(conn: &Connection) -> anyhow::Result<()> {
     )?;
 
     ensure_column(conn, "cash_sessions", "opened_by", "TEXT")?;
+    ensure_column(conn, "cash_sessions", "user_id", "TEXT")?;
+    ensure_column(conn, "cash_sessions", "user_name", "TEXT")?;
     ensure_column(conn, "cash_sessions", "opened_by_name", "TEXT")?;
     ensure_column(conn, "cash_sessions", "opened_at", "TEXT")?;
     ensure_column(
@@ -174,6 +176,7 @@ pub fn ensure_w3_schema(conn: &Connection) -> anyhow::Result<()> {
     ensure_column(conn, "cash_sessions", "closure_id", "TEXT")?;
 
     ensure_column(conn, "cash_closures", "scope", "TEXT DEFAULT 'day'")?;
+    ensure_column(conn, "cash_closures", "closed_at", "TEXT")?;
     ensure_column(conn, "cash_closures", "cash_session_id", "TEXT")?;
     ensure_column(conn, "cash_closures", "closed_by_name", "TEXT")?;
     ensure_column(conn, "cash_closures", "closed_by_role", "TEXT")?;
@@ -2798,8 +2801,8 @@ async fn open_cash_session_handler(
             let sid = Uuid::new_v4().to_string();
             let opened_at = Utc::now().format("%Y-%m-%d %H:%M:%S").to_string();
             tx.execute(
-                "INSERT INTO cash_sessions (id, opened_by, opened_by_name, opened_at, opening_float_cents, status)
-                 VALUES (?1, ?2, ?3, ?4, ?5, 'open')",
+                "INSERT INTO cash_sessions (id, user_id, user_name, opened_by, opened_by_name, opened_at, opening_float_cents, status)
+                 VALUES (?1, ?2, ?3, ?2, ?3, ?4, ?5, 'open')",
                 rusqlite::params![sid, actor, actor_name, opened_at, float_cents],
             )?;
             let row = query_rows_params(
@@ -4196,7 +4199,9 @@ pub fn orders_cash_router() -> Router<AppState> {
             "/api/bills/{id}/print-history",
             get(bill_print_history_handler),
         )
-        // Refunds
+        // Refunds (v2 is canonical since 6.3.0: integer-exact txn + idempotency +
+        // Approver-PIN policy in execute_refund_txn; the legacy float handler in
+        // server.rs was retired. GET list added here — previously 405.)
         .route(
             "/api/refunds",
             get(list_refunds_handler).post(create_refund_v2_handler),

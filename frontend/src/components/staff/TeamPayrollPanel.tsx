@@ -10,6 +10,7 @@ import { Badge } from '@/components/ui/badge';
 import toast from 'react-hot-toast';
 import { useTranslations } from 'use-intl';
 import { useAppLanguage } from '@/lib/i18n/bilingual';
+import { authFetch } from '@/lib/api';
 import {
   Users,
   Clock,
@@ -237,7 +238,7 @@ export default function HrmPage() {
     const periodLabel = payrollPeriod.period_start.slice(0, 7);
     try {
       setRunningStatutory(true);
-      const res = await fetch('/api/v6/finance/statutory-payroll', {
+      const res = await authFetch('/api/v6/finance/statutory-payroll', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -269,7 +270,7 @@ export default function HrmPage() {
     try {
       setExportingWps(true);
       let payload: { sif_csv?: string; employee_count?: number } | null = null;
-      const res = await fetch('/api/v6/finance/ksa-wps-export', {
+      const res = await authFetch('/api/v6/finance/ksa-wps-export', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

@@ -148,8 +148,8 @@ export default function CustomerDisplayPage() {
 
   if (authLoading || !user || !currentTenant) {
     return (
-      <main className="min-h-screen bg-slate-950 text-white flex items-center justify-center">
-        <div className="text-slate-400">{tCommon('loading')}</div>
+      <main className="min-h-screen bg-slate-950 dark:bg-slate-950 bg-slate-100 text-white dark:text-white text-slate-900 flex items-center justify-center">
+        <div className="text-slate-400 dark:text-slate-400 text-slate-600">{tCommon('loading')}</div>
       </main>
     );
   }
@@ -162,11 +162,11 @@ export default function CustomerDisplayPage() {
   };
 
   return (
-    <main className="min-h-screen bg-slate-950 text-white p-6 md:p-10 select-none">
+    <main className="min-h-screen bg-slate-950 dark:bg-slate-950 bg-slate-100 text-white dark:text-white text-slate-900 p-6 md:p-10 select-none">
       <header className="max-w-7xl mx-auto flex flex-wrap items-end justify-between gap-4 mb-6">
         <div>
           <div className="text-2xl md:text-3xl font-bold tracking-tight">{currentTenant.business_name}</div>
-          <div className="text-slate-400 mt-1 text-sm md:text-base">
+          <div className="text-slate-400 dark:text-slate-400 text-slate-600 mt-1 text-sm md:text-base">
             {tvMode ? t('tvBoardSubtitle') : t('orderStatusSubtitle')}
           </div>
         </div>
@@ -180,7 +180,7 @@ export default function CustomerDisplayPage() {
               className={`px-3 py-1.5 rounded-full text-xs font-semibold border transition ${
                 typeFilter === filterKey
                   ? 'bg-cyan-500/20 border-cyan-400 text-cyan-200'
-                  : 'bg-slate-900 border-slate-800 text-slate-400 hover:text-white'
+                  : 'bg-slate-900 dark:bg-slate-900 bg-slate-200 border-slate-800 dark:border-slate-800 border-slate-300 text-slate-400 dark:text-slate-400 text-slate-600 hover:text-white dark:hover:text-white hover:text-slate-900'
               }`}
             >
               {filterLabels[filterKey]}
@@ -190,7 +190,7 @@ export default function CustomerDisplayPage() {
             type="button"
             onClick={() => setTvMode((v) => !v)}
             className={`px-3 py-1.5 rounded-full text-xs font-semibold border transition ${
-              tvMode ? 'bg-emerald-500/20 border-emerald-400 text-emerald-200' : 'bg-slate-900 border-slate-800 text-slate-300'
+              tvMode ? 'bg-emerald-500/20 border-emerald-400 text-emerald-200' : 'bg-slate-900 dark:bg-slate-900 bg-slate-200 border-slate-800 dark:border-slate-800 border-slate-300 text-slate-300 dark:text-slate-300 text-slate-700'
             }`}
           >
             {tvMode ? t('tvBoardOn') : t('tvBoardOff')}
@@ -199,12 +199,12 @@ export default function CustomerDisplayPage() {
             type="button"
             onClick={() => setChimeEnabled((v) => !v)}
             className={`px-3 py-1.5 rounded-full text-xs font-semibold border transition ${
-              chimeEnabled ? 'bg-amber-500/20 border-amber-400 text-amber-200' : 'bg-slate-900 border-slate-800 text-slate-400'
+              chimeEnabled ? 'bg-amber-500/20 border-amber-400 text-amber-200' : 'bg-slate-900 dark:bg-slate-900 bg-slate-200 border-slate-800 dark:border-slate-800 border-slate-300 text-slate-400 dark:text-slate-400 text-slate-600'
             }`}
           >
             {chimeEnabled ? t('chimeOn') : t('chimeOff')}
           </button>
-          <div className="text-end text-xs text-slate-400 font-mono ms-2">
+          <div className="text-end text-xs text-slate-400 dark:text-slate-400 text-slate-600 font-mono ms-2">
             {error ? t('retrying') : <SyncCountdown key={lastUpdated?.getTime() ?? 0} intervalSec={REFRESH_INTERVAL_SEC} />}
             {lastUpdated ? ` · ${lastUpdated.toLocaleTimeString(locale)}` : ''}
           </div>
@@ -214,8 +214,8 @@ export default function CustomerDisplayPage() {
       {tvMode && ready.length > 0 && (
         <section className="max-w-7xl mx-auto mb-6 rounded-3xl bg-emerald-600/20 border-2 border-emerald-400/70 p-6 flex flex-wrap items-center justify-between gap-4">
           <div>
-            <div className="text-xs uppercase tracking-widest text-emerald-300 font-bold">{t('nowServing')}</div>
-            <div className="text-4xl md:text-6xl font-black text-white tracking-tight mt-1">
+            <div className="text-xs uppercase tracking-widest text-emerald-300 dark:text-emerald-300 text-emerald-600 font-bold">{t('nowServing')}</div>
+            <div className="text-4xl md:text-6xl font-black text-white dark:text-white text-slate-900 tracking-tight mt-1">
               #{getCustomerOrderNumber(ready[0])}
             </div>
           </div>
@@ -226,50 +226,50 @@ export default function CustomerDisplayPage() {
       )}
 
       {loading ? (
-        <div className="max-w-7xl mx-auto text-center text-slate-400 py-20">{t('loadingOrders')}</div>
+        <div className="max-w-7xl mx-auto text-center text-slate-400 dark:text-slate-400 text-slate-600 py-20">{t('loadingOrders')}</div>
       ) : (
         <ElapsedClockProvider>
           <div className="max-w-7xl mx-auto grid grid-cols-1 md:grid-cols-2 gap-6">
-            <section className="rounded-3xl bg-blue-950/60 border border-blue-900/70 overflow-hidden">
-              <div className="px-6 py-5 bg-blue-900/50 border-b border-blue-800/60">
+            <section className="rounded-3xl bg-blue-950/60 dark:bg-blue-950/60 bg-blue-50 border border-blue-900/70 dark:border-blue-900/70 border-blue-200 overflow-hidden">
+              <div className="px-6 py-5 bg-blue-900/50 dark:bg-blue-900/50 bg-blue-100 border-b border-blue-800/60 dark:border-blue-800/60 border-blue-200">
                 <h1 className="text-2xl md:text-3xl font-extrabold tracking-wide">{t('preparingHeading')}</h1>
-                <p className="text-blue-200/70 mt-1">{t('preparingSubheading')}</p>
+                <p className="text-blue-200/70 dark:text-blue-200/70 text-blue-700 mt-1">{t('preparingSubheading')}</p>
               </div>
               <div className="p-6 grid grid-cols-2 sm:grid-cols-3 gap-4">
                 {preparing.length === 0 ? (
-                  <div className="col-span-full py-12 text-center text-slate-500 text-lg">{t('noPreparingOrders')}</div>
+                  <div className="col-span-full py-12 text-center text-slate-500 dark:text-slate-500 text-slate-500 text-lg">{t('noPreparingOrders')}</div>
                 ) : preparing.map((order) => (
-                  <div key={order.id} className="rounded-2xl bg-slate-900/80 border border-blue-900/60 p-5 text-center">
-                    <div className="text-xs uppercase tracking-widest text-slate-500 mb-2">{t('orderLabel')}</div>
+                  <div key={order.id} className="rounded-2xl bg-slate-900/80 dark:bg-slate-900/80 bg-white border border-blue-900/60 dark:border-blue-900/60 border-blue-200 p-5 text-center">
+                    <div className="text-xs uppercase tracking-widest text-slate-500 dark:text-slate-500 text-slate-500 mb-2">{t('orderLabel')}</div>
                     <div className={tvMode ? 'text-4xl md:text-5xl font-black' : 'text-3xl md:text-4xl font-black'}>
                       {getCustomerOrderNumber(order)}
                     </div>
                     <CustomerDisplayElapsedTimer
                       createdAt={order.created_at}
-                      className="mt-2 font-mono text-xs text-blue-300 tabular-nums"
+                      className="mt-2 font-mono text-xs text-blue-300 dark:text-blue-300 text-blue-600 tabular-nums"
                     />
                   </div>
                 ))}
               </div>
             </section>
 
-            <section className="rounded-3xl bg-emerald-950/60 border border-emerald-900/70 overflow-hidden">
-              <div className="px-6 py-5 bg-emerald-900/50 border-b border-emerald-800/60">
+            <section className="rounded-3xl bg-emerald-950/60 dark:bg-emerald-950/60 bg-emerald-50 border border-emerald-900/70 dark:border-emerald-900/70 border-emerald-200 overflow-hidden">
+              <div className="px-6 py-5 bg-emerald-900/50 dark:bg-emerald-900/50 bg-emerald-100 border-b border-emerald-800/60 dark:border-emerald-800/60 border-emerald-200">
                 <h1 className="text-2xl md:text-3xl font-extrabold tracking-wide">{t('readyHeading')}</h1>
-                <p className="text-emerald-200/70 mt-1">{t('readySubheading')}</p>
+                <p className="text-emerald-200/70 dark:text-emerald-200/70 text-emerald-700 mt-1">{t('readySubheading')}</p>
               </div>
               <div className="p-6 grid grid-cols-2 sm:grid-cols-3 gap-4">
                 {ready.length === 0 ? (
-                  <div className="col-span-full py-12 text-center text-slate-500 text-lg">{t('noReadyOrders')}</div>
+                  <div className="col-span-full py-12 text-center text-slate-500 dark:text-slate-500 text-slate-500 text-lg">{t('noReadyOrders')}</div>
                 ) : ready.map((order) => (
-                  <div key={order.id} className="rounded-2xl bg-slate-900/80 border border-emerald-900/60 p-5 text-center">
-                    <div className="text-xs uppercase tracking-widest text-slate-500 mb-2">{t('orderLabel')}</div>
-                    <div className={tvMode ? 'text-4xl md:text-5xl font-black text-emerald-300' : 'text-3xl md:text-4xl font-black'}>
+                  <div key={order.id} className="rounded-2xl bg-slate-900/80 dark:bg-slate-900/80 bg-white border border-emerald-900/60 dark:border-emerald-900/60 border-emerald-200 p-5 text-center">
+                    <div className="text-xs uppercase tracking-widest text-slate-500 dark:text-slate-500 text-slate-500 mb-2">{t('orderLabel')}</div>
+                    <div className={tvMode ? 'text-4xl md:text-5xl font-black text-emerald-300 dark:text-emerald-300 text-emerald-600' : 'text-3xl md:text-4xl font-black'}>
                       {getCustomerOrderNumber(order)}
                     </div>
                     <CustomerDisplayElapsedTimer
                       createdAt={order.created_at}
-                      className="mt-2 font-mono text-xs text-emerald-300 tabular-nums"
+                      className="mt-2 font-mono text-xs text-emerald-300 dark:text-emerald-300 text-emerald-600 tabular-nums"
                     />
                   </div>
                 ))}

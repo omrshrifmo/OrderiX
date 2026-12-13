@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useState } from 'react';
 import { useTranslations } from 'use-intl';
+import { authFetch } from '@/lib/api';
 
 interface HumanPulse {
   real_cash_now_minor: number;
@@ -117,7 +118,7 @@ export default function FinancePulsePage() {
   const [runwaySim, setRunwaySim] = useState<RunwaySim | null>(null);
 
   const loadPulse = useCallback(async () => {
-    const res = await fetch('/api/finance/pulse');
+    const res = await authFetch('/api/finance/pulse');
     if (res.ok) {
       setPulse(await res.json());
     }
@@ -125,11 +126,11 @@ export default function FinancePulsePage() {
 
   const loadZeroEntryData = useCallback(async () => {
     const [ovhRes, lockRes, rcptRes, flashRes, runRes] = await Promise.all([
-      fetch('/api/v6/finance/overheads').catch(() => null),
-      fetch('/api/v6/finance/period-lock').catch(() => null),
-      fetch('/api/v6/finance/receipt-inbox').catch(() => null),
-      fetch('/api/v6/intelligence/flash-report').catch(() => null),
-      fetch(`/api/v6/intelligence/runway-whatif?weekly_burn_delta_bps=${burnDeltaPct * 100}&revenue_uplift_bps=${revUpliftPct * 100}`).catch(() => null),
+      authFetch('/api/v6/finance/overheads').catch(() => null),
+      authFetch('/api/v6/finance/period-lock').catch(() => null),
+      authFetch('/api/v6/finance/receipt-inbox').catch(() => null),
+      authFetch('/api/v6/intelligence/flash-report').catch(() => null),
+      authFetch(`/api/v6/intelligence/runway-whatif?weekly_burn_delta_bps=${burnDeltaPct * 100}&revenue_uplift_bps=${revUpliftPct * 100}`).catch(() => null),
     ]);
     if (ovhRes?.ok) {
       const d = await ovhRes.json();
@@ -154,12 +155,12 @@ export default function FinancePulsePage() {
   useEffect(() => {
     let active = true;
     Promise.all([
-      fetch('/api/finance/pulse').then((r) => (r.ok ? r.json() : null)).catch(() => null),
-      fetch('/api/v6/finance/overheads').then((r) => (r.ok ? r.json() : null)).catch(() => null),
-      fetch('/api/v6/finance/period-lock').then((r) => (r.ok ? r.json() : null)).catch(() => null),
-      fetch('/api/v6/finance/receipt-inbox').then((r) => (r.ok ? r.json() : null)).catch(() => null),
-      fetch('/api/v6/intelligence/flash-report').then((r) => (r.ok ? r.json() : null)).catch(() => null),
-      fetch(`/api/v6/intelligence/runway-whatif?weekly_burn_delta_bps=${burnDeltaPct * 100}&revenue_uplift_bps=${revUpliftPct * 100}`)
+      authFetch('/api/finance/pulse').then((r) => (r.ok ? r.json() : null)).catch(() => null),
+      authFetch('/api/v6/finance/overheads').then((r) => (r.ok ? r.json() : null)).catch(() => null),
+      authFetch('/api/v6/finance/period-lock').then((r) => (r.ok ? r.json() : null)).catch(() => null),
+      authFetch('/api/v6/finance/receipt-inbox').then((r) => (r.ok ? r.json() : null)).catch(() => null),
+      authFetch('/api/v6/intelligence/flash-report').then((r) => (r.ok ? r.json() : null)).catch(() => null),
+      authFetch(`/api/v6/intelligence/runway-whatif?weekly_burn_delta_bps=${burnDeltaPct * 100}&revenue_uplift_bps=${revUpliftPct * 100}`)
         .then((r) => (r.ok ? r.json() : null))
         .catch(() => null),
     ]).then(([pulseData, ovhData, lockData, rcptData, flashData, runData]) => {
@@ -178,7 +179,7 @@ export default function FinancePulsePage() {
 
   const runWizard = async () => {
     setStatus(t('finStatusConfiguring'));
-    const res = await fetch('/api/finance/wizard', {
+    const res = await authFetch('/api/finance/wizard', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -201,14 +202,14 @@ export default function FinancePulsePage() {
   };
 
   const exportCpa = async () => {
-    const res = await fetch('/api/finance/cpa-vault');
+    const res = await authFetch('/api/finance/cpa-vault');
     if (res.ok) {
       setVault(await res.json());
     }
   };
 
   const generateQr = async () => {
-    const res = await fetch('/api/payments/qr-intent', {
+    const res = await authFetch('/api/payments/qr-intent', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -227,7 +228,7 @@ export default function FinancePulsePage() {
   };
 
   const registerAsset = async () => {
-    const res = await fetch('/api/finance/fixed-assets', {
+    const res = await authFetch('/api/finance/fixed-assets', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -244,7 +245,7 @@ export default function FinancePulsePage() {
   };
 
   const runDepreciation = async () => {
-    const res = await fetch('/api/finance/fixed-assets/depreciate', {
+    const res = await authFetch('/api/finance/fixed-assets/depreciate', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ actor_id: 'owner-1' }),
@@ -257,7 +258,7 @@ export default function FinancePulsePage() {
   };
 
   const reconcileBank = async () => {
-    const res = await fetch('/api/finance/bank-reconcile', {
+    const res = await authFetch('/api/finance/bank-reconcile', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -325,7 +326,7 @@ export default function FinancePulsePage() {
               <select
                 value={qrLayer}
                 onChange={(e) => setQrLayer(e.target.value)}
-                className="bg-[#090A0F] border border-[#1E2438] rounded px-2 py-1 text-sm"
+                className="bg-[#090A0F] text-[#F0F4FF] [color-scheme:dark] border border-[#1E2438] rounded px-2 py-1 text-sm"
               >
                 <option value="INSTAPAY_QR">{t('finQrInstapay')}</option>
                 <option value="MEEZA_QR">{t('finQrMeeza')}</option>
@@ -408,7 +409,7 @@ export default function FinancePulsePage() {
           <div className="flex flex-wrap gap-2">
             <button
               onClick={async () => {
-                const r = await fetch('/api/v6/finance/overheads', { method: 'POST' });
+                const r = await authFetch('/api/v6/finance/overheads', { method: 'POST' });
                 if (r.ok) {
                   setStatus(t('finStatusOverheadsAccrued'));
                   await loadZeroEntryData();
@@ -420,7 +421,7 @@ export default function FinancePulsePage() {
             </button>
             <button
               onClick={async () => {
-                const r = await fetch('/api/v6/finance/egypt-vat');
+                const r = await authFetch('/api/v6/finance/egypt-vat');
                 if (r.ok) setStatus(t('finEgyptVatLabel', { text: await r.text() }));
               }}
               className="px-3 py-1 rounded bg-[#10B981] text-[#090A0F] text-sm font-semibold"
@@ -429,7 +430,7 @@ export default function FinancePulsePage() {
             </button>
             <button
               onClick={async () => {
-                const r = await fetch('/api/v6/finance/egypt-form41');
+                const r = await authFetch('/api/v6/finance/egypt-form41');
                 if (r.ok) setStatus(t('finForm41Label', { text: await r.text() }));
               }}
               className="px-3 py-1 rounded bg-[#8B5CF6] text-[#F0F4FF] text-sm font-semibold"
@@ -438,7 +439,7 @@ export default function FinancePulsePage() {
             </button>
             <button
               onClick={async () => {
-                const r = await fetch('/api/v6/finance/eas24-deferred-tax');
+                const r = await authFetch('/api/v6/finance/eas24-deferred-tax');
                 if (r.ok) setStatus(t('finEas24Label', { text: await r.text() }));
               }}
               className="px-3 py-1 rounded bg-[#F59E0B] text-[#090A0F] text-sm font-semibold"
@@ -447,30 +448,30 @@ export default function FinancePulsePage() {
             </button>
             <button
               onClick={async () => {
-                const r = await fetch('/api/v6/finance/eas13-fx-reval', {
+                const r = await authFetch('/api/v6/finance/eas13-fx-reval', {
                   method: 'POST',
                   headers: { 'Content-Type': 'application/json' },
                   body: JSON.stringify({ currency: 'USD', closing_rate_bps: 5050, book_rate_bps: 4950, balance_minor: 100000 }),
                 });
-                if (r.ok) setStatus(`EAS 13 FX Reval: ${await r.text()}`);
+                if (r.ok) setStatus(t('finEas13Label', { text: await r.text() }));
               }}
               className="px-3 py-1 rounded bg-[#3BA1E3] text-[#090A0F] text-sm font-semibold"
             >
-              {'EAS 13 FX Reval'}
+              {t('finEas13Btn')}
             </button>
             <button
               onClick={async () => {
                 const period = new Date().toISOString().slice(0, 7);
-                const r = await fetch('/api/v6/finance/period-lock', {
+                const r = await authFetch('/api/v6/finance/period-lock', {
                   method: 'POST',
                   headers: { 'Content-Type': 'application/json' },
                   body: JSON.stringify({ period_label: period, locked_by: 'owner', reason: 'Statutory Month Close' }),
                 });
-                if (r.ok) setStatus(`Period Locked (${period}): ${await r.text()}`);
+                if (r.ok) setStatus(t('finStatusPeriodLockedShort', { period, text: await r.text() }));
               }}
               className="px-3 py-1 rounded bg-[#EF4444] text-[#F0F4FF] text-sm font-semibold"
             >
-              {'Lock Fiscal Period'}
+              {t('finLockFiscalBtn')}
             </button>
           </div>
 
@@ -507,7 +508,7 @@ export default function FinancePulsePage() {
               />
               <button
                 onClick={async () => {
-                  const r = await fetch('/api/v6/finance/period-lock', {
+                  const r = await authFetch('/api/v6/finance/period-lock', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ period_label: lockPeriodLabel, locked_by: 'owner-1', reason: lockReason }),
@@ -542,7 +543,7 @@ export default function FinancePulsePage() {
               value={rcptChannel}
               onChange={(e) => setRcptChannel(e.target.value)}
               aria-label={t('finChannelAria')}
-              className="bg-[#090A0F] border border-[#1E2438] rounded px-2 py-1 text-sm"
+              className="bg-[#090A0F] text-[#F0F4FF] [color-scheme:dark] border border-[#1E2438] rounded px-2 py-1 text-sm"
             >
               <option value="WHATSAPP_OCR">{t('finChannelWhatsappOcr')}</option>
               <option value="CAMERA_OCR">{t('finChannelCameraOcr')}</option>
@@ -572,14 +573,14 @@ export default function FinancePulsePage() {
               value={rcptCreditAcct}
               onChange={(e) => setRcptCreditAcct(e.target.value)}
               aria-label={t('finSettlementAcctAria')}
-              className="bg-[#090A0F] border border-[#1E2438] rounded px-2 py-1 text-sm"
+              className="bg-[#090A0F] text-[#F0F4FF] [color-scheme:dark] border border-[#1E2438] rounded px-2 py-1 text-sm"
             >
               <option value="2010">{t('finAcctPayable')}</option>
               <option value="1010">{t('finAcctCash')}</option>
             </select>
             <button
               onClick={async () => {
-                const r = await fetch('/api/v6/finance/receipt-inbox', {
+                const r = await authFetch('/api/v6/finance/receipt-inbox', {
                   method: 'POST',
                   headers: { 'Content-Type': 'application/json' },
                   body: JSON.stringify({
@@ -624,7 +625,7 @@ export default function FinancePulsePage() {
                       {rc.status === 'PENDING' ? (
                         <button
                           onClick={async () => {
-                            const r = await fetch('/api/v6/finance/receipt-inbox/confirm', {
+                            const r = await authFetch('/api/v6/finance/receipt-inbox/confirm', {
                               method: 'POST',
                               headers: { 'Content-Type': 'application/json' },
                               body: JSON.stringify({ receipt_id: rc.receipt_id, credit_account_code: rcptCreditAcct }),

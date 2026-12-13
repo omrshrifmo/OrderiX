@@ -4,6 +4,7 @@ import React, { useEffect, useState } from 'react';
 import { useTranslations } from 'use-intl';
 import BiCards from '@/components/BiCards';
 import GuidedTour from '@/components/GuidedTour';
+import { authFetch } from '@/lib/api';
 
 interface SolverRec {
   solver_name: string;
@@ -29,7 +30,7 @@ export default function IntelligencePage() {
   const [status, setStatus] = useState<string>('');
 
   const runSolvers = async () => {
-    const res = await fetch('/api/intel/run', {
+    const res = await authFetch('/api/intel/run', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ branch_id: 'branch-1' }),
@@ -42,7 +43,7 @@ export default function IntelligencePage() {
   };
 
   const loadGenui = async () => {
-    const res = await fetch('/api/intel/genui');
+    const res = await authFetch('/api/intel/genui');
     if (res.ok) {
       const data = await res.json();
       setCards(data.cards ?? []);
@@ -50,7 +51,7 @@ export default function IntelligencePage() {
   };
 
   const approveLatestDecision = async () => {
-    const res = await fetch('/api/intel/decision-approve', {
+    const res = await authFetch('/api/intel/decision-approve', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -147,7 +148,7 @@ export default function IntelligencePage() {
           <div className="flex flex-wrap gap-2">
             <button
               onClick={async () => {
-                const r = await fetch('/api/v6/intelligence/breakeven-meter');
+                const r = await authFetch('/api/v6/intelligence/breakeven-meter');
                 if (r.ok) setStatus(await r.text());
               }}
               className="px-3 py-1 rounded bg-[#3BA1E3] text-primary-foreground text-sm font-semibold"
@@ -156,7 +157,7 @@ export default function IntelligencePage() {
             </button>
             <button
               onClick={async () => {
-                const r = await fetch('/api/v6/intelligence/cost-shocks');
+                const r = await authFetch('/api/v6/intelligence/cost-shocks');
                 if (r.ok) setStatus(await r.text());
               }}
               className="px-3 py-1 rounded bg-[#F59E0B] text-primary-foreground text-sm font-semibold"
@@ -165,7 +166,7 @@ export default function IntelligencePage() {
             </button>
             <button
               onClick={async () => {
-                const r = await fetch('/api/v6/intelligence/runway-whatif');
+                const r = await authFetch('/api/v6/intelligence/runway-whatif');
                 if (r.ok) setStatus(await r.text());
               }}
               className="px-3 py-1 rounded bg-[#10B981] text-primary-foreground text-sm font-semibold"
@@ -174,7 +175,7 @@ export default function IntelligencePage() {
             </button>
             <button
               onClick={async () => {
-                const r = await fetch('/api/v6/intelligence/flash-report');
+                const r = await authFetch('/api/v6/intelligence/flash-report');
                 if (r.ok) setStatus(await r.text());
               }}
               className="px-3 py-1 rounded bg-[#8B5CF6] text-foreground text-sm font-semibold"
@@ -202,13 +203,13 @@ function SolverConfigSection({ t }: { t: ReturnType<typeof useTranslations> }) {
   const [msg, setMsg] = useState('');
 
   const loadBranches = async () => {
-    const r = await fetch('/api/v6/intel/solver-config/list').catch(() => null);
+    const r = await authFetch('/api/v6/intel/solver-config/list').catch(() => null);
     if (r?.ok) setBranches(((await r.json()).branches ?? []) as string[]);
   };
   useEffect(() => {
     let cancelled = false;
     void (async () => {
-      const r = await fetch('/api/v6/intel/solver-config/list').catch(() => null);
+      const r = await authFetch('/api/v6/intel/solver-config/list').catch(() => null);
       if (!cancelled && r?.ok) setBranches(((await r.json()).branches ?? []) as string[]);
     })();
     return () => { cancelled = true; };
@@ -221,14 +222,14 @@ function SolverConfigSection({ t }: { t: ReturnType<typeof useTranslations> }) {
       price_endings: cfg.price_endings.split(',').map((s) => Number(s.trim())).filter((n) => Number.isFinite(n)),
       driver_capacity: Number(cfg.driver_capacity), sla_window_min: Number(cfg.sla_window_min),
     };
-    const r = await fetch('/api/v6/intel/solver-config', {
+    const r = await authFetch('/api/v6/intel/solver-config', {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload),
     }).catch(() => null);
     if (r?.ok) { setMsg(t('solverSaved')); void loadBranches(); }
   };
 
   const remove = async () => {
-    const r = await fetch(`/api/v6/intel/solver-config/${encodeURIComponent(cfg.branch_id)}`, { method: 'DELETE' }).catch(() => null);
+    const r = await authFetch(`/api/v6/intel/solver-config/${encodeURIComponent(cfg.branch_id)}`, { method: 'DELETE' }).catch(() => null);
     if (r?.ok) { setMsg(t('solverDeleted')); void loadBranches(); }
   };
 

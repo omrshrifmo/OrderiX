@@ -522,7 +522,7 @@ export default function BomPage() {
   const liveDirectCostPerPortion = (liveMaterialCost + livePrepLaborCost) / yieldPortions;
   const liveOverhead = headerForm.indirect_overhead_override !== null && headerForm.indirect_overhead_override !== undefined
     ? Number(headerForm.indirect_overhead_override)
-    : Number(selectedProduct?.costing.allocated_indirect_overhead || 0);
+    : Number(selectedProduct?.costing?.allocated_indirect_overhead || 0);
   const liveFullyLoadedCost = liveDirectCostPerPortion + liveOverhead;
   const price = Number(selectedProduct?.product.price || 0);
   const liveFoodCostPct = price > 0 ? (liveDirectCostPerPortion / price) * 100 : 0;

@@ -2,6 +2,7 @@
 
 import React, { useEffect, useMemo, useState } from 'react';
 import { useTranslations } from 'use-intl';
+import { authFetch } from '@/lib/api';
 
 interface KioskCategory {
   id: string;
@@ -57,7 +58,7 @@ export default function KioskPresetPage() {
   const applyPreset = async (nextMode: 'self_ordering_kiosk' | 'qr_pay_at_table') => {
     setMode(nextMode);
     try {
-      const res = await fetch('/api/v6/presets/ui', {
+      const res = await authFetch('/api/v6/presets/ui', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ preset: nextMode, locked }),
@@ -124,7 +125,7 @@ export default function KioskPresetPage() {
   };
 
   return (
-    <main className="min-h-screen bg-[#090A0F] text-[#F0F4FF] p-6">
+    <main className="min-h-screen bg-[#090A0F] dark:bg-[#090A0F] bg-slate-100 text-[#F0F4FF] dark:text-[#F0F4FF] text-slate-900 p-6">
       <div className="max-w-6xl mx-auto space-y-6">
         <header className="border-b border-[#1E2438] pb-4 flex flex-wrap items-center justify-between gap-4">
           <div>
