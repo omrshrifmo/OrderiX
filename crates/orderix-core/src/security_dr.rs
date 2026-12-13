@@ -118,10 +118,7 @@ pub fn build_store_doctor_report(conn: &Connection) -> Result<Vec<StoreDoctorChe
     let integrity: String = conn.query_row("PRAGMA integrity_check;", [], |r| r.get(0))?;
     let journal_mode: String = conn.query_row("PRAGMA journal_mode;", [], |r| r.get(0))?;
     let (db_status, db_detail) = if integrity == "ok" {
-        (
-            "ok",
-            format!("integrity ok, journal_mode={journal_mode}"),
-        )
+        ("ok", format!("integrity ok, journal_mode={journal_mode}"))
     } else {
         ("fail", format!("integrity: {integrity}"))
     };

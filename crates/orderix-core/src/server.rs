@@ -401,10 +401,7 @@ pub fn build_api_router(state: AppState) -> Router {
             "/api/diagnostics/scrubbed-bundle",
             get(scrubbed_bundle_handler),
         )
-        .route(
-            "/api/diagnostics/store-doctor",
-            get(store_doctor_handler),
-        )
+        .route("/api/diagnostics/store-doctor", get(store_doctor_handler))
         .route("/lite", get(lite_pos_handler))
         .merge(crate::routes_auth::auth_router())
         .merge(crate::frontend_parity::build_parity_router())
@@ -2856,7 +2853,11 @@ async fn store_doctor_handler(State(st): State<AppState>) -> impl IntoResponse {
         }
         Ok(checks)
     }) {
-        Ok(checks) => (StatusCode::OK, Json(serde_json::json!({ "checks": checks }))).into_response(),
+        Ok(checks) => (
+            StatusCode::OK,
+            Json(serde_json::json!({ "checks": checks })),
+        )
+            .into_response(),
         Err(e) => (
             StatusCode::INTERNAL_SERVER_ERROR,
             Json(serde_json::json!({ "error": e.to_string() })),

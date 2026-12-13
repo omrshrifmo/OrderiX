@@ -142,7 +142,11 @@ fn horizon_rows_are_distinct_windowed_and_maturity_gated() {
             .expect("query");
         mapped.filter_map(|r| r.ok()).collect()
     };
-    assert_eq!(mid_rows, vec![(7, 42_000)], "30d row must wait for maturity");
+    assert_eq!(
+        mid_rows,
+        vec![(7, 42_000)],
+        "30d row must wait for maturity"
+    );
 
     // Decision today: nothing matures.
     let fresh = insert_decision(&conn, ms_days_ago(0), 7);
