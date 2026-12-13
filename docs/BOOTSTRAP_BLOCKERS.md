@@ -16,7 +16,6 @@
   Installing `@openuidev/react-lang`+`lang-core` and swapping the renderer is a follow-up once
   the frontend lockfile can be regenerated (CI).
 
-
 ## Frontend lockfile regen re-verified blocked (2026-12-13, retry)
 
 - Retried `npm install --package-lock-only` in `frontend/` and in isolated scratch copies,
@@ -29,3 +28,7 @@
   `frontend/package-lock.json` on a normal machine / in CI before pushing `feat/v6.3.0`,
   since `npm run build:frontend` runs `npm ci` and the in-tree lockfile does not yet match the
   bumped ranges (25 root-spec mismatches measured).
+  **Resolved 2026-12-13 (`a342854`):** seeded from the committed lockfile with the
+  tailwind trio ranges held at `^4.3.3` (their locked version); the other 23 PR #12
+  bumps resolved normally and `npm ci --dry-run` verifies clean. Tailwind 4.3.5 remains
+  deferred to a network-open Dependabot run.
