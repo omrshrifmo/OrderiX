@@ -5,6 +5,27 @@ import path from 'node:path';
 const useExternalServer = process.env.E2E_USE_EXTERNAL_SERVER === '1';
 const useLegacySingleServer = process.env.E2E_LEGACY_SINGLE_SERVER === '1';
 
+// Loopback health probes / browser navigations must bypass any ambient
+// HTTP(S)_PROXY — otherwise the proxy answers the /api/health probe itself
+// (400) and Playwright believes a server that never bound is "available".
+if (!process.env.NO_PROXY && !process.env.no_proxy) {
+  process.env.NO_PROXY = '127.0.0.1,localhost';
+  process.env.no_proxy = '127.0.0.1,localhost';
+}
+
+// E2E-only storage state: pre-seed the "What's New" localStorage flag so the
+// (dashboard) layout's version-gated modal never intercepts clicks in specs.
+// Next.js persists it under the app origin (127.0.0.1:3001).
+const e2eStorageState = {
+  origins: [
+    {
+      origin: 'http://127.0.0.1:3001',
+      localStorage: [{ name: 'orderix:lastSeenVersion', value: '6.3.0' }],
+    },
+  ],
+  cookies: [],
+};
+
 export default defineConfig({
   testDir: './e2e',
   testMatch: /.*\.spec\.ts/,
@@ -13,6 +34,7 @@ export default defineConfig({
   retries: process.env.CI ? 1 : 0,
   use: {
     trace: 'on-first-retry', // Upload traces for debugging CI flakes
+    storageState: e2eStorageState,
   },
   ...(!useExternalServer && useLegacySingleServer
     ? {

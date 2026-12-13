@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import { useTranslations } from 'use-intl';
+import { authFetch } from '@/lib/api';
 
 interface RevenuePoint { day: string; revenue_minor: number }
 interface TopSku { name: string; units_sold: number; revenue_minor: number }
@@ -29,11 +30,11 @@ export default function BiCards() {
     void (async () => {
       try {
         const [r1, r2, r3, r4, r5] = await Promise.all([
-          fetch(`/api/v6/intelligence/revenue-trend?days=${days}`),
-          fetch('/api/v6/intelligence/top-skus?limit=10'),
-          fetch('/api/v6/intelligence/inventory-health'),
-          fetch('/api/v6/intelligence/staff-performance'),
-          fetch('/api/v6/intelligence/customer-ltv'),
+          authFetch(`/api/v6/intelligence/revenue-trend?days=${days}`),
+          authFetch('/api/v6/intelligence/top-skus?limit=10'),
+          authFetch('/api/v6/intelligence/inventory-health'),
+          authFetch('/api/v6/intelligence/staff-performance'),
+          authFetch('/api/v6/intelligence/customer-ltv'),
         ]);
         if (cancelled) return;
         if (!r1.ok || !r2.ok || !r3.ok || !r4.ok || !r5.ok) throw new Error('load failed');

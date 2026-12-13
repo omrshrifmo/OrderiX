@@ -738,7 +738,7 @@ export default function HaccpPage() {
                         </td>
                         <td className="py-3.5 px-4 font-medium text-foreground">
                           {b.item_name}
-                          <span className="text-xs text-muted-foreground ml-2 capitalize">({b.item_type})</span>
+                          <span className="text-xs text-muted-foreground ms-2 capitalize">({b.item_type})</span>
                         </td>
                         <td className="py-3.5 px-4 text-sm font-semibold">
                           {b.quantity} {b.unit}

@@ -22,7 +22,10 @@ fn test_intel_v60_hardening_and_append_only_ledger() {
     assert_eq!(solvers.len(), 5);
     assert!(t0.elapsed().as_millis() < 500 || cfg!(debug_assertions));
 
-    // 2. Reconcile di_decision_ledger with 600_v6_core_lock.sql triggers active
+    // 2. Reconcile di_decision_ledger with 600_v6_core_lock.sql triggers active.
+    //    The seeded decision was just created, so no horizon has matured and
+    //    reconcile appends nothing (maturity gating, §2.2). Windowed distinct
+    //    7d/30d behavior is covered by di_horizon_reconcile_tests.rs.
     reconcile_di_decision_ledger(&conn, 1, "OWNER_APPROVED", 15_000, "owner-1")
         .expect("reconcile_di_decision_ledger must succeed without UPDATE");
 

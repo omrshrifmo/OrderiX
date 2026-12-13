@@ -1263,7 +1263,7 @@ async fn public_kiosk_menu_handler(
         )?;
         let products = query_rows_params(
             conn,
-            "SELECT CAST(id AS TEXT) AS id, CAST(category_id AS TEXT) AS category_id, name, name_ar, price, image_url
+            "SELECT CAST(id AS TEXT) AS id, CAST(category_id AS TEXT) AS category_id, name, name_ar, COALESCE(price_minor, 0) / 100.0 AS price, COALESCE(price_minor, 0) AS price_minor
              FROM products WHERE COALESCE(is_active, 1) = 1 AND deleted_at IS NULL ORDER BY name ASC",
             &[],
         )?;

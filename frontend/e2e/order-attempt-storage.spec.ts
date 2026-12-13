@@ -138,7 +138,7 @@ test('postpaid: no order is sent and the storage problem is reported when every 
 
   // The toast and the support panel both carry the actionable reason, and the
   // support-ticket flow stays reachable for the local storage problem.
-  await expect(page.getByRole('status')).toContainText(STORAGE_UNAVAILABLE_MESSAGE);
+  await expect(page.getByRole('status').filter({ hasText: STORAGE_UNAVAILABLE_MESSAGE })).toContainText(STORAGE_UNAVAILABLE_MESSAGE);
   await expect(page.getByRole('button', { name: 'Get Help' })).toBeVisible();
   expect(orderRequests, 'a request that cannot be retried safely must not be sent').toHaveLength(0);
 });
@@ -164,7 +164,7 @@ test('postpaid: a sessionStorage fallback keeps the retry key across a reload wi
   await page.getByRole('button', { name: 'Place Order' }).click();
   // The rejection is classified as a server failure, not as a local storage
   // failure, and it is attributed to the order (not printer) support flow.
-  await expect(page.getByRole('status')).toContainText('Failed to place order');
+  await expect(page.getByRole('status').filter({ hasText: 'Failed to place order' })).toContainText('Failed to place order');
   await expect(page.getByText('Order rejected by the local server (HTTP 500)', { exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Get Help' })).toBeVisible();
   expect(orderRequests, 'the first attempt is sent under a durable key').toHaveLength(1);
@@ -231,7 +231,7 @@ test('prepaid: losing the retry state after the order was created replays that o
 
   // The order exists on the server but its retry state could not be stored,
   // so the checkout stops with the actionable storage message.
-  await expect(page.getByRole('status')).toContainText(STORAGE_UNAVAILABLE_MESSAGE);
+  await expect(page.getByRole('status').filter({ hasText: STORAGE_UNAVAILABLE_MESSAGE })).toContainText(STORAGE_UNAVAILABLE_MESSAGE);
   expect(orderRequests, 'the order request itself was sent').toHaveLength(1);
 
   await page.evaluate((lockKey: string) => window.localStorage.setItem(lockKey, 'unlocked'), ATTEMPT_WRITE_LOCK);
@@ -276,6 +276,6 @@ test('prepaid: no order is sent and the storage problem is reported when every a
   await expect(confirmPayment).toBeEnabled();
   await confirmPayment.click();
 
-  await expect(page.getByRole('status')).toContainText(STORAGE_UNAVAILABLE_MESSAGE);
+  await expect(page.getByRole('status').filter({ hasText: STORAGE_UNAVAILABLE_MESSAGE })).toContainText(STORAGE_UNAVAILABLE_MESSAGE);
   expect(orderRequests, 'a checkout that cannot persist its retry keys must not send the order').toHaveLength(0);
 });

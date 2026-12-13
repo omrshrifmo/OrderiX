@@ -1,12 +1,18 @@
 'use client';
 
+import { useEffect } from 'react';
 import { ToastBar, Toaster } from 'react-hot-toast';
-import { useLocale } from 'use-intl';
+import { useLocale, useTranslations } from 'use-intl';
 import { getLanguageDirection, getLanguageFromLocale } from '@/lib/i18n';
+import { registerErrorTranslator } from '@/lib/error-toast';
 
 /** Direction-aware toast host with drain progress bar; remounts on direction
  * flip to safely position toasts inline-end without DOM racing. */
 export function DirectionalToaster() {
+  const tErrors = useTranslations('errors');
+  useEffect(() => {
+    registerErrorTranslator((key: string) => tErrors(key as never));
+  }, [tErrors]);
   const locale = useLocale();
   const language = getLanguageFromLocale(locale) ?? 'en';
   const rtl = getLanguageDirection(language) === 'rtl';

@@ -1,9 +1,12 @@
 # System overview
 
-OrderiX is an offline-first Tauri 2 desktop point-of-sale application. One Tauri 2 main process
-hosts a SQLite database, three HTTP servers, and a set of native window surfaces. There is no
-separate backend host: the API server, the kitchen display server, and the server app server all
-run inside the same process as the UI.
+OrderiX is an offline-first Tauri 2 desktop point-of-sale application. The **packaged** runtime is
+the pure-Rust `crates/orderix-*` workspace (`orderix-cli serve`): Axum/Tokio servers backed by
+`rusqlite` WAL SQLite, serving the static-export frontend, the API, the kitchen display, and the
+server app from one process with no separate backend host. A legacy TypeScript runtime under
+`main/` (Express + `better-sqlite3`) still runs for development and tests (`node dev-server.js`,
+the Playwright fixture) and is linked into packaged builds as a SEA sidecar that the Rust spine
+proxies selected customer-app paths to. Both runtimes serve the same ports and frontend.
 
 This page is the map. Each server and lifecycle rule has its own page; see the links at the end.
 
@@ -11,30 +14,40 @@ This page is the map. Each server and lifecycle rule has its own page; see the l
 
 | Surface | Default port | Module | Purpose |
 | --- | --- | --- | --- |
-| Main API and POS UI | `3001` | [`main/server.ts`](../../main/server.ts) | REST API under `/api`, the static-export frontend, and the KDS WebSocket upgrade. |
-| Kitchen Display | `3002` | [`main/kds-server.ts`](../../main/kds-server.ts) | Standalone KDS page and KDS REST endpoints, for a second screen or a tablet. |
-| Server App | `3003` | [`main/server-app.ts`](../../main/server-app.ts) | A narrow ordering surface for server staff, backed by a filtered proxy to `:3001`. |
+| Main API and POS UI | `3001` | `build_api_router` in [`crates/orderix-core/src/server.rs`](../../crates/orderix-core/src/server.rs) (`start_unified_servers`) | REST API under `/api`, the static-export frontend, and the KDS WebSocket upgrade. |
+| Kitchen Display | `3002` | `build_kds_router` in `server.rs` | Standalone KDS page, KDS REST endpoints, and `/ws/kds`, for a second screen or a tablet. |
+| Server App | `3003` | `build_pwa_router_with_worker_port` in `server.rs` | Standalone waiter/server UI under `/server-standalone/`; legacy `/waiter` and `/shift-manager` paths redirect there, `/menu` redirects to `/kiosk`. |
+| Sentinel | `3009` | `build_sentinel_router` in `server.rs` | Health, checkpoint, and peer-discovery endpoints. |
 
-In `v6.1.1`, the pure-Rust `orderix-core` workspace (`crates/orderix-*`) serves these surfaces via Axum/Tokio and `rusqlite` WAL, replacing the legacy Electron/Node runtime.
+The Rust servers are started by `start_unified_servers` (`crates/orderix-core/src/server.rs:1984`),
+invoked from `orderix-cli serve` (`crates/orderix-cli/src/main.rs:261`). In dev/test, the legacy
+TypeScript servers under `main/` (`main/server.ts`, `main/kds-server.ts`, `main/server-app.ts`) bind
+the same ports instead; `frontend_parity.rs` proxies `/customer-app`, `/qr-menu`, and the `/api`
+wildcard to the `main/` SEA sidecar at `ORDERIX_INTERNAL_API_PORT` when one is present.
 
-The KDS WebSocket is served at path `/kds` on **both** `:3001` and `:3002`. Both servers call the
-same handler, `setupKdsWebSocket` in [`main/services/kds.ts`](../../main/services/kds.ts), so a
-KDS client behaves identically whichever port it connects to.
+The KDS WebSocket is served at path `/kds` on **both** `:3001` and `:3002`, plus `/ws/kds` on
+`:3002`. In the TypeScript runtime both servers call the same handler,
+`setupKdsWebSocket` in [`main/services/kds.ts`](../../main/services/kds.ts); in the Rust runtime the
+handlers are `kds_upgrade_or_page_handler` (`/kds`) and `kds_ws_handler` (`/ws/kds`) in
+`crates/orderix-core/src/server.rs`. A KDS client behaves identically whichever port it connects to.
 
 ```mermaid
 flowchart TB
-  subgraph main["Tauri 2 main process"]
-    DB[(SQLite<br/>flo.db)]
-    API["Express API :3001<br/>/api + static export"]
+  subgraph main["Packaged runtime: Rust orderix-cli serve"]
+    DB[(SQLite<br/>rusqlite WAL)]
+    API["Axum API :3001<br/>/api + static export"]
     KDS["KDS server :3002<br/>/api/kds + /kds-standalone"]
-    APP["Server App :3003<br/>/api (proxy)"]
+    APP["Server App :3003<br/>/server-standalone/"]
+    SENT["Sentinel :3009"]
+    SEASIDE["TS SEA sidecar<br/>main/ via ORDERIX_INTERNAL_API_PORT"]
     WS["KDS WebSocket /kds<br/>shared handler"]
     IPC["Tauri 2 IPC<br/>narrow native surface"]
   end
 
   API --> DB
   KDS --> DB
-  APP -->|"fetch to 127.0.0.1:3001/api"| API
+  APP -->|"redirects /waiter /shift-manager to /server-standalone/"| API
+  API -.->|"frontend_parity proxy"| SEASIDE
   API -.->|"upgrade /kds"| WS
   KDS -.->|"upgrade /kds"| WS
   WS --> DB
@@ -83,7 +96,8 @@ Defaults come from the `PORT`, `KDS_PORT`, and `SERVER_APP_PORT` environment var
 
 ## LAN discovery
 
-On startup the app advertises its OrderiX mDNS service on host `orderix.local`, so the POS
+On startup the app advertises its OrderiX mDNS service on host `orderix.local`
+(`crates/orderix-core/src/discovery.rs` in the Rust runtime), so the POS
 resolves at `orderix.local:<main port>` on the LAN. The TXT record carries the app version and the
 paths and ports of the KDS and server app surfaces, and the startup log prints the LAN IP as a
 fallback for networks where mDNS resolution fails.
@@ -93,13 +107,13 @@ end-to-end suites keep an offline fixture uncontended.
 
 ## The server app is a filtered proxy, not a second API
 
-`main/server-app.ts` does not implement business logic. It authenticates the caller, checks the
-role against the server-app role set, and then forwards a fixed list of paths to
-`http://127.0.0.1:<main port>/api/...` with a real `fetch`, relaying method, query string,
-`Authorization` header, `Idempotency-Key`, and JSON body, and copying the upstream status and body
-back.
-
-Two consequences matter when you work on it:
+In the packaged Rust runtime, `:3003` serves the standalone waiter/server UI directly
+(`/server-standalone/`) and redirects the legacy `/waiter`, `/menu`, and `/shift-manager` paths
+there (`/menu` redirects to `/kiosk`); it no longer proxies business logic (since `v6.3.0`). In the legacy TypeScript runtime,
+`main/server-app.ts` is a filtered proxy: it authenticates the caller, checks the role against the
+server-app role set, and forwards a fixed list of paths to `http://127.0.0.1:<main port>/api/...`,
+relaying method, query string, `Authorization` header, `Idempotency-Key`, and JSON body. Two
+consequences matter when you work on that runtime:
 
 - **Adding an endpoint to `:3001` does not expose it on `:3003`.** A path becomes reachable from
   the server app only when an explicit forwarding route is added to `main/server-app.ts`.

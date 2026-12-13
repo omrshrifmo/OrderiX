@@ -1,0 +1,497 @@
+[
+  {
+    "name": "orderix_discover_nodes",
+    "description": "List and ping configured and local network OrderiX installations.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "custom_node_url": {
+          "type": "string",
+          "description": "Optional node URL to ping and add."
+        }
+      }
+    }
+  },
+  {
+    "name": "orderix_node_diagnostics",
+    "description": "Fetch diagnostics from an OrderiX node (/api/sentinel/diagnostics).",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "node_url": {
+          "type": "string"
+        },
+        "owner_password": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "node_url"
+      ]
+    }
+  },
+  {
+    "name": "orderix_node_insights",
+    "description": "Fetch financial & inventory insights from an OrderiX node (/api/sentinel/insights).",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "node_url": {
+          "type": "string"
+        },
+        "owner_password": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "node_url"
+      ]
+    }
+  },
+  {
+    "name": "orderix_node_license_update",
+    "description": "Activate or revoke an OrderiX node license (.orxlic/.flolic).",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "node_url": {
+          "type": "string"
+        },
+        "action": {
+          "type": "string",
+          "enum": [
+            "activate",
+            "revoke"
+          ]
+        },
+        "tier": {
+          "type": "string"
+        },
+        "auto_renew": {
+          "type": "boolean"
+        },
+        "owner_password": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "node_url",
+        "action"
+      ]
+    }
+  },
+  {
+    "name": "orderix_node_control",
+    "description": "Send start/stop/restart/backup_db/run_safe_fixes control action.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "node_url": {
+          "type": "string"
+        },
+        "action": {
+          "type": "string",
+          "enum": [
+            "start",
+            "stop",
+            "restart",
+            "backup_db",
+            "run_safe_fixes"
+          ]
+        },
+        "owner_password": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "node_url",
+        "action"
+      ]
+    }
+  },
+  {
+    "name": "orderix_node_sql",
+    "description": "Execute a read/admin SQL query against a node via Sentinel.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "node_url": {
+          "type": "string"
+        },
+        "query": {
+          "type": "string"
+        },
+        "owner_password": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "node_url",
+        "query"
+      ]
+    }
+  },
+  {
+    "name": "orderix_node_exec",
+    "description": "Run an allowlisted support probe on a node (/api/sentinel/exec-support).",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "node_url": {
+          "type": "string"
+        },
+        "command": {
+          "type": "string"
+        },
+        "timeout_ms": {
+          "type": "number"
+        },
+        "owner_password": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "node_url",
+        "command"
+      ]
+    }
+  },
+  {
+    "name": "orderix_node_self_update",
+    "description": "Trigger an allowlisted self-update on a node.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "node_url": {
+          "type": "string"
+        },
+        "mode": {
+          "type": "string"
+        },
+        "target_version": {
+          "type": "string"
+        },
+        "owner_password": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "node_url"
+      ]
+    }
+  },
+  {
+    "name": "orderix_node_tunnel",
+    "description": "Manage Cloudflare quick tunnel on a node.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "node_url": {
+          "type": "string"
+        },
+        "action": {
+          "type": "string",
+          "enum": [
+            "status",
+            "start",
+            "stop"
+          ]
+        },
+        "provider": {
+          "type": "string"
+        },
+        "owner_password": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "node_url",
+        "action"
+      ]
+    }
+  },
+  {
+    "name": "orderix_node_screen_snapshot",
+    "description": "Read or capture a live POS screen snapshot from a node.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "node_url": {
+          "type": "string"
+        },
+        "capture_fresh": {
+          "type": "boolean"
+        },
+        "owner_password": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "node_url"
+      ]
+    }
+  },
+  {
+    "name": "orderix_node_renewal_banner",
+    "description": "Show or clear the remote renewal banner on a node.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "node_url": {
+          "type": "string"
+        },
+        "active": {
+          "type": "boolean"
+        },
+        "message": {
+          "type": "string"
+        },
+        "banner_type": {
+          "type": "string",
+          "enum": [
+            "warning",
+            "critical",
+            "info"
+          ]
+        },
+        "action_url": {
+          "type": "string"
+        },
+        "dismissible": {
+          "type": "boolean"
+        },
+        "owner_password": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "node_url",
+        "active"
+      ]
+    }
+  },
+  {
+    "name": "orderix_core_admin_overview",
+    "description": "Fetch unified CoreAdmin overview (/api/core-admin/overview).",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "node_url": {
+          "type": "string"
+        },
+        "bearer_token": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "node_url"
+      ]
+    }
+  },
+  {
+    "name": "orderix_owner_pulse_live",
+    "description": "Fetch OwnerPulse metrics, Menu Engineering matrix, margin leaks, and anti-theft alerts.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "node_url": {
+          "type": "string"
+        },
+        "bearer_token": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "node_url"
+      ]
+    }
+  },
+  {
+    "name": "orderix_local_order_hub_queue",
+    "description": "Fetch LocalOrderHub pending customer/QR/delivery order queue.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "node_url": {
+          "type": "string"
+        },
+        "bearer_token": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "node_url"
+      ]
+    }
+  },
+  {
+    "name": "orderix_loyalty_summary",
+    "description": "Fetch conditional loyalty rules and inactive win-back candidates.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "node_url": {
+          "type": "string"
+        },
+        "inactive_days": {
+          "type": "number"
+        },
+        "bearer_token": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "node_url"
+      ]
+    }
+  },
+  {
+    "name": "orderix_warm_standby_failover",
+    "description": "Promote a Warm Standby OrderiX terminal to Primary Hub with owner/manager PIN.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "node_url": {
+          "type": "string"
+        },
+        "pin": {
+          "type": "string"
+        },
+        "bearer_token": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "node_url",
+        "pin"
+      ]
+    }
+  },
+  {
+    "name": "orderix_intel_bottlenecks",
+    "description": "Get live hourly p50/p95 value-stream bottlenecks across ORDER_TO_CASH, PROCURE_TO_PAY, and REFUND_TO_RECOVERY (اختناقات التشغيل الحية).",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "node_url": {
+          "type": "string"
+        },
+        "bearer_token": {
+          "type": "string"
+        }
+      },
+      "required": []
+    }
+  },
+  {
+    "name": "orderix_intel_recommendations",
+    "description": "Run and fetch all 5 pure-Rust OR solver recommendations (توصيات الذكاء التشغيلي).",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "node_url": {
+          "type": "string"
+        },
+        "bearer_token": {
+          "type": "string"
+        }
+      },
+      "required": []
+    }
+  },
+  {
+    "name": "orderix_intel_decide",
+    "description": "Approve or reject a Decision Intelligence recommendation in append-only di_decision_ledger (اعتماد أو رفض توصية).",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "node_url": {
+          "type": "string"
+        },
+        "decision_id": {
+          "type": "number"
+        },
+        "owner_action": {
+          "type": "string"
+        },
+        "realized_minor": {
+          "type": "number"
+        },
+        "actor_id": {
+          "type": "string"
+        },
+        "bearer_token": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "decision_id",
+        "owner_action",
+        "realized_minor"
+      ]
+    }
+  },
+  {
+    "name": "orderix_intel_genui",
+    "description": "Fetch safe i64-backed Owner BI GenUI cards in Arabic & English (بطاقات ذكاء الأعمال للمالك).",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "node_url": {
+          "type": "string"
+        },
+        "bearer_token": {
+          "type": "string"
+        }
+      },
+      "required": []
+    }
+  },
+  {
+    "name": "orderix_commerce_menu_stock",
+    "description": "Permissioned MCP 2026-07-28 read-only menu & live stock query for external agentic commerce.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "node_url": {
+          "type": "string"
+        },
+        "bearer_token": {
+          "type": "string"
+        }
+      },
+      "required": []
+    }
+  },
+  {
+    "name": "orderix_commerce_order_intake",
+    "description": "Permissioned MCP 2026-07-28 direct order intake (requires explicit confirmed=true and Idempotency-Key).",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "node_url": {
+          "type": "string"
+        },
+        "confirmed": {
+          "type": "boolean"
+        },
+        "idempotency_key": {
+          "type": "string"
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          }
+        },
+        "bearer_token": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "confirmed",
+        "items"
+      ]
+    }
+  }
+]

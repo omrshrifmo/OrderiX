@@ -70,7 +70,7 @@ export default function BetaChannelToggle() {
               enabled ? 'translate-x-4' : ''
             }`} />
           </span>
-          <span className="ml-2 text-sm font-medium text-foreground">
+          <span className="ms-2 text-sm font-medium text-foreground">
             {enabled ? t('betaOn') : t('betaOff')}
           </span>
         </label>

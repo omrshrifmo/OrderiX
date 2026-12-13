@@ -1,5 +1,5 @@
 use anyhow::Result;
-use rusqlite::Connection;
+use rusqlite::{Connection, OptionalExtension};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use uuid::Uuid;
@@ -545,6 +545,16 @@ pub fn post_balanced_journal(
 ) -> Result<String> {
     let today = chrono::Utc::now().format("%Y-%m-%d").to_string();
     let period = chrono::Utc::now().format("%Y-%m").to_string();
+    let period_status: Option<String> = conn
+        .query_row(
+            "SELECT status FROM fiscal_periods WHERE period_code = ?1",
+            [&period],
+            |r| r.get(0),
+        )
+        .optional()?;
+    if period_status.as_deref() == Some("LOCKED") {
+        anyhow::bail!("Fiscal period {period} is LOCKED");
+    }
     if let Ok(reason) = conn.query_row(
         "SELECT COALESCE(reason, 'Fiscal period locked') FROM fiscal_period_locks WHERE period_label = ?1 LIMIT 1",
         [&period],

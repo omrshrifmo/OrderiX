@@ -97,3 +97,91 @@ pub fn build_scrubbed_diagnostic_bundle(conn: &Connection) -> Result<ScrubbedDia
         pii_stripped: true,
     })
 }
+
+/// One real-probe line of the Store Doctor pre-service checkup.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct StoreDoctorCheck {
+    /// Stable machine key (e.g. `database`, `printers`, `license`).
+    pub key: String,
+    /// `ok` | `warn` | `fail`.
+    pub status: String,
+    /// Human-readable detail (never contains secrets or PII).
+    pub detail: String,
+}
+
+/// Store Doctor: pre-service checkup over real probes (DB integrity/WAL,
+/// pending print jobs, fiscal queue, license presence). Pure reads only,
+/// safe inside a read-only connection.
+pub fn build_store_doctor_report(conn: &Connection) -> Result<Vec<StoreDoctorCheck>> {
+    let mut checks = Vec::new();
+
+    let integrity: String = conn.query_row("PRAGMA integrity_check;", [], |r| r.get(0))?;
+    let journal_mode: String = conn.query_row("PRAGMA journal_mode;", [], |r| r.get(0))?;
+    let (db_status, db_detail) = if integrity == "ok" {
+        ("ok", format!("integrity ok, journal_mode={journal_mode}"))
+    } else {
+        ("fail", format!("integrity: {integrity}"))
+    };
+    checks.push(StoreDoctorCheck {
+        key: "database".to_string(),
+        status: db_status.to_string(),
+        detail: db_detail,
+    });
+
+    let table_exists = |name: &str| -> bool {
+        conn.query_row(
+            "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name=?1",
+            [name],
+            |r| r.get::<_, i64>(0),
+        )
+        .unwrap_or(0)
+            > 0
+    };
+
+    let pending_print: i64 = if table_exists("print_jobs") {
+        conn.query_row(
+            "SELECT COUNT(*) FROM print_jobs WHERE status IN ('QUEUED', 'FAILED')",
+            [],
+            |r| r.get(0),
+        )?
+    } else {
+        0
+    };
+    checks.push(StoreDoctorCheck {
+        key: "printers".to_string(),
+        status: if pending_print == 0 { "ok" } else { "warn" }.to_string(),
+        detail: format!("{pending_print} pending/failed print jobs"),
+    });
+
+    let queued_fiscal: i64 = if table_exists("fiscal_documents") {
+        conn.query_row(
+            "SELECT COUNT(*) FROM fiscal_documents WHERE submit_status = 'QUEUED'",
+            [],
+            |r| r.get(0),
+        )?
+    } else {
+        0
+    };
+    checks.push(StoreDoctorCheck {
+        key: "fiscal".to_string(),
+        status: if queued_fiscal == 0 { "ok" } else { "warn" }.to_string(),
+        detail: format!("{queued_fiscal} fiscal documents queued"),
+    });
+
+    let license_present: i64 = if table_exists("license_records") {
+        conn.query_row("SELECT COUNT(*) FROM license_records", [], |r| r.get(0))?
+    } else {
+        0
+    };
+    checks.push(StoreDoctorCheck {
+        key: "license".to_string(),
+        status: if license_present > 0 { "ok" } else { "warn" }.to_string(),
+        detail: if license_present > 0 {
+            "license record present".to_string()
+        } else {
+            "no license record; trial/grace mode".to_string()
+        },
+    });
+
+    Ok(checks)
+}

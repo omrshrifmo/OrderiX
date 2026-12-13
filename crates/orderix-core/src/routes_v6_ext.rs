@@ -9,8 +9,9 @@ use serde::Deserialize;
 use sha2::{Digest, Sha256};
 
 use crate::accounting_statutory::{
-    build_cpa_vault_zip_bytes, post_intercompany_elimination, reconcile_bank_statement_csv_or_ofx,
-    register_fixed_asset, register_ifrs16_lease, run_eas10_monthly_depreciation,
+    build_cpa_vault_zip_bytes, post_intercompany_elimination, post_reversing_entry,
+    reconcile_bank_statement_csv_or_ofx, register_fixed_asset, register_ifrs16_lease,
+    run_eas10_monthly_depreciation,
 };
 use crate::card_replacement::{reconcile_cashless_webhook, settle_closed_loop_wallet_or_tab};
 use crate::importers::{
@@ -117,6 +118,10 @@ pub fn v6_ext_router() -> Router<AppState> {
         .route("/api/v6/finance/form-41", get(v6_egypt_form41_handler))
         .route("/api/v6/finance/eas24-deferred-tax", get(v6_eas24_handler))
         .route("/api/v6/finance/eas13-fx-reval", post(v6_eas13_handler))
+        .route(
+            "/api/v6/finance/journals/{je_uuid}/reverse",
+            post(v6_reverse_journal_handler),
+        )
         .route("/api/v6/support/bundle", get(v6_support_bundle_handler))
         .route(
             "/api/v6/backup/shift-close",
@@ -247,11 +252,17 @@ pub fn v6_ext_router() -> Router<AppState> {
 }
 
 fn err_resp(e: anyhow::Error) -> axum::response::Response {
-    (
-        StatusCode::BAD_REQUEST,
-        Json(serde_json::json!({ "error": e.to_string() })),
-    )
-        .into_response()
+    let msg = e.to_string();
+    let code = if msg.contains("is LOCKED") || msg.contains("is hard-locked") {
+        StatusCode::CONFLICT
+    } else if msg.contains("not found") {
+        StatusCode::NOT_FOUND
+    } else if msg.contains("already reversed") {
+        StatusCode::CONFLICT
+    } else {
+        StatusCode::BAD_REQUEST
+    };
+    (code, Json(serde_json::json!({ "error": msg }))).into_response()
 }
 
 async fn cpa_vault_zip_handler(State(st): State<AppState>) -> impl IntoResponse {
@@ -1796,6 +1807,53 @@ struct RivalMigrationImportReq {
 
 fn default_import_kind() -> ImportKind {
     ImportKind::Catalog
+}
+
+#[derive(Deserialize)]
+struct ReverseJournalReq {
+    reason: Option<String>,
+}
+
+async fn v6_reverse_journal_handler(
+    State(st): State<AppState>,
+    headers: HeaderMap,
+    axum::extract::Path(je_uuid): axum::extract::Path<String>,
+    body: Option<Json<ReverseJournalReq>>,
+) -> impl IntoResponse {
+    if crate::security::validate_resource_id(&je_uuid, "je_uuid").is_err() {
+        return (
+            StatusCode::BAD_REQUEST,
+            Json(serde_json::json!({ "error": "invalid je_uuid" })),
+        )
+            .into_response();
+    }
+    let _ = headers;
+    if let Some(Json(b)) = &body
+        && let Some(reason) = &b.reason
+    {
+        tracing::debug!(je_uuid = %je_uuid, reason = %reason, "journal reversal requested");
+    }
+    match st
+        .db
+        .write(move |conn| {
+            let already: bool = conn.query_row(
+                "SELECT EXISTS(SELECT 1 FROM journal_entries WHERE source_type = 'REVERSAL' AND source_id = ?1)",
+                rusqlite::params![je_uuid.clone()],
+                |r| r.get::<_, i64>(0),
+            ).map(|v| v != 0)?;
+            anyhow::ensure!(!already, "journal {je_uuid} already reversed");
+            let reversal_uuid = post_reversing_entry(conn, &je_uuid)?;
+            Ok(serde_json::json!({
+                "ok": true,
+                "original_je_uuid": je_uuid,
+                "reversal_je_uuid": reversal_uuid,
+            }))
+        })
+        .await
+    {
+        Ok(val) => Json(val).into_response(),
+        Err(e) => err_resp(e),
+    }
 }
 
 #[derive(Deserialize)]

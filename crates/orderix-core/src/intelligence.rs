@@ -687,32 +687,89 @@ pub fn evaluate_dmn15_policy(
     }
 }
 
-/// Reconciles realized EAS P&L by appending 7d and 30d horizon rows to `di_decision_outcomes`.
+/// EAS net profit (minor units) over the half-open window
+/// `[start_date, end_date_exclusive)` from GL accounts 4101/5101/61xx —
+/// the same accounts `compute_human_pulse` uses for a single day.
+fn eas_net_profit_window(
+    conn: &Connection,
+    start_date: &str,
+    end_date_exclusive: &str,
+) -> Result<i64> {
+    let revenue: i64 = conn.query_row(
+        "SELECT COALESCE(SUM(jl.credit_minor - jl.debit_minor), 0)
+         FROM journal_lines jl JOIN journal_entries je ON je.je_id = jl.je_id
+         WHERE jl.account_id = '4101' AND je.entry_date >= ?1 AND je.entry_date < ?2",
+        rusqlite::params![start_date, end_date_exclusive],
+        |r| r.get(0),
+    )?;
+    let cogs: i64 = conn.query_row(
+        "SELECT COALESCE(SUM(jl.debit_minor - jl.credit_minor), 0)
+         FROM journal_lines jl JOIN journal_entries je ON je.je_id = jl.je_id
+         WHERE jl.account_id = '5101' AND je.entry_date >= ?1 AND je.entry_date < ?2",
+        rusqlite::params![start_date, end_date_exclusive],
+        |r| r.get(0),
+    )?;
+    let overhead: i64 = conn.query_row(
+        "SELECT COALESCE(SUM(jl.debit_minor - jl.credit_minor), 0)
+         FROM journal_lines jl JOIN journal_entries je ON je.je_id = jl.je_id
+         WHERE jl.account_id IN ('6101', '6102', '6103')
+           AND je.entry_date >= ?1 AND je.entry_date < ?2",
+        rusqlite::params![start_date, end_date_exclusive],
+        |r| r.get(0),
+    )?;
+    Ok(revenue - cogs - overhead)
+}
+
+/// Reconciles realized EAS P&L by appending horizon rows to `di_decision_outcomes`.
+///
+/// Each horizon (7d/30d) is computed from the GL window starting at the
+/// decision date and is only recorded once that horizon has matured
+/// (`now >= decided_at + horizon`). Rows are append-only; re-running
+/// reconcile for an already-recorded horizon is a no-op for that horizon.
+/// `realized_minor` (owner-supplied at approval) is not written here —
+/// pre-6.3.0 this copied the same value into both horizon rows.
 pub fn reconcile_di_decision_ledger(
     conn: &Connection,
     decision_id: i64,
     _owner_action: &str,
-    realized_minor: i64,
+    _realized_minor: i64,
     _actor_id: &str,
 ) -> Result<()> {
-    let projected_minor: i64 = conn.query_row(
-        "SELECT projected_minor FROM di_decision_ledger WHERE decision_id = ?1",
+    let (projected_minor, decided_at_ms): (i64, i64) = conn.query_row(
+        "SELECT projected_minor, decided_at_ms FROM di_decision_ledger WHERE decision_id = ?1",
         [decision_id],
-        |r| r.get(0),
+        |r| Ok((r.get(0)?, r.get(1)?)),
     )?;
     let now_ms = chrono::Utc::now().timestamp_millis();
+    let decided_date = chrono::DateTime::from_timestamp_millis(decided_at_ms)
+        .map(|dt| dt.format("%Y-%m-%d").to_string())
+        .unwrap_or_else(|| chrono::Utc::now().format("%Y-%m-%d").to_string());
+    let decided_naive = chrono::NaiveDate::parse_from_str(&decided_date, "%Y-%m-%d")
+        .unwrap_or_else(|_| chrono::Utc::now().date_naive());
+
     for horizon_days in [7_i64, 30_i64] {
+        let horizon_ms = horizon_days * 24 * 3600 * 1000;
+        if now_ms < decided_at_ms + horizon_ms {
+            continue; // horizon not yet mature — never recorded early
+        }
+        let already: bool = conn.query_row(
+            "SELECT EXISTS(SELECT 1 FROM di_decision_outcomes
+             WHERE decision_id = ?1 AND horizon_days = ?2)",
+            rusqlite::params![decision_id, horizon_days],
+            |r| r.get(0),
+        )?;
+        if already {
+            continue; // append-only ledger: one row per horizon
+        }
+        let end_date = (decided_naive + chrono::Duration::days(horizon_days))
+            .format("%Y-%m-%d")
+            .to_string();
+        let realized = eas_net_profit_window(conn, &decided_date, &end_date)?;
         conn.execute(
             "INSERT INTO di_decision_outcomes
              (decision_id, horizon_days, realized_minor, counterfactual_minor, recorded_at_ms)
              VALUES (?1, ?2, ?3, ?4, ?5)",
-            rusqlite::params![
-                decision_id,
-                horizon_days,
-                realized_minor,
-                projected_minor,
-                now_ms
-            ],
+            rusqlite::params![decision_id, horizon_days, realized, projected_minor, now_ms],
         )?;
     }
     Ok(())

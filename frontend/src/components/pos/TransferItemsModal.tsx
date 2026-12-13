@@ -162,7 +162,7 @@ export default function TransferItemsModal({ order, currentTable, onClose, onSuc
             <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-2">
               {t('selectItemsToMove')}
             </p>
-            <div className="space-y-2 max-h-56 overflow-y-auto pr-1">
+            <div className="space-y-2 max-h-56 overflow-y-auto pe-1">
               {activeItems.map((item) => {
                 const isSelected = Boolean(selectedQuantities[item.id]);
                 const qtyToMove = selectedQuantities[item.id] || item.quantity;

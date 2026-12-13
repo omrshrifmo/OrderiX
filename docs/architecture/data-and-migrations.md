@@ -2,8 +2,13 @@
 
 OrderiX stores everything in one SQLite WAL database managed by `crates/orderix-db` (`rusqlite` WAL) and legacy `main/db.ts` compatibility bindings. Schema change is append-only and versioned (`500` -> `604` in `v6.1.1`). This page covers where the file lives, how a version becomes a migration, what protects customer data on the way, and how to verify all of it.
 
-The code is [`main/db.ts`](../../main/db.ts). It is large and owns more than the schema; the
-sections below are the parts a contributor needs in order to change it safely.
+The sections below describe the TypeScript dev/test runtime
+([`main/db.ts`](../../main/db.ts) + `better-sqlite3`, which names its file `flo.db`). The packaged
+Rust runtime has its own migration registry in
+[`crates/orderix-db/src/migrations.rs`](../../crates/orderix-db/src/migrations.rs)
+(`LATEST_SCHEMA_VERSION = 604`) and opens the database at the `--db` path (or the packaged data
+directory); both registries are append-only and versioned, and startup fails closed when a database
+is newer than the build supports. The rest of this page is written against the TypeScript runtime.
 
 ## Database location
 
@@ -14,8 +19,9 @@ sections below are the parts a contributor needs in order to change it safely.
 2. `app.getPath('userData')` in a packaged build.
 3. The project root in an unpackaged run, computed from the compiled output location.
 
-The file is named `flo.db`. The backup directory is `backups/` under `userData`, and the
-first-start marker is `.flo-db-initialized` under `userData`.
+In the TypeScript runtime the file is named `flo.db` (`main/db.ts:425`). The backup directory is
+`backups/` under `userData`, and the first-start marker is `.flo-db-initialized` under `userData`.
+The Rust runtime has no filename requirement; it opens the path passed via `--db`.
 
 ## Connection pragmas
 

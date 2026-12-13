@@ -921,6 +921,29 @@ async fn create_product(
         )));
     }
 
+    // Tax rate: canonical storage is integer tax_rate_bps. Accept explicit
+    // tax_rate_bps (integer 0..=10000) or legacy tax_rate (percent, converted
+    // via to_bps_range). Explicit tax_rate_bps wins. Fresh schemas have no
+    // legacy `tax_rate` column, so INSERTs must never name it (6.3.0 fix).
+    let tax_rate_bps: i64 = if let Some(v) = obj.get("tax_rate_bps").filter(|x| !x.is_null()) {
+        let n = v
+            .as_i64()
+            .ok_or_else(|| ApiError::unprocessable("tax_rate_bps must be an integer"))?;
+        if !(0..=10_000).contains(&n) {
+            return Err(ApiError::unprocessable(
+                "tax_rate_bps must be between 0 and 10000",
+            ));
+        }
+        n
+    } else if let Some(v) = obj.get("tax_rate").filter(|x| !x.is_null()) {
+        match json_f64(v, "tax_rate")? {
+            Some(pct) => to_bps_range(pct, "tax_rate", 0.0, 100.0)?,
+            None => 0,
+        }
+    } else {
+        0
+    };
+
     validate_image_data_uri(obj.get("image_url"))?;
 
     let category_id = obj
@@ -1090,7 +1113,7 @@ async fn create_product(
                 id, category_id, name, name_ar, description, sku, barcode,
                 price_minor, cost_minor, sale_unit, allow_fractional_quantity, weight_precision,
                 inventory_product_id, inventory_deduction_quantity,
-                tax_type, tax_rate, tax_rate_bps, tax_category_id, tax_behavior,
+                tax_type, tax_rate_bps, tax_category_id, tax_behavior,
                 track_inventory, quantity_micro, low_stock_threshold, low_stock_threshold_micro,
                 is_active, skip_kitchen, image_url, sort_order, cb_percent, cb_bps, tags,
                 created_at, updated_at
@@ -1098,7 +1121,7 @@ async fn create_product(
                 ?1, ?2, ?3, ?4, ?5, ?6, ?7,
                 ?8, ?9, ?10, ?11, ?12,
                 ?13, ?14,
-                'none', 0, 0, ?15, ?16,
+                'none', ?28, ?15, ?16,
                 ?17, ?18, ?19, ?20,
                 ?21, ?22, ?23, ?24, ?25, ?26, ?27,
                 datetime('now'), datetime('now')
@@ -1133,8 +1156,9 @@ async fn create_product(
                 image_url,
                 sort_order,
                 cb_bps.map(bps_to_pct),
-                cb_bps,
+                cb_bps.unwrap_or(0),
                 tags_json,
+                tax_rate_bps,
             ],
         )?;
         for agid in &addon_group_ids {
@@ -1225,6 +1249,26 @@ async fn update_product(
             VALID_TAX_BEHAVIORS.join(", ")
         )));
     }
+    // Validate tax_rate_bps/tax_rate up front (same contract as create).
+    let tax_bps_update: Option<i64> =
+        if let Some(v) = obj.get("tax_rate_bps").filter(|x| !x.is_null()) {
+            let n = v
+                .as_i64()
+                .ok_or_else(|| ApiError::unprocessable("tax_rate_bps must be an integer"))?;
+            if !(0..=10_000).contains(&n) {
+                return Err(ApiError::unprocessable(
+                    "tax_rate_bps must be between 0 and 10000",
+                ));
+            }
+            Some(n)
+        } else if let Some(v) = obj.get("tax_rate").filter(|x| !x.is_null()) {
+            match json_f64(v, "tax_rate")? {
+                Some(pct) => Some(to_bps_range(pct, "tax_rate", 0.0, 100.0)?),
+                None => None,
+            }
+        } else {
+            None
+        };
     if obj.contains_key("image_url") {
         validate_image_data_uri(obj.get("image_url"))?;
     }
@@ -1411,6 +1455,12 @@ async fn update_product(
                 rusqlite::params![tb, pid],
             )?;
         }
+        if let Some(bps) = tax_bps_update {
+            tx.execute(
+                "UPDATE products SET tax_rate_bps = ?1 WHERE id = ?2",
+                rusqlite::params![bps, pid],
+            )?;
+        }
         if obj.contains_key("track_inventory") {
             let ti = json_bool(obj.get("track_inventory"), false);
             tx.execute(
@@ -1462,7 +1512,7 @@ async fn update_product(
             let cbps = cbp.map(|v| (v * BPS_SCALE).round() as i64);
             tx.execute(
                 "UPDATE products SET cb_percent = ?1, cb_bps = ?2 WHERE id = ?3",
-                rusqlite::params![cbp, cbps, pid],
+                rusqlite::params![cbp, cbps.unwrap_or(0), pid],
             )?;
         }
         if let Some(Value::Array(tags)) = obj.get("tags") {
@@ -1670,7 +1720,7 @@ async fn loyalty_global_rate_candidates(
 async fn apply_global_loyalty_rate(State(st): State<AppState>) -> Result<Json<Value>, ApiError> {
     let updated: i64 = run_write_api(&st.db, |conn| {
         let changed = conn.execute(
-            "UPDATE products SET cb_percent = NULL, cb_bps = NULL, updated_at = datetime('now')
+            "UPDATE products SET cb_percent = NULL, cb_bps = 0, updated_at = datetime('now')
              WHERE (cb_percent = 0 OR cb_bps = 0) AND deleted_at IS NULL",
             [],
         )?;
@@ -3488,7 +3538,7 @@ async fn menu_csv_import_handler(
                              WHERE id=?13",
                             rusqlite::params![
                                 name, category_id, price_minor, desc, cost_minor,
-                                tax_cat, tax_beh, cb_val, cb_bps, tags_json, is_active, sku, pid
+                                tax_cat, tax_beh, cb_val, cb_bps.unwrap_or(0), tags_json, is_active, sku, pid
                             ],
                         )?;
                         if was_active == 0 && is_active == 1 {
@@ -3512,11 +3562,11 @@ async fn menu_csv_import_handler(
                     }
                     let pid = format!("prod-{}", &Uuid::new_v4().to_string()[..12]);
                     tx.execute(
-                        "INSERT INTO products (id, name, category_id, price_minor, description, cost_minor, tax_type, tax_rate, tax_rate_bps, tax_category_id, tax_behavior, cb_percent, cb_bps, tags, is_active, sku, sort_order, created_at, updated_at)
-                         VALUES (?1, ?2, ?3, ?4, ?5, ?6, 'none', 0, 0, ?7, ?8, ?9, ?10, ?11, ?12, ?13, 0, datetime('now'), datetime('now'))",
+                        "INSERT INTO products (id, name, category_id, price_minor, description, cost_minor, tax_type, tax_rate_bps, tax_category_id, tax_behavior, cb_percent, cb_bps, tags, is_active, sku, sort_order, created_at, updated_at)
+                         VALUES (?1, ?2, ?3, ?4, ?5, ?6, 'none', 0, ?7, ?8, ?9, ?10, ?11, ?12, ?13, 0, datetime('now'), datetime('now'))",
                         rusqlite::params![
                             pid, name, category_id, price_minor, desc, cost_minor,
-                            tax_cat, tax_beh, cb_val, cb_bps, tags_json, is_active, sku
+                            tax_cat, tax_beh, cb_val, cb_bps.unwrap_or(0), tags_json, is_active, sku
                         ],
                     )?;
                     created += 1;

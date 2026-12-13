@@ -280,7 +280,7 @@ interface RowProps {
 function Row({ label, sublabel, value, first, bold }: RowProps) {
   return (
     <div className={`flex items-baseline justify-between ${first ? '' : 'mt-1'}`}>
-      <div className="min-w-0 flex-1 pr-3">
+      <div className="min-w-0 flex-1 pe-3">
         <p className={`truncate text-sm ${bold ? 'font-semibold' : ''}`}>{label}</p>
         {sublabel && <p className="truncate text-[11px] text-zinc-500">{sublabel}</p>}
       </div>

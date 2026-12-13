@@ -3,7 +3,9 @@
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useAuthStore } from '@/store/auth';
+import { useTranslations } from 'use-intl';
 import GuidedTour from '@/components/GuidedTour';
+import { authFetch } from '@/lib/api';
 
 interface LicenseStatus {
   tier: string;
@@ -15,14 +17,11 @@ interface LicenseStatus {
   offline_signed: boolean;
 }
 
-const CHECKLIST_ITEMS = [
-  { id: 'setup_store', label: 'Complete 5-minute store setup wizard' },
-  { id: 'import_menu', label: 'Import menu, modifiers & BOM (CSV/Excel)' },
-  { id: 'test_order', label: 'Place a practice order with per-add-on quantities' },
-  { id: 'shift_backup', label: 'Verify encrypted backup on shift close' },
-];
+const CHECKLIST_IDS = ['setup_store', 'import_menu', 'test_order', 'shift_backup'] as const;
+const CHECKLIST_KEYS = ['b9CheckSetup', 'b9CheckImport', 'b9CheckOrder', 'b9CheckBackup'] as const;
 
 export default function B9ProductizationPanel() {
+  const t = useTranslations('v6Suite');
   const user = useAuthStore((s) => s.user);
   const role = (user as unknown as { role?: string } | null)?.role;
   const isOwnerOrAdmin = !user || role === 'owner' || role === 'admin';
@@ -79,7 +78,7 @@ export default function B9ProductizationPanel() {
 
   useEffect(() => {
     if (!isOwnerOrAdmin) return;
-    fetch('/api/v6/license/status')
+    authFetch('/api/v6/license/status')
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => d && setLicense(d))
       .catch(() => {});
@@ -105,7 +104,7 @@ export default function B9ProductizationPanel() {
   };
 
   const exportSupportBundle = async () => {
-    const r = await fetch('/api/v6/support/bundle');
+    const r = await authFetch('/api/v6/support/bundle');
     if (!r.ok) return;
     const blob = new Blob([await r.text()], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
@@ -118,7 +117,7 @@ export default function B9ProductizationPanel() {
   };
 
   const triggerShiftBackup = async () => {
-    const r = await fetch('/api/v6/backup/shift-close', { method: 'POST' });
+    const r = await authFetch('/api/v6/backup/shift-close', { method: 'POST' });
     if (r.ok) {
       const data = await r.json();
       setStatusMsg(`Encrypted shift-close backup created: ${data.backup_id}`);
@@ -131,16 +130,16 @@ export default function B9ProductizationPanel() {
     <div className="space-y-4 rounded-xl border border-[#1E2438] bg-[#121521] p-4 text-[#F0F4FF]">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h2 className="text-lg font-bold text-[#00F0FF]">v6.2.0 Adoption & Productization</h2>
+          <h2 className="text-lg font-bold text-[#00F0FF]">{t('b9Title')}</h2>
           <p className="text-xs text-[#8A93B2]">
-            Guided onboarding, Sample Cafe Demo Mode, Setup Wizard, Backup/Restore & Offline License
+            {t('b9Subtitle')}
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
           <button
             onClick={async () => {
               const next = !demoMode;
-              const r = await fetch(next ? '/api/v6/demo/activate' : '/api/v6/demo/exit', { method: 'POST' }).catch(() => null);
+              const r = await authFetch(next ? '/api/v6/demo/activate' : '/api/v6/demo/exit', { method: 'POST' }).catch(() => null);
               if (!r?.ok) { setStatusMsg(`Demo ${next ? 'activate' : 'exit'} failed (${r?.status ?? 'network'}).`); return; }
               togglePref('orderix_demo_mode', next, setDemoMode);
               setStatusMsg(next ? 'Sample Cafe Demo Mode active (isolated DB).' : 'Exited Demo Mode.');
@@ -149,19 +148,19 @@ export default function B9ProductizationPanel() {
               demoMode ? 'bg-[#EF4444] text-white' : 'bg-[#00F0FF] text-[#090A0F]'
             }`}
           >
-            {demoMode ? 'Exit Sample Cafe Demo' : 'Try with Sample Cafe Data'}
+            {demoMode ? t('b9DemoExit') : t('b9DemoTry')}
           </button>
           <button
             onClick={exportSupportBundle}
             className="px-3 py-1.5 rounded bg-[#3BA1E3] text-[#090A0F] text-xs font-semibold"
           >
-            Export Support Bundle (Redacted)
+            {t('b9ExportBundle')}
           </button>
           <button
             onClick={triggerShiftBackup}
             className="px-3 py-1.5 rounded bg-[#10B981] text-[#090A0F] text-xs font-semibold"
           >
-            Encrypted Shift-Close Backup
+            {t('b9ShiftBackup')}
           </button>
         </div>
       </div>
@@ -173,10 +172,10 @@ export default function B9ProductizationPanel() {
       )}
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        {/* Guided Tour & Practice Checklist */}
+        {/* {t('b9TourTitle')} */}
         <div className="rounded-lg border border-[#1E2438] bg-[#090A0F] p-3 space-y-2">
-          <h3 className="text-sm font-semibold text-[#F0F4FF]">Guided Tour & Practice Checklist</h3>
-          {CHECKLIST_ITEMS.map((item) => (
+          <h3 className="text-sm font-semibold text-[#F0F4FF]">{t('b9TourTitle')}</h3>
+          {CHECKLIST_IDS.map((id, idx) => { const item = { id, label: t(CHECKLIST_KEYS[idx]) }; return (
             <label key={item.id} className="flex items-center gap-2 text-xs text-[#8A93B2] cursor-pointer">
               <input
                 type="checkbox"
@@ -187,14 +186,14 @@ export default function B9ProductizationPanel() {
                 {item.label}
               </span>
             </label>
-          ))}
+          ); })}
         </div>
 
         {/* FloCafe-inspired POS Toggles */}
         <div className="rounded-lg border border-[#1E2438] bg-[#090A0F] p-3 space-y-2">
-          <h3 className="text-sm font-semibold text-[#F0F4FF]">POS & Ordering Preferences</h3>
+          <h3 className="text-sm font-semibold text-[#F0F4FF]">{t('b9PosPrefs')}</h3>
           <label className="flex items-center justify-between text-xs text-[#8A93B2]">
-            <span>Opt-in Table-First POS Home</span>
+            <span>{t('b9TableFirst')}</span>
             <input
               type="checkbox"
               checked={tableFirstPos}
@@ -202,7 +201,7 @@ export default function B9ProductizationPanel() {
             />
           </label>
           <label className="flex items-center justify-between text-xs text-[#8A93B2]">
-            <span>Per-Add-on Quantities</span>
+            <span>{t('b9AddonQty')}</span>
             <input
               type="checkbox"
               checked={addonQty}
@@ -210,7 +209,7 @@ export default function B9ProductizationPanel() {
             />
           </label>
           <label className="flex items-center justify-between text-xs text-[#8A93B2]">
-            <span>Online-Ordering Payments (Pickup/Delivery)</span>
+            <span>{t('b9OnlinePay')}</span>
             <input
               type="checkbox"
               checked={onlinePay}
@@ -219,44 +218,44 @@ export default function B9ProductizationPanel() {
           </label>
         </div>
 
-        {/* Offline-Signed License Status */}
+        {/* {t('b9LicenseTitle')} Status */}
         <div className="rounded-lg border border-[#1E2438] bg-[#090A0F] p-3 space-y-1 text-xs text-[#8A93B2]">
           <h3 className="text-sm font-semibold text-[#F0F4FF]">Offline-Signed License</h3>
-          <div>Tier: <span className="text-[#00F0FF] font-semibold">{license?.tier ?? 'COMMUNITY'}</span></div>
-          <div>Branch Limit: <span className="text-[#F0F4FF]">{license?.branch_limit ?? 3}</span></div>
-          <div>Grace Period: <span className="text-[#10B981]">{license?.grace_period_days ?? 7} days</span></div>
-          <div>Status: <span className="text-[#F0F4FF]">{license?.expired ? 'Expired' : license?.grace_period_active ? 'Grace Period Active' : 'Active'}</span></div>
+          <div>{t('b9Tier')}: <span className="text-[#00F0FF] font-semibold">{license?.tier ?? 'COMMUNITY'}</span></div>
+          <div>{t('b9BranchLimit')}: <span className="text-[#F0F4FF]">{license?.branch_limit ?? 3}</span></div>
+          <div>{t('b9GracePeriod')}: <span className="text-[#10B981]">{license?.grace_period_days ?? 7} {t('b9Days')}</span></div>
+          <div>{t('b9Status')}: <span className="text-[#F0F4FF]">{license?.expired ? t('b9Expired') : license?.grace_period_active ? t('b9GraceActive') : t('b9Active')}</span></div>
         </div>
       </div>
 
       <div className="flex flex-wrap gap-2 text-xs">
-        <Link href="/setup" className="underline text-[#00F0FF]">Open Setup Wizard</Link>
-        <Link href="/settings/restore" className="underline text-[#00F0FF]">Open Restore Screen</Link>
-        <Link href="/products/import" className="underline text-[#00F0FF]">Import Products (CSV)</Link>
-        <button type="button" onClick={() => { try { localStorage.removeItem('orderix_tour_done'); } catch { /* ignore */ } window.location.reload(); }} className="underline text-[#00F0FF]">Start Guided Tour</button>
+        <Link href="/setup" className="underline text-[#00F0FF]">{t('b9OpenSetup')}</Link>
+        <Link href="/settings/restore" className="underline text-[#00F0FF]">{t('b9OpenRestore')}</Link>
+        <Link href="/products/import" className="underline text-[#00F0FF]">{t('b9ImportProducts')}</Link>
+        <button type="button" onClick={() => { try { localStorage.removeItem('orderix_tour_done'); } catch { /* ignore */ } window.location.reload(); }} className="underline text-[#00F0FF]">{t('b9StartTour')}</button>
       </div>
       <GuidedTour />
 
-      {/* 5-Minute Setup Wizard */}
+      {/* {t('b9WizardTitle')} */}
       <div className="rounded-lg border border-[#1E2438] bg-[#090A0F] p-3 space-y-2">
-        <h3 className="text-sm font-semibold text-[#F0F4FF]">5-Minute Setup Wizard</h3>
+        <h3 className="text-sm font-semibold text-[#F0F4FF]">{t('b9WizardTitle')}</h3>
         <div className="grid grid-cols-2 md:grid-cols-5 gap-2 text-xs">
           <input
             value={wizard.name}
             onChange={(e) => setWizard({ ...wizard, name: e.target.value })}
-            placeholder="Store Name"
-            className="rounded border border-[#1E2438] bg-[#121521] px-2 py-1"
+            placeholder={t('b9StoreNamePh')}
+            className="rounded border border-[#1E2438] bg-[#121521] text-[#F0F4FF] [color-scheme:dark] px-2 py-1"
           />
           <input
             value={wizard.currency}
             onChange={(e) => setWizard({ ...wizard, currency: e.target.value })}
-            placeholder="Currency"
+            placeholder={t('b9CurrencyPh')}
             className="rounded border border-[#1E2438] bg-[#121521] px-2 py-1"
           />
           <input
             value={wizard.taxRate}
             onChange={(e) => setWizard({ ...wizard, taxRate: e.target.value })}
-            placeholder="Tax %"
+            placeholder={t('b9TaxPh')}
             className="rounded border border-[#1E2438] bg-[#121521] px-2 py-1"
           />
           <select
@@ -274,7 +273,7 @@ export default function B9ProductizationPanel() {
             }}
             className="rounded bg-[#8B5CF6] text-white font-semibold px-2 py-1"
           >
-            Save Setup
+            {t('b9SaveSetup')}
           </button>
         </div>
       </div>

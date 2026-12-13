@@ -250,7 +250,7 @@ export default function OperationsV6Page({ activeTab }: OperationsV6PageProps) {
                 landed_cost_minor: 1500,
               })
             }
-            className="p-3 rounded-lg bg-card border border-[#3BA1E3] text-left text-sm"
+            className="p-3 rounded-lg bg-card border border-[#3BA1E3] text-start text-sm"
           >
             {t('opsThreeWayMatch')}
           </button>
@@ -265,13 +265,13 @@ export default function OperationsV6Page({ activeTab }: OperationsV6PageProps) {
                 retention_days: 14,
               })
             }
-            className="p-3 rounded-lg bg-card border border-[#3BA1E3] text-left text-sm"
+            className="p-3 rounded-lg bg-card border border-[#3BA1E3] text-start text-sm"
           >
             {t('opsBookmarkCctv')}
           </button>
           <button
             onClick={() => callEndpoint('Diagnostics', '/api/diagnostics/scrubbed-bundle', 'GET')}
-            className="p-3 rounded-lg bg-card border border-[#8B5CF6] text-left text-sm"
+            className="p-3 rounded-lg bg-card border border-[#8B5CF6] text-start text-sm"
           >
             {t('opsExportDiagnostics')}
           </button>
