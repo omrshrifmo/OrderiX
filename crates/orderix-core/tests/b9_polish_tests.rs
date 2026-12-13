@@ -1,7 +1,7 @@
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 use orderix_core::intelligence::{
-    load_solver_config, reconcile_di_decision_ledger, run_all_five_or_solvers,
-    upsert_solver_config, SolverConfig,
+    SolverConfig, load_solver_config, reconcile_di_decision_ledger, run_all_five_or_solvers,
+    upsert_solver_config,
 };
 use rusqlite::Connection;
 
