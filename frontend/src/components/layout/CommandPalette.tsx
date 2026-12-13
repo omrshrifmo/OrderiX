@@ -64,28 +64,24 @@ export default function CommandPalette() {
     );
   }, [query, labelFor]);
 
+  // Focus is scheduled from the toggle handler itself (no effect setState).
+  const toggle = useCallback(() => {
+    setOpen((v) => !v);
+    setQuery('');
+    setActive(0);
+    requestAnimationFrame(() => inputRef.current?.focus());
+  }, []);
+
   useEffect(() => {
     const onKey = (ev: KeyboardEvent) => {
       if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === 'k') {
         ev.preventDefault();
-        setOpen((v) => !v);
+        toggle();
       }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, []);
-
-  useEffect(() => {
-    if (open) {
-      setQuery('');
-      setActive(0);
-      requestAnimationFrame(() => inputRef.current?.focus());
-    }
-  }, [open]);
-
-  useEffect(() => {
-    setActive(0);
-  }, [results.length]);
+  }, [toggle]);
 
   const go = useCallback(
     (href: string) => {
@@ -130,7 +126,7 @@ export default function CommandPalette() {
           <input
             ref={inputRef}
             value={query}
-            onChange={(e) => setQuery(e.target.value)}
+            onChange={(e) => { setQuery(e.target.value); setActive(0); }}
             onKeyDown={onInputKey}
             placeholder={tPal('placeholder')}
             aria-label={tPal('placeholder')}

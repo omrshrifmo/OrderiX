@@ -35,14 +35,21 @@ export default function StoreDoctorPanel() {
     }
   }, [tErrors]);
 
-  // Initial run + 30s poll while mounted; cleared on unmount.
+  // 30s poll while mounted; first run fires from the mount event below.
   useEffect(() => {
-    void run();
-    pollRef.current = setInterval(() => void run(), 30_000);
-    return () => {
-      if (pollRef.current) clearInterval(pollRef.current);
-    };
+    const id = setInterval(() => void run(), 30_000);
+    pollRef.current = id;
+    return () => clearInterval(id);
   }, [run]);
+
+  // Kick the first check on mount via a ref callback on the section node —
+  // avoids synchronous setState in an effect (react-hooks/set-state-in-effect).
+  const mountRef = useCallback(
+    (node: HTMLElement | null) => {
+      if (node) void run();
+    },
+    [run],
+  );
 
   const summary = checks
     ? checks.some((c) => c.status === 'fail')
@@ -53,7 +60,7 @@ export default function StoreDoctorPanel() {
     : t('loading');
 
   return (
-    <section aria-label={t('title')} className="rounded-2xl border border-border bg-card p-4">
+    <section ref={mountRef} aria-label={t('title')} className="rounded-2xl border border-border bg-card p-4">
       <div className="flex flex-wrap items-center gap-3">
         <h2 className="text-lg font-semibold text-card-foreground">{t('title')}</h2>
         <span className="rounded-full bg-muted px-2.5 py-1 text-xs font-medium text-muted-foreground">

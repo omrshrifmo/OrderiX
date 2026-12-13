@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useTranslations } from 'use-intl';
 
 /**
@@ -13,16 +13,13 @@ const HIGHLIGHTS_VERSION = '6.3.0';
 
 export function WhatsNewModal() {
   const t = useTranslations('whatsNew');
-  const [open, setOpen] = useState(false);
-
-  useEffect(() => {
+  const [open, setOpen] = useState<boolean>(() => {
     try {
-      const seen = localStorage.getItem(LS_KEY);
-      if (seen !== HIGHLIGHTS_VERSION) setOpen(true);
+      return localStorage.getItem(LS_KEY) !== HIGHLIGHTS_VERSION;
     } catch {
-      /* storage unavailable (private mode) — stay closed */
+      return false; /* storage unavailable (private mode) — stay closed */
     }
-  }, []);
+  });
 
   const dismiss = () => {
     try {
