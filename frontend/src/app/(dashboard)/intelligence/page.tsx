@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import { useTranslations } from 'use-intl';
 import BiCards from '@/components/BiCards';
+import GenUiCards from '@/components/genui/GenUiCards';
 import GuidedTour from '@/components/GuidedTour';
 import { authFetch } from '@/lib/api';
 
@@ -186,6 +187,7 @@ export default function IntelligencePage() {
           {status && <div className="text-xs text-muted-foreground break-all">{status}</div>}
         </section>
 
+        <GenUiCards />
         <BiCards />
         <SolverConfigSection t={t} />
         <GuidedTour />

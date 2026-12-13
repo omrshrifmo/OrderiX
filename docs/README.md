@@ -18,7 +18,7 @@ tree.
 
 | Page | Read it when |
 | --- | --- |
-| [architecture/overview.md](architecture/overview.md) | You need the map: one process, three ports, three windows, and how they connect. |
+| [architecture/overview.md](architecture/overview.md) | You need the map: one process, four ports, three windows, and how they connect. |
 | [reference/product-invariants.md](reference/product-invariants.md) | You are about to change authorization, access control, defaults, refunds, or stock. Read this first. |
 | [AGENTS.md](../AGENTS.md) | You are an agent working in this repository. |
 
@@ -28,7 +28,8 @@ How the system is put together and why its boundaries sit where they do.
 
 | Page | Subject |
 | --- | --- |
-| [overview.md](architecture/overview.md) | Processes, ports, the window set, the KDS WebSocket, and the Server App proxy. |
+| [overview.md](architecture/overview.md) | Processes, ports, the window set, the KDS WebSocket, and the Server App. |
+| [BOOTSTRAP_BLOCKERS.md](BOOTSTRAP_BLOCKERS.md) | Active blockers with the fallback taken for each (per the autonomous-execution circuit-breaker). |
 | [runtime-and-lifecycle.md](architecture/runtime-and-lifecycle.md) | Startup and shutdown order, the relaunch gate, and the `dev-server.js` divergence. |
 | [desktop-build.md](architecture/desktop-build.md) | The static-export boundary, the IPC surface, and native title-bar behaviour. |
 | [data-and-migrations.md](architecture/data-and-migrations.md) | Database path, the migration array, the two fail-closed rules, and backups. |

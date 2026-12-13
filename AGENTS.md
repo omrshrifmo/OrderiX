@@ -4,7 +4,7 @@ OrderiX is an open-source, offline-first Tauri 2 desktop POS.
 
 ## Orientation & layout
 
-- **Main process (`main/`):** Tauri 2 lifecycle and IPC (`main/index.ts`), Express API on `:3001` (`main/server.ts`), standalone KDS server on `:3002` (`main/kds-server.ts`), Server App on `:3003` (`main/server-app.ts`), SQLite database access via `better-sqlite3`, ESC/POS printing, and background services.
+- **Main process (`main/`):** Tauri 2 lifecycle and IPC (`main/index.ts`) for development builds. The packaged runtime is the Rust workspace (`crates/`): Axum servers on `:3001`/`:3002`/`:3003`/`:3009` via `orderix-cli serve` (`start_unified_servers` in `crates/orderix-core/src/server.rs`), SQLite via `rusqlite` WAL. This TypeScript tree remains the dev/test runtime (`node dev-server.js`; Express API on `:3001` (`main/server.ts`), KDS on `:3002` (`main/kds-server.ts`), Server App on `:3003` (`main/server-app.ts`), `better-sqlite3` with the `flo.db` filename) and the SEA sidecar that `frontend_parity.rs` proxies customer-app paths to.
 - **Frontend (`frontend/src/`):** Next.js 16 and React 19 application (statically exported via `output: 'export'` when `NEXT_BUILD_MODE=desktop`, or standard server runtime when unset), Zustand state, UI components, and translations.
 - **Tests (`tests/`):** Backend unit, integration, and release test suites.
 - **Documentation (`docs/`):** Current-system architecture, contracts, and developer/maintainer procedures (see [docs/README.md](docs/README.md)).

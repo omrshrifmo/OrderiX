@@ -4334,5 +4334,77 @@
     "cashMovementsExpenses": "حركات الدرج والمصروفات",
     "printCenteredSlip": "طباعة الإيصال الموسط",
     "toastLoadFailed": "فشل في تحميل سجل الورديات"
+  },
+  "errors": {
+    "badRequest": "تم رفض الطلب. راجع القيم وحاول مرة أخرى.",
+    "badRequestAction": "راجع الحقول المميزة.",
+    "unauthorized": "انتهت جلستك.",
+    "unauthorizedAction": "سجّل الدخول مرة أخرى للمتابعة.",
+    "licenseLocked": "هذا الطرف مقفل بترخيص الجهاز الخاص به.",
+    "licenseLockedAction": "فعّل ترخيصًا من الإعدادات لإلغاء القفل.",
+    "forbidden": "ليس لديك صلاحية لهذا الإجراء.",
+    "forbiddenAction": "اطلب الوصول من مدير أو مالك.",
+    "notFound": "تعذّر العثور على هذا السجل.",
+    "notFoundAction": "حدّث الصفحة وحاول مرة أخرى.",
+    "conflict": "يتعارض هذا التغيير مع البيانات الحالية.",
+    "conflictAction": "حدّث لعرض أحدث حالة ثم حاول مرة أخرى.",
+    "validation": "بعض القيم غير صالحة.",
+    "validationAction": "صحّح الحقول المميزة وحاول مرة أخرى.",
+    "confirmationRequired": "يلزم التأكيد قبل إتمام هذا الإجراء.",
+    "confirmationRequiredAction": "أكّد الإجراء وحاول مرة أخرى.",
+    "serverError": "حدث خطأ في الخادم.",
+    "serverErrorAction": "إذا تكرر، صدّر حزمة الدعم من الإعدادات.",
+    "upstreamUnavailable": "تعذّر الوصول إلى خدمة متصلة.",
+    "upstreamUnavailableAction": "تحقق من الاتصال ثم حاول مرة أخرى.",
+    "serviceUnavailable": "هذه الخدمة غير متاحة مؤقتًا.",
+    "serviceUnavailableAction": "حاول بعد لحظة؛ عملك محفوظ محليًا.",
+    "network": "لا يوجد اتصال بالخادم.",
+    "networkAction": "تغييراتك في الانتظار وستُزامن عند عودة الاتصال.",
+    "context_finance_conflict": "هذه الفترة مقفلة، لذا لا يمكن ترحيل القيد.",
+    "context_finance_conflictAction": "أعد فتح الفترة (المالك فقط) أو رحّل إلى الفترة المفتوحة الحالية.",
+    "context_orders_conflict": "تغيّر هذا الطلب منذ فتحته.",
+    "context_orders_conflictAction": "حدّث الطلب قبل الحفظ مرة أخرى."
+  },
+  "storeDoctor": {
+    "title": "طبيب المتجر",
+    "summaryOk": "جميع الفحوص ناجحة",
+    "summaryWarn": "بعض الفحوص تحتاج انتباهًا",
+    "summaryFail": "فشل فحص — قد تتأثر الخدمة",
+    "loading": "جارٍ تشغيل الفحوص…",
+    "running": "جارٍ التشغيل…",
+    "runAgain": "شغّل مرة أخرى",
+    "lastRun": "آخر تشغيل {time}",
+    "exportBundle": "تصدير حزمة الدعم",
+    "check_database": "قاعدة البيانات",
+    "check_printers": "الطابعات",
+    "check_fiscal": "قائمة المالية",
+    "check_license": "الترخيص",
+    "status_ok": "سليم",
+    "status_warn": "تحذير",
+    "status_fail": "فاشل"
+  },
+  "whatsNew": {
+    "title": "ما الجديد في OrderiX {version}",
+    "item1": "فحص طبيب المتجر قبل الخدمة مع probes حية لقاعدة البيانات والطابعات والمالية والترخيص.",
+    "item2": "لوحة أوامر Ctrl+K — انتقل إلى أي شاشة بالاسم، بالعربية أو الإنجليزية.",
+    "item3": "رسائل خطأ موثّقة ومترجمة مع تصدير حزمة الدعم بنقرة واحدة.",
+    "item4": "وضع الطلب السريع للدrive-thru في نقطة البيع: مسار بنقرة واحدة وتذكرة مطبخ فورية ورقم انتظار.",
+    "dismiss": "فهمت"
+  },
+  "palette": {
+    "title": "لوحة الأوامر",
+    "placeholder": "ابحث في الشاشات…",
+    "empty": "لا توجد شاشات مطابقة."
+  },
+  "fastQueue": {
+    "title": "الطلب السريع",
+    "lane": "مسار سريع",
+    "queueNumber": "انتظار #{number}",
+    "sentToKitchen": "تم الإرسال إلى المطبخ",
+    "emptyCart": "أضف عناصر أولًا"
+  },
+  "genui": {
+    "voidsToday": "{count} طلب ملغي اليوم",
+    "topLeak": "أكبر تسريب: {amount}"
   }
 }

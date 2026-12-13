@@ -666,7 +666,7 @@ export function DatabaseSettingsTab({
                   </div>
                 ) : remoteBackupsLoading && remoteBackups.length === 0 ? (
                   <div className="py-8 flex items-center justify-center text-xs text-muted-foreground">
-                    <RefreshCw size={16} className="animate-spin mr-2" />
+                    <RefreshCw size={16} className="animate-spin me-2" />
                     {t('googleDriveLoadingRemoteHistory')}
                   </div>
                 ) : (

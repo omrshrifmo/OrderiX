@@ -369,6 +369,9 @@ export default function POSPage() {
 
   const currency = getCurrencySymbol(currentTenant?.currency || '', getCountryByCode(currentTenant?.country ?? '')?.locale);
   const { printBill, printKot } = usePrinterStore();
+  const tFastQueue = useTranslations('fastQueue');
+  const [fastQueueMode, setFastQueueMode] = useState(false);
+  const [fastQueueLast, setFastQueueLast] = useState<string | null>(null);
   const billingIsPrepaid = billingType === 'prepaid';
   const shouldTakePaymentNow = billingIsPrepaid;
 
@@ -839,6 +842,13 @@ export default function POSPage() {
       }
 
       await printKotIfEnabled(orderForKot);
+      if (fastQueueMode) {
+        const num = (orderForKot as { order_number?: string } | null)?.order_number;
+        if (num) {
+          setFastQueueLast(num);
+          toast.success(tFastQueue('queueNumber', { number: num }));
+        }
+      }
     } catch (error) {
       if (error instanceof OrderAttemptStorageError) reportOrderStorageFailure(t('placeOrderFailed'));
       else reportOrderRequestFailure(error, t('placeOrderFailed'));
@@ -1633,6 +1643,32 @@ export default function POSPage() {
         </div>
       )}
 
+      <div className="fixed bottom-4 end-4 z-40 flex flex-col items-end gap-2">
+        {fastQueueLast && fastQueueMode && (
+          <span className="rounded-full bg-primary px-3 py-1 text-sm font-semibold text-primary-foreground shadow">
+            {tFastQueue('queueNumber', { number: fastQueueLast })}
+          </span>
+        )}
+        <button
+          type="button"
+          aria-pressed={fastQueueMode}
+          onClick={() => {
+            const next = !fastQueueMode;
+            setFastQueueMode(next);
+            if (next) {
+              cart.setOrderType('takeaway');
+              if (!cart.tableId) cart.setTableId('takeaway');
+            }
+          }}
+          className={`rounded-full px-4 py-2 text-sm font-semibold shadow ${
+            fastQueueMode
+              ? 'bg-primary text-primary-foreground'
+              : 'bg-card text-card-foreground ring-1 ring-border'
+          }`}
+        >
+          {tFastQueue('lane')}
+        </button>
+      </div>
       {ConfirmDialog}
 
       {/* Prepaid Checkout Modal - Payment BEFORE order is placed */}

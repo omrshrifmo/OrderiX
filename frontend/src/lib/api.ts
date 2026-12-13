@@ -45,6 +45,18 @@ api.interceptors.response.use(
     if (error.response?.status === 402 && error.response?.data?.error === 'HARDWARE_LICENSE_LOCKED' && typeof window !== 'undefined') {
       window.dispatchEvent(new CustomEvent('flo:hardware-license-locked', { detail: error.response.data.licenseStatus }));
     }
+    if (error.config && typeof window !== 'undefined' && !(error.config as { suppressErrorToast?: boolean }).suppressErrorToast) {
+      if (error.response?.status !== 401) {
+        // Localized actionable toast (§3.3.3 registry); callers with their
+        // own handling set `suppressErrorToast` on the request config.
+        void import('./error-toast').then((m) =>
+          m.showRegisteredErrorToast({
+            status: error.response?.status ?? 0,
+            code: error.response?.data?.code ?? error.response?.data?.error,
+          }),
+        ).catch(() => undefined);
+      }
+    }
     if (!error.response && error.config && typeof window !== 'undefined') {
       const method = String(error.config.method || '').toUpperCase();
       if (method === 'POST' || method === 'PUT' || method === 'PATCH' || method === 'DELETE') {

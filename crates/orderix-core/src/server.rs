@@ -401,6 +401,10 @@ pub fn build_api_router(state: AppState) -> Router {
             "/api/diagnostics/scrubbed-bundle",
             get(scrubbed_bundle_handler),
         )
+        .route(
+            "/api/diagnostics/store-doctor",
+            get(store_doctor_handler),
+        )
         .route("/lite", get(lite_pos_handler))
         .merge(crate::routes_auth::auth_router())
         .merge(crate::frontend_parity::build_parity_router())
@@ -2815,6 +2819,46 @@ async fn break_glass_handler(
         Ok(v) => (StatusCode::OK, Json(v)).into_response(),
         Err(e) => (
             StatusCode::BAD_REQUEST,
+            Json(serde_json::json!({ "error": e.to_string() })),
+        )
+            .into_response(),
+    }
+}
+
+async fn store_doctor_handler(State(st): State<AppState>) -> impl IntoResponse {
+    let pubkey = st.custom_license_pubkey_pem.clone();
+    match st.db.read(move |conn| {
+        let mut checks = crate::security_dr::build_store_doctor_report(conn)?;
+        match crate::license::verify_stored_license(conn, pubkey.as_deref()) {
+            Ok(status) => {
+                let (s, d) = if status.valid {
+                    ("ok", format!("edition {}", status.edition))
+                } else {
+                    (
+                        "warn",
+                        format!(
+                            "license invalid: {}",
+                            status.reason.as_deref().unwrap_or("unknown")
+                        ),
+                    )
+                };
+                if let Some(pos) = checks.iter().position(|c| c.key == "license") {
+                    checks[pos].status = s.to_string();
+                    checks[pos].detail = d;
+                }
+            }
+            Err(e) => {
+                if let Some(pos) = checks.iter().position(|c| c.key == "license") {
+                    checks[pos].status = "fail".to_string();
+                    checks[pos].detail = format!("license check failed: {e}");
+                }
+            }
+        }
+        Ok(checks)
+    }) {
+        Ok(checks) => (StatusCode::OK, Json(serde_json::json!({ "checks": checks }))).into_response(),
+        Err(e) => (
+            StatusCode::INTERNAL_SERVER_ERROR,
             Json(serde_json::json!({ "error": e.to_string() })),
         )
             .into_response(),

@@ -9,6 +9,8 @@ import GlobalNotifications from '@/components/layout/GlobalNotifications';
 import TitleBar from '@/components/layout/TitleBar';
 import LicenseRenewalBanner from '@/components/layout/LicenseRenewalBanner';
 import { usePrinterStatusSync } from '@/hooks/usePrinter';
+import CommandPalette from '@/components/layout/CommandPalette';
+import { WhatsNewModal } from '@/components/layout/WhatsNewModal';
 
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
@@ -44,6 +46,8 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
             </div>
             <StatusBar showUpdateBadge={false} />
           </SidebarInset>
+          <CommandPalette />
+          <WhatsNewModal />
         </div>
       </SidebarProvider>
     </AuthGuard>

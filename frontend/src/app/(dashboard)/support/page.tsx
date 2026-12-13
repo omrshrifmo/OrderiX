@@ -3,6 +3,7 @@
 import { LifeBuoy } from 'lucide-react';
 import { useTranslations } from 'use-intl';
 import { SupportTicketForm } from '@/components/support/SupportTicketForm';
+import StoreDoctorPanel from '@/components/layout/StoreDoctorPanel';
 
 export default function SupportPage() {
   const t = useTranslations('support');
@@ -16,6 +17,8 @@ export default function SupportPage() {
           <p className="mt-1 text-sm text-muted-foreground">{t('subtitle')}</p>
         </div>
       </div>
+
+      <StoreDoctorPanel />
 
       <SupportTicketForm />
     </div>

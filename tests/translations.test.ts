@@ -693,6 +693,9 @@ function trFallbackErrors(trFlat: Record<string, string>, enFlat: Record<string,
 }
 
 const FIL_INTENTIONAL_IDENTICAL = new Set<string>([
+  'v6Suite.finEas13Label', // proper noun + standard code "EAS 13 FX Reval: {text}"
+  'v6Suite.finEas13Btn', // proper noun "EAS 13 FX Reval"
+  'v6Suite.b9LicenseTitle', // "Offline-Signed License" kept as technical term
   'dashboard.exportCsv', // format label "CSV (.csv)"
   'dashboard.exportXlsx', // format label "Excel (.xlsx)"
   'auth.countryIndia',
@@ -977,6 +980,7 @@ function filFallbackErrors(filFlat: Record<string, string>, enFlat: Record<strin
  * tokens or identical words.
  */
 const DE_INTENTIONAL_IDENTICAL = new Set<string>([
+  'v6Suite.b9Status', // German loanword "Status" (same spelling)
   'dashboard.exportCsv', // format label "CSV (.csv)"
   'dashboard.exportXlsx', // format label "Excel (.xlsx)"
   'auth.countryThailand',
@@ -1400,6 +1404,7 @@ function koFallbackErrors(koFlat: Record<string, string>, enFlat: Record<string,
 
 /** Indonesian translation safeguards. */
 const ID_INTENTIONAL_IDENTICAL = new Set<string>([
+  'v6Suite.b9Status', // Indonesian loanword "Status"
   'common.appTitle', 'common.brandName', 'common.logoAlt', 'settings.revflo', 'setup.finedineLabel',
   'auth.email', 'auth.recoverPinLabel', 'kds.connectionPolling', 'kds.emptyColumn', 'kds.viewKanban',
   'nav.kds', 'nav.pos', 'nav.whatsapp', 'nav.heapLabel', 'nav.portLabel', 'nav.serverLabel',
@@ -1440,6 +1445,7 @@ function idFallbackErrors(idFlat: Record<string, string>, enFlat: Record<string,
 
 /** Dutch translation safeguards. */
 const NL_INTENTIONAL_IDENTICAL = new Set<string>([
+  'v6Suite.b9Status', // Dutch loanword "Status"
   'auth.countryThailand', 'auth.emailPlaceholder', 'businessType.restaurant',
   'common.appTitle', 'common.brandName', 'common.logoAlt', 'common.percentage',
   'common.timeHoursMinutes', 'common.timeMinutes', 'dashboard.minutesValue', 'dashboard.title',

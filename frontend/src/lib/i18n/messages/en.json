@@ -4334,5 +4334,77 @@
     "cashMovementsExpenses": "Cash Movements & Expenses",
     "printCenteredSlip": "Print Centered Slip",
     "toastLoadFailed": "Failed to load closures history"
+  },
+  "errors": {
+    "badRequest": "The request was rejected. Check the values and try again.",
+    "badRequestAction": "Review the highlighted fields.",
+    "unauthorized": "Your session expired.",
+    "unauthorizedAction": "Sign in again to continue.",
+    "licenseLocked": "This terminal is locked by its hardware license.",
+    "licenseLockedAction": "Activate a license in Settings to unlock.",
+    "forbidden": "You don't have permission for this action.",
+    "forbiddenAction": "Ask a manager or owner for access.",
+    "notFound": "That record could not be found.",
+    "notFoundAction": "Refresh the page and try again.",
+    "conflict": "This change conflicts with current data.",
+    "conflictAction": "Refresh to see the latest state, then retry.",
+    "validation": "Some values are invalid.",
+    "validationAction": "Correct the highlighted fields and retry.",
+    "confirmationRequired": "Confirmation is required before this completes.",
+    "confirmationRequiredAction": "Confirm the action and retry.",
+    "serverError": "The server hit an error.",
+    "serverErrorAction": "If it repeats, export the support bundle from Settings.",
+    "upstreamUnavailable": "A connected service is unreachable.",
+    "upstreamUnavailableAction": "Check the connection, then retry.",
+    "serviceUnavailable": "This service is temporarily unavailable.",
+    "serviceUnavailableAction": "Retry in a moment; your work is saved locally.",
+    "network": "No connection to the server.",
+    "networkAction": "Your changes are queued and will sync when the connection returns.",
+    "context_finance_conflict": "This period is locked, so the entry cannot post.",
+    "context_finance_conflictAction": "Reopen the period (owner only) or post into the current open period.",
+    "context_orders_conflict": "This order changed since you opened it.",
+    "context_orders_conflictAction": "Refresh the order before saving again."
+  },
+  "storeDoctor": {
+    "title": "Store Doctor",
+    "summaryOk": "All checks passed",
+    "summaryWarn": "Some checks need attention",
+    "summaryFail": "A check failed — service may be affected",
+    "loading": "Running checks…",
+    "running": "Running…",
+    "runAgain": "Run again",
+    "lastRun": "Last run {time}",
+    "exportBundle": "Export support bundle",
+    "check_database": "Database",
+    "check_printers": "Printers",
+    "check_fiscal": "Fiscal queue",
+    "check_license": "License",
+    "status_ok": "OK",
+    "status_warn": "Warning",
+    "status_fail": "Failed"
+  },
+  "whatsNew": {
+    "title": "What's new in OrderiX {version}",
+    "item1": "Store Doctor pre-service checkup with live database, printer, fiscal and license probes.",
+    "item2": "Ctrl+K command palette — jump to any screen by name, in English or Arabic.",
+    "item3": "Localized, actionable error messages with a one-click support-bundle export.",
+    "item4": "Drive-thru fast-queue mode on the POS: single-tap lane, instant kitchen ticket, queue number.",
+    "dismiss": "Got it"
+  },
+  "palette": {
+    "title": "Command palette",
+    "placeholder": "Search screens…",
+    "empty": "No matching screens."
+  },
+  "fastQueue": {
+    "title": "Fast queue",
+    "lane": "Quick lane",
+    "queueNumber": "Queue #{number}",
+    "sentToKitchen": "Sent to kitchen",
+    "emptyCart": "Add items first"
+  },
+  "genui": {
+    "voidsToday": "{count} voided orders today",
+    "topLeak": "Top leak: {amount}"
   }
 }
