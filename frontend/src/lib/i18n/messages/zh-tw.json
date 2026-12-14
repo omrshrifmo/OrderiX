@@ -3284,6 +3284,8 @@
     "tabOwnerDraw": "Draw",
     "searchPlaceholder": "...",
     "colDate": "[zh-tw] Date",
+    "dateFrom": "開始日期",
+    "dateTo": "結束日期",
     "colType": "[zh-tw] Type",
     "colCategory": "[zh-tw] Category",
     "colAmount": "[zh-tw] Total Amount",

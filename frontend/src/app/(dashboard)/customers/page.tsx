@@ -230,12 +230,12 @@ export default function CustomersPage() {
                   )}
                 </td>
                 <td className="p-4 text-center">
-                  <Button variant="ghost" size="sm" onClick={() => openEdit(c)}>
+                  <Button variant="ghost" size="sm" onClick={() => openEdit(c)} aria-label={`${tCommon('edit')} ${c.name || c.phone || ''}`.trim()}>
                     <Edit size={14} />
                   </Button>
                 </td>
                 <td className="p-4 text-center">
-                  <Button variant="ghost" size="sm" onClick={() => openLedger(c)} title={tCustomer('viewLedgerTitle')}>
+                  <Button variant="ghost" size="sm" onClick={() => openLedger(c)} title={tCustomer('viewLedgerTitle')} aria-label={`${tCustomer('viewLedgerTitle')} ${c.name || c.phone || ''}`.trim()}>
                     <History size={14} />
                   </Button>
                 </td>

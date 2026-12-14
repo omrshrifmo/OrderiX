@@ -3284,6 +3284,8 @@
     "tabOwnerDraw": "Draw",
     "searchPlaceholder": "...",
     "colDate": "[sq] Date",
+    "dateFrom": "Nga data",
+    "dateTo": "Deri në datën",
     "colType": "[sq] Type",
     "colCategory": "[sq] Category",
     "colAmount": "[sq] Total Amount",

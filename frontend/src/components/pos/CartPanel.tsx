@@ -228,7 +228,7 @@ export default function CartPanel({ tables, submitting, onPlaceOrder, onEditItem
     }>
       {/* Order Type */}
       <div className="p-4 border-b border-border dark:border-border space-y-2">
-        <div className="flex gap-1 bg-muted rounded-lg p-1">
+        <div className="flex gap-2 bg-muted rounded-lg p-1">
           {(['dine_in', 'takeaway', 'delivery', 'online'] as const)
             .filter((type) => isRestaurant || type !== 'dine_in')
             .map((type) => {

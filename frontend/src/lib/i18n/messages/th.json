@@ -3284,6 +3284,8 @@
     "tabOwnerDraw": "Draw",
     "searchPlaceholder": "...",
     "colDate": "[th] Date",
+    "dateFrom": "จากวันที่",
+    "dateTo": "ถึงวันที่",
     "colType": "[th] Type",
     "colCategory": "[th] Category",
     "colAmount": "[th] Total Amount",

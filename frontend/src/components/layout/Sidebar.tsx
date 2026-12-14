@@ -309,6 +309,7 @@ export default function AppSidebar() {
         <SidebarMenu>
           <SidebarMenuItem>
             <SidebarMenuButton
+              className="min-h-11"
               onClick={cycleThemeMode}
               tooltip={`${tSettings('themeTitle')}: ${themeModeLabel}`}
             >
@@ -323,7 +324,7 @@ export default function AppSidebar() {
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <SidebarMenuButton
-                  className="rounded-xl border-0 bg-sidebar-accent/60 hover:bg-sidebar-accent hover:shadow-xs data-[state=open]:bg-sidebar-accent/90 transition-all h-9 px-3 font-normal group-data-[collapsible=icon]:h-8! group-data-[collapsible=icon]:p-2! group-data-[collapsible=icon]:bg-transparent group-data-[collapsible=icon]:rounded-lg"
+                  className="rounded-xl border-0 bg-sidebar-accent/60 hover:bg-sidebar-accent hover:shadow-xs data-[state=open]:bg-sidebar-accent/90 transition-all h-11 min-h-11 px-3 font-normal group-data-[collapsible=icon]:h-11! group-data-[collapsible=icon]:min-h-11! group-data-[collapsible=icon]:p-2! group-data-[collapsible=icon]:bg-transparent group-data-[collapsible=icon]:rounded-lg"
                   tooltip={user?.name || user?.email || tr('User Account', 'حساب المستخدم')}
                 >
                   <UserCircle className="size-4 shrink-0 text-sidebar-primary" />

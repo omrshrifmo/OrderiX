@@ -3284,6 +3284,8 @@
     "tabOwnerDraw": "Draw",
     "searchPlaceholder": "...",
     "colDate": "Tarih",
+    "dateFrom": "Başlangıç tarihi",
+    "dateTo": "Bitiş tarihi",
     "colType": "[tr] Type",
     "colCategory": "[tr] Category",
     "colAmount": "Tutar",

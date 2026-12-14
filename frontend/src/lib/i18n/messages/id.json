@@ -3284,6 +3284,8 @@
     "tabOwnerDraw": "Draw",
     "searchPlaceholder": "...",
     "colDate": "[id] Date",
+    "dateFrom": "Dari tanggal",
+    "dateTo": "Sampai tanggal",
     "colType": "[id] Type",
     "colCategory": "[id] Category",
     "colAmount": "[id] Total Amount",

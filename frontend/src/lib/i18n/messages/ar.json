@@ -3284,6 +3284,8 @@
     "tabOwnerDraw": "مسحوبات مالك",
     "searchPlaceholder": "البحث في الحركات المالية بالبيان أو رقم السند...",
     "colDate": "التاريخ والوقت",
+    "dateFrom": "من تاريخ",
+    "dateTo": "إلى تاريخ",
     "colType": "النوع",
     "colCategory": "التصنيف",
     "colAmount": "المبلغ",

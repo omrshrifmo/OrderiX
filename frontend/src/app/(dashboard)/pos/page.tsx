@@ -1526,11 +1526,11 @@ export default function POSPage() {
           <div className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
             {t('allCategories')}
           </div>
-          <div className="flex flex-col gap-1 flex-1 overflow-y-auto">
+          <div className="flex flex-col gap-2 flex-1 overflow-y-auto">
             <button
               type="button"
               onClick={() => setSelectedCategory('all')}
-              className={`w-full text-start px-2.5 py-2 rounded-lg text-sm font-medium transition ${
+              className={`w-full text-start px-2.5 py-2 min-h-11 inline-flex items-center rounded-lg text-sm font-medium transition ${
                 selectedCategory === 'all' ? 'bg-brand text-white' : 'hover:bg-muted text-foreground'
               }`}
             >
@@ -1541,7 +1541,7 @@ export default function POSPage() {
                 key={cat.id}
                 type="button"
                 onClick={() => setSelectedCategory(cat.id)}
-                className={`w-full text-start px-2.5 py-2 rounded-lg text-sm font-medium truncate transition ${
+                className={`w-full text-start px-2.5 py-2 min-h-11 inline-flex items-center rounded-lg text-sm font-medium truncate transition ${
                   selectedCategory === cat.id ? 'bg-brand text-white' : 'hover:bg-muted text-foreground'
                 }`}
               >
@@ -1584,8 +1584,8 @@ export default function POSPage() {
             )}
           </button>
         </DrawerTrigger>
-        <DrawerContent className="max-h-[85vh]">
-          <div className="overflow-y-auto max-h-[80vh] px-2 pb-2">
+        <DrawerContent className="max-h-[92dvh] md:max-h-[88dvh]">
+          <div className="overflow-y-auto max-h-[86dvh] md:max-h-[82dvh] px-3 pb-3">
             <CartPanel {...cartPanelProps} variant="drawer" />
           </div>
         </DrawerContent>

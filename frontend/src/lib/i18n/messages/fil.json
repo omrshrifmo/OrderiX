@@ -3284,6 +3284,8 @@
     "tabOwnerDraw": "Draw",
     "searchPlaceholder": "...",
     "colDate": "[fil] Date",
+    "dateFrom": "Mula petsa",
+    "dateTo": "Hanggang petsa",
     "colType": "[fil] Type",
     "colCategory": "[fil] Category",
     "colAmount": "[fil] Total Amount",

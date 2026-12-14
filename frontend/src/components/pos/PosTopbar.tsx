@@ -225,7 +225,7 @@ export default function PosTopbar({ tables, onShowTablePicker, onShowCashMovemen
         </button>
 
         {canUseShift && (
-          <div className="flex items-center gap-1">
+          <div className="flex items-center gap-2">
             <span
               data-testid="pos-shift-status"
               className={`shrink-0 whitespace-nowrap rounded-full px-3 py-1 text-xs font-bold ${

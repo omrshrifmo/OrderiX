@@ -3284,6 +3284,8 @@
     "tabOwnerDraw": "Draw",
     "searchPlaceholder": "...",
     "colDate": "[ko] Date",
+    "dateFrom": "시작일",
+    "dateTo": "종료일",
     "colType": "[ko] Type",
     "colCategory": "[ko] Category",
     "colAmount": "[ko] Total Amount",

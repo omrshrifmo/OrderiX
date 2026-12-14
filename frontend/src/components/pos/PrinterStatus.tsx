@@ -102,7 +102,7 @@ export default function PrinterStatus() {
         <Button
           variant="outline"
           size="sm"
-          className={`h-10 flex items-center gap-1.5 ${cfg.color} border-current/30`}
+          className={`h-11 min-h-11 flex items-center gap-1.5 ${cfg.color} border-current/30`}
         >
           <Icon
             size={16}

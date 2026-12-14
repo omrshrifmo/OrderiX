@@ -3284,6 +3284,8 @@
     "tabOwnerDraw": "Draw",
     "searchPlaceholder": "...",
     "colDate": "[fa] Date",
+    "dateFrom": "از تاریخ",
+    "dateTo": "تا تاریخ",
     "colType": "[fa] Type",
     "colCategory": "[fa] Category",
     "colAmount": "[fa] Total Amount",

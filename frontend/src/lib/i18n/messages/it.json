@@ -3284,6 +3284,8 @@
     "tabOwnerDraw": "Draw",
     "searchPlaceholder": "...",
     "colDate": "Data",
+    "dateFrom": "Data inizio",
+    "dateTo": "Data fine",
     "colType": "[it] Type",
     "colCategory": "[it] Category",
     "colAmount": "Importo",

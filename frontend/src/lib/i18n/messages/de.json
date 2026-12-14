@@ -3284,6 +3284,8 @@
     "tabOwnerDraw": "Draw",
     "searchPlaceholder": "...",
     "colDate": "Datum",
+    "dateFrom": "Von Datum",
+    "dateTo": "Bis Datum",
     "colType": "[de] Type",
     "colCategory": "[de] Category",
     "colAmount": "Betrag",

@@ -3284,6 +3284,8 @@
     "tabOwnerDraw": "Draw",
     "searchPlaceholder": "...",
     "colDate": "[hi] Date",
+    "dateFrom": "प्रारंभ तिथि",
+    "dateTo": "समाप्ति तिथि",
     "colType": "[hi] Type",
     "colCategory": "[hi] Category",
     "colAmount": "[hi] Total Amount",

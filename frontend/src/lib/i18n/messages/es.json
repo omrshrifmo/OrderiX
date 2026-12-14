@@ -3284,6 +3284,8 @@
     "tabOwnerDraw": "Retiros de propietario",
     "searchPlaceholder": "Buscar transacciones por concepto o referencia...",
     "colDate": "Fecha y hora",
+    "dateFrom": "Fecha desde",
+    "dateTo": "Fecha hasta",
     "colType": "Tipo",
     "colCategory": "Categoría",
     "colAmount": "Monto",

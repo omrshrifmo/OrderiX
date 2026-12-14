@@ -3284,6 +3284,8 @@
     "tabOwnerDraw": "Draw",
     "searchPlaceholder": "...",
     "colDate": "[ja] Date",
+    "dateFrom": "開始日",
+    "dateTo": "終了日",
     "colType": "[ja] Type",
     "colCategory": "[ja] Category",
     "colAmount": "[ja] Total Amount",

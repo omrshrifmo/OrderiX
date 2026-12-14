@@ -3284,6 +3284,8 @@
     "tabOwnerDraw": "Draw",
     "searchPlaceholder": "...",
     "colDate": "[vi] Date",
+    "dateFrom": "Từ ngày",
+    "dateTo": "Đến ngày",
     "colType": "[vi] Type",
     "colCategory": "[vi] Category",
     "colAmount": "[vi] Total Amount",

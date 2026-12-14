@@ -3284,6 +3284,8 @@
     "tabOwnerDraw": "Draw",
     "searchPlaceholder": "...",
     "colDate": "[bn] Date",
+    "dateFrom": "শুরুর তারিখ",
+    "dateTo": "শেষের তারিখ",
     "colType": "[bn] Type",
     "colCategory": "[bn] Category",
     "colAmount": "[bn] Total Amount",

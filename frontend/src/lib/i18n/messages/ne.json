@@ -3284,6 +3284,8 @@
     "tabOwnerDraw": "Draw",
     "searchPlaceholder": "...",
     "colDate": "[ne] Date",
+    "dateFrom": "मितिदेखि",
+    "dateTo": "मितिसम्म",
     "colType": "[ne] Type",
     "colCategory": "[ne] Category",
     "colAmount": "[ne] Total Amount",

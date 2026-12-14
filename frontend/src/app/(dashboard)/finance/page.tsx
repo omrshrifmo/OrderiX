@@ -908,6 +908,7 @@ export default function FinancePage() {
               </div>
               <input
                 type="date"
+                aria-label={t('dateFrom')}
                 value={startDate}
                 onChange={(e) => setStartDate(e.target.value)}
                 className="px-2.5 py-1.5 bg-background border border-border rounded-lg text-xs"
@@ -915,6 +916,7 @@ export default function FinancePage() {
               <span className="text-xs text-muted-foreground">-</span>
               <input
                 type="date"
+                aria-label={t('dateTo')}
                 value={endDate}
                 onChange={(e) => setEndDate(e.target.value)}
                 className="px-2.5 py-1.5 bg-background border border-border rounded-lg text-xs"
@@ -1059,6 +1061,7 @@ export default function FinancePage() {
             <div className="flex items-center gap-2">
               <input
                 type="date"
+                aria-label={t('dateFrom')}
                 value={pnlStartDate}
                 onChange={(e) => setPnlStartDate(e.target.value)}
                 className="px-2.5 py-1.5 bg-background border border-border rounded-lg text-xs"
@@ -1066,6 +1069,7 @@ export default function FinancePage() {
               <span className="text-xs text-muted-foreground">-</span>
               <input
                 type="date"
+                aria-label={t('dateTo')}
                 value={pnlEndDate}
                 onChange={(e) => setPnlEndDate(e.target.value)}
                 className="px-2.5 py-1.5 bg-background border border-border rounded-lg text-xs"

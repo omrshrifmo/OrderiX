@@ -3284,6 +3284,8 @@
     "tabOwnerDraw": "Draw",
     "searchPlaceholder": "...",
     "colDate": "Data",
+    "dateFrom": "Data de início",
+    "dateTo": "Data de fim",
     "colType": "[pt] Type",
     "colCategory": "[pt] Category",
     "colAmount": "Valor",

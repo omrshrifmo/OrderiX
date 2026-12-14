@@ -3284,6 +3284,8 @@
     "tabOwnerDraw": "Draw",
     "searchPlaceholder": "...",
     "colDate": "Дата",
+    "dateFrom": "Дата с",
+    "dateTo": "Дата по",
     "colType": "[ru] Type",
     "colCategory": "[ru] Category",
     "colAmount": "Сумма",

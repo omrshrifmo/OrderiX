@@ -3284,6 +3284,8 @@
     "tabOwnerDraw": "Owner Draw",
     "searchPlaceholder": "Search transactions by description or reference...",
     "colDate": "Date & Time",
+    "dateFrom": "Дата з",
+    "dateTo": "Дата до",
     "colType": "Type",
     "colCategory": "Category",
     "colAmount": "Amount",

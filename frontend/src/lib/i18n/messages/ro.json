@@ -3284,6 +3284,8 @@
     "tabOwnerDraw": "Owner Draw",
     "searchPlaceholder": "Search transactions by description or reference...",
     "colDate": "Date & Time",
+    "dateFrom": "De la data",
+    "dateTo": "Până la data",
     "colType": "Type",
     "colCategory": "Category",
     "colAmount": "Amount",

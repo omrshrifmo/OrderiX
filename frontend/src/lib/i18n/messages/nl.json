@@ -3284,6 +3284,8 @@
     "tabOwnerDraw": "Draw",
     "searchPlaceholder": "...",
     "colDate": "[nl] Date",
+    "dateFrom": "Begindatum",
+    "dateTo": "Einddatum",
     "colType": "[nl] Type",
     "colCategory": "[nl] Category",
     "colAmount": "[nl] Total Amount",

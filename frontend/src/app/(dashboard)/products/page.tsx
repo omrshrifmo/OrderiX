@@ -19,6 +19,7 @@ import { useConfirm } from '@/hooks/use-confirm';
 import { nameToColor } from '@/lib/image-utils';
 import { useTranslations, type AppConfig } from 'use-intl';
 import { tenantCan } from '@/lib/permissions';
+import { matchesNormalizedSearch, normalizeSearchText } from '@/lib/search-normalize';
 
 type PosKey = keyof AppConfig['Messages']['pos'];
 type ProductsKey = keyof AppConfig['Messages']['products'];
@@ -83,6 +84,7 @@ export default function ProductsPage() {
   const [categories, setCategories] = useState<Category[]>([]);
   const [addonGroups, setAddonGroups] = useState<AddonGroup[]>([]);
   const [loyaltyEnabled, setLoyaltyEnabled] = useState(false);
+  const [productSearch, setProductSearch] = useState('');
   const [globalCashbackPercent, setGlobalCashbackPercent] = useState(0);
   const [loading, setLoading] = useState(true);
   const [showForm, setShowForm] = useState(false);
@@ -527,7 +529,28 @@ export default function ProductsPage() {
 
       {activeTab === 'products' && (
         <>
-          <div className="flex justify-end gap-2 mb-4">
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+            <div className="relative flex-1 min-w-[220px] max-w-md">
+              <input
+                type="search"
+                value={productSearch}
+                onChange={(e) => setProductSearch(e.target.value)}
+                placeholder={`${tCommon('search')}…`}
+                aria-label={tCommon('search')}
+                className="w-full min-h-11 px-3 py-2 text-sm border border-border bg-card rounded-lg focus:ring-2 focus:ring-brand focus:border-brand outline-none"
+              />
+              {productSearch && (
+                <button
+                  type="button"
+                  onClick={() => setProductSearch('')}
+                  aria-label={tPos('clearSearch')}
+                  className="absolute end-1 top-1/2 -translate-y-1/2 inline-flex min-h-11 min-w-11 items-center justify-center rounded-md text-muted-foreground hover:text-foreground"
+                >
+                  <X size={16} aria-hidden />
+                </button>
+              )}
+            </div>
+            <div className="flex gap-2">
             {isOwnerOrManager && taxCategories.length > 0 && (
               <Button variant="outline" onClick={() => { setBulkTaxCategoryId(''); setShowBulkTaxModal(true); }}>
                 {t('assignTaxCategory')}
@@ -539,6 +562,7 @@ export default function ProductsPage() {
             <Button onClick={openCreate}>
               <Plus size={16} className="me-1" /> {t('addProduct')}
             </Button>
+            </div>
           </div>
 
       {/* Product Table */}
@@ -558,7 +582,11 @@ export default function ProductsPage() {
             </tr>
           </thead>
           <tbody className="divide-y divide-border">
-            {products.map((product) => {
+            {products.filter((product) => matchesNormalizedSearch(
+              [product.name, product.sku, product.barcode, product.category?.name,
+                categories.find((c) => String(c.id) === String(product.category_id || product.category?.id))?.name],
+              normalizeSearchText(productSearch),
+            )).map((product) => {
               const parentCat = categories.find((c) => String(c.id) === String(product.category_id || product.category?.id));
               const isCategoryInactive = Boolean(parentCat && !parentCat.is_active);
               const matchedTaxCategory = taxCategories.find((tc) => tc.id === product.tax_category_id);
@@ -666,10 +694,10 @@ export default function ProductsPage() {
                   <div className="flex gap-2 justify-end">
                     {isOwnerOrManager && (
                       <>
-                        <button onClick={() => openEdit(product)} className="p-1.5 text-gray-400 hover:text-brand">
+                        <button onClick={() => openEdit(product)} aria-label={`${tCommon('edit')} ${product.name}`} className="p-1.5 text-gray-400 hover:text-brand">
                           <Pencil size={16} />
                         </button>
-                        <button onClick={() => handleDelete(product.id)} className="p-1.5 text-gray-400 hover:text-red-600">
+                        <button onClick={() => handleDelete(product.id)} aria-label={`${tCommon('delete')} ${product.name}`} className="p-1.5 text-gray-400 hover:text-red-600">
                           <Trash2 size={16} />
                         </button>
                       </>
@@ -681,8 +709,14 @@ export default function ProductsPage() {
             })}
           </tbody>
         </table>
-        {products.length === 0 && (
+        {products.length === 0 ? (
           <p className="text-center text-muted-foreground py-12">{t('empty')}</p>
+        ) : productSearch && products.filter((product) => matchesNormalizedSearch(
+          [product.name, product.sku, product.barcode, product.category?.name,
+            categories.find((c) => String(c.id) === String(product.category_id || product.category?.id))?.name],
+          normalizeSearchText(productSearch),
+        )).length === 0 && (
+          <p className="text-center text-muted-foreground py-12">{tPos('noResultsFor', { query: productSearch })}</p>
         )}
       </div>
 
@@ -692,7 +726,7 @@ export default function ProductsPage() {
           <div className="bg-card rounded-2xl w-full max-w-2xl max-h-[90vh] flex flex-col overflow-hidden shadow-2xl">
             <div className="flex justify-between items-center p-6 border-b border-border shrink-0">
               <h2 className="text-lg font-bold">{editingProduct ? t('editProductTitle') : t('addProductTitle')}</h2>
-              <button onClick={resetForm} className="text-gray-400 hover:text-muted-foreground"><X size={20} /></button>
+              <button onClick={resetForm} aria-label={tCommon('close')} className="text-gray-400 hover:text-muted-foreground"><X size={20} /></button>
             </div>
             <div className="p-6 overflow-y-auto flex-1">
               <form onSubmit={handleSubmit} className="space-y-4">
@@ -1059,8 +1093,8 @@ export default function ProductsPage() {
                         <div className="flex gap-2 justify-end">
                           {isOwnerOrManager && (
                             <>
-                              <button onClick={() => openEditCategory(cat)} className="p-1.5 text-gray-400 hover:text-brand"><Pencil size={16} /></button>
-                              <button onClick={() => handleCategoryDelete(cat.id, cat.name)} className="p-1.5 text-gray-400 hover:text-red-600"><Trash2 size={16} /></button>
+                              <button onClick={() => openEditCategory(cat)} aria-label={`${tCommon('edit')} ${cat.name}`} className="p-1.5 text-gray-400 hover:text-brand"><Pencil size={16} /></button>
+                              <button onClick={() => handleCategoryDelete(cat.id, cat.name)} aria-label={`${tCommon('delete')} ${cat.name}`} className="p-1.5 text-gray-400 hover:text-red-600"><Trash2 size={16} /></button>
                             </>
                           )}
                         </div>
@@ -1143,8 +1177,8 @@ export default function ProductsPage() {
                       <div className="flex gap-2 justify-end">
                         {isOwnerOrManager && (
                           <>
-                            <button onClick={() => openEditAddonGroup(group)} className="p-1.5 text-gray-400 hover:text-brand"><Pencil size={16} /></button>
-                            <button onClick={() => handleAddonGroupDelete(group.id)} className="p-1.5 text-gray-400 hover:text-red-600"><Trash2 size={16} /></button>
+                            <button onClick={() => openEditAddonGroup(group)} aria-label={`${tCommon('edit')} ${group.name}`} className="p-1.5 text-gray-400 hover:text-brand"><Pencil size={16} /></button>
+                            <button onClick={() => handleAddonGroupDelete(group.id)} aria-label={`${tCommon('delete')} ${group.name}`} className="p-1.5 text-gray-400 hover:text-red-600"><Trash2 size={16} /></button>
                           </>
                         )}
                       </div>

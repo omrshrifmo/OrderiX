@@ -3284,6 +3284,8 @@
     "tabOwnerDraw": "Draw",
     "searchPlaceholder": "...",
     "colDate": "Date",
+    "dateFrom": "Date de début",
+    "dateTo": "Date de fin",
     "colType": "[fr] Type",
     "colCategory": "[fr] Category",
     "colAmount": "Montant",
