@@ -337,6 +337,7 @@ export default function PrepaidCheckoutModal({ onClose, onConfirm }: Props) {
   })();
 
   const handleConfirm = () => {
+    if (processing) return; // in-flight lock: ignore rage clicks
     if (hasInvalidFixedDiscount) {
       toast.error(unitAdapter.maxDecimals === 0 ? t('fixedDiscountMinimum') : t('discountInvalid'));
       return;
@@ -423,7 +424,9 @@ export default function PrepaidCheckoutModal({ onClose, onConfirm }: Props) {
         : null;
 
       onConfirm(splitLines, walletAmt, finalDiscount);
-    } finally {
+      // Processing stays true: the parent closes this modal and owns the
+      // submitting state; resetting here reopened a double-submit window.
+    } catch {
       setProcessing(false);
     }
   };
@@ -721,6 +724,7 @@ export default function PrepaidCheckoutModal({ onClose, onConfirm }: Props) {
           </Button>
           <Button
             onClick={handleConfirm}
+            aria-busy={processing}
             disabled={processing || taxLoading || (!preview && !hasInvalidFixedDiscount) || totalPaymentMinor < remainingMinor}
             className="flex-1 h-12 text-base font-semibold rounded-xl"
             size="lg"

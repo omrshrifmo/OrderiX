@@ -14,8 +14,9 @@ import { WhatsNewModal } from '@/components/layout/WhatsNewModal';
 
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
-  const isKds = pathname === '/kds';
-  const isPos = pathname === '/pos' || isKds;
+  const normalizedPath = pathname?.replace(/\/$/, '') || '';
+  const isKds = normalizedPath === '/kds';
+  const isPos = normalizedPath === '/pos' || isKds;
   const isSettings = pathname === '/settings';
   // Sync printer status early so hardware and WebUSB reconnect before first print.
   usePrinterStatusSync();

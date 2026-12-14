@@ -70,7 +70,7 @@ const ProductCard = memo(function ProductCard({
       data-testid="pos-product-card"
       type="button"
       onClick={() => onSelect(product)}
-      className="min-w-[140px] min-h-36 bg-card rounded-xl p-2.5 border border-border hover:border-brand/40 active:border-brand active:bg-muted/40 hover:shadow-md transition-all text-start relative cursor-pointer overflow-hidden touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+      className="min-h-36 bg-card rounded-xl p-2.5 border border-border hover:border-brand/40 active:border-brand active:bg-muted/40 hover:shadow-md transition-all text-start relative cursor-pointer overflow-hidden touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
     >
       {!!product.track_inventory && (
         <>
@@ -306,7 +306,7 @@ export default function ProductGrid({
           </div>
         ) : (
           <>
-            <div className={`grid gap-3 ${sidebarOpen ? 'grid-cols-2 sm:grid-cols-3 xl:grid-cols-4' : 'grid-cols-2 sm:grid-cols-3 xl:grid-cols-5'}`}>
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5">
               {visibleProducts.map((product) => (
                 <ProductCard
                   key={product.id}

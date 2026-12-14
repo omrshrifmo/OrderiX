@@ -361,6 +361,7 @@ export default function PaymentModal({ bill, onClose, onPaid, onBillUpdate }: Pr
   };
 
   const handlePay = async () => {
+    if (processing) return; // in-flight lock: ignore rage clicks
     const decimalPart = unitAdapter.maxDecimals > 0 ? `(?:\\.\\d{1,${unitAdapter.maxDecimals}})?` : '';
     const amountPattern = new RegExp(`^\\d+${decimalPart}$`);
     const amountIsValid = (value: string) => value.trim() === '' || amountPattern.test(value.trim());
@@ -867,6 +868,7 @@ export default function PaymentModal({ bill, onClose, onPaid, onBillUpdate }: Pr
               <Button
                 type="button"
                 onClick={handlePay}
+                aria-busy={processing}
                 disabled={processing || totalPaymentMinor < remainingMinor}
                 className="flex-1"
                 size="lg"

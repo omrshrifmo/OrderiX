@@ -484,10 +484,13 @@ export default function CartPanel({ tables, submitting, onPlaceOrder, onEditItem
           <Button
             onClick={handlePlaceOrderWrapped}
             disabled={submitting || cart.items.length === 0}
+            aria-busy={submitting}
             className="flex-1"
             size="lg"
           >
-            {submitting ? tr('Placing Order...', 'جاري التنفيذ...') : tr('Place Order', 'تأكيد وإرسال الطلب')}
+            {submitting
+              ? tr('Placing Order...', 'جاري التنفيذ...')
+              : tr(`Pay & Collect ${fmt(cart.subtotal())}`, `الدفع وتحصيل ${fmt(cart.subtotal())}`)}
           </Button>
         </div>
       </div>
