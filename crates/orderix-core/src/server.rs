@@ -990,12 +990,17 @@ async fn create_order_handler(
             )
                 .into_response();
         }
-        if let Err(msg) = validate_bounded_str(&item.product_name, "product_name", 256) {
-            return (
-                StatusCode::UNPROCESSABLE_ENTITY,
-                Json(serde_json::json!({ "error": msg.to_string() })),
-            )
-                .into_response();
+        // product_name/unit_price are optional on the wire: the resolver
+        // below fills them from the products table. Only bound-check when
+        // the client actually supplied a value.
+        if !item.product_name.trim().is_empty() {
+            if let Err(msg) = validate_bounded_str(&item.product_name, "product_name", 256) {
+                return (
+                    StatusCode::UNPROCESSABLE_ENTITY,
+                    Json(serde_json::json!({ "error": msg.to_string() })),
+                )
+                    .into_response();
+            }
         }
         if let Err(msg) = validate_positive_f64(item.quantity, "quantity") {
             return (
