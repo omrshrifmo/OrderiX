@@ -1971,8 +1971,8 @@ fn build_simple_pdf(pages: &[(String, Vec<String>)]) -> Vec<u8> {
     }
     let xref_start = body.len();
     let mut xref = format!("xref\n0 {}\n0000000000 65535 f \n", objects.len() + 1);
-    for i in 1..=objects.len() {
-        xref.push_str(&format!("{:010} 00000 n \n", offsets[i]));
+    for offset in offsets.iter().skip(1) {
+        xref.push_str(&format!("{:010} 00000 n \n", offset));
     }
     let trailer = format!(
         "trailer\n<< /Size {} /Root 1 0 R >>\nstartxref\n{xref_start}\n%%EOF\n",

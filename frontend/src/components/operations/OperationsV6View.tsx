@@ -4,6 +4,7 @@ import React, { useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useTranslations } from 'use-intl';
+import { authFetch } from '@/lib/api';
 
 export type OperationsV6Tab =
   | 'all'
@@ -46,7 +47,7 @@ export default function OperationsV6Page({ activeTab }: OperationsV6PageProps) {
   const [inboxItems, setInboxItems] = useState<Array<Record<string, unknown>> | null>(null);
 
   const callEndpoint = async (label: string, url: string, method: 'GET' | 'POST', body?: unknown) => {
-    const res = await fetch(url, {
+    const res = await authFetch(url, {
       method,
       headers: body ? { 'Content-Type': 'application/json' } : undefined,
       body: body ? JSON.stringify(body) : undefined,
