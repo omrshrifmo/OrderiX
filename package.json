@@ -261,7 +261,8 @@
     "test:v620-features": "node tests/run-electron-node-test.cjs tests/v620-features.test.ts",
     "test:bills-batch-pdf": "node tests/run-electron-node-test.cjs tests/bills-batch-pdf.test.ts",
     "test:license-gate-ordering": "node tests/run-electron-node-test.cjs tests/license-gate-ordering.test.ts",
-    "test:products-search-pagination": "node tests/run-electron-node-test.cjs tests/products-search-pagination.test.ts"
+    "test:products-search-pagination": "node tests/run-electron-node-test.cjs tests/products-search-pagination.test.ts",
+    "test:local-generic-tax-fallback": "node tests/run-electron-node-test.cjs tests/local-generic-tax-fallback.test.ts"
   },
   "author": {
     "name": "OrderiX",
