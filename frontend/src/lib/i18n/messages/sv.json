@@ -811,6 +811,8 @@
     "roundOff": "Round off",
     "saveItemChanges": "Save changes — {total}",
     "searchProducts": "Search products...",
+    "noResultsFor": "Inga resultat för \"{query}\"",
+    "clearSearch": "Rensa sökningen",
     "select": "Select",
     "selectAtLeast": "Select at least {count}",
     "selectCustomer": "Select Customer",

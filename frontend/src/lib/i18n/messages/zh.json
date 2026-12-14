@@ -811,6 +811,8 @@
     "roundOff": "抹零",
     "saveItemChanges": "保存更改 — {total}",
     "searchProducts": "搜索商品…",
+    "noResultsFor": "没有 \"{query}\" 的结果",
+    "clearSearch": "清除搜索",
     "select": "选择",
     "selectAtLeast": "至少选择 {count} 个",
     "selectCustomer": "选择顾客",

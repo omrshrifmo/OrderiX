@@ -811,6 +811,8 @@
     "roundOff": "রাউন্ড অফ",
     "saveItemChanges": "পরিবর্তন সংরক্ষণ করুন · {total}",
     "searchProducts": "পণ্য অনুসন্ধান করুন...",
+    "noResultsFor": "\"{query}\"-এর জন্য কোনো ফলাফল নেই",
+    "clearSearch": "অনুসন্ধান মুছে ফেলুন",
     "select": "নির্বাচন করুন",
     "selectAtLeast": "অন্তত {count}টি নির্বাচন করুন",
     "selectCustomer": "গ্রাহক নির্বাচন করুন",

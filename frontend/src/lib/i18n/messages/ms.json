@@ -811,6 +811,8 @@
     "roundOff": "Round off",
     "saveItemChanges": "Save changes — {total}",
     "searchProducts": "Search products...",
+    "noResultsFor": "Tiada hasil untuk \"{query}\"",
+    "clearSearch": "Kosongkan carian",
     "select": "Select",
     "selectAtLeast": "Select at least {count}",
     "selectCustomer": "Select Customer",

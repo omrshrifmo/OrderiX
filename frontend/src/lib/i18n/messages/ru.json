@@ -811,6 +811,8 @@
     "roundOff": "Округление",
     "saveItemChanges": "Сохранить изменения — {total}",
     "searchProducts": "Поиск товаров…",
+    "noResultsFor": "Нет результатов для \"{query}\"",
+    "clearSearch": "Сбросить поиск",
     "select": "Выбрать",
     "selectAtLeast": "Выберите хотя бы {count}",
     "selectCustomer": "Выберите клиента",

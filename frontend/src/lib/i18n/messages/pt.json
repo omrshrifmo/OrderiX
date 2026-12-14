@@ -811,6 +811,8 @@
     "roundOff": "Arredondar",
     "saveItemChanges": "Salvar alterações — {total}",
     "searchProducts": "Buscar produtos...",
+    "noResultsFor": "Sem resultados para \"{query}\"",
+    "clearSearch": "Limpar pesquisa",
     "select": "Selecionar",
     "selectAtLeast": "Selecione pelo menos {count}",
     "selectCustomer": "Selecionar Cliente",

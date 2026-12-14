@@ -811,6 +811,8 @@
     "roundOff": "التقريب",
     "saveItemChanges": "حفظ التغييرات — {total}",
     "searchProducts": "البحث عن المنتجات...",
+    "noResultsFor": "لا توجد نتائج لـ \"{query}\"",
+    "clearSearch": "مسح البحث",
     "select": "اختر",
     "selectAtLeast": "اختر {count} على الأقل",
     "selectCustomer": "اختر العميل",

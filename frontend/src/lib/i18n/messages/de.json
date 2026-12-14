@@ -811,6 +811,8 @@
     "roundOff": "Runden",
     "saveItemChanges": "Änderungen speichern – {total}",
     "searchProducts": "Produkte suchen…",
+    "noResultsFor": "Keine Ergebnisse für \"{query}\"",
+    "clearSearch": "Suche löschen",
     "select": "Auswählen",
     "selectAtLeast": "Mindestens {count} auswählen",
     "selectCustomer": "Kunde auswählen",

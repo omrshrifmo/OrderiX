@@ -576,10 +576,11 @@ export default function POSPage() {
           .then((res) => setKotPrintingEnabled(res.data.setting?.value !== 'false'))
           .catch(() => {});
 
-        // 2. Fetch other menu data
+        // 2. Fetch other menu data (paginated catalog; the grid window-renders
+        // the loaded set and search filters client-side with Arabic folding)
         const requests: Promise<{ data: Record<string, unknown> }>[] = [
           api.get('/categories?active=1'),
-          api.get('/products?active=1'),
+          api.get('/products?active=1&limit=500&offset=0'),
         ];
         
         if (isRestaurant && isTablesRequired) {
@@ -649,7 +650,7 @@ export default function POSPage() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isRestaurant, tablesRequired]);
 
-  const handleProductClick = (product: Product) => {
+  const handleProductClick = useCallback((product: Product) => {
     if (!shift.session) {
       toast.error(isArabic ? 'يجب فتح الوردية أولاً قبل إنشاء أو تسجيل أي طلب.' : 'You must open a shift first before making any orders.');
       shift.setOpenModalOpen(true);
@@ -657,7 +658,7 @@ export default function POSPage() {
     }
     // Always open modal so user can add notes and adjust quantity
     setAddonProduct(product);
-  };
+  }, [shift.session, shift.setOpenModalOpen, isArabic]);
 
   const handleAddonAdd = (product: Product, quantity: number, addons: Addon[], instructions: string) => {
     const qty = pendingScaleQuantityRef.current ?? quantity;

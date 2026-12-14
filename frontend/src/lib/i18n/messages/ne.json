@@ -811,6 +811,8 @@
     "roundOff": "राउन्ड अफ",
     "saveItemChanges": "परिवर्तनहरू बचत गर्नुहोस् - {total}",
     "searchProducts": "उत्पादनहरू खोज्नुहोस्...",
+    "noResultsFor": "\"{query}\" का लागि कुनै नतिजा छैन",
+    "clearSearch": "खोज खाली गर्नुहोस्",
     "select": "चयन गर्नुहोस्",
     "selectAtLeast": "कम्तिमा चयन गर्नुहोस् {count}",
     "selectCustomer": "ग्राहक चयन गर्नुहोस्",

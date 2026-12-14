@@ -811,6 +811,8 @@
     "roundOff": "抹零",
     "saveItemChanges": "儲存變更 — {total}",
     "searchProducts": "搜尋商品…",
+    "noResultsFor": "沒有 \"{query}\" 的結果",
+    "clearSearch": "清除搜尋",
     "select": "選擇",
     "selectAtLeast": "至少選擇 {count} 個",
     "selectCustomer": "選擇顧客",

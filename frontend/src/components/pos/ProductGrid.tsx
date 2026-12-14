@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useRef, useEffect } from 'react';
+import { memo, useMemo, useRef, useEffect, useState, useCallback } from 'react';
 import { Search, SlidersHorizontal } from 'lucide-react';
 import type { Category, Product } from '@/lib/types';
 import { useCartStore } from '@/store/cart';
@@ -12,6 +12,7 @@ import { useTranslations } from 'use-intl';
 import { parseDbTimestamp } from '@/lib/utils';
 import { useFormatCurrency } from '@/hooks/useFormatCurrency';
 import { resolveScannedProduct } from '@/lib/scale-barcode';
+import { normalizeSearchText } from '@/lib/search-normalize';
 
 const CATEGORY_COLORS: Record<string, { bg: string; text: string; border: string; activeBg: string; activeText: string }> = {
   red: { bg: 'bg-red-50 dark:bg-red-950/40', text: 'text-red-700 dark:text-red-300', border: 'border-red-200 dark:border-red-800/40', activeBg: 'bg-red-500', activeText: 'text-white' },
@@ -50,6 +51,102 @@ interface Props {
   sidebarOpen?: boolean;
 }
 
+type PriceFormatter = (value: number) => string;
+
+interface ProductCardProps {
+  product: Product;
+  inCartQty: number;
+  showImages: boolean;
+  formatPrice: PriceFormatter;
+  onSelect: (product: Product) => void;
+  labels: { outOfStock: string; lowStock: string; customisable: string };
+}
+
+const ProductCard = memo(function ProductCard({
+  product, inCartQty, showImages, formatPrice, onSelect, labels,
+}: ProductCardProps) {
+  return (
+    <button
+      data-testid="pos-product-card"
+      type="button"
+      onClick={() => onSelect(product)}
+      className="min-w-[140px] min-h-36 bg-card rounded-xl p-2.5 border border-border hover:border-brand/40 active:border-brand active:bg-muted/40 hover:shadow-md transition-all text-start relative cursor-pointer overflow-hidden touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+    >
+      {!!product.track_inventory && (
+        <>
+          {product.stock_quantity <= 0 ? (
+            <span className="absolute top-2 start-2 bg-red-100 dark:bg-red-950/40 text-red-700 dark:text-red-300 text-[10px] font-bold px-2 py-0.5 rounded-full z-10 shadow-sm border border-red-200 dark:border-red-800/40 pointer-events-none">
+              {labels.outOfStock}
+            </span>
+          ) : product.stock_quantity <= (product.low_stock_threshold || 0) ? (
+            <span className="absolute top-2 start-2 bg-orange-100 dark:bg-orange-950/40 text-orange-700 dark:text-orange-300 text-[10px] font-bold px-2 py-0.5 rounded-full z-10 shadow-sm border border-orange-200 dark:border-orange-800/40 pointer-events-none">
+              {labels.lowStock}
+            </span>
+          ) : null}
+        </>
+      )}
+      {inCartQty > 0 && (
+        <span className="absolute top-0 end-0 bg-brand text-white text-xs w-6 h-6 rounded-es-lg flex items-center justify-center font-bold z-10">
+          {inCartQty}
+        </span>
+      )}
+
+      {showImages && (
+        <div className="w-full aspect-square rounded-lg mb-3 relative overflow-hidden">
+          {/* Always-visible background tile — no flash when image loads */}
+          <div
+            className="absolute inset-0 flex items-center justify-center"
+            style={{ backgroundColor: nameToColor(product.name) }}
+          >
+            <span className="text-2xl font-bold text-white/80">
+              {product.name.substring(0, 2).toUpperCase()}
+            </span>
+          </div>
+
+          {/* Image overlays the tile when available */}
+          {product.has_image && (
+            <img
+              src={`${api.defaults.baseURL}/products/${product.id}/image?t=${product.updated_at ? parseDbTimestamp(product.updated_at).getTime() : 0}`}
+              alt={product.name}
+              className="absolute inset-0 w-full h-full object-cover rounded-lg"
+              onError={(e) => {
+                (e.target as HTMLImageElement).style.display = 'none';
+              }}
+            />
+          )}
+
+          {product.tags && product.tags.length > 0 && (
+            <span className="absolute bottom-1.5 end-1.5 z-10">
+              <TagBadge tag={product.tags[0]} />
+            </span>
+          )}
+        </div>
+      )}
+
+      <h3 className="font-medium text-foreground text-sm line-clamp-2 leading-snug">{product.name}</h3>
+      <div className="flex items-center justify-between mt-1">
+        <p className="text-brand font-bold whitespace-nowrap">
+          {formatPrice(Number(product.price))}
+        </p>
+        <div className="flex items-center gap-1 shrink-0">
+          {!showImages && product.tags && product.tags.length > 0 && (
+            <TagBadge tag={product.tags[0]} />
+          )}
+          {product.addon_groups && product.addon_groups.length > 0 && (
+            <span
+              className="touch-target -me-2 -my-2 rounded-lg text-muted-foreground"
+              title={labels.customisable}
+              aria-label={labels.customisable}
+            >
+              <SlidersHorizontal size={16} />
+            </span>
+          )}
+        </div>
+      </div>
+    </button>
+  );
+});
+
 export default function ProductGrid({
   categories, products, selectedCategory, setSelectedCategory,
   search, setSearch, onProductClick, sidebarOpen = true,
@@ -76,11 +173,60 @@ export default function ProductGrid({
     return quantities;
   }, [cart.items]);
 
-  const filtered = products.filter((p) => {
-    const matchCat = !selectedCategory || p.category_id === selectedCategory;
-    const matchSearch = !search || p.name.toLowerCase().includes(search.toLowerCase());
-    return matchCat && matchSearch;
-  });
+  const filtered = useMemo(() => {
+    const q = normalizeSearchText(search);
+    if (!q && !selectedCategory) return products;
+    return products.filter((p) => {
+      const matchCat = !selectedCategory || p.category_id === selectedCategory;
+      const matchSearch = !q
+        || normalizeSearchText(p.name).includes(q)
+        || normalizeSearchText(p.sku).includes(q)
+        || normalizeSearchText(p.barcode).includes(q);
+      return matchCat && matchSearch;
+    });
+  }, [products, selectedCategory, search]);
+
+  // Incremental rendering: mount a bounded window of cards and grow it as the
+  // cashier scrolls, so a 1,500-product catalog stays well under ~2,000 DOM
+  // nodes instead of mounting every card up front. The window resets whenever
+  // the filter inputs change (derived during render, not effect-synced).
+  const PAGE_SIZE = 60;
+  const filterKey = `${search}\u0000${selectedCategory ?? ''}\u0000${products.length}`;
+  const [windowState, setWindowState] = useState({ key: filterKey, count: PAGE_SIZE });
+  const visibleCount = windowState.key === filterKey ? windowState.count : PAGE_SIZE;
+  const visibleProducts = useMemo(
+    () => filtered.slice(0, visibleCount),
+    [filtered, visibleCount],
+  );
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const sentinelRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const sentinel = sentinelRef.current;
+    const root = scrollRef.current;
+    if (!sentinel || !root) return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries[0]?.isIntersecting) {
+          setWindowState((s) => {
+            const current = s.key === filterKey ? s.count : PAGE_SIZE;
+            return { key: filterKey, count: current + PAGE_SIZE };
+          });
+        }
+      },
+      { root, rootMargin: '600px 0px' },
+    );
+    observer.observe(sentinel);
+    return () => observer.disconnect();
+  }, [filterKey]);
+
+  const cardLabels = useMemo(
+    () => ({ outOfStock: t('outOfStock'), lowStock: t('lowStock'), customisable: t('customisable') }),
+    [t],
+  );
+  const handleSelect = useCallback(
+    (product: Product) => onProductClick(product),
+    [onProductClick],
+  );
 
   return (
     <div data-testid="pos-product-grid" className="flex-1 flex flex-col min-w-0 h-full overflow-hidden">
@@ -144,100 +290,38 @@ export default function ProductGrid({
         </div>
       </div>
 
-      <div className="flex-1 overflow-y-auto pb-20 md:pb-0">
-        <div className={`grid gap-3 ${
-          sidebarOpen 
-            ? 'grid-cols-4' 
-            : 'grid-cols-5'
-        }`}>
-          {filtered.map((product) => {
-            const inCartQty = cartQuantities.get(product.id) || 0;
-            
-
-            return (
-              <button
-                key={product.id}
-                data-testid="pos-product-card"
-                type="button"
-                onClick={() => onProductClick(product)}
-                className="min-h-36 bg-card rounded-xl p-2.5 border border-border hover:border-brand/40 active:border-brand active:bg-muted/40 hover:shadow-md transition-all text-start relative cursor-pointer overflow-hidden touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
-              >
-                {!!product.track_inventory && (
-                  <>
-                    {product.stock_quantity <= 0 ? (
-                      <span className="absolute top-2 start-2 bg-red-100 dark:bg-red-950/40 text-red-700 dark:text-red-300 text-[10px] font-bold px-2 py-0.5 rounded-full z-10 shadow-sm border border-red-200 dark:border-red-800/40 pointer-events-none">
-                        {t('outOfStock')}
-                      </span>
-                    ) : product.stock_quantity <= (product.low_stock_threshold || 0) ? (
-                      <span className="absolute top-2 start-2 bg-orange-100 dark:bg-orange-950/40 text-orange-700 dark:text-orange-300 text-[10px] font-bold px-2 py-0.5 rounded-full z-10 shadow-sm border border-orange-200 dark:border-orange-800/40 pointer-events-none">
-                        {t('lowStock')}
-                      </span>
-                    ) : null}
-                  </>
-                )}
-                {inCartQty > 0 && (
-                  <span className="absolute top-0 end-0 bg-brand text-white text-xs w-6 h-6 rounded-es-lg flex items-center justify-center font-bold z-10">
-                    {inCartQty}
-                  </span>
-                )}
-
-                {showProductImages && (
-                  <div className="w-full aspect-square rounded-lg mb-3 relative overflow-hidden">
-                    {/* Always-visible background tile — no flash when image loads */}
-                    <div
-                      className="absolute inset-0 flex items-center justify-center"
-                      style={{ backgroundColor: nameToColor(product.name) }}
-                    >
-                      <span className="text-2xl font-bold text-white/80">
-                        {product.name.substring(0, 2).toUpperCase()}
-                      </span>
-                    </div>
-
-                    {/* Image overlays the tile when available */}
-                    {product.has_image && (
-                      <img
-                        src={`${api.defaults.baseURL}/products/${product.id}/image?t=${product.updated_at ? parseDbTimestamp(product.updated_at).getTime() : 0}`}
-                        alt={product.name}
-                        className="absolute inset-0 w-full h-full object-cover rounded-lg"
-                        onError={(e) => {
-                          (e.target as HTMLImageElement).style.display = 'none';
-                        }}
-                      />
-                    )}
-
-                    {product.tags && product.tags.length > 0 && (
-                      <span className="absolute bottom-1.5 end-1.5 z-10">
-                        <TagBadge tag={product.tags[0]} />
-                      </span>
-                    )}
-                  </div>
-                )}
-
-                <h3 className="font-medium text-foreground text-sm line-clamp-2 leading-snug">{product.name}</h3>
-                <div className="flex items-center justify-between mt-1">
-                  <p className="text-brand font-bold">
-                    {fmt(Number(product.price))}
-                  </p>
-                  <div className="flex items-center gap-1 shrink-0">
-                    {!showProductImages && product.tags && product.tags.length > 0 && (
-                      <TagBadge tag={product.tags[0]} />
-                    )}
-                    {product.addon_groups && product.addon_groups.length > 0 && (
-                      <span
-                        className="touch-target -me-2 -my-2 rounded-lg text-muted-foreground"
-                        title={t('customisable')}
-                        aria-label={t('customisable')}
-                      >
-                        <SlidersHorizontal size={16} />
-                      </span>
-                    )}
-                  </div>
-                </div>
-
-              </button>
-            );
-          })}
-        </div>
+      <div ref={scrollRef} className="flex-1 overflow-y-auto pb-20 md:pb-0">
+        {filtered.length === 0 ? (
+          <div data-testid="pos-search-empty" className="py-10 text-center">
+            <p className="text-sm text-muted-foreground">
+              {t('noResultsFor', { query: search.trim() })}
+            </p>
+            <button
+              type="button"
+              onClick={() => setSearch('')}
+              className="mt-3 px-4 py-2 rounded-lg text-sm font-medium bg-card text-foreground border border-border hover:bg-muted"
+            >
+              {t('clearSearch')}
+            </button>
+          </div>
+        ) : (
+          <>
+            <div className={`grid gap-3 ${sidebarOpen ? 'grid-cols-2 sm:grid-cols-3 xl:grid-cols-4' : 'grid-cols-2 sm:grid-cols-3 xl:grid-cols-5'}`}>
+              {visibleProducts.map((product) => (
+                <ProductCard
+                  key={product.id}
+                  product={product}
+                  inCartQty={cartQuantities.get(product.id) || 0}
+                  showImages={showProductImages}
+                  formatPrice={fmt}
+                  onSelect={handleSelect}
+                  labels={cardLabels}
+                />
+              ))}
+            </div>
+            {visibleCount < filtered.length && <div ref={sentinelRef} aria-hidden="true" />}
+          </>
+        )}
       </div>
     </div>
   );

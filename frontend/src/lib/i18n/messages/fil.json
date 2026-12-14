@@ -811,6 +811,8 @@
     "roundOff": "Round Off",
     "saveItemChanges": "I-save changes — {total}",
     "searchProducts": "Maghanap ng mga produkto...",
+    "noResultsFor": "Walang resulta para sa \"{query}\"",
+    "clearSearch": "I-clear ang paghahanap",
     "select": "Pumili",
     "selectAtLeast": "Pumili ng kahit man lang {count}",
     "selectCustomer": "Pumili ng Customer",

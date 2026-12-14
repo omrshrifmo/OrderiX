@@ -811,6 +811,8 @@
     "roundOff": "Round off",
     "saveItemChanges": "Save changes — {total}",
     "searchProducts": "Search products...",
+    "noResultsFor": "Niciun rezultat pentru \"{query}\"",
+    "clearSearch": "Șterge căutarea",
     "select": "Select",
     "selectAtLeast": "Select at least {count}",
     "selectCustomer": "Select Customer",

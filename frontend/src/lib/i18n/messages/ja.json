@@ -811,6 +811,8 @@
     "roundOff": "端数処理",
     "saveItemChanges": "変更を保存 - {total}",
     "searchProducts": "商品を検索…",
+    "noResultsFor": "「{query}」の結果がありません",
+    "clearSearch": "検索をクリア",
     "select": "選択",
     "selectAtLeast": "少なくとも{count}個を選択",
     "selectCustomer": "顧客を選択",

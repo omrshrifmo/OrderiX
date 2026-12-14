@@ -811,6 +811,8 @@
     "roundOff": "گول کریں",
     "saveItemChanges": "تبدیلیاں محفوظ کریں - {total}",
     "searchProducts": "پروڈکٹس تلاش کریں...",
+    "noResultsFor": "\"{query}\" کے لیے کوئی نتائج نہیں",
+    "clearSearch": "تلاش صاف کریں",
     "select": "منتخب کریں",
     "selectAtLeast": "کم از کم {count} منتخب کریں",
     "selectCustomer": "گاہک منتخب کریں",

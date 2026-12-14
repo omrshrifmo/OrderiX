@@ -811,6 +811,8 @@
     "roundOff": "Pembulatan",
     "saveItemChanges": "Simpan perubahan — {total}",
     "searchProducts": "Cari produk...",
+    "noResultsFor": "Tidak ada hasil untuk \"{query}\"",
+    "clearSearch": "Hapus pencarian",
     "select": "Pilih",
     "selectAtLeast": "Pilih minimal {count}",
     "selectCustomer": "Pilih Pelanggan",

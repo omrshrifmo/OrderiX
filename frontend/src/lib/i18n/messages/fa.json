@@ -811,6 +811,8 @@
     "roundOff": "گرد کردن",
     "saveItemChanges": "ذخیره دگرگونی‌ها — {total}",
     "searchProducts": "جستجوی کالاها",
+    "noResultsFor": "نتیجه‌ای برای \"{query}\" یافت نشد",
+    "clearSearch": "پاک کردن جستجو",
     "select": "گزینش",
     "selectAtLeast": "دست‌کم {count} مورد را برگزینید",
     "selectCustomer": "گزینش مشتری",

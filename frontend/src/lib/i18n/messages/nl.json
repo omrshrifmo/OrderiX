@@ -811,6 +811,8 @@
     "roundOff": "Afronden",
     "saveItemChanges": "Wijzigingen opslaan - {total}",
     "searchProducts": "Producten zoeken...",
+    "noResultsFor": "Geen resultaten voor \"{query}\"",
+    "clearSearch": "Zoekopdracht wissen",
     "select": "Selecteer",
     "selectAtLeast": "Selecteer minimaal {count}",
     "selectCustomer": "Klant selecteren",

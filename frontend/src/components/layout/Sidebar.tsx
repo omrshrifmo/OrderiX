@@ -256,7 +256,7 @@ export default function AppSidebar() {
         <SidebarMenu>
           <SidebarMenuItem>
             <SidebarMenuButton size="lg" asChild>
-              <Link href={homeHref}>
+              <Link href={homeHref} prefetch={false}>
                 <div className="flex aspect-square size-8 shrink-0 items-center justify-center rounded-md bg-sidebar-primary text-sidebar-primary-foreground font-semibold">
                   {(currentTenant?.business_name || tCommon('brandName')).charAt(0).toUpperCase()}
                 </div>
@@ -285,7 +285,7 @@ export default function AppSidebar() {
                     return (
                       <SidebarMenuItem key={item.href}>
                         <SidebarMenuButton asChild isActive={isActive} tooltip={itemLabel}>
-                          <Link href={item.href} onClick={closeMobile}>
+                          <Link href={item.href} prefetch={false} onClick={closeMobile}>
                             <span className="relative flex size-4 shrink-0 items-center justify-center">
                               <item.icon className="size-4 shrink-0" />
                               {item.href === '/settings' && emailNeedsAttention && (
@@ -339,7 +339,7 @@ export default function AppSidebar() {
                 className="w-56 rounded-lg"
               >
                 <DropdownMenuItem asChild className="cursor-pointer">
-                  <Link href="/support" onClick={closeMobile} className="flex items-center gap-2">
+                  <Link href="/support" prefetch={false} onClick={closeMobile} className="flex items-center gap-2">
                     <LifeBuoy className="size-4 shrink-0" />
                     <span>{tr('Support & Helpdesk', 'الدعم الفني والمساعدة')}</span>
                   </Link>

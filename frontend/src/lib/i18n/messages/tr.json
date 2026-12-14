@@ -811,6 +811,8 @@
     "roundOff": "Yuvarlama",
     "saveItemChanges": "Değişiklikleri kaydet — {total}",
     "searchProducts": "Ürün ara (Ad veya Barkod)...",
+    "noResultsFor": "\"{query}\" için sonuç yok",
+    "clearSearch": "Aramayı temizle",
     "select": "Seç",
     "selectAtLeast": "En az {count} seçim yapın",
     "selectCustomer": "Müşteri Seçin",
