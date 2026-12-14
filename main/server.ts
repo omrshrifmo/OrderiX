@@ -251,7 +251,9 @@ export function startServer(): Promise<void> {
       app.use(express.static(frontendDir, { dotfiles: 'allow', index: false }));
 
       // Serve each Next.js static route index directly to avoid root redirects.
-      app.get(/^(?!\/api|\/kds).*$/, staticRouteRateLimit(), (req: Request, res: Response) => {
+      // /kds is included: the KDS WebSocket shares the path but upgrades are
+      // handled at the HTTP layer and never reach this GET handler (F-4.1).
+      app.get(/^(?!\/api).*$/, staticRouteRateLimit(), (req: Request, res: Response) => {
         res.sendFile(resolveStaticPage(frontendDir, req.path), { dotfiles: 'allow' });
       });
     } else {
