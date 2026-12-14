@@ -73,6 +73,7 @@ export default function CurrencyAmountInput({ value, onValueChange, format, ...r
       ref={inputRef}
       type="text"
       inputMode="decimal"
+      dir="ltr"
       value={display}
       onChange={handleChange}
       onKeyDown={handleKeyDown}

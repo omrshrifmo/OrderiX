@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
 import { X, Sparkles, ArrowLeftRight, CheckCircle2, Percent, Wallet, ChevronDown, Printer } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import api from '@/lib/api';
@@ -8,6 +8,7 @@ import { useCartStore, buildActiveCartPayload } from '@/store/cart';
 import { usePrinterStore } from '@/hooks/usePrinter';
 import { useAuthStore } from '@/store/auth';
 import { useTaxPreview } from '@/hooks/use-tax-preview';
+import { useModalA11y } from '@/hooks/useModalA11y';
 import { useTranslations, type AppConfig } from 'use-intl';
 import TaxBreakdown from '@/components/pos/TaxBreakdown';
 import toast from 'react-hot-toast';
@@ -84,6 +85,9 @@ interface Payment {
 type AmountTarget = { kind: 'payment'; index: number } | { kind: 'wallet' } | { kind: 'discount' } | null;
 
 export default function PrepaidCheckoutModal({ onClose, onConfirm }: Props) {
+  const containerRef = useRef<HTMLDivElement>(null);
+  const [processing, setProcessing] = useState(false);
+  useModalA11y(containerRef, onClose, processing);
   const cart = useCartStore();
   const customer = cart.customer;
   const t = useTranslations('pos');
@@ -104,7 +108,6 @@ export default function PrepaidCheckoutModal({ onClose, onConfirm }: Props) {
   const [walletBalance, setWalletBalance] = useState<number | null>(null);
   const [walletLoadFailed, setWalletLoadFailed] = useState(false);
   const [walletAmount, setWalletAmount] = useState('');
-  const [processing, setProcessing] = useState(false);
   const [customMethods, setCustomMethods] = useState<CustomPaymentMethod[]>([]);
 
   // Discount state (applied to the order once checkout is confirmed)
@@ -433,7 +436,7 @@ export default function PrepaidCheckoutModal({ onClose, onConfirm }: Props) {
 
   return (
     <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-end sm:items-center justify-center z-50 p-0 sm:p-4">
-      <div className="bg-card flex max-h-[95vh] w-full flex-col overflow-hidden rounded-t-3xl shadow-2xl sm:max-w-md sm:rounded-2xl">
+      <div ref={containerRef} tabIndex={-1} role="dialog" aria-modal="true" className="bg-card flex max-h-[95vh] w-full flex-col overflow-hidden rounded-t-3xl shadow-2xl sm:max-w-md sm:rounded-2xl outline-none">
 
         {/* Compact header and bill summary share one block to preserve vertical space. */}
         <div className="shrink-0 border-b border-border px-5 pb-3 pt-4">

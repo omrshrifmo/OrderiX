@@ -1,10 +1,11 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { X, ArrowUp, ArrowDown, Layers } from 'lucide-react';
 import type { Table } from '@/lib/types';
 import { useHeldOrdersStore } from '@/store/held-orders';
 import { useTranslations, type AppConfig } from 'use-intl';
+import { useModalA11y } from '@/hooks/useModalA11y';
 import { TableTurnoverBadge } from '@/components/tables/TableTurnoverBadge';
 import {
   naturalSort,
@@ -67,6 +68,8 @@ export default function TablePickerModal({
 }: Props) {
   const heldOrders = useHeldOrdersStore();
   const t = useTranslations('pos');
+  const containerRef = useRef<HTMLDivElement>(null);
+  useModalA11y(containerRef, onClose);
 
   const [prefs, setPrefs] = useState<TablePickerPrefs>(loadTablePickerPrefs);
 
@@ -128,7 +131,7 @@ export default function TablePickerModal({
 
   return (
     <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4" dir="auto">
-      <div className="bg-card rounded-2xl p-6 w-full max-w-2xl max-h-[90vh] flex flex-col shadow-2xl">
+      <div ref={containerRef} tabIndex={-1} role="dialog" aria-modal="true" className="bg-card rounded-2xl p-6 w-full max-w-2xl max-h-[90vh] flex flex-col shadow-2xl outline-none">
         {/* Header */}
         <div className="flex justify-between items-center mb-3 flex-shrink-0">
           <div className="flex items-center gap-2">
