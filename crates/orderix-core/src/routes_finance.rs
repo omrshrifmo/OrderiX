@@ -2661,7 +2661,9 @@ async fn owner_pulse_live_handler(State(st): State<AppState>) -> impl IntoRespon
                     COALESCE(SUM(CAST(ROUND(COALESCE(oi.total, 0.0) * 100.0) AS INTEGER)), 0)
              FROM products p
              LEFT JOIN categories c ON c.id = p.category_id
+             LEFT JOIN orders o ON o.id = oi.order_id
              LEFT JOIN order_items oi ON oi.product_id = p.id AND oi.status NOT IN ('refunded', 'cancelled')
+               AND date(o.created_at, 'localtime') >= date('now', 'localtime', '-30 days')
              WHERE p.deleted_at IS NULL AND p.is_active = 1
              GROUP BY p.id
              LIMIT 100",
@@ -2683,6 +2685,7 @@ async fn owner_pulse_live_handler(State(st): State<AppState>) -> impl IntoRespon
         let count = prod_rows.len().max(1) as i64;
         let avg_units = prod_rows.iter().map(|r| r.5).sum::<i64>() / count;
         let mut total_bom_cogs_minor: i64 = 0;
+        let mut sold_revenue_minor: i64 = 0;
         let mut matrix = Vec::with_capacity(prod_rows.len());
         let mut margin_leaks = Vec::new();
 
@@ -2692,6 +2695,7 @@ async fn owner_pulse_live_handler(State(st): State<AppState>) -> impl IntoRespon
             let cogs = if sold > 0 { unit_cogs * sold } else { unit_cogs };
             if sold > 0 {
                 total_bom_cogs_minor += cogs;
+                sold_revenue_minor += eff_rev;
             }
             let gross_profit = eff_rev - cogs;
             let margin_bps = if eff_rev > 0 {
@@ -2734,8 +2738,11 @@ async fn owner_pulse_live_handler(State(st): State<AppState>) -> impl IntoRespon
             }));
         }
 
-        let gross_margin_bps = if live_net_sales_minor > 0 {
-            ((live_net_sales_minor - total_bom_cogs_minor) * 10_000) / live_net_sales_minor
+        // Same-window margin: 30-day sold revenue vs 30-day sold COGS.
+        // Mixing today's sales with all-history COGS produced impossible
+        // margins (e.g. -3673%); mirrors TS sovereign-suites.ts semantics.
+        let gross_margin_bps = if sold_revenue_minor > 0 {
+            ((sold_revenue_minor - total_bom_cogs_minor) * 10_000) / sold_revenue_minor
         } else {
             0
         };
