@@ -180,6 +180,7 @@ export default function ProductGrid({
       const matchCat = !selectedCategory || p.category_id === selectedCategory;
       const matchSearch = !q
         || normalizeSearchText(p.name).includes(q)
+        || normalizeSearchText(p.name_ar || '').includes(q)
         || normalizeSearchText(p.sku).includes(q)
         || normalizeSearchText(p.barcode).includes(q);
       return matchCat && matchSearch;
