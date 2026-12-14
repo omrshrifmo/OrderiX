@@ -465,7 +465,14 @@
     "user": "Usuario",
     "whatsapp": "WhatsApp",
     "inventory": "Inventario",
-    "haccpSafety": "Seguridad HACCP"
+    "haccpSafety": "Seguridad HACCP",
+    "cashShifts": "Caja y turnos",
+    "bomCosting": "Coste de BOM",
+    "financePnl": "Finanzas y pérdidas y ganancias",
+    "financePulse": "Pulso financiero",
+    "ownerPulseNav": "Pulso del propietario",
+    "intelligence": "Inteligencia",
+    "operations": "Operaciones"
   },
   "orders": {
     "active": "Activos",
@@ -4002,7 +4009,18 @@
     "b9CheckBackup": "Verificar la copia cifrada al cierre de turno",
     "finReverseJournal": "Revertir asiento contable",
     "finReverseConfirm": "¿Publicar un asiento de reversión para este diario? El asiento original queda intacto.",
-    "finReverseDone": "Asiento de reversión publicado."
+    "finReverseDone": "Asiento de reversión publicado.",
+    "intelRecommendationsTitle": "Sugerencias de mejora para su tienda",
+    "intelWhatColumn": "Qué sugiere",
+    "intelWhyColumn": "Por qué ahora",
+    "intelExpectedImpactColumn": "Impacto esperado",
+    "intelApproveBtn": "Aprobar",
+    "intelIgnoreBtn": "Ignorar",
+    "intelNoAutoApply": "Nada se aplica hasta que usted apruebe. Aprobar solo registra su decisión; el cambio sigue sus propios pasos.",
+    "intelRecommendationSaved": "Decisión guardada. Gracias — nada cambia automáticamente.",
+    "intelDecisionFailed": "No se pudo guardar esta decisión. Compruebe la conexión e inténtelo de nuevo.",
+    "intelServiceNote": "Las sugerencias proceden del servicio de análisis avanzado. En esta versión básica no están disponibles — su tienda sigue funcionando con normalidad sin ellas.",
+    "intelConfidenceLabel": "Confianza"
   },
   "customerDisplay": {
     "tvBoardSubtitle": "TV Customer Notifier Board (ES)",
@@ -4260,7 +4278,14 @@
     "toastPromoteFailed": "Failover promotion failed (ES)",
     "toastBackupCreated": "Backup created: {path} (ES)",
     "toastBackupFailed": "Backup failed (ES)",
-    "toastNoTables": "No active tables configured (ES)"
+    "toastNoTables": "No active tables configured (ES)",
+    "periodToday": "Hoy — desde el inicio del día",
+    "periodLast30Days": "Últimos 30 días",
+    "periodNow": "Ahora mismo",
+    "grossMarginNote": "Estimación con ventas de hoy y costes de recetas de 30 días",
+    "refundVoidEntryTitle": "¿Necesita reembolsar o anular una venta?",
+    "refundVoidEntryBody": "Abra el historial de pedidos, busque la venta y elija Reembolsar importe. Puede requerirse el PIN del gerente. Nada se aplica hasta que usted confirme.",
+    "goToOrders": "Ir al historial de pedidos"
   },
   "callCenter": {
     "title": "Call Center & Turnkey Hospitality (ES)",

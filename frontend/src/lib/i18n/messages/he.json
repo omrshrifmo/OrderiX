@@ -465,7 +465,14 @@
     "user": "User",
     "whatsapp": "WhatsApp",
     "inventory": "Inventory",
-    "haccpSafety": "HACCP Safety"
+    "haccpSafety": "HACCP Safety",
+    "cashShifts": "מזומן ומשמרות",
+    "bomCosting": "עלות BOM",
+    "financePnl": "כספים ורווח והפסד",
+    "financePulse": "דופק פיננסי",
+    "ownerPulseNav": "דופק בעלים",
+    "intelligence": "תובנות חכמות",
+    "operations": "תפעול יומי"
   },
   "orders": {
     "active": "Active",
@@ -4002,7 +4009,18 @@
     "b9CheckBackup": "אמת גיבוי מוצפן בסגירת משמרת",
     "finReverseJournal": "בטל רישום יומן",
     "finReverseConfirm": "לפרסם רישום ביטול עבור יומן זה? הרישום המקורי יישאר ללא שינוי.",
-    "finReverseDone": "רישום הביטול פורסם."
+    "finReverseDone": "רישום הביטול פורסם.",
+    "intelRecommendationsTitle": "הצעות לשיפור החנות שלך",
+    "intelWhatColumn": "מה זה מציע",
+    "intelWhyColumn": "למה עכשיו",
+    "intelExpectedImpactColumn": "השפעה צפויה",
+    "intelApproveBtn": "אישור",
+    "intelIgnoreBtn": "התעלם",
+    "intelNoAutoApply": "דבר לא יחול לפני אישורכם. האישור מתעד רק את החלטתכם; השינוי נעשה על פי צעדיכם.",
+    "intelRecommendationSaved": "ההחלטה נשמרה. תודה — דבר לא משתנה אוטומטית.",
+    "intelDecisionFailed": "לא ניתן היה לשמור החלטה זו. בדקו את החיבור ונסו שוב.",
+    "intelServiceNote": "ההצעות מגיעות משירות הניתוח המתקדם. בגרסה בסיסית זו הן אינן זמינות — החנות שלך ממשיכה לעבוד כרגיל בלעדיהן.",
+    "intelConfidenceLabel": "רמת ביטחון"
   },
   "customerDisplay": {
     "tvBoardSubtitle": "TV Customer Notifier Board (HE)",
@@ -4260,7 +4278,14 @@
     "toastPromoteFailed": "Failover promotion failed (HE)",
     "toastBackupCreated": "Backup created: {path} (HE)",
     "toastBackupFailed": "Backup failed (HE)",
-    "toastNoTables": "No active tables configured (HE)"
+    "toastNoTables": "No active tables configured (HE)",
+    "periodToday": "היום — מתחילת היום",
+    "periodLast30Days": "30 הימים האחרונים",
+    "periodNow": "עכשיו, ברגע זה",
+    "grossMarginNote": "אומדן ממכירות היום ועלויות מתכונים ב-30 הימים האחרונים",
+    "refundVoidEntryTitle": "צריך החזר או ביטול מכירה?",
+    "refundVoidEntryBody": "פתחו את היסטוריית ההזמנות, מצאו את המכירה ובחרו החזר סכום. ייתכן שיידרש PIN מנהל. דבר לא יחול לפני אישורכם.",
+    "goToOrders": "מעבר להיסטוריית ההזמנות"
   },
   "callCenter": {
     "title": "Call Center & Turnkey Hospitality (HE)",

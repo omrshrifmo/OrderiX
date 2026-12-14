@@ -465,7 +465,14 @@
     "user": "Пользователь",
     "whatsapp": "WhatsApp",
     "inventory": "Склад",
-    "haccpSafety": "Безопасность ХАССП"
+    "haccpSafety": "Безопасность ХАССП",
+    "cashShifts": "Касса и смены",
+    "bomCosting": "Себестоимость BOM",
+    "financePnl": "Финансы и прибыль",
+    "financePulse": "Финансовый пульс",
+    "ownerPulseNav": "Пульс владельца",
+    "intelligence": "Аналитика",
+    "operations": "Операции"
   },
   "orders": {
     "active": "Активные",
@@ -4002,7 +4009,18 @@
     "b9CheckBackup": "Проверить зашифрованную резервную копию при закрытии смены",
     "finReverseJournal": "Сторинировать проводку",
     "finReverseConfirm": "Опубликовать сторнирующую проводку для этого журнала? Исходная проводка останется без изменений.",
-    "finReverseDone": "Сторнирующая проводка опубликована."
+    "finReverseDone": "Сторнирующая проводка опубликована.",
+    "intelRecommendationsTitle": "Предложения по улучшению вашего магазина",
+    "intelWhatColumn": "Что предлагается",
+    "intelWhyColumn": "Почему сейчас",
+    "intelExpectedImpactColumn": "Ожидаемый эффект",
+    "intelApproveBtn": "Утвердить",
+    "intelIgnoreBtn": "Игнорировать",
+    "intelNoAutoApply": "Ничего не применяется до вашего утверждения. Утверждение лишь фиксирует ваше решение; изменение идёт вашими шагами.",
+    "intelRecommendationSaved": "Решение сохранено. Спасибо — ничего не меняется автоматически.",
+    "intelDecisionFailed": "Не удалось сохранить решение. Проверьте соединение и попробуйте ещё раз.",
+    "intelServiceNote": "Предложения приходят из службы расширенной аналитики. В этой базовой версии они недоступны — магазин работает как обычно и без них.",
+    "intelConfidenceLabel": "Уверенность"
   },
   "customerDisplay": {
     "tvBoardSubtitle": "TV Customer Notifier Board (RU)",
@@ -4260,7 +4278,14 @@
     "toastPromoteFailed": "Failover promotion failed (RU)",
     "toastBackupCreated": "Backup created: {path} (RU)",
     "toastBackupFailed": "Backup failed (RU)",
-    "toastNoTables": "No active tables configured (RU)"
+    "toastNoTables": "No active tables configured (RU)",
+    "periodToday": "Сегодня — с начала дня",
+    "periodLast30Days": "Последние 30 дней",
+    "periodNow": "Прямо сейчас",
+    "grossMarginNote": "Оценка по сегодняшним продажам и себестоимости рецептов за 30 дней",
+    "refundVoidEntryTitle": "Нужен возврат или отмена продажи?",
+    "refundVoidEntryBody": "Откройте историю заказов, найдите продажу и выберите «Вернуть сумму». Может потребоваться PIN менеджера. Ничего не применяется до вашего подтверждения.",
+    "goToOrders": "Перейти к истории заказов"
   },
   "callCenter": {
     "title": "Call Center & Turnkey Hospitality (RU)",

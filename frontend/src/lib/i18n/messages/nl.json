@@ -465,7 +465,14 @@
     "user": "Gebruiker",
     "whatsapp": "WhatsApp",
     "inventory": "Voorraad",
-    "haccpSafety": "HACCP-veiligheid"
+    "haccpSafety": "HACCP-veiligheid",
+    "cashShifts": "Kas & diensten",
+    "bomCosting": "BOM-kosten",
+    "financePnl": "Financiën & resultatenrekening",
+    "financePulse": "Financiële pols",
+    "ownerPulseNav": "Eigenaarspols",
+    "intelligence": "Intelligentie",
+    "operations": "Operaties"
   },
   "orders": {
     "active": "Actief",
@@ -4002,7 +4009,18 @@
     "b9CheckBackup": "Verifieer de versleutelde back-up bij shift-afsluiting",
     "finReverseJournal": "Boeking terugdraaien",
     "finReverseConfirm": "Een omkeringsboeking voor dit journaal boeken? De originele boeking blijft ongewijzigd.",
-    "finReverseDone": "Omkeringsboeking geplaatst."
+    "finReverseDone": "Omkeringsboeking geplaatst.",
+    "intelRecommendationsTitle": "Verbeter suggesties voor uw winkel",
+    "intelWhatColumn": "Wat dit voorstelt",
+    "intelWhyColumn": "Waarom nu",
+    "intelExpectedImpactColumn": "Verwacht effect",
+    "intelApproveBtn": "Goedkeuren",
+    "intelIgnoreBtn": "Negeren",
+    "intelNoAutoApply": "Niets wordt toegepast vóór uw goedkeuring. Goedkeuring legt alleen uw besluit vast; de verandering volgt uw eigen stappen.",
+    "intelRecommendationSaved": "Besluit opgeslagen. Bedankt — niets verandert automatisch.",
+    "intelDecisionFailed": "Dit besluit kon niet worden opgeslagen. Controleer de verbinding en probeer opnieuw.",
+    "intelServiceNote": "Suggesties komen van de geavanceerde analyseservice. In deze basisversie zijn ze niet beschikbaar — uw winkel blijft normaal werken zonder.",
+    "intelConfidenceLabel": "Betrouwbaarheid"
   },
   "customerDisplay": {
     "tvBoardSubtitle": "TV Customer Notifier Board (NL)",
@@ -4260,7 +4278,14 @@
     "toastPromoteFailed": "Failover promotion failed (NL)",
     "toastBackupCreated": "Backup created: {path} (NL)",
     "toastBackupFailed": "Backup failed (NL)",
-    "toastNoTables": "No active tables configured (NL)"
+    "toastNoTables": "No active tables configured (NL)",
+    "periodToday": "Vandaag — sinds dagbegin",
+    "periodLast30Days": "Laatste 30 dagen",
+    "periodNow": "Nu, op dit moment",
+    "grossMarginNote": "Schatting uit verkoop van vandaag en receptkosten van 30 dagen",
+    "refundVoidEntryTitle": "Terugbetaling of annulering nodig?",
+    "refundVoidEntryBody": "Open de bestelgeschiedenis, zoek de verkopen en kies Bedrag terugbetalen. Een managers-PIN kan nodig zijn. Niets wordt toegepast vóór uw bevestiging.",
+    "goToOrders": "Naar bestelgeschiedenis"
   },
   "callCenter": {
     "title": "Call Center & Turnkey Hospitality (NL)",

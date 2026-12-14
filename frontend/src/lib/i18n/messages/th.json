@@ -465,7 +465,14 @@
     "user": "ผู้ใช้",
     "whatsapp": "WhatsApp",
     "inventory": "สินค้าคงคลัง",
-    "haccpSafety": "ความปลอดภัย HACCP"
+    "haccpSafety": "ความปลอดภัย HACCP",
+    "cashShifts": "เงินสดและกะงาน",
+    "bomCosting": "ต้นทุน BOM",
+    "financePnl": "การเงินและกำไรขาดทุน",
+    "financePulse": "ชีพจรการเงิน",
+    "ownerPulseNav": "ชีพจรเจ้าของร้าน",
+    "intelligence": "การวิเคราะห์อัจฉริยะ",
+    "operations": "การปฏิบัติการ"
   },
   "orders": {
     "active": "ดำเนินการอยู่",
@@ -4002,7 +4009,18 @@
     "b9CheckBackup": "ตรวจสอบสำรองข้อมูลเข้ารหัสเมื่อปิดกะ",
     "finReverseJournal": "กลับรายการสมุดรายวัน",
     "finReverseConfirm": "ลงรายการกลับรายการสำหรับสมุดรายวันนี้? รายการเดิมจะไม่เปลี่ยนแปลง",
-    "finReverseDone": "ลงรายการกลับรายการแล้ว"
+    "finReverseDone": "ลงรายการกลับรายการแล้ว",
+    "intelRecommendationsTitle": "ข้อเสนอแนะเพื่อปรับปรุงร้านของคุณ",
+    "intelWhatColumn": "ข้อเสนอนี้คืออะไร",
+    "intelWhyColumn": "ทำไมตอนนี้",
+    "intelExpectedImpactColumn": "ผลกระทบที่คาดหวัง",
+    "intelApproveBtn": "อนุมัติ",
+    "intelIgnoreBtn": "เพิกเฉย",
+    "intelNoAutoApply": "จะไม่มีอะไรถูกใช้ก่อนที่คุณอนุมัติ การอนุมัติบันทึกการตัดสินใจของคุณเท่านั้น การเปลี่ยนแปลงเกิดขึ้นตามขั้นตอนของคุณเอง",
+    "intelRecommendationSaved": "บันทึกการตัดสินใจแล้ว ขอบคุณ — ไม่มีอะไรเปลี่ยนแปลงอัตโนมัติ",
+    "intelDecisionFailed": "บันทึกการตัดสินใจนี้ไม่ได้ โปรดตรวจสอบการเชื่อมต่อแล้วลองอีกครั้ง",
+    "intelServiceNote": "ข้อเสนอแนะมาจากบริการวิเคราะห์ขั้นสูง ในเวอร์ชันพื้นฐานนี้จะยังไม่มี — ร้านของคุณทำงานได้ตามปกติโดยไม่มีข้อเสนอแนะเหล่านี้",
+    "intelConfidenceLabel": "ความมั่นใจ"
   },
   "customerDisplay": {
     "tvBoardSubtitle": "TV Customer Notifier Board (ไทย)",
@@ -4260,7 +4278,14 @@
     "toastPromoteFailed": "Failover promotion failed (ไทย)",
     "toastBackupCreated": "Backup created: {path} (ไทย)",
     "toastBackupFailed": "Backup failed (ไทย)",
-    "toastNoTables": "No active tables configured (ไทย)"
+    "toastNoTables": "No active tables configured (ไทย)",
+    "periodToday": "วันนี้ — ตั้งแต่ต้นวัน",
+    "periodLast30Days": "30 วันที่ผ่านมา",
+    "periodNow": "ตอนนี้ — ณ ขณะนี้",
+    "grossMarginNote": "ประมาณการจากยอดขายวันนี้และต้นทุนสูตร 30 วันที่ผ่านมา",
+    "refundVoidEntryTitle": "ต้องคืนเงินหรือยกเลิกการขายหรือไม่?",
+    "refundVoidEntryBody": "เปิดประวัติคำสั่งซื้อ ค้นหาการขาย แล้วเลือกคืนเงิน อาจต้องใช้ PIN ผู้จัดการ จะไม่มีอะไรเกิดขึ้นก่อนคุณยืนยัน",
+    "goToOrders": "ไปที่ประวัติคำสั่งซื้อ"
   },
   "callCenter": {
     "title": "Call Center & Turnkey Hospitality (ไทย)",

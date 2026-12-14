@@ -465,7 +465,14 @@
     "user": "User",
     "whatsapp": "WhatsApp",
     "inventory": "Inventory",
-    "haccpSafety": "HACCP Safety"
+    "haccpSafety": "HACCP Safety",
+    "cashShifts": "Kasa i zmiany",
+    "bomCosting": "Koszty BOM",
+    "financePnl": "Finanse i rachunek wyników",
+    "financePulse": "Puls finansowy",
+    "ownerPulseNav": "Puls właściciela",
+    "intelligence": "Inteligencja biznesowa",
+    "operations": "Operacje"
   },
   "orders": {
     "active": "Active",
@@ -4002,7 +4009,18 @@
     "b9CheckBackup": "Zweryfikuj zaszyfrowaną kopię przy zamknięciu zmiany",
     "finReverseJournal": "Cofnij zapis księgowy",
     "finReverseConfirm": "Zaksięgować zapis odwracający dla tego dziennika? Oryginalny zapis pozostaje bez zmian.",
-    "finReverseDone": "Zapis odwracający zaksięgowany."
+    "finReverseDone": "Zapis odwracający zaksięgowany.",
+    "intelRecommendationsTitle": "Sugestie poprawy dla Twojego sklepu",
+    "intelWhatColumn": "Co to proponuje",
+    "intelWhyColumn": "Waarom nu",
+    "intelExpectedImpactColumn": "Oczekiwany wpływ",
+    "intelApproveBtn": "Zatwierdź",
+    "intelIgnoreBtn": "Negeer",
+    "intelNoAutoApply": "Nic nie zostanie zastosowane, dopóki nie zatwierdzisz. Zatwierdzenie tylko zapisuje Twoją decyzję; zmiana następuje Twoimi krokami.",
+    "intelRecommendationSaved": "Decyzja zapisana. Dziękujemy — nic nie zmienia się automatycznie.",
+    "intelDecisionFailed": "Nie udało się zapisać tej decyzji. Sprawdź połączenie i spróbuj ponownie.",
+    "intelServiceNote": "Sugestie pochodzą z zaawansowanej usługi analitycznej. W tej podstawowej wersji są niedostępne — Twój sklep działa normalnie bez nich.",
+    "intelConfidenceLabel": "Pewność"
   },
   "customerDisplay": {
     "tvBoardSubtitle": "TV Customer Notifier Board (PL)",
@@ -4260,7 +4278,14 @@
     "toastPromoteFailed": "Failover promotion failed (PL)",
     "toastBackupCreated": "Backup created: {path} (PL)",
     "toastBackupFailed": "Backup failed (PL)",
-    "toastNoTables": "No active tables configured (PL)"
+    "toastNoTables": "No active tables configured (PL)",
+    "periodToday": "Dzisiaj — od początku dnia",
+    "periodLast30Days": "Ostatnie 30 dni",
+    "periodNow": "Teraz, w tej chwili",
+    "grossMarginNote": "Szacunek na podstawie dzisiejszej sprzedaży i kosztów receptur z 30 dni",
+    "refundVoidEntryTitle": "Potrzebujesz zwrotu lub anulowania sprzedaży?",
+    "refundVoidEntryBody": "Otwórz historię zamówień, znajdź sprzedaż i wybierz Zwróć kwotę. Może być wymagany PIN menedżera. Nic nie zostanie zastosowane bez Twojego potwierdzenia.",
+    "goToOrders": "Przejdź do historii zamówień"
   },
   "callCenter": {
     "title": "Call Center & Turnkey Hospitality (PL)",

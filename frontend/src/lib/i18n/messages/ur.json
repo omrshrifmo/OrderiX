@@ -465,7 +465,14 @@
     "user": "صارف",
     "whatsapp": "WhatsApp",
     "inventory": "اسٹاک",
-    "haccpSafety": "HACCP تحفظ"
+    "haccpSafety": "HACCP تحفظ",
+    "cashShifts": "نقد اور شفٹیں",
+    "bomCosting": "BOM لاگت",
+    "financePnl": "مالیات اور منافع",
+    "financePulse": "مالیاتی نبض",
+    "ownerPulseNav": "مالک کی نبض",
+    "intelligence": "ذہانت",
+    "operations": "روزمرہ امور"
   },
   "orders": {
     "active": "فعال",
@@ -4002,7 +4009,18 @@
     "b9CheckBackup": "شفٹ بند ہونے پر خفیہ شدہ بیک اپ کی تصدیق کریں",
     "finReverseJournal": "جرنل انٹری الٹیں",
     "finReverseConfirm": "اس جرنل کے لیے الٹی انٹری پوسٹ کریں؟ اصل انٹری برقرار رہے گی۔",
-    "finReverseDone": "الٹی انٹری پوسٹ کر دی گئی۔"
+    "finReverseDone": "الٹی انٹری پوسٹ کر دی گئی۔",
+    "intelRecommendationsTitle": "آپ کی دکان کی بہتری کی تجاویز",
+    "intelWhatColumn": "یہ کیا تجویز کرتا ہے",
+    "intelWhyColumn": "اب کیوں",
+    "intelExpectedImpactColumn": "متوقع اثر",
+    "intelApproveBtn": "منظوری",
+    "intelIgnoreBtn": "نظرانداز کریں",
+    "intelNoAutoApply": "آپ کی منظوری تک کچھ لاگو نہیں ہوگا۔ منظوری صرف آپ کے فیصلے کو ریکارڈ کرتی ہے؛ تبدیلی آپ کے اپنے مراحل سے ہوگی۔",
+    "intelRecommendationSaved": "فیصلہ محفوظ ہو گیا۔ شکریہ — خودکار طور پر کچھ نہیں بدلتا۔",
+    "intelDecisionFailed": "یہ فیصلہ محفوظ نہ ہو سکا۔ رابطہ چیک کریں اور دوبارہ کوشش کریں۔",
+    "intelServiceNote": "تجاویز اعلیٰ تجزیاتی خدمت سے آتی ہیں۔ اس بنیادی ورژن میں دستیاب نہیں — آپ کی دکان ان کے بغیر معمول کے مطابق چلتی رہے گی۔",
+    "intelConfidenceLabel": "اعتماد کی سطح"
   },
   "customerDisplay": {
     "tvBoardSubtitle": "TV Customer Notifier Board (اردو)",
@@ -4260,7 +4278,14 @@
     "toastPromoteFailed": "Failover promotion failed (اردو)",
     "toastBackupCreated": "Backup created: {path} (اردو)",
     "toastBackupFailed": "Backup failed (اردو)",
-    "toastNoTables": "No active tables configured (اردو)"
+    "toastNoTables": "No active tables configured (اردو)",
+    "periodToday": "آج — دن کے آغاز سے",
+    "periodLast30Days": "آخری 30 دن",
+    "periodNow": "ابھی — اسی لمحے",
+    "grossMarginNote": "آج کی فروخت اور آخری 30 دنوں کی تراکیب کی لاگت سے تخمینہ",
+    "refundVoidEntryTitle": "فروخت کی واپسی یا منسوخی درکار ہے؟",
+    "refundVoidEntryBody": "آرڈرز کی تاریخ کھولیں، فروخت تلاش کریں، پھر «رقم واپس کریں» منتخب کریں۔ منیجر PIN درکار ہو سکتا ہے۔ آپ کی تصدیق سے پہلے کچھ لاگو نہیں ہوگا۔",
+    "goToOrders": "آرڈرز کی تاریخ پر جائیں"
   },
   "callCenter": {
     "title": "Call Center & Turnkey Hospitality (اردو)",

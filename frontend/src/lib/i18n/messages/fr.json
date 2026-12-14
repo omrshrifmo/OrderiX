@@ -465,7 +465,14 @@
     "user": "Utilisateur",
     "whatsapp": "WhatsApp",
     "inventory": "Stock",
-    "haccpSafety": "Sécurité HACCP"
+    "haccpSafety": "Sécurité HACCP",
+    "cashShifts": "Caisse et quarts",
+    "bomCosting": "Coût BOM",
+    "financePnl": "Finance et résultat",
+    "financePulse": "Pouls financier",
+    "ownerPulseNav": "Pouls du propriétaire",
+    "intelligence": "Analytique intelligente",
+    "operations": "Opérations"
   },
   "orders": {
     "active": "Actives",
@@ -4002,7 +4009,18 @@
     "b9CheckBackup": "Vérifier la sauvegarde chiffrée à la clôture du quart",
     "finReverseJournal": "Contre-passer l'écriture",
     "finReverseConfirm": "Publier une écriture de contre-passation pour ce journal ? L'écriture d'origine reste intacte.",
-    "finReverseDone": "Écriture de contre-passation publiée."
+    "finReverseDone": "Écriture de contre-passation publiée.",
+    "intelRecommendationsTitle": "Suggestions pour améliorer votre boutique",
+    "intelWhatColumn": "Ce que cela propose",
+    "intelWhyColumn": "Pourquoi maintenant",
+    "intelExpectedImpactColumn": "Impact attendu",
+    "intelApproveBtn": "Approuver",
+    "intelIgnoreBtn": "Ignorer",
+    "intelNoAutoApply": "Rien n’est appliqué avant votre approbation. L’approbation enregistre seulement votre décision ; le changement suit vos propres étapes.",
+    "intelRecommendationSaved": "Décision enregistrée. Merci — rien ne change automatiquement.",
+    "intelDecisionFailed": "Impossible d’enregistrer cette décision. Vérifiez la connexion et réessayez.",
+    "intelServiceNote": "Les suggestions viennent du service d’analyse avancé. Sur cette version de base elles sont indisponibles — votre boutique fonctionne normalement sans elles.",
+    "intelConfidenceLabel": "Confiance"
   },
   "customerDisplay": {
     "tvBoardSubtitle": "TV Customer Notifier Board (FR)",
@@ -4260,7 +4278,14 @@
     "toastPromoteFailed": "Failover promotion failed (FR)",
     "toastBackupCreated": "Backup created: {path} (FR)",
     "toastBackupFailed": "Backup failed (FR)",
-    "toastNoTables": "No active tables configured (FR)"
+    "toastNoTables": "No active tables configured (FR)",
+    "periodToday": "Aujourd’hui — depuis le début de journée",
+    "periodLast30Days": "30 derniers jours",
+    "periodNow": "Maintenant, à l’instant",
+    "grossMarginNote": "Estimation d’après les ventes du jour et les coûts recettes de 30 jours",
+    "refundVoidEntryTitle": "Besoin d’un remboursement ou d’une annulation ?",
+    "refundVoidEntryBody": "Ouvrez l’historique des commandes, retrouvez la vente, puis choisissez Rembourser le montant. Un PIN manager peut être requis. Rien n’est appliqué avant votre confirmation.",
+    "goToOrders": "Aller à l’historique des commandes"
   },
   "callCenter": {
     "title": "Call Center & Turnkey Hospitality (FR)",

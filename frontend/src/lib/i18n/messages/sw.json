@@ -465,7 +465,14 @@
     "user": "User",
     "whatsapp": "WhatsApp",
     "inventory": "Inventory",
-    "haccpSafety": "HACCP Safety"
+    "haccpSafety": "HACCP Safety",
+    "cashShifts": "Fedha na zamu",
+    "bomCosting": "Gharama za BOM",
+    "financePnl": "Fedha na Faida na Hasara",
+    "financePulse": "Mapigo ya Fedha",
+    "ownerPulseNav": "Mapigo ya Mmiliki",
+    "intelligence": "Uchumi wa Maarifa",
+    "operations": "Uendeshaji"
   },
   "orders": {
     "active": "Active",
@@ -4002,7 +4009,18 @@
     "b9CheckBackup": "Thibitisha hifadhi nakala iliyosimbwa wakati wa kufunga zamahiyo",
     "finReverseJournal": "Geuza Rekodi ya Jarida",
     "finReverseConfirm": "Chapisha rekodi ya kugeuza kwa jarida hili? Rekodi asili hubaki bila kubadilika.",
-    "finReverseDone": "Rekodi ya kugeuza imechapishwa."
+    "finReverseDone": "Rekodi ya kugeuza imechapishwa.",
+    "intelRecommendationsTitle": "Mapendekezo ya kuboresha duka lako",
+    "intelWhatColumn": "Kinachopendekezwa",
+    "intelWhyColumn": "Kwa nini sasa",
+    "intelExpectedImpactColumn": "Athari inayotarajiwa",
+    "intelApproveBtn": "Idhinisha",
+    "intelIgnoreBtn": "Puuzie",
+    "intelNoAutoApply": "Hakuna kinachotumika kabla hujapitisha. Kupitisha kunaandika uamuzi wako tu; mabadiliko hufuata hatua zako mwenyewe.",
+    "intelRecommendationSaved": "Uamuzi umehifadhiwa. Asante — hakuna kinachobadilika kiotomatiki.",
+    "intelDecisionFailed": "Uamuzi huu haukuhifadhiwa. Angalia muunganiko na ujaribu tena.",
+    "intelServiceNote": "Mapendekezo yanatokana na huduma ya uchanganuzi wa hali ya juu. Katika toleo hili la msingi hayapatikani — duka lako linaendelea kufanya kazi kawaida bila hayo.",
+    "intelConfidenceLabel": "Kujiamini"
   },
   "customerDisplay": {
     "tvBoardSubtitle": "TV Customer Notifier Board (SW)",
@@ -4260,7 +4278,14 @@
     "toastPromoteFailed": "Failover promotion failed (SW)",
     "toastBackupCreated": "Backup created: {path} (SW)",
     "toastBackupFailed": "Backup failed (SW)",
-    "toastNoTables": "No active tables configured (SW)"
+    "toastNoTables": "No active tables configured (SW)",
+    "periodToday": "Leo — tangu mwanzo wa siku",
+    "periodLast30Days": "Siku 30 zilizopita",
+    "periodNow": "Sasa hivi",
+    "grossMarginNote": "Makadirio kutoka mauzo ya leo na gharama za mapishi za siku 30",
+    "refundVoidEntryTitle": "Unahitaji kurejesha pesa au kubatilisha mauzo?",
+    "refundVoidEntryBody": "Fungua historia ya maagizo, tafuta mauzo, kisha chagua Rejesha kiasi. PIN ya meneja inaweza kuhitajika. Hakuna kinachotumika bila uthibitisho wako.",
+    "goToOrders": "Nenda kwenye historia ya maagizo"
   },
   "callCenter": {
     "title": "Call Center & Turnkey Hospitality (SW)",

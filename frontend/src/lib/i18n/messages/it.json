@@ -465,7 +465,14 @@
     "user": "Utente",
     "whatsapp": "WhatsApp",
     "inventory": "Scorte",
-    "haccpSafety": "Sicurezza HACCP"
+    "haccpSafety": "Sicurezza HACCP",
+    "cashShifts": "Cassa e turni",
+    "bomCosting": "Costo BOM",
+    "financePnl": "Finanza e conto economico",
+    "financePulse": "Polso finanziario",
+    "ownerPulseNav": "Polso del proprietario",
+    "intelligence": "Intelligenza",
+    "operations": "Operazioni"
   },
   "orders": {
     "active": "Attivo",
@@ -4002,7 +4009,18 @@
     "b9CheckBackup": "Verifica il backup cifrato a fine turno",
     "finReverseJournal": "Storna registrazione",
     "finReverseConfirm": "Pubblicare una registrazione di storno per questo giornale? La registrazione originale resta intatta.",
-    "finReverseDone": "Registrazione di storno pubblicata."
+    "finReverseDone": "Registrazione di storno pubblicata.",
+    "intelRecommendationsTitle": "Suggerimenti per migliorare il negozio",
+    "intelWhatColumn": "Cosa suggerisce",
+    "intelWhyColumn": "Perché adesso",
+    "intelExpectedImpactColumn": "Impatto atteso",
+    "intelApproveBtn": "Approva",
+    "intelIgnoreBtn": "Ignora",
+    "intelNoAutoApply": "Nulla viene applicato prima della tua approvazione. L’approvazione registra solo la tua decisione; il cambiamento segue i tuoi passaggi.",
+    "intelRecommendationSaved": "Decisione salvata. Grazie — nulla cambia automaticamente.",
+    "intelDecisionFailed": "Impossibile salvare questa decisione. Controlla la connessione e riprova.",
+    "intelServiceNote": "I suggerimenti vengono dal servizio di analisi avanzata. In questa versione base non sono disponibili — il negozio continua a funzionare normalmente senza.",
+    "intelConfidenceLabel": "Affidabilità"
   },
   "customerDisplay": {
     "tvBoardSubtitle": "TV Customer Notifier Board (IT)",
@@ -4260,7 +4278,14 @@
     "toastPromoteFailed": "Failover promotion failed (IT)",
     "toastBackupCreated": "Backup created: {path} (IT)",
     "toastBackupFailed": "Backup failed (IT)",
-    "toastNoTables": "No active tables configured (IT)"
+    "toastNoTables": "No active tables configured (IT)",
+    "periodToday": "Oggi — dall’inizio giornata",
+    "periodLast30Days": "Ultimi 30 giorni",
+    "periodNow": "Adesso, in questo istante",
+    "grossMarginNote": "Stima da vendite di oggi e costi ricette di 30 giorni",
+    "refundVoidEntryTitle": "Serve un rimborso o un annullamento vendita?",
+    "refundVoidEntryBody": "Apri la cronologia ordini, trova la vendita e scegli Rimborso importo. Potrebbe servire il PIN del responsabile. Nulla viene applicato prima della tua conferma.",
+    "goToOrders": "Vai alla cronologia ordini"
   },
   "callCenter": {
     "title": "Call Center & Turnkey Hospitality (IT)",

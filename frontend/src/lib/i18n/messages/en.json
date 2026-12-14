@@ -465,7 +465,14 @@
     "user": "User",
     "whatsapp": "WhatsApp",
     "inventory": "Inventory",
-    "haccpSafety": "HACCP Safety"
+    "haccpSafety": "HACCP Safety",
+    "cashShifts": "Cash & Shifts",
+    "bomCosting": "BOM Costing",
+    "financePnl": "Finance & P&L",
+    "financePulse": "Finance Pulse",
+    "ownerPulseNav": "Owner Pulse",
+    "intelligence": "Intelligence",
+    "operations": "Operations"
   },
   "orders": {
     "active": "Active",
@@ -4002,7 +4009,18 @@
     "b9CheckBackup": "Verify encrypted backup on shift close",
     "finReverseJournal": "Reverse Journal Entry",
     "finReverseConfirm": "Post a reversing entry for this journal? The original entry stays untouched.",
-    "finReverseDone": "Reversing entry posted."
+    "finReverseDone": "Reversing entry posted.",
+    "intelRecommendationsTitle": "Improvement suggestions for your shop",
+    "intelWhatColumn": "What this suggests",
+    "intelWhyColumn": "Why now",
+    "intelExpectedImpactColumn": "Expected impact",
+    "intelApproveBtn": "Approve",
+    "intelIgnoreBtn": "Ignore",
+    "intelNoAutoApply": "Nothing is applied until you approve. Approving only records your decision; the change follows your own steps.",
+    "intelRecommendationSaved": "Decision saved. Thank you — nothing changes automatically.",
+    "intelDecisionFailed": "Could not save this decision. Check the connection and try again.",
+    "intelServiceNote": "Suggestions come from the advanced analysis service. On this basic version they are unavailable — your shop keeps working normally without them.",
+    "intelConfidenceLabel": "Confidence"
   },
   "customerDisplay": {
     "tvBoardSubtitle": "TV Customer Notifier Board",
@@ -4260,7 +4278,14 @@
     "toastPromoteFailed": "Failover promotion failed",
     "toastBackupCreated": "Backup created: {path}",
     "toastBackupFailed": "Backup failed",
-    "toastNoTables": "No active tables configured"
+    "toastNoTables": "No active tables configured",
+    "periodToday": "Today — from start of day",
+    "periodLast30Days": "Last 30 days",
+    "periodNow": "Right now, at this moment",
+    "grossMarginNote": "Estimated from today’s sales and the last 30 days of recipe costs",
+    "refundVoidEntryTitle": "Need to refund or void a sale?",
+    "refundVoidEntryBody": "Open Orders history, find the sale, then choose Refund amount. A manager PIN may be required. Nothing is applied until you confirm.",
+    "goToOrders": "Go to Orders history"
   },
   "callCenter": {
     "title": "Call Center & Turnkey Hospitality",

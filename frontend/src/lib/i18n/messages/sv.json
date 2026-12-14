@@ -465,7 +465,14 @@
     "user": "User",
     "whatsapp": "WhatsApp",
     "inventory": "Inventory",
-    "haccpSafety": "HACCP Safety"
+    "haccpSafety": "HACCP Safety",
+    "cashShifts": "Kassa & pass",
+    "bomCosting": "BOM-kostnad",
+    "financePnl": "Finans & resultat",
+    "financePulse": "Finanspuls",
+    "ownerPulseNav": "Ägarpuls",
+    "intelligence": "Intelligens",
+    "operations": "Verksamhet"
   },
   "orders": {
     "active": "Active",
@@ -4002,7 +4009,18 @@
     "b9CheckBackup": "Verifiera krypterad säkerhetskopia vid skiftavslut",
     "finReverseJournal": "Reversera journalpost",
     "finReverseConfirm": "Boka en reverseringspost för den här journalen? Originalposten förblir orörd.",
-    "finReverseDone": "Reverseringspost bokförd."
+    "finReverseDone": "Reverseringspost bokförd.",
+    "intelRecommendationsTitle": "Förbättringsförslag för din butik",
+    "intelWhatColumn": "Vad detta föreslår",
+    "intelWhyColumn": "Varför nu",
+    "intelExpectedImpactColumn": "Förväntad effekt",
+    "intelApproveBtn": "Godkänn",
+    "intelIgnoreBtn": "Ignorera",
+    "intelNoAutoApply": "Inget tillämpas innan du godkänner. Godkännande sparar bara ditt beslut; ändringen sker med dina egna steg.",
+    "intelRecommendationSaved": "Beslutet sparat. Tack — inget ändras automatiskt.",
+    "intelDecisionFailed": "Det här beslutet kunde inte sparas. Kontrollera anslutningen och försök igen.",
+    "intelServiceNote": "Förslag kommer från den avancerade analystjänsten. I den här basversionen är de inte tillgängliga — din butik fungerar normalt utan dem.",
+    "intelConfidenceLabel": "Tillit"
   },
   "customerDisplay": {
     "tvBoardSubtitle": "TV Customer Notifier Board (SV)",
@@ -4260,7 +4278,14 @@
     "toastPromoteFailed": "Failover promotion failed (SV)",
     "toastBackupCreated": "Backup created: {path} (SV)",
     "toastBackupFailed": "Backup failed (SV)",
-    "toastNoTables": "No active tables configured (SV)"
+    "toastNoTables": "No active tables configured (SV)",
+    "periodToday": "Idag — sedan dagens start",
+    "periodLast30Days": "Senaste 30 dagarna",
+    "periodNow": "Just nu",
+    "grossMarginNote": "Uppskattning från dagens försäljning och receptkostnader för 30 dagar",
+    "refundVoidEntryTitle": "Behöver du återbetala eller annullera ett köp?",
+    "refundVoidEntryBody": "Öppna orderhistoriken, hitta köpet och välj Återbetala belopp. En chefs-PIN kan krävas. Inget tillämpas innan du bekräftar.",
+    "goToOrders": "Gå till orderhistorik"
   },
   "callCenter": {
     "title": "Call Center & Turnkey Hospitality (SV)",

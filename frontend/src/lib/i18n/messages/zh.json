@@ -465,7 +465,14 @@
     "user": "用户",
     "whatsapp": "WhatsApp",
     "inventory": "库存",
-    "haccpSafety": "HACCP 安全"
+    "haccpSafety": "HACCP 安全",
+    "cashShifts": "现金与班次",
+    "bomCosting": "BOM 成本",
+    "financePnl": "财务与损益",
+    "financePulse": "财务脉搏",
+    "ownerPulseNav": "老板脉搏",
+    "intelligence": "智能分析",
+    "operations": "运营"
   },
   "orders": {
     "active": "进行中",
@@ -4002,7 +4009,18 @@
     "b9CheckBackup": "班次结账时验证加密备份",
     "finReverseJournal": "冲销分录",
     "finReverseConfirm": "为此日记账分录登账冲销分录？原分录保持不变。",
-    "finReverseDone": "冲销分录已登账。"
+    "finReverseDone": "冲销分录已登账。",
+    "intelRecommendationsTitle": "改善店铺的建议",
+    "intelWhatColumn": "该建议内容",
+    "intelWhyColumn": "为何现在",
+    "intelExpectedImpactColumn": "预期影响",
+    "intelApproveBtn": "批准",
+    "intelIgnoreBtn": "忽略",
+    "intelNoAutoApply": "经您批准前不会应用任何内容。批准仅记录您的决定，变更按您自己的步骤进行。",
+    "intelRecommendationSaved": "决定已保存。谢谢 — 不会自动更改任何内容。",
+    "intelDecisionFailed": "无法保存此决定。请检查连接后重试。",
+    "intelServiceNote": "建议来自高级分析服务。在此基础版本中不可用 — 没有它们店铺也能正常运营。",
+    "intelConfidenceLabel": "置信度"
   },
   "customerDisplay": {
     "tvBoardSubtitle": "TV Customer Notifier Board (中文)",
@@ -4260,7 +4278,14 @@
     "toastPromoteFailed": "Failover promotion failed (中文)",
     "toastBackupCreated": "Backup created: {path} (中文)",
     "toastBackupFailed": "Backup failed (中文)",
-    "toastNoTables": "No active tables configured (中文)"
+    "toastNoTables": "No active tables configured (中文)",
+    "periodToday": "今天 — 自今日开始",
+    "periodLast30Days": "近 30 天",
+    "periodNow": "此刻",
+    "grossMarginNote": "根据今日销售额与近 30 天配方成本估算",
+    "refundVoidEntryTitle": "需要退款或作废销售吗？",
+    "refundVoidEntryBody": "打开订单历史，找到该销售，然后选择退款。可能需要经理 PIN。经您确认前不会执行任何操作。",
+    "goToOrders": "前往订单历史"
   },
   "callCenter": {
     "title": "Call Center & Turnkey Hospitality (中文)",

@@ -465,7 +465,14 @@
     "user": "使用者",
     "whatsapp": "WhatsApp",
     "inventory": "庫存",
-    "haccpSafety": "HACCP 安全"
+    "haccpSafety": "HACCP 安全",
+    "cashShifts": "現金與班次",
+    "bomCosting": "BOM 成本",
+    "financePnl": "財務與損益",
+    "financePulse": "財務脈搏",
+    "ownerPulseNav": "老闆脈搏",
+    "intelligence": "智慧分析",
+    "operations": "營運"
   },
   "orders": {
     "active": "進行中",
@@ -4002,7 +4009,18 @@
     "b9CheckBackup": "班次結帳時驗證加密備份",
     "finReverseJournal": "沖銷分錄",
     "finReverseConfirm": "為此日記帳分錄登帳沖銷分錄？原分錄保持不變。",
-    "finReverseDone": "沖銷分錄已登帳。"
+    "finReverseDone": "沖銷分錄已登帳。",
+    "intelRecommendationsTitle": "改善店鋪的建議",
+    "intelWhatColumn": "該建議內容",
+    "intelWhyColumn": "為何現在",
+    "intelExpectedImpactColumn": "預期影響",
+    "intelApproveBtn": "核准",
+    "intelIgnoreBtn": "忽略",
+    "intelNoAutoApply": "經您核准前不會套用任何內容。核准僅記錄您的決定，變更按您您自己的步驟進行。",
+    "intelRecommendationSaved": "決定已儲存。謝謝 — 不會自動更改任何內容。",
+    "intelDecisionFailed": "無法儲存此決定。請檢查連線後重試。",
+    "intelServiceNote": "建議來自進階分析服務。在此基礎版中不可用 — 沒有它們店鋪也能正常營運。",
+    "intelConfidenceLabel": "信心"
   },
   "customerDisplay": {
     "tvBoardSubtitle": "TV Customer Notifier Board (繁中)",
@@ -4260,7 +4278,14 @@
     "toastPromoteFailed": "Failover promotion failed (繁中)",
     "toastBackupCreated": "Backup created: {path} (繁中)",
     "toastBackupFailed": "Backup failed (繁中)",
-    "toastNoTables": "No active tables configured (繁中)"
+    "toastNoTables": "No active tables configured (繁中)",
+    "periodToday": "今天 — 自今日開始",
+    "periodLast30Days": "近 30 天",
+    "periodNow": "此刻",
+    "grossMarginNote": "根據今日銷售額與近 30 天配方成本估算",
+    "refundVoidEntryTitle": "需要退款或作廢銷售嗎？",
+    "refundVoidEntryBody": "開啟訂單歷史，找到該銷售，然後選擇退款。可能需要經理 PIN。經您確認前不會執行任何操作。",
+    "goToOrders": "前往訂單歷史"
   },
   "callCenter": {
     "title": "Call Center & Turnkey Hospitality (繁中)",

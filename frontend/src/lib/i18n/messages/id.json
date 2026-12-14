@@ -465,7 +465,14 @@
     "user": "Pengguna",
     "whatsapp": "WhatsApp",
     "inventory": "Persediaan",
-    "haccpSafety": "Keamanan HACCP"
+    "haccpSafety": "Keamanan HACCP",
+    "cashShifts": "Kas & Shift",
+    "bomCosting": "Biaya BOM",
+    "financePnl": "Keuangan & Laba Rugi",
+    "financePulse": "Pulsa Keuangan",
+    "ownerPulseNav": "Pulsa Pemilik",
+    "intelligence": "Kecerdasan",
+    "operations": "Operasi"
   },
   "orders": {
     "active": "Aktif",
@@ -4002,7 +4009,18 @@
     "b9CheckBackup": "Verifikasi cadangan terenkripsi saat tutup shift",
     "finReverseJournal": "Balik Jurnal",
     "finReverseConfirm": "Posting jurnal pembalik untuk jurnal ini? Entri asli tetap utuh.",
-    "finReverseDone": "Jurnal pembalik diposting."
+    "finReverseDone": "Jurnal pembalik diposting.",
+    "intelRecommendationsTitle": "Saran perbaikan untuk toko Anda",
+    "intelWhatColumn": "Apa usulnya",
+    "intelWhyColumn": "Mengapa sekarang",
+    "intelExpectedImpactColumn": "Dampak yang diharapkan",
+    "intelApproveBtn": "Setujui",
+    "intelIgnoreBtn": "Abaikan",
+    "intelNoAutoApply": "Tidak ada yang diterapkan sebelum Anda menyetujui. Persetujuan hanya mencatat keputusan Anda; perubahan mengikuti langkah Anda sendiri.",
+    "intelRecommendationSaved": "Keputusan disimpan. Terima kasih — tidak ada yang berubah otomatis.",
+    "intelDecisionFailed": "Keputusan ini tidak dapat disimpan. Periksa koneksi dan coba lagi.",
+    "intelServiceNote": "Saran berasal dari layanan analisis lanjutan. Pada versi dasar ini saran tidak tersedia — toko Anda tetap berjalan normal tanpanya.",
+    "intelConfidenceLabel": "Keyakinan"
   },
   "customerDisplay": {
     "tvBoardSubtitle": "TV Customer Notifier Board (ID)",
@@ -4260,7 +4278,14 @@
     "toastPromoteFailed": "Failover promotion failed (ID)",
     "toastBackupCreated": "Backup created: {path} (ID)",
     "toastBackupFailed": "Backup failed (ID)",
-    "toastNoTables": "No active tables configured (ID)"
+    "toastNoTables": "No active tables configured (ID)",
+    "periodToday": "Hari ini — sejak awal hari",
+    "periodLast30Days": "30 hari terakhir",
+    "periodNow": "Sekarang — saat ini juga",
+    "grossMarginNote": "Perkiraan dari penjualan hari ini dan biaya resep 30 hari terakhir",
+    "refundVoidEntryTitle": "Perlu pengembalian dana atau pembatalan penjualan?",
+    "refundVoidEntryBody": "Buka riwayat pesanan, temukan penjualan, lalu pilih Kembalikan jumlah. PIN manajer mungkin diperlukan. Tidak ada yang diterapkan sebelum Anda mengonfirmasi.",
+    "goToOrders": "Buka riwayat pesanan"
   },
   "callCenter": {
     "title": "Call Center & Turnkey Hospitality (ID)",

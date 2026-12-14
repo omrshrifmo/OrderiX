@@ -465,7 +465,14 @@
     "user": "Usuário",
     "whatsapp": "WhatsApp",
     "inventory": "Estoque",
-    "haccpSafety": "Segurança HACCP"
+    "haccpSafety": "Segurança HACCP",
+    "cashShifts": "Caixa e turnos",
+    "bomCosting": "Custo BOM",
+    "financePnl": "Finanças e resultados",
+    "financePulse": "Pulso financeiro",
+    "ownerPulseNav": "Pulso do proprietário",
+    "intelligence": "Inteligência",
+    "operations": "Operações"
   },
   "orders": {
     "active": "Ativos",
@@ -4002,7 +4009,18 @@
     "b9CheckBackup": "Verificar o backup criptografado no fechamento do turno",
     "finReverseJournal": "Estornar lançamento",
     "finReverseConfirm": "Lançar um estorno para este diário? O lançamento original permanece intacto.",
-    "finReverseDone": "Estorno lançado."
+    "finReverseDone": "Estorno lançado.",
+    "intelRecommendationsTitle": "Sugestões de melhoria para a sua loja",
+    "intelWhatColumn": "O que isto sugere",
+    "intelWhyColumn": "Por que agora",
+    "intelExpectedImpactColumn": "Oczekiwany wpływ",
+    "intelApproveBtn": "Aprovar",
+    "intelIgnoreBtn": "Ignorar",
+    "intelNoAutoApply": "Nada é aplicado antes da sua aprovação. Aprovar apenas regista a sua decisão; a alteração segue os seus próprios passos.",
+    "intelRecommendationSaved": "Decisão guardada. Obrigado — nada muda automaticamente.",
+    "intelDecisionFailed": "Não foi possível guardar esta decisão. Verifique a ligação e tente novamente.",
+    "intelServiceNote": "As sugestões vêm do serviço de análise avançada. Nesta versão básica estão indisponíveis — a sua loja continua a funcionar normalmente sem elas.",
+    "intelConfidenceLabel": "Confiança"
   },
   "customerDisplay": {
     "tvBoardSubtitle": "TV Customer Notifier Board (PT)",
@@ -4260,7 +4278,14 @@
     "toastPromoteFailed": "Failover promotion failed (PT)",
     "toastBackupCreated": "Backup created: {path} (PT)",
     "toastBackupFailed": "Backup failed (PT)",
-    "toastNoTables": "No active tables configured (PT)"
+    "toastNoTables": "No active tables configured (PT)",
+    "periodToday": "Hoje — desde o início do dia",
+    "periodLast30Days": "Últimos 30 dias",
+    "periodNow": "Agora mesmo",
+    "grossMarginNote": "Estimativa das vendas de hoje e custos de receitas de 30 dias",
+    "refundVoidEntryTitle": "Precisa devolver ou anular uma venda?",
+    "refundVoidEntryBody": "Abra o histórico de pedidos, encontre a venda e escolha Devolver o montante. Pode ser necessário o PIN do gerente. Nada é aplicado antes da sua confirmação.",
+    "goToOrders": "Ir para o histórico de pedidos"
   },
   "callCenter": {
     "title": "Call Center & Turnkey Hospitality (PT)",

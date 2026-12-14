@@ -465,7 +465,14 @@
     "user": "प्रयोगकर्ता",
     "whatsapp": "व्हाट्सएप",
     "inventory": "सूची",
-    "haccpSafety": "HACCP सुरक्षा"
+    "haccpSafety": "HACCP सुरक्षा",
+    "cashShifts": "नगद र सिफ्ट",
+    "bomCosting": "BOM लागत",
+    "financePnl": "वित्त र नाफा-नोक्सान",
+    "financePulse": "वित्त पल्स",
+    "ownerPulseNav": "मालिक पल्स",
+    "intelligence": "बुद्धिमत्ता",
+    "operations": "सञ्चालन"
   },
   "orders": {
     "active": "सक्रिय",
@@ -4002,7 +4009,18 @@
     "b9CheckBackup": "सिफ्ट बन्द गर्दा इन्क्रिप्टेड ब्याकअप प्रमाणित गर्नुहोस्",
     "finReverseJournal": "जर्नल प्रविष्टि उल्टाउनुहोस्",
     "finReverseConfirm": "यो जर्नलका लागि उल्टो प्रविष्टि पोस्ट गर्ने? मूल प्रविष्टि अपरिवर्तित रहनेछ।",
-    "finReverseDone": "उल्टो प्रविष्टि पोस्ट भयो।"
+    "finReverseDone": "उल्टो प्रविष्टि पोस्ट भयो।",
+    "intelRecommendationsTitle": "तपाईंको पसल सुधार सुझावहरू",
+    "intelWhatColumn": "यसले के सुझाउँछ",
+    "intelWhyColumn": "किन अहिले",
+    "intelExpectedImpactColumn": "अपेक्षित प्रभाव",
+    "intelApproveBtn": "स्वीकृत",
+    "intelIgnoreBtn": "बेवास्ता",
+    "intelNoAutoApply": "तपाईंले स्वीकृत नगरेसम्म केही लागू हुँदैन। स्वीकृति केवल तपाईंको निर्णय रेकर्ड गर्छ; परिवर्तन तपाईंका आफ्नै चरणहरूबाट हुन्छ।",
+    "intelRecommendationSaved": "निर्णय बचत भयो। धन्यवाद — केही पनि स्वचालित रूपमा बदलिँदैन।",
+    "intelDecisionFailed": "यो निर्णय बचत गर्न सकिएन। जडान जाँच्नुहोस् र फेरि प्रयास गर्नुहोस्।",
+    "intelServiceNote": "सुझावहरू उन्नत विश्लेषण सेवाबाट आउँछन्। यो आधारभूत संस्करणमा तिनीहरू उपलब्ध छैनन् — तिनीहरू बिना पनि तपाईंको पसल सामान्य रूपमा चल्छ।",
+    "intelConfidenceLabel": "विश्वास"
   },
   "customerDisplay": {
     "tvBoardSubtitle": "TV Customer Notifier Board (नेपाली)",
@@ -4260,7 +4278,14 @@
     "toastPromoteFailed": "Failover promotion failed (नेपाली)",
     "toastBackupCreated": "Backup created: {path} (नेपाली)",
     "toastBackupFailed": "Backup failed (नेपाली)",
-    "toastNoTables": "No active tables configured (नेपाली)"
+    "toastNoTables": "No active tables configured (नेपाली)",
+    "periodToday": "आज — दिनको सुरुदेखि",
+    "periodLast30Days": "पछिल्ला 30 दिन",
+    "periodNow": "अहिले — यही क्षणमा",
+    "grossMarginNote": "आजको बिक्री र पछिल्ला 30 दिनको रेसिपी लागतबाट अनुमान",
+    "refundVoidEntryTitle": "बिक्री फिर्ता वा रद्द गर्नुपर्ने छ?",
+    "refundVoidEntryBody": "अर्डर इतिहास खोल्नुहोस्, बिक्री फेला पार्नुहोस्, त्यसपछि रकम फिर्ता छान्नुहोस्। व्यवस्थापक PIN चाहिन सक्छ। तपाईंको पुष्टि नभएसम्म केही लागू हुँदैन।",
+    "goToOrders": "अर्डर इतिहासमा जानुहोस्"
   },
   "callCenter": {
     "title": "Call Center & Turnkey Hospitality (नेपाली)",

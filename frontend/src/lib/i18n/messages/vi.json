@@ -465,7 +465,14 @@
     "user": "Người dùng",
     "whatsapp": "WhatsApp",
     "inventory": "Kho",
-    "haccpSafety": "An toàn HACCP"
+    "haccpSafety": "An toàn HACCP",
+    "cashShifts": "Tiền mặt & ca làm",
+    "bomCosting": "Chi phí BOM",
+    "financePnl": "Tài chính & lãi lỗ",
+    "financePulse": "Nhịp tài chính",
+    "ownerPulseNav": "Nhịp của chủ",
+    "intelligence": "Phân tích thông minh",
+    "operations": "Vận hành"
   },
   "orders": {
     "active": "Đang hoạt động",
@@ -4002,7 +4009,18 @@
     "b9CheckBackup": "Xác minh sao lưu mã hóa khi đóng ca",
     "finReverseJournal": "Đảo bút toán",
     "finReverseConfirm": "Ghi bút toán đảo cho nhật ký này? Bút toán gốc giữ nguyên không đổi.",
-    "finReverseDone": "Đã ghi bút toán đảo."
+    "finReverseDone": "Đã ghi bút toán đảo.",
+    "intelRecommendationsTitle": "Đề xuất cải thiện cho cửa hàng của bạn",
+    "intelWhatColumn": "Đề xuất này là gì",
+    "intelWhyColumn": "Vì sao lúc này",
+    "intelExpectedImpactColumn": "Tác động dự kiến",
+    "intelApproveBtn": "Phê duyệt",
+    "intelIgnoreBtn": "Bỏ qua",
+    "intelNoAutoApply": "Chưa áp dụng gì trước khi bạn phê duyệt. Phê duyệt chỉ ghi lại quyết định của bạn; thay đổi theo bước của riêng bạn.",
+    "intelRecommendationSaved": "Đã lưu quyết định. Cảm ơn — không có gì thay đổi tự động.",
+    "intelDecisionFailed": "Không lưu được quyết định này. Kiểm tra kết nối và thử lại.",
+    "intelServiceNote": "Đề xuất đến từ dịch vụ phân tích nâng cao. Ở bản cơ bản này chúng chưa khả dụng — cửa hàng vẫn hoạt động bình thường khi không có chúng.",
+    "intelConfidenceLabel": "Độ tin cậy"
   },
   "customerDisplay": {
     "tvBoardSubtitle": "TV Customer Notifier Board (VI)",
@@ -4260,7 +4278,14 @@
     "toastPromoteFailed": "Failover promotion failed (VI)",
     "toastBackupCreated": "Backup created: {path} (VI)",
     "toastBackupFailed": "Backup failed (VI)",
-    "toastNoTables": "No active tables configured (VI)"
+    "toastNoTables": "No active tables configured (VI)",
+    "periodToday": "Hôm nay — từ đầu ngày",
+    "periodLast30Days": "30 ngày qua",
+    "periodNow": "Ngay lúc này",
+    "grossMarginNote": "Ước tính từ doanh số hôm nay và chi phí công thức 30 ngày qua",
+    "refundVoidEntryTitle": "Cần hoàn tiền hoặc hủy bán hàng không?",
+    "refundVoidEntryBody": "Mở lịch sử đơn hàng, tìm giao dịch, rồi chọn Hoàn tiền. Có thể cần PIN quản lý. Không gì được áp dụng trước khi bạn xác nhận.",
+    "goToOrders": "Đi tới lịch sử đơn hàng"
   },
   "callCenter": {
     "title": "Call Center & Turnkey Hospitality (VI)",

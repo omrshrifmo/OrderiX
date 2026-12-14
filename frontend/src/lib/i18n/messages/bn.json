@@ -465,7 +465,14 @@
     "user": "ব্যবহারকারী",
     "whatsapp": "হোয়াটসঅ্যাপ",
     "inventory": "ইনভেন্টরি",
-    "haccpSafety": "HACCP নিরাপত্তা"
+    "haccpSafety": "HACCP নিরাপত্তা",
+    "cashShifts": "নগদ ও শিফট",
+    "bomCosting": "BOM খরচ",
+    "financePnl": "অর্থ ও লাভ-ক্ষতি",
+    "financePulse": "আর্থিক পালস",
+    "ownerPulseNav": "মালিকের পালস",
+    "intelligence": "বুদ্ধিমত্তা",
+    "operations": "অপারেশন"
   },
   "orders": {
     "active": "সক্রিয়",
@@ -4002,7 +4009,18 @@
     "b9CheckBackup": "শিফট বন্ধে এনক্রিপ্টেড ব্যাকআপ যাচাই করুন",
     "finReverseJournal": "জার্নাল এন্ট্রি বিপরীত করুন",
     "finReverseConfirm": "এই জার্নালের জন্য একটি বিপরীত এন্ট্রি পোস্ট করবেন? মূল এন্ট্রি অপরিবর্তিত থাকবে।",
-    "finReverseDone": "বিপরীত এন্ট্রি পোস্ট করা হয়েছে।"
+    "finReverseDone": "বিপরীত এন্ট্রি পোস্ট করা হয়েছে।",
+    "intelRecommendationsTitle": "আপনার দোকানের উন্নতির পরামর্শ",
+    "intelWhatColumn": "এটি কী প্রস্তাব করে",
+    "intelWhyColumn": "এখন কেন",
+    "intelExpectedImpactColumn": "প্রত্যাশিত প্রভাব",
+    "intelApproveBtn": "অনুমোদন",
+    "intelIgnoreBtn": "উপেক্ষা",
+    "intelNoAutoApply": "আপনি অনুমোদন না করা পর্যন্ত কিছুই প্রয়োগ হবে না। অনুমোদন শুধু আপনার সিদ্ধান্ত রেকর্ড করে; পরিবর্তন আপনার নিজের ধাপে ঘটবে।",
+    "intelRecommendationSaved": "সিদ্ধান্ত সংরক্ষিত হয়েছে। ধন্যবাদ — স্বয়ংক্রিয়ভাবে কিছুই বদলায় না।",
+    "intelDecisionFailed": "এই সিদ্ধান্ত সংরক্ষণ করা যায়নি। সংযোগ পরীক্ষা করে আবার চেষ্টা করুন।",
+    "intelServiceNote": "পরামর্শ উন্নত বিশ্লেষণ পরিষেবা থেকে আসে। এই মৌলিক সংস্করণে সেগুলি পাওয়া যায় না — সেগুলি ছাড়াও আপনার দোকান স্বাভাবিকভাবে চলবে।",
+    "intelConfidenceLabel": "আত্মবিশ্বাস"
   },
   "customerDisplay": {
     "tvBoardSubtitle": "TV Customer Notifier Board (বাংলা)",
@@ -4260,7 +4278,14 @@
     "toastPromoteFailed": "Failover promotion failed (বাংলা)",
     "toastBackupCreated": "Backup created: {path} (বাংলা)",
     "toastBackupFailed": "Backup failed (বাংলা)",
-    "toastNoTables": "No active tables configured (বাংলা)"
+    "toastNoTables": "No active tables configured (বাংলা)",
+    "periodToday": "আজ — দিনের শুরু থেকে",
+    "periodLast30Days": "শেষ 30 দিন",
+    "periodNow": "এখন — এই মুহূর্তে",
+    "grossMarginNote": "আজকের বিক্রয় ও শেষ 30 দিনের রেসিপি খরচ থেকে অনুমান",
+    "refundVoidEntryTitle": "বিক্রয় ফেরত বা বাতিল করতে হবে?",
+    "refundVoidEntryBody": "অর্ডার হিস্টোরি খুলুন, বিক্রয়টি খুঁজুন, তারপর পরিমাণ ফেরত বেছে নিন। ম্যানেজার PIN লাগতে পারে। আপনার নিশ্চিতকরণ ছাড়া কিছুই ঘটবে না।",
+    "goToOrders": "অর্ডার ইতিহাসে যান"
   },
   "callCenter": {
     "title": "Call Center & Turnkey Hospitality (বাংলা)",

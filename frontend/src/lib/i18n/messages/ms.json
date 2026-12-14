@@ -465,7 +465,14 @@
     "user": "User",
     "whatsapp": "WhatsApp",
     "inventory": "Inventory",
-    "haccpSafety": "HACCP Safety"
+    "haccpSafety": "HACCP Safety",
+    "cashShifts": "Tunai & Syif",
+    "bomCosting": "Kos BOM",
+    "financePnl": "Kewangan & Untung Rugi",
+    "financePulse": "Dennyutan Kewangan",
+    "ownerPulseNav": "Dennyutan Pemilik",
+    "intelligence": "Kecerdasan",
+    "operations": "Operasi"
   },
   "orders": {
     "active": "Active",
@@ -4002,7 +4009,18 @@
     "b9CheckBackup": "Sahkkan sandaran tersulit semasa tutup syif",
     "finReverseJournal": "Balik Jurnal",
     "finReverseConfirm": "Siarkan jurnal songsang untuk jurnal ini? Kemasukan asal kekal tidak berubah.",
-    "finReverseDone": "Jurnal songsang disiarkan."
+    "finReverseDone": "Jurnal songsang disiarkan.",
+    "intelRecommendationsTitle": "Cadangan penambahbaikan kedai anda",
+    "intelWhatColumn": "Apa yang dicadangkan",
+    "intelWhyColumn": "Mengapa sekarang",
+    "intelExpectedImpactColumn": "Kesan dijangka",
+    "intelApproveBtn": "Luluskan",
+    "intelIgnoreBtn": "Abaikan",
+    "intelNoAutoApply": "Tiada apa-apa digunakan sebelum anda luluskan. Kelulusan hanya merekodkan keputusan anda; perubahan mengikut langkah anda sendiri.",
+    "intelRecommendationSaved": "Keputusan disimpan. Terima kasih — tiada apa-apa berubah secara automatik.",
+    "intelDecisionFailed": "Keputusan ini tidak dapat disimpan. Semak sambungan dan cuba lagi.",
+    "intelServiceNote": "Cadangan datang daripada perkhidmatan analisis lanjutan. Pada versi asas ini ia tidak tersedia — kedai anda terus berfungsi seperti biasa tanpanya.",
+    "intelConfidenceLabel": "Keyakinan"
   },
   "customerDisplay": {
     "tvBoardSubtitle": "TV Customer Notifier Board (MS)",
@@ -4260,7 +4278,14 @@
     "toastPromoteFailed": "Failover promotion failed (MS)",
     "toastBackupCreated": "Backup created: {path} (MS)",
     "toastBackupFailed": "Backup failed (MS)",
-    "toastNoTables": "No active tables configured (MS)"
+    "toastNoTables": "No active tables configured (MS)",
+    "periodToday": "Hari ini — dari awal hari",
+    "periodLast30Days": "30 hari lepas",
+    "periodNow": "Sekarang — pada ketika ini",
+    "grossMarginNote": "Anggaran daripada jualan hari ini dan kos resipi 30 hari lepas",
+    "refundVoidEntryTitle": "Perlu bayaran balik atau pembatalan jualan?",
+    "refundVoidEntryBody": "Buka sejarah pesanan, cari jualan, kemudian pilih Bayar balik jumlah. PIN pengurus mungkin diperlukan. Tiada apa-apa sebelum anda sahkan.",
+    "goToOrders": "Pergi ke sejarah pesanan"
   },
   "callCenter": {
     "title": "Call Center & Turnkey Hospitality (MS)",

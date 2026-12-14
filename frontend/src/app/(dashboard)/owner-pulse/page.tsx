@@ -16,6 +16,7 @@ import {
   Vault,
 } from 'lucide-react';
 import api from '@/lib/api';
+import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { useFormatCurrency } from '@/hooks/useFormatCurrency';
@@ -172,7 +173,7 @@ export default function OwnerPulsePage() {
           <div className="text-xs text-muted-foreground">{t('liveNetSales')}</div>
           <div className="text-2xl font-bold mt-1">{fmt(pulse?.live_net_sales ?? 0)}</div>
           <div className="text-xs text-muted-foreground mt-1">
-            {t('ordersCount', { count: pulse?.orders_today ?? 0 })}
+            {t('periodToday')} · {t('ordersCount', { count: pulse?.orders_today ?? 0 })}
           </div>
         </div>
         <div className="rounded-xl border bg-card p-4">
@@ -187,8 +188,9 @@ export default function OwnerPulsePage() {
           <div className="text-xs text-muted-foreground">{t('estimatedBomCogs')}</div>
           <div className="text-2xl font-bold mt-1">{fmt(pulse?.estimated_bom_cogs ?? 0)}</div>
           <div className="text-xs text-muted-foreground mt-1">
-            {t('grossMarginPct', { pct: pulse?.gross_margin_pct ?? 0 })}
+            {t('periodLast30Days')} · {t('grossMarginPct', { pct: pulse?.gross_margin_pct ?? 0 })}
           </div>
+          <div className="text-xs text-muted-foreground mt-1">{t('grossMarginNote')}</div>
         </div>
         <div className="rounded-xl border bg-card p-4" data-testid="license-status-card">
           <div className="text-xs text-muted-foreground flex items-center gap-1">
@@ -207,6 +209,17 @@ export default function OwnerPulsePage() {
         </div>
       </div>
 
+      {/* Refund / void entry point: discoverable path to the Orders flow */}
+      <div className="rounded-xl border bg-card p-4 flex flex-wrap items-center justify-between gap-3" data-testid="refund-void-entry">
+        <div>
+          <h2 className="font-semibold">{t('refundVoidEntryTitle')}</h2>
+          <p className="text-xs text-muted-foreground mt-1 max-w-xl">{t('refundVoidEntryBody')}</p>
+        </div>
+        <Button asChild size="sm" className="min-h-11">
+          <Link href="/orders">{t('goToOrders')}</Link>
+        </Button>
+      </div>
+
       {/* BCG Menu Matrix + Margin Leaks */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <div className="lg:col-span-2 rounded-xl border bg-card p-4 space-y-3" data-testid="bcg-matrix-section">
@@ -216,7 +229,7 @@ export default function OwnerPulsePage() {
               {t('bcgMatrixTitle')}
             </h2>
             <span className="text-xs text-muted-foreground">
-              {t('itemsAnalyzed', { count: pulse?.matrix?.length ?? 0 })}
+              {t('periodLast30Days')} · {t('itemsAnalyzed', { count: pulse?.matrix?.length ?? 0 })}
             </span>
           </div>
           <div className="overflow-x-auto">
@@ -262,7 +275,7 @@ export default function OwnerPulsePage() {
               {t('livePosSnapshot')}
             </h2>
             <div className="text-xs text-muted-foreground">
-              {t('openOrdersCount', { count: pulse?.pos_snapshot?.open_orders ?? 0 })} ·{' '}
+              {t('openOrdersCount', { count: pulse?.pos_snapshot?.open_orders ?? 0 })} · {t('periodNow')} ·{' '}
               {t('activeTablesCount', { count: pulse?.pos_snapshot?.active_tables ?? 0 })}
             </div>
             {pulse?.pos_snapshot?.image_data_url ? (

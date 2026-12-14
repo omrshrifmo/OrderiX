@@ -108,22 +108,22 @@ const ALL_NAV_ITEMS: NavItem[] = [
   { workspace: 'pos-floor', href: '/kds', labelKey: 'kds', icon: ChefHat, permission: 'kitchen.use', businessTypes: ['restaurant'] },
   { workspace: 'pos-floor', href: '/orders', labelKey: 'orders', icon: ClipboardList, permission: 'orders.read', businessTypes: null },
   // 2. Cash & Shifts
-  { workspace: 'cash-shifts', href: '/cash-closures', label: 'Cash & Shifts', icon: Building2, permission: 'cash.shifts.view', businessTypes: null },
+  { workspace: 'cash-shifts', href: '/cash-closures', labelKey: 'cashShifts', icon: Building2, permission: 'cash.shifts.view', businessTypes: null },
   // 3. Inventory & BOM
   { workspace: 'inventory-bom', href: '/products', labelKey: 'products', icon: Package, permission: 'catalog.manage', businessTypes: null },
-  { workspace: 'inventory-bom', href: '/bom', label: 'BOM Costing', icon: Layers, permission: 'bom.costing.manage', businessTypes: null },
+  { workspace: 'inventory-bom', href: '/bom', labelKey: 'bomCosting', icon: Layers, permission: 'bom.costing.manage', businessTypes: null },
   { workspace: 'inventory-bom', href: '/inventory', labelKey: 'inventory', icon: Boxes, permission: 'inventory.view', businessTypes: null },
   // 4. Finance & P&L
-  { workspace: 'finance-pnl', href: '/finance', label: 'Finance & P&L', icon: DollarSign, permission: 'finance.expenses.view', businessTypes: null },
-  { workspace: 'finance-pnl', href: '/finance-pulse', label: 'Finance Pulse', icon: TrendingUp, permission: 'finance.expenses.view', businessTypes: null },
+  { workspace: 'finance-pnl', href: '/finance', labelKey: 'financePnl', icon: DollarSign, permission: 'finance.expenses.view', businessTypes: null },
+  { workspace: 'finance-pnl', href: '/finance-pulse', labelKey: 'financePulse', icon: TrendingUp, permission: 'finance.expenses.view', businessTypes: null },
   // 5. Team & Safety
   { workspace: 'team-safety', href: '/staff', labelKey: 'staff', icon: UserCog, permission: 'staff.view', businessTypes: null },
   { workspace: 'team-safety', href: '/customers', labelKey: 'customers', icon: Users, permission: 'customers.view', businessTypes: null },
   { workspace: 'team-safety', href: '/haccp', labelKey: 'haccpSafety', icon: ShieldCheck, permission: 'haccp.logs.view', businessTypes: null },
   // 6. Owner Pulse & System
-  { workspace: 'owner-pulse', href: '/owner-pulse', label: 'Owner Pulse', icon: Sparkles, permission: 'dashboard.view', businessTypes: null },
-  { workspace: 'owner-pulse', href: '/intelligence', label: 'Intelligence', icon: Brain, permission: 'dashboard.view', businessTypes: null },
-  { workspace: 'owner-pulse', href: '/operations-v6', label: 'Operations v6', icon: Activity, permission: 'dashboard.view', businessTypes: null },
+  { workspace: 'owner-pulse', href: '/owner-pulse', labelKey: 'ownerPulseNav', icon: Sparkles, permission: 'dashboard.view', businessTypes: null },
+  { workspace: 'owner-pulse', href: '/intelligence', labelKey: 'intelligence', icon: Brain, permission: 'dashboard.view', businessTypes: null },
+  { workspace: 'owner-pulse', href: '/operations-v6', labelKey: 'operations', icon: Activity, permission: 'dashboard.view', businessTypes: null },
   { workspace: 'owner-pulse', href: '/whatsapp', labelKey: 'whatsapp', icon: MessageCircle, permission: 'whatsapp.use', businessTypes: null },
   { workspace: 'owner-pulse', href: '/settings', labelKey: 'settings', icon: Settings, permission: 'settings.view', businessTypes: null },
 ];
@@ -156,17 +156,17 @@ export default function AppSidebar() {
       case '/orders':
         return tr('Orders History', 'سجل الطلبات والفواتير');
       case '/cash-closures':
-        return tr('Cash, Shifts & Vault', 'الورديات والخزينة وتقارير Z');
+        return t('cashShifts');
       case '/whatsapp':
         return tr('WhatsApp & Win-Back', 'واتساب واستعادة العملاء');
       case '/products':
         return tr('Menu & Products', 'قائمة المنتجات والأصناف');
       case '/bom':
-        return tr('Unified BOM & Costing', 'تكلفة الوصفات والإنتاج BOM');
+        return t('bomCosting');
       case '/inventory':
         return tr('Inventory & POs', 'المخزون وأوامر الشراء');
       case '/finance':
-        return tr('Finance & Live P&L', 'المالية والأرباح والمصروفات');
+        return t('financePnl');
       case '/haccp':
         return tr('HACCP & Food Safety', 'سلامة الغذاء HACCP');
       case '/tables':
@@ -176,9 +176,15 @@ export default function AppSidebar() {
       case '/customers':
         return tr('Customers & Loyalty', 'العملاء والولاء');
       case '/staff':
-        return tr('Team, Attendance & Payroll', 'الفريق والحضور والرواتب');
+        return t('staff');
       case '/owner-pulse':
-        return tr('Owner Pulse & Fleet', 'نبض المالك والفروع والولاء');
+        return t('ownerPulseNav');
+      case '/finance-pulse':
+        return t('financePulse');
+      case '/intelligence':
+        return t('intelligence');
+      case '/operations-v6':
+        return t('operations');
       case '/settings':
         return tr('System Settings', 'إعدادات النظام');
       default:
@@ -292,7 +298,7 @@ export default function AppSidebar() {
                                 <span aria-label="Email verification required" className="absolute -end-1 -top-1 h-2 w-2 rounded-full bg-red-500 ring-2 ring-sidebar" />
                               )}
                             </span>
-                            <span>{itemLabel}</span>
+                            <span className="truncate" title={itemLabel}>{itemLabel}</span>
                           </Link>
                         </SidebarMenuButton>
                       </SidebarMenuItem>

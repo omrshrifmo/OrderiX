@@ -465,7 +465,14 @@
     "user": "User",
     "whatsapp": "WhatsApp",
     "inventory": "Inventory",
-    "haccpSafety": "HACCP Safety"
+    "haccpSafety": "HACCP Safety",
+    "cashShifts": "Casa și ture",
+    "bomCosting": "Cost BOM",
+    "financePnl": "Finanțe și profit și pierdere",
+    "financePulse": "Puls financiar",
+    "ownerPulseNav": "Pulsul proprietarului",
+    "intelligence": "Inteligență",
+    "operations": "Operațiuni"
   },
   "orders": {
     "active": "Active",
@@ -4002,7 +4009,18 @@
     "b9CheckBackup": "Verifică copia de rezervă criptată la închiderea turei",
     "finReverseJournal": "Anulează înregistrarea",
     "finReverseConfirm": "Publici o înregistrare de inversare pentru acest jurnal? Înregistrarea originală rămâne neatinsă.",
-    "finReverseDone": "Înregistrare de inversare publicată."
+    "finReverseDone": "Înregistrare de inversare publicată.",
+    "intelRecommendationsTitle": "Sugestii de îmbunătățire pentru magazinul dvs.",
+    "intelWhatColumn": "Ce sugerează",
+    "intelWhyColumn": "De ce acum",
+    "intelExpectedImpactColumn": "Impactul așteptat",
+    "intelApproveBtn": "Aprobă",
+    "intelIgnoreBtn": "Ignorați",
+    "intelNoAutoApply": "Nimic nu se aplică înainte de aprobare. Aprobarea înregistrează doar decizia dvs.; schimbarea urmează pașii dvs.",
+    "intelRecommendationSaved": "Decizie salvată. Mulțumim — nimic nu se schimbă automat.",
+    "intelDecisionFailed": "Decizia nu a putut fi salvată. Verificați conexiunea și încercați din nou.",
+    "intelServiceNote": "Sugestiile provin din serviciul de analiză avansată. În această versiune de bază nu sunt disponibile — magazinul funcționează normal fără ele.",
+    "intelConfidenceLabel": "Încredere"
   },
   "customerDisplay": {
     "tvBoardSubtitle": "TV Customer Notifier Board (RO)",
@@ -4260,7 +4278,14 @@
     "toastPromoteFailed": "Failover promotion failed (RO)",
     "toastBackupCreated": "Backup created: {path} (RO)",
     "toastBackupFailed": "Backup failed (RO)",
-    "toastNoTables": "No active tables configured (RO)"
+    "toastNoTables": "No active tables configured (RO)",
+    "periodToday": "Astăzi — de la începutul zilei",
+    "periodLast30Days": "Ultimele 30 de zile",
+    "periodNow": "Chiar acum",
+    "grossMarginNote": "Estimare din vânzările de astăzi și costurile rețetelor pe 30 de zile",
+    "refundVoidEntryTitle": "Trebuie să rambursați sau să anulați o vânzare?",
+    "refundVoidEntryBody": "Deschideți istoricul comenzilor, găsiți vânzarea și alegeți Rambursare sumă. Poate fi necesar un PIN de manager. Nimic nu se aplică înainte de confirmare.",
+    "goToOrders": "Accesați istoricul comenzilor"
   },
   "callCenter": {
     "title": "Call Center & Turnkey Hospitality (RO)",

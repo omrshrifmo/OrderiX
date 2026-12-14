@@ -465,7 +465,14 @@
     "user": "사용자",
     "whatsapp": "WhatsApp",
     "inventory": "재고",
-    "haccpSafety": "HACCP 안전"
+    "haccpSafety": "HACCP 안전",
+    "cashShifts": "현금 및 교대",
+    "bomCosting": "BOM 원가",
+    "financePnl": "재무 및 손익",
+    "financePulse": "재무 펄스",
+    "ownerPulseNav": "소유자 펄스",
+    "intelligence": "인텔리전스",
+    "operations": "운영"
   },
   "orders": {
     "active": "진행 중",
@@ -4002,7 +4009,18 @@
     "b9CheckBackup": "교대 마감 시 암호화된 백업 확인",
     "finReverseJournal": "분개 역분개",
     "finReverseConfirm": "이 분개에 대한 역분개를 전기하시겠습니까? 원본 분개는 그대로 유지됩니다.",
-    "finReverseDone": "역분개가 전기되었습니다."
+    "finReverseDone": "역분개가 전기되었습니다.",
+    "intelRecommendationsTitle": "가게 개선 제안",
+    "intelWhatColumn": "무엇을 제안하는지",
+    "intelWhyColumn": "지금인 이유",
+    "intelExpectedImpactColumn": "예상 효과",
+    "intelApproveBtn": "승인",
+    "intelIgnoreBtn": "무시",
+    "intelNoAutoApply": "승인하기 전에는 아무 것도 적용되지 않습니다. 승인은 결정만 기록하며, 변경은 직접 단계대로 진행됩니다.",
+    "intelRecommendationSaved": "결정이 저장되었습니다. 감사합니다 — 자동으로 변경되는 것은 없습니다.",
+    "intelDecisionFailed": "이 결정을 저장할 수 없습니다. 연결을 확인하고 다시 시도하세요.",
+    "intelServiceNote": "제안 사항은 고급 분석 서비스에서 제공됩니다. 이 기본 버전에서는 사용할 수 없지만, 없어도 가게는 정상 운영됩니다.",
+    "intelConfidenceLabel": "신뢰도"
   },
   "customerDisplay": {
     "tvBoardSubtitle": "TV Customer Notifier Board (한국어)",
@@ -4260,7 +4278,14 @@
     "toastPromoteFailed": "Failover promotion failed (한국어)",
     "toastBackupCreated": "Backup created: {path} (한국어)",
     "toastBackupFailed": "Backup failed (한국어)",
-    "toastNoTables": "No active tables configured (한국어)"
+    "toastNoTables": "No active tables configured (한국어)",
+    "periodToday": "오늘 — 하루 시작부터",
+    "periodLast30Days": "최근 30일",
+    "periodNow": "지금 — 바로 이 순간",
+    "grossMarginNote": "오늘 매출과 최근 30일 레시피 원가 기반 추정",
+    "refundVoidEntryTitle": "환불 또는 판매 취소가 필요하신가요?",
+    "refundVoidEntryBody": "주문 내역을 열고 판매를 찾아 금액 환불을 선택하세요. 관리자 PIN이 필요할 수 있습니다. 확인 전에는 아무 것도 적용되지 않습니다.",
+    "goToOrders": "주문 내역으로 이동"
   },
   "callCenter": {
     "title": "Call Center & Turnkey Hospitality (한국어)",

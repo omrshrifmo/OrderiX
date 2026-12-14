@@ -465,7 +465,14 @@
     "user": "Gumagamit",
     "whatsapp": "WhatsApp",
     "inventory": "Imbentaryo",
-    "haccpSafety": "Kaligtasan sa HACCP"
+    "haccpSafety": "Kaligtasan sa HACCP",
+    "cashShifts": "Cash at mga Shift",
+    "bomCosting": "Gastos sa BOM",
+    "financePnl": "Pananalapi at P&L",
+    "financePulse": "Pulso ng Pananalapi",
+    "ownerPulseNav": "Pulso ng May-ari",
+    "intelligence": "Katalinuhan",
+    "operations": "Operasyon"
   },
   "orders": {
     "active": "Aktibo",
@@ -4002,7 +4009,18 @@
     "b9CheckBackup": "I-verify ang naka-encrypt na backup pagkalipas ng shift close",
     "finReverseJournal": "Ibalik ang Journal Entry",
     "finReverseConfirm": "Mag-post ng reversing entry para sa journal na ito? Mananatiling buo ang orihinal na entry.",
-    "finReverseDone": "Na-post na ang reversing entry."
+    "finReverseDone": "Na-post na ang reversing entry.",
+    "intelRecommendationsTitle": "Mga mungkahi para mapabuti ang tindahan mo",
+    "intelWhatColumn": "Ano ang iminumungkahi nito",
+    "intelWhyColumn": "Bakit ngayon",
+    "intelExpectedImpactColumn": "Inaasahang epekto",
+    "intelApproveBtn": "Aprubahan",
+    "intelIgnoreBtn": "Balewalain",
+    "intelNoAutoApply": "Walang ilalapat bago ka mag-apruba. Ang pag-apruba ay nagtatala lamang ng desisyon mo; ang pagbabago ay sa sarili mong mga hakbang.",
+    "intelRecommendationSaved": "Na-save ang desisyon. Salamat — walang awtomatikong nagbabago.",
+    "intelDecisionFailed": "Hindi ma-save ang desisyon. Suriin ang koneksyon at subukan ulit.",
+    "intelServiceNote": "Galing sa advanced analysis service ang mga mungkahi. Sa basic na bersyong ito hindi sila available — normal pa ring gagana ang tindahan mo nang wala sila.",
+    "intelConfidenceLabel": "Kumpiyansa"
   },
   "customerDisplay": {
     "tvBoardSubtitle": "TV Customer Notifier Board (FIL)",
@@ -4260,7 +4278,14 @@
     "toastPromoteFailed": "Failover promotion failed (FIL)",
     "toastBackupCreated": "Backup created: {path} (FIL)",
     "toastBackupFailed": "Backup failed (FIL)",
-    "toastNoTables": "No active tables configured (FIL)"
+    "toastNoTables": "No active tables configured (FIL)",
+    "periodToday": "Ngayon — mula sa simula ng araw",
+    "periodLast30Days": "Huling 30 araw",
+    "periodNow": "Ngayon mismo",
+    "grossMarginNote": "Tantya mula sa benta ngayon at gastos sa resipe sa huling 30 araw",
+    "refundVoidEntryTitle": "Kailangang i-refund o i-void ang benta?",
+    "refundVoidEntryBody": "Buksan ang kasaysayan ng order, hanapin ang benta, pagkatapos ay piliin ang I-refund ang halaga. Maaaring kailanganin ang PIN ng manager. Walang mangyayari nang walang kumpirmasyon mo.",
+    "goToOrders": "Pumunta sa kasaysayan ng order"
   },
   "callCenter": {
     "title": "Call Center & Turnkey Hospitality (FIL)",

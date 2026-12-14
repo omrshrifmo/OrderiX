@@ -465,7 +465,14 @@
     "user": "User",
     "whatsapp": "WhatsApp",
     "inventory": "Inventory",
-    "haccpSafety": "HACCP Safety"
+    "haccpSafety": "HACCP Safety",
+    "cashShifts": "Каса та зміни",
+    "bomCosting": "Собівартість BOM",
+    "financePnl": "Фінанси та прибуток",
+    "financePulse": "Фінансовий пульс",
+    "ownerPulseNav": "Пульс власника",
+    "intelligence": "Аналітика",
+    "operations": "Операції"
   },
   "orders": {
     "active": "Active",
@@ -4002,7 +4009,18 @@
     "b9CheckBackup": "Перевірити зашифровану резервну копію при закритті зміни",
     "finReverseJournal": "Сторнувати проведення",
     "finReverseConfirm": "Опублікувати сторнувальне проведення для цього журналу? Вихідне проведення залишиться без змін.",
-    "finReverseDone": "Сторнувальне проведення опубліковано."
+    "finReverseDone": "Сторнувальне проведення опубліковано.",
+    "intelRecommendationsTitle": "Пропозиції щодо покращення вашого магазину",
+    "intelWhatColumn": "Що пропонується",
+    "intelWhyColumn": "Чому зараз",
+    "intelExpectedImpactColumn": "Очікуваний ефект",
+    "intelApproveBtn": "Затвердити",
+    "intelIgnoreBtn": "Ігнорувати",
+    "intelNoAutoApply": "Нічого не застосовується до вашого затвердження. Затвердження лише фіксує ваше рішення; зміна відбувається вашими кроками.",
+    "intelRecommendationSaved": "Рішення збережено. Дякуємо — нічого не змінюється автоматично.",
+    "intelDecisionFailed": "Не вдалося зберегти це рішення. Перевірте з’єднання та спробуйте ще раз.",
+    "intelServiceNote": "Пропозиції надходять із сервісу розширеної аналітики. У цій базовій версії вони недоступні — ваш магазин працює як зазвичай і без них.",
+    "intelConfidenceLabel": "Впевненість"
   },
   "customerDisplay": {
     "tvBoardSubtitle": "TV Customer Notifier Board (UK)",
@@ -4260,7 +4278,14 @@
     "toastPromoteFailed": "Failover promotion failed (UK)",
     "toastBackupCreated": "Backup created: {path} (UK)",
     "toastBackupFailed": "Backup failed (UK)",
-    "toastNoTables": "No active tables configured (UK)"
+    "toastNoTables": "No active tables configured (UK)",
+    "periodToday": "Сьогодні — від початку дня",
+    "periodLast30Days": "Останні 30 днів",
+    "periodNow": "Зараз — саме в цю мить",
+    "grossMarginNote": "Оцінка за сьогоднішніми продажами та собівартістю рецептів за 30 днів",
+    "refundVoidEntryTitle": "Потрібен повернення чи скасування продажу?",
+    "refundVoidEntryBody": "Відкрийте історію замовлень, знайдіть продаж і виберіть «Повернути суму». Може знадобитися PIN менеджера. Нічого не застосовується без вашого підтвердження.",
+    "goToOrders": "Перейти до історії замовлень"
   },
   "callCenter": {
     "title": "Call Center & Turnkey Hospitality (UK)",

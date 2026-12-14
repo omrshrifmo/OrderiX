@@ -465,7 +465,14 @@
     "user": "Përdoruesi",
     "whatsapp": "WhatsApp",
     "inventory": "Inventari",
-    "haccpSafety": "Siguria HACCP"
+    "haccpSafety": "Siguria HACCP",
+    "cashShifts": "Paratë dhe turnet",
+    "bomCosting": "Kostoja BOM",
+    "financePnl": "Financat dhe fitimi",
+    "financePulse": "Pulsi financiar",
+    "ownerPulseNav": "Pulsi i pronarit",
+    "intelligence": "Inteligjenca",
+    "operations": "Operacionet"
   },
   "orders": {
     "active": "Aktive",
@@ -4002,7 +4009,18 @@
     "b9CheckBackup": "Verifiko kopjen rezervë të enkriptuar në mbylljen e turit",
     "finReverseJournal": "Anulo hyrjen në ditar",
     "finReverseConfirm": "Poston një hyrje përmbysëse për këtë ditar? Hyrja origjinale mbetet e paprekur.",
-    "finReverseDone": "Hyrja përmbysëse u postua."
+    "finReverseDone": "Hyrja përmbysëse u postua.",
+    "intelRecommendationsTitle": "Sugjerime për përmirësimin e dyqanit tuaj",
+    "intelWhatColumn": "Çfarë sugjeron",
+    "intelWhyColumn": "Pse tani",
+    "intelExpectedImpactColumn": "Ndikimi i pritur",
+    "intelApproveBtn": "Mirato",
+    "intelIgnoreBtn": "Ignoro",
+    "intelNoAutoApply": "Asgjë nuk zbatohet para miratimit tuaj. Miratimi vetëm regjistron vendimin tuaj; ndryshimi ndjek hapat tuaj.",
+    "intelRecommendationSaved": "Vendimi u ruajt. Faleminderit — asgjë nuk ndryshon automatikisht.",
+    "intelDecisionFailed": "Ky vendim nuk u ruajt. Kontrolloni lidhjen dhe provoni përsëri.",
+    "intelServiceNote": "Sugjerimet vijnë nga shërbimi i analizës së avancuar. Në këtë version bazë nuk janë të disponueshme — dyqani juaj vazhdon të funksionojë normalisht pa to.",
+    "intelConfidenceLabel": "Besimi"
   },
   "customerDisplay": {
     "tvBoardSubtitle": "TV Customer Notifier Board (SQ)",
@@ -4260,7 +4278,14 @@
     "toastPromoteFailed": "Failover promotion failed (SQ)",
     "toastBackupCreated": "Backup created: {path} (SQ)",
     "toastBackupFailed": "Backup failed (SQ)",
-    "toastNoTables": "No active tables configured (SQ)"
+    "toastNoTables": "No active tables configured (SQ)",
+    "periodToday": "Sot — nga fillimi i ditës",
+    "periodLast30Days": "30 ditët e fundit",
+    "periodNow": "Tani — në këtë moment",
+    "grossMarginNote": "Vlerësim nga shitjet e sotme dhe kostot e recetave të 30 ditëve",
+    "refundVoidEntryTitle": "Ju duhet rimbursim apo anulim shitjeje?",
+    "refundVoidEntryBody": "Hapni historikun e porosive, gjeni shitjen dhe zgjidhni Rimbursoni shumën. Mund të kërkohet PIN-i i menaxherit. Asgjë nuk zbatohet para konfirmimit tuaj.",
+    "goToOrders": "Shkoni te historiku i porosive"
   },
   "callCenter": {
     "title": "Call Center & Turnkey Hospitality (SQ)",

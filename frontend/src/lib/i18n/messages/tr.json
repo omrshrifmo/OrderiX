@@ -465,7 +465,14 @@
     "user": "Kullanıcı",
     "whatsapp": "WhatsApp",
     "inventory": "Stok",
-    "haccpSafety": "HACCP Güvenliği"
+    "haccpSafety": "HACCP Güvenliği",
+    "cashShifts": "Kasa ve vardiyalar",
+    "bomCosting": "BOM maliyeti",
+    "financePnl": "Finans ve kâr zarar",
+    "financePulse": "Finans nabzı",
+    "ownerPulseNav": "Sahip nabzı",
+    "intelligence": "Zekâ analizi",
+    "operations": "Operasyonlar"
   },
   "orders": {
     "active": "Aktif",
@@ -4002,7 +4009,18 @@
     "b9CheckBackup": "Vardiya kapanışında şifreli yedeği doğrula",
     "finReverseJournal": "Kaydı Ters Çevir",
     "finReverseConfirm": "Bu yevmiye için ters kayıt yayınlansın mı? Orijinal kayıt dokunulmadan kalır.",
-    "finReverseDone": "Ters kayıt yayınlandı."
+    "finReverseDone": "Ters kayıt yayınlandı.",
+    "intelRecommendationsTitle": "Dükkânınız için iyileştirme önerileri",
+    "intelWhatColumn": "Bu ne öneriyor",
+    "intelWhyColumn": "Neden şimdi",
+    "intelExpectedImpactColumn": "Beklenen etki",
+    "intelApproveBtn": "Onayla",
+    "intelIgnoreBtn": "Yoksay",
+    "intelNoAutoApply": "Onay verene kadar hiçbir şey uygulanmaz. Onay yalnızca kararınızı kaydeder; değişiklik kendi adımlarınızla olur.",
+    "intelRecommendationSaved": "Karar kaydedildi. Teşekkürler — hiçbir şey otomatik değişmez.",
+    "intelDecisionFailed": "Bu karar kaydedilemedi. Bağlantıyı kontrol edip tekrar deneyin.",
+    "intelServiceNote": "Öneriler gelişmiş analiz hizmetinden gelir. Bu temel sürümde kullanılamazlar — dükkânınız olmadan da normal çalışır.",
+    "intelConfidenceLabel": "Güven düzeyi"
   },
   "customerDisplay": {
     "tvBoardSubtitle": "TV Customer Notifier Board (TR)",
@@ -4260,7 +4278,14 @@
     "toastPromoteFailed": "Failover promotion failed (TR)",
     "toastBackupCreated": "Backup created: {path} (TR)",
     "toastBackupFailed": "Backup failed (TR)",
-    "toastNoTables": "No active tables configured (TR)"
+    "toastNoTables": "No active tables configured (TR)",
+    "periodToday": "Bugün — gün başından beri",
+    "periodLast30Days": "Son 30 gün",
+    "periodNow": "Şu an — tam şimdi",
+    "grossMarginNote": "Bugünkü satışlar ve son 30 günün tarif maliyetlerinden tahmin",
+    "refundVoidEntryTitle": "Satış iadesi veya iptali mi gerekiyor?",
+    "refundVoidEntryBody": "Sipariş geçmişini açın, satışı bulun ve Tutar iadesi seçeneğini seçin. Yönetici PIN’i gerekebilir. Onay vermeden hiçbir şey uygulanmaz.",
+    "goToOrders": "Sipariş geçmişine git"
   },
   "callCenter": {
     "title": "Call Center & Turnkey Hospitality (TR)",

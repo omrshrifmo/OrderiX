@@ -465,7 +465,14 @@
     "user": "کاربر",
     "whatsapp": "واتساپ",
     "inventory": "موجودی",
-    "haccpSafety": "ایمنی HACCP"
+    "haccpSafety": "ایمنی HACCP",
+    "cashShifts": "نقد و شیفت‌ها",
+    "bomCosting": "هزینه BOM",
+    "financePnl": "مالی و سود و زیان",
+    "financePulse": "نبض مالی",
+    "ownerPulseNav": "نبض مالک",
+    "intelligence": "تحلیل هوشمند",
+    "operations": "عملیات روزانه"
   },
   "orders": {
     "active": "فعال",
@@ -4002,7 +4009,18 @@
     "b9CheckBackup": "تأیید پشتیبان رمزگذاری‌شده هنگام بستن شیفت",
     "finReverseJournal": "برگرداندن سند حسابداری",
     "finReverseConfirm": "سند برگشتی برای این دفتر ثبت شود؟ سند اصلی دست‌نخورده می‌ماند.",
-    "finReverseDone": "سند برگشتی ثبت شد."
+    "finReverseDone": "سند برگشتی ثبت شد.",
+    "intelRecommendationsTitle": "پیشنهادهای بهبود فروشگاه شما",
+    "intelWhatColumn": "این پیشنهاد چه می‌گوید",
+    "intelWhyColumn": "چرا اکنون",
+    "intelExpectedImpactColumn": "اثر مورد انتظار",
+    "intelApproveBtn": "تأیید",
+    "intelIgnoreBtn": "نادیده گرفتن",
+    "intelNoAutoApply": "تا تأیید نکنید چیزی اعمال نمی‌شود. تأیید فقط تصمیم شما را ثبت می‌کند؛ تغییر با گام‌های خودتان انجام می‌شود.",
+    "intelRecommendationSaved": "تصمیم ذخیره شد. سپاس — چیزی خودکار تغییر نمی‌کند.",
+    "intelDecisionFailed": "این تصمیم ذخیره نشد. اتصال را بررسی کنید و دوباره تلاش کنید.",
+    "intelServiceNote": "پیشنهادها از سرویس تحلیل پیشرفته می‌آیند. در این نسخه پایه در دسترس نیستند — فروشگاه شما بدون آن‌ها نیز عادی کار می‌کند.",
+    "intelConfidenceLabel": "میزان اطمینان"
   },
   "customerDisplay": {
     "tvBoardSubtitle": "TV Customer Notifier Board (فارسی)",
@@ -4260,7 +4278,14 @@
     "toastPromoteFailed": "Failover promotion failed (فارسی)",
     "toastBackupCreated": "Backup created: {path} (فارسی)",
     "toastBackupFailed": "Backup failed (فارسی)",
-    "toastNoTables": "No active tables configured (فارسی)"
+    "toastNoTables": "No active tables configured (فارسی)",
+    "periodToday": "امروز — از ابتدای روز",
+    "periodLast30Days": "30 روز گذشته",
+    "periodNow": "اکنون — در این لحظه",
+    "grossMarginNote": "برآورد بر اساس فروش امروز و هزینه دستورها در 30 روز گذشته",
+    "refundVoidEntryTitle": "نیاز به بازپرداخت یا ابطال فروش دارید؟",
+    "refundVoidEntryBody": "تاریخچه سفارش‌ها را باز کنید، فروش را بیابید و «بازپرداخت» را انتخاب کنید. ممکن است PIN مدیر لازم باشد. پیش از تأیید شما چیزی اعمال نمی‌شود.",
+    "goToOrders": "رفتن به تاریخچه سفارش‌ها"
   },
   "callCenter": {
     "title": "Call Center & Turnkey Hospitality (فارسی)",

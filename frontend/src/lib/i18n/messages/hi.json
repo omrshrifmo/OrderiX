@@ -465,7 +465,14 @@
     "user": "उपयोगकर्ता",
     "whatsapp": "WhatsApp",
     "inventory": "इन्वेंटरी",
-    "haccpSafety": "HACCP सुरक्षा"
+    "haccpSafety": "HACCP सुरक्षा",
+    "cashShifts": "नकद और शिफ्ट",
+    "bomCosting": "BOM लागत",
+    "financePnl": "वित्त और लाभ-हानि",
+    "financePulse": "वित्त पल्स",
+    "ownerPulseNav": "मालिक पल्स",
+    "intelligence": "बुद्धिमत्ता",
+    "operations": "संचालन"
   },
   "orders": {
     "active": "सक्रिय",
@@ -4002,7 +4009,18 @@
     "b9CheckBackup": "शिफ्ट बंद होने पर एन्क्रिप्टेड बैकअप सत्यापित करें",
     "finReverseJournal": "जर्नल प्रविष्टि उलटें",
     "finReverseConfirm": "इस जर्नल के लिए उलटी प्रविष्टि पोस्ट करें? मूल प्रविष्टि अपरिवर्तित रहेगी।",
-    "finReverseDone": "उलटी प्रविष्टि पोस्ट कर दी गई।"
+    "finReverseDone": "उलटी प्रविष्टि पोस्ट कर दी गई।",
+    "intelRecommendationsTitle": "आपकी दुकान के सुधार के सुझाव",
+    "intelWhatColumn": "यह क्या सुझाता है",
+    "intelWhyColumn": "क्यों अभी",
+    "intelExpectedImpactColumn": "अपेक्षित प्रभाव",
+    "intelApproveBtn": "स्वीकृत करें",
+    "intelIgnoreBtn": "अनदेखा करें",
+    "intelNoAutoApply": "आपके अनुमोदन तक कुछ लागू नहीं होगा। अनुमोदन केवल आपका निर्णय दर्ज करता है; बदलाव आपके अपने चरणों से होगा।",
+    "intelRecommendationSaved": "निर्णय सहेजा गया। धन्यवाद — कुछ भी स्वतः नहीं बदलता।",
+    "intelDecisionFailed": "यह निर्णय सहेजा नहीं गया। कनेक्शन जांचें और फिर प्रयास करें।",
+    "intelServiceNote": "सुझाव उन्नत विश्लेषण सेवा से आते हैं। इस मूल संस्करण में वे उपलब्ध नहीं हैं — आपके बिना भी आपकी दुकान सामान्य रूप से चलती रहेगी।",
+    "intelConfidenceLabel": "विश्वास"
   },
   "customerDisplay": {
     "tvBoardSubtitle": "TV Customer Notifier Board (हिन्दी)",
@@ -4260,7 +4278,14 @@
     "toastPromoteFailed": "Failover promotion failed (हिन्दी)",
     "toastBackupCreated": "Backup created: {path} (हिन्दी)",
     "toastBackupFailed": "Backup failed (हिन्दी)",
-    "toastNoTables": "No active tables configured (हिन्दी)"
+    "toastNoTables": "No active tables configured (हिन्दी)",
+    "periodToday": "आज — दिन की शुरुआत से",
+    "periodLast30Days": "पिछले 30 दिन",
+    "periodNow": "अभी — इस क्षण",
+    "grossMarginNote": "आज की बिक्री और पिछले 30 दिनों की रेसिपी लागत से अनुमान",
+    "refundVoidEntryTitle": "बिक्री वापस या रद्द करनी है?",
+    "refundVoidEntryBody": "ऑर्डर इतिहास खोलें, बिक्री खोजें, फिर राशि वापस चुनें। मैनेजर PIN लग सकता है। आपकी पुष्टि के बिना कुछ लागू नहीं होगा।",
+    "goToOrders": "ऑर्डर इतिहास पर जाएं"
   },
   "callCenter": {
     "title": "Call Center & Turnkey Hospitality (हिन्दी)",

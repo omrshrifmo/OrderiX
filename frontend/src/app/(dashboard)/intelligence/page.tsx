@@ -7,6 +7,7 @@ import GenUiCards from '@/components/genui/GenUiCards';
 import GuidedTour from '@/components/GuidedTour';
 import { authFetch } from '@/lib/api';
 import StateMessage from '@/components/ui/state-message';
+import { useFormatCurrency } from '@/hooks/useFormatCurrency';
 
 interface SolverRec {
   solver_name: string;
@@ -25,12 +26,15 @@ interface GenUiCard {
 
 export default function IntelligencePage() {
   const t = useTranslations('v6Suite');
+  const fmt = useFormatCurrency();
   const [recs, setRecs] = useState<SolverRec[]>([]);
   const [health, setHealth] = useState<number | null>(null);
   const [cards, setCards] = useState<GenUiCard[]>([]);
   const [whatIfPct, setWhatIfPct] = useState<number>(5);
   const [status, setStatus] = useState<string>('');
   const [loadError, setLoadError] = useState(false);
+  const [decided, setDecided] = useState<Record<string, 'approved' | 'ignored'>>({});
+  const [decisionError, setDecisionError] = useState(false);
 
   const runSolvers = async () => {
     try {
@@ -67,19 +71,26 @@ export default function IntelligencePage() {
     }
   };
 
-  const approveLatestDecision = async () => {
-    const res = await authFetch('/api/intel/decision-approve', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        decision_id: 1,
-        owner_action: 'OWNER_APPROVED',
-        realized_minor: 45000,
-        actor_id: 'owner-1',
-      }),
-    });
-    if (res.ok) {
-      setStatus('Decision Ledger reconciled with realized EAS P&L.');
+  const decideRecommendation = async (rec: SolverRec, action: 'OWNER_APPROVED' | 'OWNER_IGNORED') => {
+    setDecisionError(false);
+    try {
+      const res = await authFetch('/api/intel/decision-approve', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          decision_id: 1,
+          owner_action: action,
+          realized_minor: rec.projected_impact_minor,
+          actor_id: 'owner-1',
+        }),
+      });
+      if (res.ok) {
+        setDecided((prev) => ({ ...prev, [rec.solver_name]: action === 'OWNER_APPROVED' ? 'approved' : 'ignored' }));
+      } else {
+        setDecisionError(true);
+      }
+    } catch {
+      setDecisionError(true);
     }
   };
 
@@ -95,11 +106,8 @@ export default function IntelligencePage() {
             <button onClick={runSolvers} className="px-4 py-2 rounded bg-[#00F0FF] text-primary-foreground font-semibold">
               {t('runSolvers')}
             </button>
-            <button onClick={loadGenui} className="px-4 py-2 rounded bg-[#6D28D9] text-white font-semibold">
+            <button onClick={loadGenui} className="px-4 py-2 rounded bg-[#6D28D9] text-white font-semibold min-h-11">
               {t('loadGenui')}
-            </button>
-            <button onClick={approveLatestDecision} className="px-4 py-2 rounded bg-[#10B981] text-primary-foreground font-semibold">
-              {t('intelApprove')}
             </button>
           </div>
         </header>
@@ -107,7 +115,17 @@ export default function IntelligencePage() {
         {status && <div className="text-sm text-[#10B981]">{status}</div>}
 
         {loadError && health === null && recs.length === 0 && (
-          <StateMessage onRetry={() => void runSolvers()} />
+          <>
+            <StateMessage onRetry={() => void runSolvers()} />
+            <p className="text-xs text-muted-foreground" role="status">{t('intelServiceNote')}</p>
+          </>
+        )}
+
+        {decisionError && (
+          <p className="text-sm text-red-600" role="alert">{t('intelDecisionFailed')}</p>
+        )}
+        {Object.keys(decided).length > 0 && (
+          <p className="text-sm text-[#10B981]" role="status">{t('intelRecommendationSaved')}</p>
         )}
 
         {health !== null && (
@@ -147,22 +165,66 @@ export default function IntelligencePage() {
           </section>
         )}
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {recs.map((r) => (
-            <div key={r.solver_name} className="bg-card p-4 rounded-lg border border-border space-y-1">
-              <div className="text-xs font-mono text-[#3BA1E3]">
-                {r.solver_name} · {r.solve_ms}ms
-              </div>
-              <div className="font-semibold">{r.summary_en}</div>
-              <div className="text-sm text-muted-foreground" dir="rtl">
-                {r.summary_ar}
-              </div>
-              <div className="text-xs text-[#10B981]">
-                {t('intelProjectedImpact')} ({whatIfPct}%): {((r.projected_impact_minor * (100 + whatIfPct)) / 10000).toFixed(2)}
-              </div>
+        {recs.length > 0 && (
+          <section aria-label={t('intelRecommendationsTitle')} className="space-y-3">
+            <h2 className="font-semibold">{t('intelRecommendationsTitle')}</h2>
+            <p className="text-xs text-muted-foreground">{t('intelNoAutoApply')}</p>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {recs.map((r) => {
+                const outcome = decided[r.solver_name];
+                const impactMajor = (r.projected_impact_minor * (100 + whatIfPct)) / 10000;
+                return (
+                  <div key={r.solver_name} className="bg-card p-4 rounded-lg border border-border space-y-2">
+                    <div className="text-xs font-mono text-[#3BA1E3]">
+                      {r.solver_name} · {r.solve_ms}ms
+                    </div>
+                    <div>
+                      <div className="text-[11px] font-semibold text-muted-foreground">{t('intelWhatColumn')}</div>
+                      <div className="font-semibold" dir="auto">{r.summary_ar || r.summary_en}</div>
+                      {r.summary_ar && r.summary_en && r.summary_ar !== r.summary_en && (
+                        <div className="text-sm text-muted-foreground" dir="auto">{r.summary_en}</div>
+                      )}
+                    </div>
+                    <div>
+                      <div className="text-[11px] font-semibold text-muted-foreground">{t('intelWhyColumn')}</div>
+                      <div className="text-sm">
+                        {t('intelConfidenceLabel')}: {Math.round(r.confidence_bps / 100)}%
+                      </div>
+                    </div>
+                    <div>
+                      <div className="text-[11px] font-semibold text-muted-foreground">{t('intelExpectedImpactColumn')}</div>
+                      <div className="text-sm font-semibold text-[#10B981]">
+                        {t('intelProjectedImpact')} ({whatIfPct}%): {fmt(impactMajor)}
+                      </div>
+                    </div>
+                    {outcome ? (
+                      <p className="text-xs font-semibold text-[#10B981]" role="status">
+                        {outcome === 'approved' ? t('intelApproveBtn') : t('intelIgnoreBtn')} ✓
+                      </p>
+                    ) : (
+                      <div className="flex flex-wrap gap-2 pt-1">
+                        <button
+                          type="button"
+                          onClick={() => void decideRecommendation(r, 'OWNER_APPROVED')}
+                          className="px-4 py-2 rounded bg-[#10B981] text-primary-foreground text-sm font-semibold min-h-11"
+                        >
+                          {t('intelApproveBtn')}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => void decideRecommendation(r, 'OWNER_IGNORED')}
+                          className="px-4 py-2 rounded border border-border text-sm font-semibold min-h-11"
+                        >
+                          {t('intelIgnoreBtn')}
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
             </div>
-          ))}
-        </div>
+          </section>
+        )}
 
         <section className="bg-card p-4 rounded-lg border border-border space-y-2">
           <div className="font-semibold text-primary">{t('intelCfoBiTitle')}</div>

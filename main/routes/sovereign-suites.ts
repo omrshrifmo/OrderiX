@@ -341,14 +341,14 @@ ownerPulseRoutes.get(['/stats', '/live'], asyncHandler(async (_req: Request, res
   } catch { /* ignore */ }
 
   const { matrix, marginLeaks, estimatedBomCogs } = computeMenuMatrixAndLeaks(db);
-  const grossMarginPct = liveNetSales > 0 ? Number((((liveNetSales - estimatedBomCogs) / liveNetSales) * 100).toFixed(2)) : 0;
+  const soldRows = matrix.filter((m) => m.units_sold > 0);
+  const soldRevenue30d = soldRows.reduce((s, m) => s + m.revenue, 0);
+  const soldCogs30d = soldRows.reduce((s, m) => s + m.cogs, 0);
+  // Margin over the same last-30-days window as the COGS estimate; previously
+  // today's sales were mixed with 30-day COGS, producing impossible margins.
+  const grossMarginPct = soldRevenue30d > 0 ? Number((((soldRevenue30d - soldCogs30d) / soldRevenue30d) * 100).toFixed(2)) : 0;
 
-  let avgFoodCostPct = 0;
-  if (matrix.length > 0) {
-    const totalRev = matrix.reduce((s, m) => s + m.revenue, 0);
-    const totalCogs = matrix.reduce((s, m) => s + m.cogs, 0);
-    avgFoodCostPct = totalRev > 0 ? Number(((totalCogs / totalRev) * 100).toFixed(2)) : 0;
-  }
+  const avgFoodCostPct = soldRevenue30d > 0 ? Number(((soldCogs30d / soldRevenue30d) * 100).toFixed(2)) : 0;
 
   let lastStocktake: { reference_code?: string; total_variance_value?: number } | undefined;
   try {

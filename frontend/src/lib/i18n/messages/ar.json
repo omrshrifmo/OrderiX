@@ -465,7 +465,14 @@
     "user": "المستخدم",
     "whatsapp": "واتساب",
     "inventory": "المخزون",
-    "haccpSafety": "سلامة HACCP"
+    "haccpSafety": "سلامة HACCP",
+    "cashShifts": "النقدية والورديات",
+    "bomCosting": "تكاليف الوصفات BOM",
+    "financePnl": "المالية والأرباح",
+    "financePulse": "نبض المالية اليومي",
+    "ownerPulseNav": "نبض المالك",
+    "intelligence": "التحليلات الذكية",
+    "operations": "التشغيل اليومي"
   },
   "orders": {
     "active": "نشط",
@@ -4002,7 +4009,18 @@
     "b9CheckBackup": "التحقق من النسخة المشفّرة عند إغلاق الوردية",
     "finReverseJournal": "عكس القيد المحاسبي",
     "finReverseConfirm": "نشر قيد عكسي لهذا القيد؟ يبقى القيد الأصلي كما هو دون تغيير.",
-    "finReverseDone": "تم نشر القيد العكسي."
+    "finReverseDone": "تم نشر القيد العكسي.",
+    "intelRecommendationsTitle": "اقتراحات لتحسين شغلك",
+    "intelWhatColumn": "ماذا يقترح هذا",
+    "intelWhyColumn": "لماذا الآن",
+    "intelExpectedImpactColumn": "الأثر المالي المتوقع",
+    "intelApproveBtn": "اعتماد",
+    "intelIgnoreBtn": "تجاهل",
+    "intelNoAutoApply": "لا يُطبَّق شيء قبل اعتمادك. الاعتماد يسجّل قرارك فقط، والتغيير يتم بخطواتك أنت.",
+    "intelRecommendationSaved": "تم حفظ قرارك. شكرًا — لا يتغير شيء تلقائيًا.",
+    "intelDecisionFailed": "تعذر حفظ هذا القرار. تحقق من الاتصال وحاول مرة أخرى.",
+    "intelServiceNote": "تأتي الاقتراحات من خدمة التحليل المتقدمة. في هذه النسخة الأساسية غير متاحة — ويعمل متجرك بشكل طبيعي بدونها.",
+    "intelConfidenceLabel": "درجة الثقة"
   },
   "customerDisplay": {
     "tvBoardSubtitle": "شاشة تنبيه العملاء التلفزيونية",
@@ -4260,7 +4278,14 @@
     "toastPromoteFailed": "فشلت عملية الترقية",
     "toastBackupCreated": "تم إنشاء نسخة احتياطية بنجاح: {path}",
     "toastBackupFailed": "فشل إنشاء النسخة الاحتياطية",
-    "toastNoTables": "لا توجد طاولات نشطة حالياً"
+    "toastNoTables": "لا توجد طاولات نشطة حالياً",
+    "periodToday": "اليوم — منذ بداية اليوم",
+    "periodLast30Days": "آخر 30 يومًا",
+    "periodNow": "الآن — في هذه اللحظة",
+    "grossMarginNote": "تقدير مبني على مبيعات اليوم وتكاليف الوصفات في آخر 30 يومًا",
+    "refundVoidEntryTitle": "تحتاج إلى استرداد مبلغ أو إلغاء عملية بيع؟",
+    "refundVoidEntryBody": "افتح سجل الطلبات، ابحث عن عملية البيع، ثم اختر «استرداد المبلغ». قد يُطلب رقم المدير للاعتماد. لا يُنفَّذ أي إجراء قبل تأكيدك.",
+    "goToOrders": "انتقل إلى سجل الطلبات"
   },
   "callCenter": {
     "title": "مركز الاتصال والضيافة المتكاملة",

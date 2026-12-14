@@ -465,7 +465,14 @@
     "user": "Benutzer",
     "whatsapp": "WhatsApp",
     "inventory": "Bestand",
-    "haccpSafety": "HACCP-Sicherheit"
+    "haccpSafety": "HACCP-Sicherheit",
+    "cashShifts": "Kasse & Schichten",
+    "bomCosting": "BOM-Kosten",
+    "financePnl": "Finanzen & GuV",
+    "financePulse": "Finanz-Puls",
+    "ownerPulseNav": "Eigentümer-Puls",
+    "intelligence": "Intelligenz",
+    "operations": "Betrieb"
   },
   "orders": {
     "active": "Aktiv",
@@ -4002,7 +4009,18 @@
     "b9CheckBackup": "Verschlüsselte Sicherung bei Schichtabschluss prüfen",
     "finReverseJournal": "Buchungsjournal stornieren",
     "finReverseConfirm": "Stornobuchung für dieses Journal buchen? Der Originaleintrag bleibt unverändert.",
-    "finReverseDone": "Stornobuchung gebucht."
+    "finReverseDone": "Stornobuchung gebucht.",
+    "intelRecommendationsTitle": "Verbesserungsvorschläge für Ihren Laden",
+    "intelWhatColumn": "Was dies vorschlägt",
+    "intelWhyColumn": "Warum jetzt",
+    "intelExpectedImpactColumn": "Erwartete Auswirkung",
+    "intelApproveBtn": "Genehmigen",
+    "intelIgnoreBtn": "Ignorieren",
+    "intelNoAutoApply": "Nichts wird angewendet, bevor Sie zustimmen. Die Zustimmung speichert nur Ihre Entscheidung; die Änderung erfolgt in Ihren eigenen Schritten.",
+    "intelRecommendationSaved": "Entscheidung gespeichert. Danke — nichts ändert sich automatisch.",
+    "intelDecisionFailed": "Diese Entscheidung konnte nicht gespeichert werden. Prüfen Sie die Verbindung und versuchen Sie es erneut.",
+    "intelServiceNote": "Vorschläge stammen vom erweiterten Analysedienst. In dieser Basisversion sind sie nicht verfügbar — Ihr Laden läuft normal weiter.",
+    "intelConfidenceLabel": "Zuverlässigkeit"
   },
   "customerDisplay": {
     "tvBoardSubtitle": "TV Customer Notifier Board (DE)",
@@ -4260,7 +4278,14 @@
     "toastPromoteFailed": "Failover promotion failed (DE)",
     "toastBackupCreated": "Backup created: {path} (DE)",
     "toastBackupFailed": "Backup failed (DE)",
-    "toastNoTables": "No active tables configured (DE)"
+    "toastNoTables": "No active tables configured (DE)",
+    "periodToday": "Heute — seit Tagesbeginn",
+    "periodLast30Days": "Letzte 30 Tage",
+    "periodNow": "Gerade jetzt",
+    "grossMarginNote": "Geschätzt aus Tagesumsatz und Rezeptkosten der letzten 30 Tage",
+    "refundVoidEntryTitle": "Rückerstattung oder Storno nötig?",
+    "refundVoidEntryBody": "Öffnen Sie den Bestellverlauf, finden Sie den Verkauf und wählen Sie Rückerstattung. Eventuell ist eine Manager-PIN nötig. Ohne Ihre Bestätigung passiert nichts.",
+    "goToOrders": "Zur Bestellhistorie"
   },
   "callCenter": {
     "title": "Call Center & Turnkey Hospitality (DE)",
