@@ -4020,7 +4020,13 @@
     "intelRecommendationSaved": "Uamuzi umehifadhiwa. Asante — hakuna kinachobadilika kiotomatiki.",
     "intelDecisionFailed": "Uamuzi huu haukuhifadhiwa. Angalia muunganiko na ujaribu tena.",
     "intelServiceNote": "Mapendekezo yanatokana na huduma ya uchanganuzi wa hali ya juu. Katika toleo hili la msingi hayapatikani — duka lako linaendelea kufanya kazi kawaida bila hayo.",
-    "intelConfidenceLabel": "Kujiamini"
+    "intelConfidenceLabel": "Kujiamini",
+    "solverLabelNEWSVENDOR_EOQ": "Stock prep by expected demand",
+    "solverLabelMILP_ROSTER": "Team shift scheduling",
+    "solverLabelDYNAMIC_PRICING": "Optimal bundle pricing",
+    "solverLabelTRANSFER_LP": "Stock rebalancing between branches",
+    "solverLabelVRP_DISPATCH": "Delivery order batching",
+    "solverDetailsLabel": "Technical details"
   },
   "customerDisplay": {
     "tvBoardSubtitle": "TV Customer Notifier Board (SW)",

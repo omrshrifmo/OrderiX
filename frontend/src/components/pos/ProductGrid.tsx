@@ -13,6 +13,7 @@ import { parseDbTimestamp } from '@/lib/utils';
 import { useFormatCurrency } from '@/hooks/useFormatCurrency';
 import { resolveScannedProduct } from '@/lib/scale-barcode';
 import { normalizeSearchText } from '@/lib/search-normalize';
+import { displayProductName } from '@/lib/product-display-name';
 
 const CATEGORY_COLORS: Record<string, { bg: string; text: string; border: string; activeBg: string; activeText: string }> = {
   red: { bg: 'bg-red-50 dark:bg-red-950/40', text: 'text-red-700 dark:text-red-300', border: 'border-red-200 dark:border-red-800/40', activeBg: 'bg-red-500', activeText: 'text-white' },
@@ -57,14 +58,16 @@ interface ProductCardProps {
   product: Product;
   inCartQty: number;
   showImages: boolean;
+  language: string;
   formatPrice: PriceFormatter;
   onSelect: (product: Product) => void;
   labels: { outOfStock: string; lowStock: string; customisable: string };
 }
 
 const ProductCard = memo(function ProductCard({
-  product, inCartQty, showImages, formatPrice, onSelect, labels,
+  product, inCartQty, showImages, language, formatPrice, onSelect, labels,
 }: ProductCardProps) {
+  const displayName = displayProductName(product, language);
   return (
     <button
       data-testid="pos-product-card"
@@ -99,7 +102,7 @@ const ProductCard = memo(function ProductCard({
             style={{ backgroundColor: nameToColor(product.name) }}
           >
             <span className="text-2xl font-bold text-white/80">
-              {product.name.substring(0, 2).toUpperCase()}
+              {displayName.substring(0, 2).toUpperCase()}
             </span>
           </div>
 
@@ -107,7 +110,7 @@ const ProductCard = memo(function ProductCard({
           {product.has_image && (
             <img
               src={`${api.defaults.baseURL}/products/${product.id}/image?t=${product.updated_at ? parseDbTimestamp(product.updated_at).getTime() : 0}`}
-              alt={product.name}
+              alt={displayName}
               className="absolute inset-0 w-full h-full object-cover rounded-lg"
               onError={(e) => {
                 (e.target as HTMLImageElement).style.display = 'none';
@@ -123,7 +126,7 @@ const ProductCard = memo(function ProductCard({
         </div>
       )}
 
-      <h3 className="font-medium text-foreground text-sm line-clamp-2 leading-snug">{product.name}</h3>
+      <h3 className="font-medium text-foreground text-sm line-clamp-2 leading-snug">{displayName}</h3>
       <div className="flex items-center justify-between mt-1">
         <p className="text-brand font-bold whitespace-nowrap">
           {formatPrice(Number(product.price))}
@@ -152,7 +155,7 @@ export default function ProductGrid({
   search, setSearch, onProductClick, sidebarOpen = true,
 }: Props) {
   const cart = useCartStore();
-  const { showProductImages } = usePosSettingsStore();
+  const { showProductImages, language } = usePosSettingsStore();
   const t = useTranslations('pos');
   const fmt = useFormatCurrency();
   const searchInputRef = useRef<HTMLInputElement>(null);
@@ -314,6 +317,7 @@ export default function ProductGrid({
                   product={product}
                   inCartQty={cartQuantities.get(product.id) || 0}
                   showImages={showProductImages}
+                  language={language}
                   formatPrice={fmt}
                   onSelect={handleSelect}
                   labels={cardLabels}

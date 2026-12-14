@@ -4020,7 +4020,13 @@
     "intelRecommendationSaved": "Decision saved. Thank you — nothing changes automatically.",
     "intelDecisionFailed": "Could not save this decision. Check the connection and try again.",
     "intelServiceNote": "Suggestions come from the advanced analysis service. On this basic version they are unavailable — your shop keeps working normally without them.",
-    "intelConfidenceLabel": "Confidence"
+    "intelConfidenceLabel": "Confidence",
+    "solverLabelNEWSVENDOR_EOQ": "Stock prep by expected demand",
+    "solverLabelMILP_ROSTER": "Team shift scheduling",
+    "solverLabelDYNAMIC_PRICING": "Optimal bundle pricing",
+    "solverLabelTRANSFER_LP": "Stock rebalancing between branches",
+    "solverLabelVRP_DISPATCH": "Delivery order batching",
+    "solverDetailsLabel": "Technical details"
   },
   "customerDisplay": {
     "tvBoardSubtitle": "TV Customer Notifier Board",

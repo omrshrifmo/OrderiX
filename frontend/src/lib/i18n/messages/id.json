@@ -4020,7 +4020,13 @@
     "intelRecommendationSaved": "Keputusan disimpan. Terima kasih — tidak ada yang berubah otomatis.",
     "intelDecisionFailed": "Keputusan ini tidak dapat disimpan. Periksa koneksi dan coba lagi.",
     "intelServiceNote": "Saran berasal dari layanan analisis lanjutan. Pada versi dasar ini saran tidak tersedia — toko Anda tetap berjalan normal tanpanya.",
-    "intelConfidenceLabel": "Keyakinan"
+    "intelConfidenceLabel": "Keyakinan",
+    "solverLabelNEWSVENDOR_EOQ": "Stock prep by expected demand",
+    "solverLabelMILP_ROSTER": "Team shift scheduling",
+    "solverLabelDYNAMIC_PRICING": "Optimal bundle pricing",
+    "solverLabelTRANSFER_LP": "Stock rebalancing between branches",
+    "solverLabelVRP_DISPATCH": "Delivery order batching",
+    "solverDetailsLabel": "Technical details"
   },
   "customerDisplay": {
     "tvBoardSubtitle": "TV Customer Notifier Board (ID)",

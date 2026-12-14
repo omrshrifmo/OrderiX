@@ -4020,7 +4020,13 @@
     "intelRecommendationSaved": "تم حفظ قرارك. شكرًا — لا يتغير شيء تلقائيًا.",
     "intelDecisionFailed": "تعذر حفظ هذا القرار. تحقق من الاتصال وحاول مرة أخرى.",
     "intelServiceNote": "تأتي الاقتراحات من خدمة التحليل المتقدمة. في هذه النسخة الأساسية غير متاحة — ويعمل متجرك بشكل طبيعي بدونها.",
-    "intelConfidenceLabel": "درجة الثقة"
+    "intelConfidenceLabel": "درجة الثقة",
+    "solverLabelNEWSVENDOR_EOQ": "تجهيز المخزون حسب الطلب المتوقع",
+    "solverLabelMILP_ROSTER": "جدولة ورديات الفريق",
+    "solverLabelDYNAMIC_PRICING": "تسعير الباقات الأمثل",
+    "solverLabelTRANSFER_LP": "إعادة توزيع المخزون بين الفروع",
+    "solverLabelVRP_DISPATCH": "تجميع طلبات التوصيل",
+    "solverDetailsLabel": "تفاصيل تقنية"
   },
   "customerDisplay": {
     "tvBoardSubtitle": "شاشة تنبيه العملاء التلفزيونية",

@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { useTranslations } from 'use-intl';
+import { useTranslations, useLocale } from 'use-intl';
 import BiCards from '@/components/BiCards';
 import GenUiCards from '@/components/genui/GenUiCards';
 import GuidedTour from '@/components/GuidedTour';
@@ -26,6 +26,7 @@ interface GenUiCard {
 
 export default function IntelligencePage() {
   const t = useTranslations('v6Suite');
+  const locale = useLocale();
   const fmt = useFormatCurrency();
   const [recs, setRecs] = useState<SolverRec[]>([]);
   const [health, setHealth] = useState<number | null>(null);
@@ -175,13 +176,17 @@ export default function IntelligencePage() {
                 const impactMajor = (r.projected_impact_minor * (100 + whatIfPct)) / 10000;
                 return (
                   <div key={r.solver_name} className="bg-card p-4 rounded-lg border border-border space-y-2">
-                    <div className="text-xs font-mono text-[#3BA1E3]">
-                      {r.solver_name} · {r.solve_ms}ms
+                    <div className="font-semibold text-primary">
+                      {t(`solverLabel${r.solver_name}` as never)}
                     </div>
+                    <details className="text-xs text-muted-foreground">
+                      <summary className="cursor-pointer">{t('solverDetailsLabel')}</summary>
+                      <div className="font-mono pt-1" dir="ltr">{r.solver_name} · {r.solve_ms}ms</div>
+                    </details>
                     <div>
                       <div className="text-[11px] font-semibold text-muted-foreground">{t('intelWhatColumn')}</div>
                       <div className="font-semibold" dir="auto">{r.summary_ar || r.summary_en}</div>
-                      {r.summary_ar && r.summary_en && r.summary_ar !== r.summary_en && (
+                      {locale.startsWith('ar') === false && r.summary_ar && r.summary_en && r.summary_ar !== r.summary_en && (
                         <div className="text-sm text-muted-foreground" dir="auto">{r.summary_en}</div>
                       )}
                     </div>

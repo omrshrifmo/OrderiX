@@ -20,6 +20,8 @@ import { nameToColor } from '@/lib/image-utils';
 import { useTranslations, type AppConfig } from 'use-intl';
 import { tenantCan } from '@/lib/permissions';
 import { matchesNormalizedSearch, normalizeSearchText } from '@/lib/search-normalize';
+import { displayProductName } from '@/lib/product-display-name';
+import { usePosSettingsStore } from '@/store/pos-settings';
 
 type PosKey = keyof AppConfig['Messages']['pos'];
 type ProductsKey = keyof AppConfig['Messages']['products'];
@@ -616,7 +618,7 @@ export default function ProductsPage() {
                       )}
                     </div>
                     <div>
-                      <p className="font-medium text-foreground">{product.name}</p>
+                      <p className="font-medium text-foreground">{displayProductName(product, usePosSettingsStore.getState().language)}</p>
                       {product.sku && <p className="text-xs text-gray-400 mt-0.5">{t('skuLabel', { sku: product.sku })}</p>}
                       {product.barcode && <p className="text-xs text-gray-400 mt-0.5 font-mono">{t('barcodeLabel', { barcode: product.barcode })}</p>}
                       {product.tags && product.tags.length > 0 && (
@@ -762,13 +764,13 @@ export default function ProductsPage() {
                 </div>
                 <div>
                   <label className="block text-sm font-medium text-foreground mb-1">{t('fieldSku')}</label>
-                  <input type="text" value={form.sku} onChange={(e) => setForm({ ...form, sku: e.target.value })}
+                  <input type="text" dir="ltr" value={form.sku} onChange={(e) => setForm({ ...form, sku: e.target.value })}
                     className="w-full px-3 py-2 border border-gray-300 dark:border-border rounded-lg focus:ring-2 focus:ring-brand outline-none" />
                 </div>
               </div>
               <div>
                 <label className="block text-sm font-medium text-foreground mb-1">{t('fieldBarcode')}</label>
-                <input type="text" value={form.barcode} onChange={(e) => setForm({ ...form, barcode: e.target.value })}
+                <input type="text" dir="ltr" value={form.barcode} onChange={(e) => setForm({ ...form, barcode: e.target.value })}
                   placeholder={t('fieldBarcodePlaceholder')}
                   className="w-full px-3 py-2 border border-gray-300 dark:border-border rounded-lg focus:ring-2 focus:ring-brand outline-none font-mono" />
                 <p className="text-xs text-gray-400 mt-1">{t('fieldBarcodeHint')}</p>

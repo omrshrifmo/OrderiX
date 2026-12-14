@@ -19,6 +19,7 @@ import toast from 'react-hot-toast';
 import type { Table, Order, OrderItem, CartItem } from '@/lib/types';
 import { useFormatCurrency } from '@/hooks/useFormatCurrency';
 import { fractionalQuantityStep, roundToQuantityPrecision } from '@/lib/utils';
+import { displayProductName } from '@/lib/product-display-name';
 
 interface Props {
   tables: Table[];
@@ -137,6 +138,7 @@ export default function CartPanel({ tables, submitting, onPlaceOrder, onEditItem
   const heldOrders = useHeldOrdersStore();
   const { currentTenant } = useAuthStore();
   const billingType = usePosSettingsStore((s) => s.billingType);
+  const language = usePosSettingsStore((s) => s.language);
   const t = useTranslations('pos');
   const tCommon = useTranslations('common');
   const { tr } = useAppLanguage();
@@ -388,7 +390,7 @@ export default function CartPanel({ tables, submitting, onPlaceOrder, onEditItem
               <div key={item.id} className="border-b border-border/60 pb-3 last:border-b-0 last:pb-0">
                 <div className="flex items-start gap-2">
                   <p className="min-w-0 flex-1 break-words text-sm font-medium leading-snug text-foreground">
-                    {item.product.name}
+                    {displayProductName(item.product, language)}
                   </p>
                   <button
                     onClick={() => handleRemoveItem(item.id, item.product.name, Number(item.product.price))}

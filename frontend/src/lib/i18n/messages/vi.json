@@ -4020,7 +4020,13 @@
     "intelRecommendationSaved": "Đã lưu quyết định. Cảm ơn — không có gì thay đổi tự động.",
     "intelDecisionFailed": "Không lưu được quyết định này. Kiểm tra kết nối và thử lại.",
     "intelServiceNote": "Đề xuất đến từ dịch vụ phân tích nâng cao. Ở bản cơ bản này chúng chưa khả dụng — cửa hàng vẫn hoạt động bình thường khi không có chúng.",
-    "intelConfidenceLabel": "Độ tin cậy"
+    "intelConfidenceLabel": "Độ tin cậy",
+    "solverLabelNEWSVENDOR_EOQ": "Stock prep by expected demand",
+    "solverLabelMILP_ROSTER": "Team shift scheduling",
+    "solverLabelDYNAMIC_PRICING": "Optimal bundle pricing",
+    "solverLabelTRANSFER_LP": "Stock rebalancing between branches",
+    "solverLabelVRP_DISPATCH": "Delivery order batching",
+    "solverDetailsLabel": "Technical details"
   },
   "customerDisplay": {
     "tvBoardSubtitle": "TV Customer Notifier Board (VI)",
