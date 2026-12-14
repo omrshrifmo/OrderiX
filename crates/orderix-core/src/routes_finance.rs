@@ -2661,9 +2661,9 @@ async fn owner_pulse_live_handler(State(st): State<AppState>) -> impl IntoRespon
                     COALESCE(SUM(CAST(ROUND(COALESCE(oi.total, 0.0) * 100.0) AS INTEGER)), 0)
              FROM products p
              LEFT JOIN categories c ON c.id = p.category_id
-             LEFT JOIN orders o ON o.id = oi.order_id
              LEFT JOIN order_items oi ON oi.product_id = p.id AND oi.status NOT IN ('refunded', 'cancelled')
-               AND date(o.created_at, 'localtime') >= date('now', 'localtime', '-30 days')
+               AND EXISTS (SELECT 1 FROM orders o WHERE o.id = oi.order_id
+                 AND date(o.created_at, 'localtime') >= date('now', 'localtime', '-30 days'))
              WHERE p.deleted_at IS NULL AND p.is_active = 1
              GROUP BY p.id
              LIMIT 100",
