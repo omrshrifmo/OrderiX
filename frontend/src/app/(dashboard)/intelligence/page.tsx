@@ -79,7 +79,7 @@ export default function IntelligencePage() {
             <button onClick={runSolvers} className="px-4 py-2 rounded bg-[#00F0FF] text-primary-foreground font-semibold">
               {t('runSolvers')}
             </button>
-            <button onClick={loadGenui} className="px-4 py-2 rounded bg-[#8B5CF6] text-white font-semibold">
+            <button onClick={loadGenui} className="px-4 py-2 rounded bg-[#6D28D9] text-white font-semibold">
               {t('loadGenui')}
             </button>
             <button onClick={approveLatestDecision} className="px-4 py-2 rounded bg-[#10B981] text-primary-foreground font-semibold">
@@ -111,8 +111,8 @@ export default function IntelligencePage() {
         {cards.length > 0 && (
           <section className="grid grid-cols-1 md:grid-cols-3 gap-4">
             {cards.map((c) => (
-              <div key={c.component + c.title} className="bg-card p-4 rounded-lg border border-[#8B5CF6] space-y-1">
-                <div className="text-xs font-mono text-[#8B5CF6]">{c.component}</div>
+              <div key={c.component + c.title} className="bg-card p-4 rounded-lg border border-[#6D28D9] dark:border-violet-400/60 space-y-1">
+                <div className="text-xs font-mono text-[#6D28D9] dark:text-violet-300">{c.component}</div>
                 <div className="font-semibold">{c.title}</div>
                 <div className="grid grid-cols-2 gap-2 pt-2 text-xs">
                   {Object.entries(c.props ?? {}).map(([k, v]) => (
@@ -179,7 +179,7 @@ export default function IntelligencePage() {
                 const r = await authFetch('/api/v6/intelligence/flash-report');
                 if (r.ok) setStatus(await r.text());
               }}
-              className="px-3 py-1 rounded bg-[#8B5CF6] text-foreground text-sm font-semibold"
+              className="px-3 py-1 rounded bg-[#6D28D9] text-white text-sm font-semibold"
             >
               {t('intelFlashReport')}
             </button>

@@ -254,7 +254,7 @@ export default function ProductGrid({
               }
             }}
             placeholder={t('searchProducts')}
-            className="w-full ps-9 pe-4 py-2 bg-card border border-border rounded-xl focus:border-brand outline-none transition-colors text-sm"
+            className="w-full ps-9 pe-4 py-2 bg-card border border-border rounded-xl focus:border-brand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand outline-none transition-colors text-sm"
           />
         </div>
         <div className="flex flex-wrap gap-2 pb-1">

@@ -584,3 +584,14 @@ html.dark::-webkit-scrollbar-thumb:hover,
   app-region: no-drag !important;
   pointer-events: auto;
 }
+
+/* Keyboard focus must never hide under fixed top/bottom bars (WCAG 2.4.7). */
+:focus-visible {
+  scroll-margin-top: 6rem;
+  scroll-margin-bottom: 6rem;
+}
+
+:root {
+  scroll-padding-top: 6rem;
+  scroll-padding-bottom: 6rem;
+}

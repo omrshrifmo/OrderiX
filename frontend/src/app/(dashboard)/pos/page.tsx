@@ -1673,7 +1673,7 @@ export default function POSPage() {
         </div>
       )}
 
-      <div className="fixed bottom-4 end-4 z-40 flex flex-col items-end gap-2">
+      <div className="fixed bottom-[5.5rem] end-4 z-40 flex flex-col items-end gap-2 lg:hidden">
         {fastQueueLast && fastQueueMode && (
           <span className="rounded-full bg-primary px-3 py-1 text-sm font-semibold text-primary-foreground shadow">
             {tFastQueue('queueNumber', { number: fastQueueLast })}

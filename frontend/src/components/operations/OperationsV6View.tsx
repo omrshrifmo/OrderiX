@@ -108,7 +108,7 @@ export default function OperationsV6Page({ activeTab }: OperationsV6PageProps) {
                     rate_per_min_minor: 200,
                   })
                 }
-                className="px-3 py-1 rounded bg-[#8B5CF6] text-white text-xs font-semibold"
+                className="px-3 py-1 rounded bg-[#6D28D9] text-white text-xs font-semibold"
               >
                 {t('opsStartTimer')}
               </button>
@@ -162,7 +162,7 @@ export default function OperationsV6Page({ activeTab }: OperationsV6PageProps) {
                     period_label: '2026-12',
                   })
                 }
-                className="px-3 py-1 rounded bg-[#8B5CF6] text-white text-xs font-semibold"
+                className="px-3 py-1 rounded bg-[#6D28D9] text-white text-xs font-semibold"
               >
                 {t('opsRefreshKpi')}
               </button>
@@ -227,7 +227,7 @@ export default function OperationsV6Page({ activeTab }: OperationsV6PageProps) {
               </button>
               <button
                 onClick={() => callEndpoint('Unified Inbox', '/api/messaging/inbox', 'GET')}
-                className="px-3 py-1 rounded bg-[#8B5CF6] text-white text-xs font-semibold"
+                className="px-3 py-1 rounded bg-[#6D28D9] text-white text-xs font-semibold"
               >
                 {t('opsInbox')}
               </button>
@@ -271,7 +271,7 @@ export default function OperationsV6Page({ activeTab }: OperationsV6PageProps) {
           </button>
           <button
             onClick={() => callEndpoint('Diagnostics', '/api/diagnostics/scrubbed-bundle', 'GET')}
-            className="p-3 rounded-lg bg-card border border-[#8B5CF6] text-start text-sm"
+            className="p-3 rounded-lg bg-card border border-[#6D28D9] dark:border-violet-400/60 text-start text-sm"
           >
             {t('opsExportDiagnostics')}
           </button>

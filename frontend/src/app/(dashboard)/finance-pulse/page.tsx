@@ -346,7 +346,7 @@ export default function FinancePulsePage() {
                 onChange={(e) => setQrAlias(e.target.value)}
                 className="bg-[#090A0F] border border-[#1E2438] rounded px-2 py-1 text-sm flex-1"
               />
-              <button onClick={generateQr} className="px-3 py-1 rounded bg-[#8B5CF6] text-white text-sm font-semibold">
+              <button onClick={generateQr} className="px-3 py-1 rounded bg-[#6D28D9] text-white text-sm font-semibold">
                 {t('generateQr')}
               </button>
             </div>
@@ -433,7 +433,7 @@ export default function FinancePulsePage() {
                 const r = await authFetch('/api/v6/finance/egypt-form41');
                 if (r.ok) setStatus(t('finForm41Label', { text: await r.text() }));
               }}
-              className="px-3 py-1 rounded bg-[#8B5CF6] text-[#F0F4FF] text-sm font-semibold"
+              className="px-3 py-1 rounded bg-[#6D28D9] text-white text-sm font-semibold"
             >
               {t('finForm41Wht')}
             </button>
@@ -469,7 +469,7 @@ export default function FinancePulsePage() {
                 });
                 if (r.ok) setStatus(t('finStatusPeriodLockedShort', { period, text: await r.text() }));
               }}
-              className="px-3 py-1 rounded bg-[#EF4444] text-[#F0F4FF] text-sm font-semibold"
+              className="px-3 py-1 rounded bg-[#B91C1C] text-white text-sm font-semibold"
             >
               {t('finLockFiscalBtn')}
             </button>
@@ -518,7 +518,7 @@ export default function FinancePulsePage() {
                     await loadZeroEntryData();
                   }
                 }}
-                className="px-3 py-1 rounded bg-[#EF4444] text-white text-sm font-semibold"
+                className="px-3 py-1 rounded bg-[#B91C1C] text-white text-sm font-semibold"
               >
                 {t('finLockPeriodBtn')}
               </button>
@@ -526,7 +526,7 @@ export default function FinancePulsePage() {
             {periodLocks.length > 0 && (
               <div className="flex flex-wrap gap-2 text-xs">
                 {periodLocks.map((lk) => (
-                  <span key={lk.period_label} className="px-2 py-0.5 rounded bg-[#090A0F] border border-[#EF4444]/40 text-[#EF4444]">
+                  <span key={lk.period_label} className="px-2 py-0.5 rounded bg-[#090A0F] border border-[#B91C1C]/60 text-[#B91C1C] dark:text-red-400">
                     {lk.period_label} ({lk.reason ?? t('finLockedFallback')})
                   </span>
                 ))}
@@ -696,7 +696,7 @@ export default function FinancePulsePage() {
                     <td className="py-1.5 font-medium">{row.category}</td>
                     <td className="py-1.5 text-end">{fmtMinor(row.budget_minor)}</td>
                     <td className="py-1.5 text-end">{fmtMinor(row.actual_minor)}</td>
-                    <td className={`py-1.5 text-end ${row.variance_minor >= 0 ? 'text-[#10B981]' : 'text-[#EF4444]'}`}>
+                    <td className={`py-1.5 text-end ${row.variance_minor >= 0 ? 'text-[#10B981]' : 'text-[#B91C1C] dark:text-red-400'}`}>
                       {fmtMinor(row.variance_minor)}
                     </td>
                   </tr>
@@ -748,7 +748,7 @@ export default function FinancePulsePage() {
                     <tr key={wk.week} className="border-b border-[#1E2438]/50">
                       <td className="py-1">{t('finWeekLabel', { week: wk.week })}</td>
                       <td className="py-1 text-end text-[#8A93B2]">{fmtMinor(wk.weekly_burn_minor)}</td>
-                      <td className={`py-1 text-end ${wk.projected_cash_minor >= 0 ? 'text-[#10B981]' : 'text-[#EF4444]'}`}>
+                      <td className={`py-1 text-end ${wk.projected_cash_minor >= 0 ? 'text-[#10B981]' : 'text-[#B91C1C] dark:text-red-400'}`}>
                         {fmtMinor(wk.projected_cash_minor)}
                       </td>
                     </tr>

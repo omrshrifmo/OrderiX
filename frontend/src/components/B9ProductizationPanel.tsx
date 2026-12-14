@@ -145,7 +145,7 @@ export default function B9ProductizationPanel() {
               setStatusMsg(next ? 'Sample Cafe Demo Mode active (isolated DB).' : 'Exited Demo Mode.');
             }}
             className={`px-3 py-1.5 rounded text-xs font-semibold ${
-              demoMode ? 'bg-[#EF4444] text-white' : 'bg-[#00F0FF] text-[#090A0F]'
+              demoMode ? 'bg-[#B91C1C] text-white' : 'bg-[#00F0FF] text-[#090A0F]'
             }`}
           >
             {demoMode ? t('b9DemoExit') : t('b9DemoTry')}
@@ -271,7 +271,7 @@ export default function B9ProductizationPanel() {
               localStorage.setItem('orderix_setup_wizard', JSON.stringify(wizard));
               setStatusMsg(`Setup wizard saved for ${wizard.name} (${wizard.currency}, ${wizard.taxRate}% tax).`);
             }}
-            className="rounded bg-[#8B5CF6] text-white font-semibold px-2 py-1"
+            className="rounded bg-[#6D28D9] text-white font-semibold px-2 py-1"
           >
             {t('b9SaveSetup')}
           </button>
