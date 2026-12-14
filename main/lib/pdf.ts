@@ -20,7 +20,7 @@ function transliterateArabic(input: string): string {
 }
 
 function escapePdfText(input: string): string {
-  return transliterateArabic(input)
+  return transliterateArabic(String(input ?? ''))
     .replace(/[^\x20-\x7E]/g, '?')
     .replace(/\\/g, '\\\\')
     .replace(/\(/g, '\\(')
