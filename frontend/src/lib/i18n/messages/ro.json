@@ -4021,12 +4021,12 @@
     "intelDecisionFailed": "Decizia nu a putut fi salvată. Verificați conexiunea și încercați din nou.",
     "intelServiceNote": "Sugestiile provin din serviciul de analiză avansată. În această versiune de bază nu sunt disponibile — magazinul funcționează normal fără ele.",
     "intelConfidenceLabel": "Încredere",
-    "solverLabelNEWSVENDOR_EOQ": "Stock prep by expected demand",
-    "solverLabelMILP_ROSTER": "Team shift scheduling",
-    "solverLabelDYNAMIC_PRICING": "Optimal bundle pricing",
-    "solverLabelTRANSFER_LP": "Stock rebalancing between branches",
-    "solverLabelVRP_DISPATCH": "Delivery order batching",
-    "solverDetailsLabel": "Technical details"
+    "solverLabelNEWSVENDOR_EOQ": "Pregătirea stocurilor în funcție de cererea așteptată",
+    "solverLabelMILP_ROSTER": "Programarea turelor echipei",
+    "solverLabelDYNAMIC_PRICING": "Prețuri optime pentru pachete",
+    "solverLabelTRANSFER_LP": "Reechilibrarea stocurilor între sucursale",
+    "solverLabelVRP_DISPATCH": "Gruparea comenzilor de livrare",
+    "solverDetailsLabel": "Detalii tehnice"
   },
   "customerDisplay": {
     "tvBoardSubtitle": "TV Customer Notifier Board (RO)",

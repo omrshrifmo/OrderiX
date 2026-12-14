@@ -4021,12 +4021,12 @@
     "intelDecisionFailed": "Hindi ma-save ang desisyon. Suriin ang koneksyon at subukan ulit.",
     "intelServiceNote": "Galing sa advanced analysis service ang mga mungkahi. Sa basic na bersyong ito hindi sila available — normal pa ring gagana ang tindahan mo nang wala sila.",
     "intelConfidenceLabel": "Kumpiyansa",
-    "solverLabelNEWSVENDOR_EOQ": "Stock prep by expected demand",
-    "solverLabelMILP_ROSTER": "Team shift scheduling",
-    "solverLabelDYNAMIC_PRICING": "Optimal bundle pricing",
-    "solverLabelTRANSFER_LP": "Stock rebalancing between branches",
-    "solverLabelVRP_DISPATCH": "Delivery order batching",
-    "solverDetailsLabel": "Technical details"
+    "solverLabelNEWSVENDOR_EOQ": "Paghahanda ng stock ayon sa inaasahang demand",
+    "solverLabelMILP_ROSTER": "Pag-iskedyul ng shift ng team",
+    "solverLabelDYNAMIC_PRICING": "Nai-optimize na presyo ng bundle",
+    "solverLabelTRANSFER_LP": "Rebalancing ng stock sa pagitan ng mga sangay",
+    "solverLabelVRP_DISPATCH": "Pagsasama-sama ng mga order sa paghahatid",
+    "solverDetailsLabel": "Teknikal na detalye"
   },
   "customerDisplay": {
     "tvBoardSubtitle": "TV Customer Notifier Board (FIL)",

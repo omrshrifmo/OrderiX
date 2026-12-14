@@ -4021,12 +4021,12 @@
     "intelDecisionFailed": "Não foi possível guardar esta decisão. Verifique a ligação e tente novamente.",
     "intelServiceNote": "As sugestões vêm do serviço de análise avançada. Nesta versão básica estão indisponíveis — a sua loja continua a funcionar normalmente sem elas.",
     "intelConfidenceLabel": "Confiança",
-    "solverLabelNEWSVENDOR_EOQ": "Stock prep by expected demand",
-    "solverLabelMILP_ROSTER": "Team shift scheduling",
-    "solverLabelDYNAMIC_PRICING": "Optimal bundle pricing",
-    "solverLabelTRANSFER_LP": "Stock rebalancing between branches",
-    "solverLabelVRP_DISPATCH": "Delivery order batching",
-    "solverDetailsLabel": "Technical details"
+    "solverLabelNEWSVENDOR_EOQ": "Preparação de stock por procura esperada",
+    "solverLabelMILP_ROSTER": "Escalonamento de turnos da equipa",
+    "solverLabelDYNAMIC_PRICING": "Preços ideais de conjuntos",
+    "solverLabelTRANSFER_LP": "Reequilíbrio de stock entre filiais",
+    "solverLabelVRP_DISPATCH": "Agrupamento de encomendas de entrega",
+    "solverDetailsLabel": "Detalhes técnicos"
   },
   "customerDisplay": {
     "tvBoardSubtitle": "TV Customer Notifier Board (PT)",

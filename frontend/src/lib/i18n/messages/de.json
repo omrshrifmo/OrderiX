@@ -4021,12 +4021,12 @@
     "intelDecisionFailed": "Diese Entscheidung konnte nicht gespeichert werden. Prüfen Sie die Verbindung und versuchen Sie es erneut.",
     "intelServiceNote": "Vorschläge stammen vom erweiterten Analysedienst. In dieser Basisversion sind sie nicht verfügbar — Ihr Laden läuft normal weiter.",
     "intelConfidenceLabel": "Zuverlässigkeit",
-    "solverLabelNEWSVENDOR_EOQ": "Stock prep by expected demand",
-    "solverLabelMILP_ROSTER": "Team shift scheduling",
-    "solverLabelDYNAMIC_PRICING": "Optimal bundle pricing",
-    "solverLabelTRANSFER_LP": "Stock rebalancing between branches",
-    "solverLabelVRP_DISPATCH": "Delivery order batching",
-    "solverDetailsLabel": "Technical details"
+    "solverLabelNEWSVENDOR_EOQ": "Bestandsvorbereitung nach erwarteter Nachfrage",
+    "solverLabelMILP_ROSTER": "Schichtplanung des Teams",
+    "solverLabelDYNAMIC_PRICING": "Optimale Paketpreise",
+    "solverLabelTRANSFER_LP": "Bestandsumverteilung zwischen Filialen",
+    "solverLabelVRP_DISPATCH": "Bündelung von Lieferaufträgen",
+    "solverDetailsLabel": "Technische Details"
   },
   "customerDisplay": {
     "tvBoardSubtitle": "TV Customer Notifier Board (DE)",

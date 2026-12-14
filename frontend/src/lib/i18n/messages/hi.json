@@ -4021,12 +4021,12 @@
     "intelDecisionFailed": "यह निर्णय सहेजा नहीं गया। कनेक्शन जांचें और फिर प्रयास करें।",
     "intelServiceNote": "सुझाव उन्नत विश्लेषण सेवा से आते हैं। इस मूल संस्करण में वे उपलब्ध नहीं हैं — आपके बिना भी आपकी दुकान सामान्य रूप से चलती रहेगी।",
     "intelConfidenceLabel": "विश्वास",
-    "solverLabelNEWSVENDOR_EOQ": "Stock prep by expected demand",
-    "solverLabelMILP_ROSTER": "Team shift scheduling",
-    "solverLabelDYNAMIC_PRICING": "Optimal bundle pricing",
-    "solverLabelTRANSFER_LP": "Stock rebalancing between branches",
-    "solverLabelVRP_DISPATCH": "Delivery order batching",
-    "solverDetailsLabel": "Technical details"
+    "solverLabelNEWSVENDOR_EOQ": "अपेक्षित मांग के अनुसार स्टॉक तैयारी",
+    "solverLabelMILP_ROSTER": "टीम शिफ्ट शेड्यूलिंग",
+    "solverLabelDYNAMIC_PRICING": "इष्टतम बंडल मूल्य निर्धारण",
+    "solverLabelTRANSFER_LP": "शाखाओं के बीच स्टॉक पुनर्संतुलन",
+    "solverLabelVRP_DISPATCH": "डिलीवरी ऑर्डर समूहन",
+    "solverDetailsLabel": "तकनीकी विवरण"
   },
   "customerDisplay": {
     "tvBoardSubtitle": "TV Customer Notifier Board (हिन्दी)",

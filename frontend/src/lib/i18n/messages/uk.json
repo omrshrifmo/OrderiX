@@ -4021,12 +4021,12 @@
     "intelDecisionFailed": "Не вдалося зберегти це рішення. Перевірте з’єднання та спробуйте ще раз.",
     "intelServiceNote": "Пропозиції надходять із сервісу розширеної аналітики. У цій базовій версії вони недоступні — ваш магазин працює як зазвичай і без них.",
     "intelConfidenceLabel": "Впевненість",
-    "solverLabelNEWSVENDOR_EOQ": "Stock prep by expected demand",
-    "solverLabelMILP_ROSTER": "Team shift scheduling",
-    "solverLabelDYNAMIC_PRICING": "Optimal bundle pricing",
-    "solverLabelTRANSFER_LP": "Stock rebalancing between branches",
-    "solverLabelVRP_DISPATCH": "Delivery order batching",
-    "solverDetailsLabel": "Technical details"
+    "solverLabelNEWSVENDOR_EOQ": "Підготовка запасів за очікуваним попитом",
+    "solverLabelMILP_ROSTER": "Графік змін команди",
+    "solverLabelDYNAMIC_PRICING": "Оптимальні ціни наборів",
+    "solverLabelTRANSFER_LP": "Перерозподіл запасів між філіями",
+    "solverLabelVRP_DISPATCH": "Групування замовлень доставки",
+    "solverDetailsLabel": "Технічні деталі"
   },
   "customerDisplay": {
     "tvBoardSubtitle": "TV Customer Notifier Board (UK)",

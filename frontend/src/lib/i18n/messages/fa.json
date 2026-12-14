@@ -4021,12 +4021,12 @@
     "intelDecisionFailed": "این تصمیم ذخیره نشد. اتصال را بررسی کنید و دوباره تلاش کنید.",
     "intelServiceNote": "پیشنهادها از سرویس تحلیل پیشرفته می‌آیند. در این نسخه پایه در دسترس نیستند — فروشگاه شما بدون آن‌ها نیز عادی کار می‌کند.",
     "intelConfidenceLabel": "میزان اطمینان",
-    "solverLabelNEWSVENDOR_EOQ": "Stock prep by expected demand",
-    "solverLabelMILP_ROSTER": "Team shift scheduling",
-    "solverLabelDYNAMIC_PRICING": "Optimal bundle pricing",
-    "solverLabelTRANSFER_LP": "Stock rebalancing between branches",
-    "solverLabelVRP_DISPATCH": "Delivery order batching",
-    "solverDetailsLabel": "Technical details"
+    "solverLabelNEWSVENDOR_EOQ": "تأمین موجودی بر اساس تقاضای مورد انتظار",
+    "solverLabelMILP_ROSTER": "زمان‌بندی شیفت‌های تیم",
+    "solverLabelDYNAMIC_PRICING": "قیمت‌گذاری بهینه بسته‌ها",
+    "solverLabelTRANSFER_LP": "توزیع مجدد موجودی بین شعبه‌ها",
+    "solverLabelVRP_DISPATCH": "تجمیع سفارش‌های تحویل",
+    "solverDetailsLabel": "جزئیات فنی"
   },
   "customerDisplay": {
     "tvBoardSubtitle": "TV Customer Notifier Board (فارسی)",

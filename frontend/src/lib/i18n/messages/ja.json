@@ -4021,12 +4021,12 @@
     "intelDecisionFailed": "この決定を保存できませんでした。接続を確認して再試行してください。",
     "intelServiceNote": "提案は高度な分析サービスから届きます。この基本版では利用できませんが、なくてもお店は通常通り稼働します。",
     "intelConfidenceLabel": "信頼度",
-    "solverLabelNEWSVENDOR_EOQ": "Stock prep by expected demand",
-    "solverLabelMILP_ROSTER": "Team shift scheduling",
-    "solverLabelDYNAMIC_PRICING": "Optimal bundle pricing",
-    "solverLabelTRANSFER_LP": "Stock rebalancing between branches",
-    "solverLabelVRP_DISPATCH": "Delivery order batching",
-    "solverDetailsLabel": "Technical details"
+    "solverLabelNEWSVENDOR_EOQ": "想定需要に基づく在庫準備",
+    "solverLabelMILP_ROSTER": "チームシフト編成",
+    "solverLabelDYNAMIC_PRICING": "最適なバンドル価格",
+    "solverLabelTRANSFER_LP": "支店間の在庫再配分",
+    "solverLabelVRP_DISPATCH": "配送注文のまとめ",
+    "solverDetailsLabel": "技術的な詳細"
   },
   "customerDisplay": {
     "tvBoardSubtitle": "TV Customer Notifier Board (日本語)",

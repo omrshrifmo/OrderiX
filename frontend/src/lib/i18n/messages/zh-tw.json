@@ -4021,12 +4021,12 @@
     "intelDecisionFailed": "無法儲存此決定。請檢查連線後重試。",
     "intelServiceNote": "建議來自進階分析服務。在此基礎版中不可用 — 沒有它們店鋪也能正常營運。",
     "intelConfidenceLabel": "信心",
-    "solverLabelNEWSVENDOR_EOQ": "Stock prep by expected demand",
-    "solverLabelMILP_ROSTER": "Team shift scheduling",
-    "solverLabelDYNAMIC_PRICING": "Optimal bundle pricing",
-    "solverLabelTRANSFER_LP": "Stock rebalancing between branches",
-    "solverLabelVRP_DISPATCH": "Delivery order batching",
-    "solverDetailsLabel": "Technical details"
+    "solverLabelNEWSVENDOR_EOQ": "依預期需求備貨",
+    "solverLabelMILP_ROSTER": "團隊排班",
+    "solverLabelDYNAMIC_PRICING": "最優套餐定價",
+    "solverLabelTRANSFER_LP": "分店間庫存再平衡",
+    "solverLabelVRP_DISPATCH": "配送訂單合併",
+    "solverDetailsLabel": "技術詳情"
   },
   "customerDisplay": {
     "tvBoardSubtitle": "TV Customer Notifier Board (繁中)",

@@ -4021,12 +4021,12 @@
     "intelDecisionFailed": "บันทึกการตัดสินใจนี้ไม่ได้ โปรดตรวจสอบการเชื่อมต่อแล้วลองอีกครั้ง",
     "intelServiceNote": "ข้อเสนอแนะมาจากบริการวิเคราะห์ขั้นสูง ในเวอร์ชันพื้นฐานนี้จะยังไม่มี — ร้านของคุณทำงานได้ตามปกติโดยไม่มีข้อเสนอแนะเหล่านี้",
     "intelConfidenceLabel": "ความมั่นใจ",
-    "solverLabelNEWSVENDOR_EOQ": "Stock prep by expected demand",
-    "solverLabelMILP_ROSTER": "Team shift scheduling",
-    "solverLabelDYNAMIC_PRICING": "Optimal bundle pricing",
-    "solverLabelTRANSFER_LP": "Stock rebalancing between branches",
-    "solverLabelVRP_DISPATCH": "Delivery order batching",
-    "solverDetailsLabel": "Technical details"
+    "solverLabelNEWSVENDOR_EOQ": "การเตรียมสต็อกตามความต้องการที่คาดไว้",
+    "solverLabelMILP_ROSTER": "การจัดตารางกะงานของทีม",
+    "solverLabelDYNAMIC_PRICING": "การกำหนดราคาชุดที่เหมาะสมที่สุด",
+    "solverLabelTRANSFER_LP": "การปรับสมดุลสต็อกระหว่างสาขา",
+    "solverLabelVRP_DISPATCH": "การรวมคำสั่งจัดส่ง",
+    "solverDetailsLabel": "รายละเอียดทางเทคนิค"
   },
   "customerDisplay": {
     "tvBoardSubtitle": "TV Customer Notifier Board (ไทย)",

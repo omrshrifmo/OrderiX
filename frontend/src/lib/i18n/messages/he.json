@@ -4021,12 +4021,12 @@
     "intelDecisionFailed": "לא ניתן היה לשמור החלטה זו. בדקו את החיבור ונסו שוב.",
     "intelServiceNote": "ההצעות מגיעות משירות הניתוח המתקדם. בגרסה בסיסית זו הן אינן זמינות — החנות שלך ממשיכה לעבוד כרגיל בלעדיהן.",
     "intelConfidenceLabel": "רמת ביטחון",
-    "solverLabelNEWSVENDOR_EOQ": "Stock prep by expected demand",
-    "solverLabelMILP_ROSTER": "Team shift scheduling",
-    "solverLabelDYNAMIC_PRICING": "Optimal bundle pricing",
-    "solverLabelTRANSFER_LP": "Stock rebalancing between branches",
-    "solverLabelVRP_DISPATCH": "Delivery order batching",
-    "solverDetailsLabel": "Technical details"
+    "solverLabelNEWSVENDOR_EOQ": "הכנת מלאי בהתאם לביקוש הצפוי",
+    "solverLabelMILP_ROSTER": "תזמון משמרות צוות",
+    "solverLabelDYNAMIC_PRICING": "תמחור מיטבי של חבילות",
+    "solverLabelTRANSFER_LP": "איזון מחדש של מלאי בין סניפים",
+    "solverLabelVRP_DISPATCH": "קיבוץ הזמנות משלוח",
+    "solverDetailsLabel": "פרטים טכניים"
   },
   "customerDisplay": {
     "tvBoardSubtitle": "TV Customer Notifier Board (HE)",

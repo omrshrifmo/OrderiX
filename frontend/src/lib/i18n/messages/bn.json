@@ -4021,12 +4021,12 @@
     "intelDecisionFailed": "এই সিদ্ধান্ত সংরক্ষণ করা যায়নি। সংযোগ পরীক্ষা করে আবার চেষ্টা করুন।",
     "intelServiceNote": "পরামর্শ উন্নত বিশ্লেষণ পরিষেবা থেকে আসে। এই মৌলিক সংস্করণে সেগুলি পাওয়া যায় না — সেগুলি ছাড়াও আপনার দোকান স্বাভাবিকভাবে চলবে।",
     "intelConfidenceLabel": "আত্মবিশ্বাস",
-    "solverLabelNEWSVENDOR_EOQ": "Stock prep by expected demand",
-    "solverLabelMILP_ROSTER": "Team shift scheduling",
-    "solverLabelDYNAMIC_PRICING": "Optimal bundle pricing",
-    "solverLabelTRANSFER_LP": "Stock rebalancing between branches",
-    "solverLabelVRP_DISPATCH": "Delivery order batching",
-    "solverDetailsLabel": "Technical details"
+    "solverLabelNEWSVENDOR_EOQ": "প্রত্যাশিত চাহিদা অনুযায়ী স্টক প্রস্তুতি",
+    "solverLabelMILP_ROSTER": "দলের শিফট সময়সূচী",
+    "solverLabelDYNAMIC_PRICING": "সর্বোত্তম বান্ডেল মূল্য",
+    "solverLabelTRANSFER_LP": "শাখাগুলির মধ্যে স্টক পুনঃবণ্টন",
+    "solverLabelVRP_DISPATCH": "ডেলিভারি অর্ডার গোষ্ঠীকরণ",
+    "solverDetailsLabel": "প্রযুক্তিগত বিবরণ"
   },
   "customerDisplay": {
     "tvBoardSubtitle": "TV Customer Notifier Board (বাংলা)",
