@@ -75,6 +75,7 @@ pub fn ensure_forward_compatible_columns(conn: &Connection) -> Result<()> {
     ensure_column(conn, "products", "barcode", "TEXT")?;
     ensure_column(conn, "products", "sort_order", "INTEGER NOT NULL DEFAULT 0")?;
     ensure_column(conn, "products", "is_active", "INTEGER NOT NULL DEFAULT 1")?;
+    ensure_column(conn, "products", "ready_made", "INTEGER NOT NULL DEFAULT 0")?;
     ensure_column(conn, "products", "deleted_at", "TEXT")?;
     ensure_column(
         conn,

@@ -111,6 +111,172 @@ fn ensure_col(conn: &Connection, table: &str, column: &str, col_def: &str) -> Db
     Ok(())
 }
 
+/// Heal pre-v6 `revoked_tokens` shapes before migration 603 runs.
+/// TS-era installs have (token_hash PK, expires_at, revoked_at); the Rust
+/// schema wants (jti PK, user_id, expires_at, expires_at_ms, revoked_at).
+/// CREATE TABLE IF NOT EXISTS in 603 is a no-op on the old shape, so its
+/// `CREATE INDEX ... ON revoked_tokens(user_id)` aborts the whole boot.
+/// Rebuilds the table preserving every row (token_hash carried into jti).
+fn ensure_revoked_tokens_shape(conn: &Connection) -> DbResult<()> {
+    if !table_exists(conn, "revoked_tokens")? {
+        return Ok(());
+    }
+    if column_exists(conn, "revoked_tokens", "jti")? {
+        return Ok(());
+    }
+    // Read legacy rows into memory first (temp-table snapshots misbehave
+    // inside rusqlite execute_batch), then rebuild and re-insert.
+    let legacy_rows: Vec<(String, rusqlite::types::Value, Option<String>)> = {
+        let mut stmt =
+            conn.prepare("SELECT token_hash, expires_at, revoked_at FROM revoked_tokens")?;
+        let rows = stmt.query_map([], |r| {
+            Ok((
+                r.get::<_, String>(0)?,
+                r.get::<_, rusqlite::types::Value>(1)?,
+                r.get::<_, Option<String>>(2)?,
+            ))
+        })?;
+        let mut out = Vec::new();
+        for row in rows {
+            out.push(row?);
+        }
+        out
+    };
+    conn.execute_batch(
+        "PRAGMA foreign_keys = OFF;\
+         DROP TABLE revoked_tokens;\
+         CREATE TABLE revoked_tokens (\
+             jti TEXT PRIMARY KEY,\
+             user_id TEXT,\
+             expires_at TEXT,\
+             expires_at_ms INTEGER,\
+             revoked_at TEXT DEFAULT (datetime('now'))\
+         );\
+         PRAGMA foreign_keys = ON;",
+    )?;
+    for (token_hash, expires_at, revoked_at) in legacy_rows {
+        let (expires_text, expires_ms): (Option<String>, Option<i64>) = match &expires_at {
+            rusqlite::types::Value::Integer(ms) => (None, Some(*ms)),
+            rusqlite::types::Value::Text(s) => (Some(s.clone()), None),
+            _ => (None, None),
+        };
+        let expires_text = match (&expires_text, expires_ms) {
+            (Some(s), _) => Some(s.clone()),
+            (None, Some(ms)) => conn
+                .query_row("SELECT datetime(?1 / 1000, 'unixepoch')", [ms], |r| r.get::<_, String>(0))
+                .optional()?,
+            _ => None,
+        };
+        conn.execute(
+            "INSERT OR IGNORE INTO revoked_tokens (jti, expires_at, expires_at_ms, revoked_at) VALUES (?1, ?2, ?3, ?4)",
+            rusqlite::params![token_hash, expires_text, expires_ms, revoked_at],
+        )?;
+    }
+    Ok(())
+}
+
+/// Repair the legacy `payment_reversals.payment_id REFERENCES payments(payment_id)`
+/// FK mismatch (payments PK is `id`): rebuilds the table with a corrected FK,
+/// preserving all rows. Prevents "foreign key mismatch" on foreign_key_check.
+fn ensure_payment_reversals_fk(conn: &Connection) -> DbResult<()> {
+    if !table_exists(conn, "payment_reversals")? {
+        return Ok(());
+    }
+    let broken: Option<i64> = conn
+        .query_row(
+            "SELECT 1 FROM sqlite_master WHERE name='payment_reversals' AND sql LIKE '%REFERENCES payments(payment_id)%'",
+            [],
+            |r| r.get(0),
+        )
+        .optional()?;
+    if broken.is_none() {
+        return Ok(());
+    }
+    // Only rewrite when `payment_id` is NOT the PK of payments. TS-era
+    // installs use payments.id PK (broken ref); Rust-era installs (migration
+    // 502) use payments.payment_id PK, where the same reference is valid and
+    // rewriting it to (id) would break foreign_key_check.
+    let payment_id_is_pk = {
+        let mut stmt = conn.prepare("PRAGMA table_info(payments)")?;
+        let cols = stmt.query_map([], |r| {
+            Ok((r.get::<_, String>(1)?, r.get::<_, i64>(5)?))
+        })?;
+        let mut found = false;
+        for c in cols {
+            let (name, pk) = c?;
+            if name == "payment_id" && pk > 0 {
+                found = true;
+            }
+        }
+        found
+    };
+    if payment_id_is_pk {
+        return Ok(());
+    }
+    let col_list: Vec<String> = {
+        let mut stmt = conn.prepare("PRAGMA table_info(payment_reversals)")?;
+        let cols = stmt.query_map([], |r| r.get::<_, String>(1))?;
+        let mut names = Vec::new();
+        for c in cols {
+            names.push(c?);
+        }
+        names
+    };
+    if col_list.is_empty() {
+        return Ok(());
+    }
+    let cols_csv = col_list.join(", ");
+    // Read rows into memory (temp-table snapshot unreliable via execute_batch),
+    // rebuild with the corrected FK, re-insert with bound parameters.
+    let placeholders = col_list
+        .iter()
+        .map(|_| "?")
+        .collect::<Vec<_>>()
+        .join(", ");
+    let legacy_rows: Vec<Vec<rusqlite::types::Value>> = {
+        let sql = format!("SELECT {cols_csv} FROM payment_reversals");
+        let mut stmt = conn.prepare(&sql)?;
+        let rows = stmt.query_map([], |r| {
+            let mut vals = Vec::with_capacity(col_list.len());
+            for i in 0..col_list.len() {
+                vals.push(r.get::<_, rusqlite::types::Value>(i)?);
+            }
+            Ok(vals)
+        })?;
+        let mut out = Vec::new();
+        for row in rows {
+            out.push(row?);
+        }
+        out
+    };
+    // foreign_keys=OFF first: the broken FK makes any DML against the parent
+    // (and the drop itself) fail with "foreign key mismatch".
+    conn.execute_batch(
+        "PRAGMA foreign_keys = OFF;\
+         DROP TABLE payment_reversals;\
+         CREATE TABLE payment_reversals (\
+             reversal_id INTEGER PRIMARY KEY AUTOINCREMENT,\
+             reversal_uuid TEXT NOT NULL UNIQUE,\
+             payment_id INTEGER NOT NULL REFERENCES payments(id),\
+             order_id TEXT NOT NULL,\
+             amount_minor INTEGER NOT NULL CHECK (amount_minor > 0),\
+             refund_tender TEXT NOT NULL,\
+             reason_code TEXT NOT NULL,\
+             approved_by TEXT NOT NULL,\
+             bom_disposition TEXT NOT NULL,\
+             credit_note_uuid TEXT,\
+             created_at_ms INTEGER NOT NULL DEFAULT 0\
+         );\
+         PRAGMA foreign_keys = ON;",
+    )?;
+    let insert_sql =
+        format!("INSERT OR IGNORE INTO payment_reversals ({cols_csv}) VALUES ({placeholders})");
+    for row in legacy_rows {
+        conn.execute(&insert_sql, rusqlite::params_from_iter(row.iter()))?;
+    }
+    Ok(())
+}
+
 fn backfill_scaled_col(
     conn: &Connection,
     table: &str,
@@ -1510,6 +1676,7 @@ pub fn migrate_to_v6(conn: &mut Connection, backup_dir: Option<&Path>) -> DbResu
     }
 
     ensure_legacy_upgrade_columns(conn)?;
+    ensure_revoked_tokens_shape(conn)?;
 
     let mut applied_versions = Vec::new();
     for m in MIGRATIONS {
@@ -1551,6 +1718,10 @@ pub fn migrate_to_v6(conn: &mut Connection, backup_dir: Option<&Path>) -> DbResu
     }
 
     ensure_w2a_upgrade_columns(conn)?;
+    // Post-migration: migration 502 itself creates payment_reversals with a
+    // broken FK (REFERENCES payments(payment_id); PK is `id`), so the repair
+    // must run after the migration loop, not before it.
+    ensure_payment_reversals_fk(conn)?;
 
     let integrity_check: String = conn.query_row("PRAGMA integrity_check;", [], |r| r.get(0))?;
     if integrity_check != "ok" {

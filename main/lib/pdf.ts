@@ -1,10 +1,26 @@
 /**
  * Minimal zero-dependency PDF 1.4 generator for thermal/office batch invoices and X/Z reports.
  * Emits valid single- or multi-page %PDF-1.4 documents using standard Type1 Helvetica.
+ *
+ * Helvetica is WinAnsi-only, so Arabic text cannot be embedded without a
+ * font subset. Instead of '?'-mangling every Arabic glyph, Arabic runs are
+ * transliterated to a readable Latin form (e.g. قهوة -> qahwa) so exported
+ * PDFs stay legible; thermal receipt printing is unaffected (ESC/POS path).
  */
+const ARABIC_TRANSLITERATION: Record<string, string> = {
+  'ا': 'a', 'آ': 'a', 'أ': 'a', 'إ': 'i', 'ب': 'b', 'ت': 't', 'ث': 'th',
+  'ج': 'j', 'ح': 'h', 'خ': 'kh', 'د': 'd', 'ذ': 'dh', 'ر': 'r', 'ز': 'z',
+  'س': 's', 'ش': 'sh', 'ص': 's', 'ض': 'd', 'ط': 't', 'ظ': 'z', 'ع': 'a',
+  'غ': 'gh', 'ف': 'f', 'ق': 'q', 'ك': 'k', 'ل': 'l', 'م': 'm', 'ن': 'n',
+  'ه': 'h', 'و': 'w', 'ي': 'y', 'ى': 'a', 'ة': 'a', 'ؤ': 'w', 'ئ': 'y',
+  'ء': "'", 'ـ': '', 'ّ': '', 'َ': 'a', 'ِ': 'i', 'ُ': 'u', 'ْ': '', 'ً': '', 'ٍ': '', 'ٌ': '',
+};
+function transliterateArabic(input: string): string {
+  return [...input].map((c) => ARABIC_TRANSLITERATION[c] ?? c).join('');
+}
 
 function escapePdfText(input: string): string {
-  return input
+  return transliterateArabic(input)
     .replace(/[^\x20-\x7E]/g, '?')
     .replace(/\\/g, '\\\\')
     .replace(/\(/g, '\\(')

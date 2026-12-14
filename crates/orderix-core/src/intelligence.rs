@@ -567,11 +567,11 @@ pub fn run_all_five_or_solvers(conn: &Connection, branch_id: &str) -> Result<Vec
         OrSolverOutput {
             solver_name: "DYNAMIC_PRICING".to_string(),
             summary_en: format!(
-                "Clarabel QP optimal bundle ({}) price: {:.2}",
+                "Optimal bundle ({}) price: {:.2}",
                 bundle_names.join(" + "),
                 bundle_price_minor as f64 / 100.0
             ),
-            summary_ar: "تسعير الباقة الأمثل عبر محرك Clarabel من القائمة الحية".to_string(),
+            summary_ar: "تسعير الباقة الأمثل من القائمة الحية".to_string(),
             projected_impact_minor: (bundle_price_minor / 10).max(5000),
             confidence_bps: 8200,
             solve_ms: t0.elapsed().as_millis(),

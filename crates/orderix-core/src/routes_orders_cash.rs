@@ -1910,9 +1910,52 @@ async fn settle_driver_handler(
 // ---------------------------------------------------------------------------
 
 // Port of TS buildSimplePdf (main/lib/pdf.ts): zero-dependency PDF 1.4 writer.
-fn escape_pdf_text(input: &str) -> String {
+fn transliterate_arabic(input: &str) -> String {
     let mut out = String::with_capacity(input.len());
     for c in input.chars() {
+        out.push_str(match c {
+            'ا' | 'آ' | 'أ' | 'ع' | 'ى' | 'ة' => "a",
+            'إ' => "i",
+            'ب' => "b",
+            'ت' | 'ط' => "t",
+            'ث' => "th",
+            'ج' => "j",
+            'ح' | 'ه' => "h",
+            'خ' => "kh",
+            'د' | 'ض' => "d",
+            'ذ' => "dh",
+            'ر' => "r",
+            'ز' | 'ظ' => "z",
+            'س' | 'ص' => "s",
+            'ش' => "sh",
+            'غ' => "gh",
+            'ف' => "f",
+            'ق' => "q",
+            'ك' => "k",
+            'ل' => "l",
+            'م' => "m",
+            'ن' => "n",
+            'و' | 'ؤ' => "w",
+            'ي' | 'ئ' => "y",
+            'ء' => "'",
+            'َ' => "a",
+            'ِ' => "i",
+            'ُ' => "u",
+            'ـ' | 'ّ' | 'ْ' | 'ً' | 'ٍ' | 'ٌ' => "",
+            other => {
+                let mut buf = [0u8; 4];
+                out.push_str(other.encode_utf8(&mut buf));
+                continue;
+            }
+        });
+    }
+    out
+}
+
+fn escape_pdf_text(input: &str) -> String {
+    let transliterated = transliterate_arabic(input);
+    let mut out = String::with_capacity(transliterated.len());
+    for c in transliterated.chars() {
         match c {
             '\\' => out.push_str("\\\\"),
             '(' => out.push_str("\\("),
