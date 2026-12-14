@@ -814,7 +814,7 @@
     "roundOff": "ปัดเศษ",
     "saveItemChanges": "บันทึกการเปลี่ยนแปลง - {total}",
     "searchProducts": "ค้นหาสินค้า...",
-    "noResultsFor": "ไม่มีผลลัพธ์สำหรับ \"{query}\"",
+    "noResultsFor": "ไม่มีผลลัพธ์สำหรับ \"{query}…",
     "clearSearch": "ล้างการค้นหา",
     "select": "เลือก",
     "selectAtLeast": "เลือกอย่างน้อย {count} รายการ",

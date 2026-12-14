@@ -814,7 +814,7 @@
     "roundOff": "Rrumbulimi",
     "saveItemChanges": "Ruaj ndryshimet - {total}",
     "searchProducts": "Kërko produkte...",
-    "noResultsFor": "Nuk ka rezultate për \"{query}\"",
+    "noResultsFor": "Nuk ka rezultate për \"{query}…",
     "clearSearch": "Pastro kërkimin",
     "select": "Zgjidhni",
     "selectAtLeast": "Zgjidhni të paktën {count}",

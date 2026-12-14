@@ -814,7 +814,7 @@
     "roundOff": "Làm tròn",
     "saveItemChanges": "Lưu thay đổi - {total}",
     "searchProducts": "Tìm sản phẩm...",
-    "noResultsFor": "Không có kết quả cho \"{query}\"",
+    "noResultsFor": "Không có kết quả cho \"{query}…",
     "clearSearch": "Xóa tìm kiếm",
     "select": "Chọn",
     "selectAtLeast": "Chọn ít nhất {count}",

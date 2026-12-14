@@ -814,7 +814,7 @@
     "roundOff": "Round off",
     "saveItemChanges": "Save changes — {total}",
     "searchProducts": "Search products...",
-    "noResultsFor": "Δεν υπάρχουν αποτελέσματα για \"{query}\"",
+    "noResultsFor": "Δεν υπάρχουν αποτελέσματα για \"{query}…",
     "clearSearch": "Εκκαθάριση αναζήτησης",
     "select": "Select",
     "selectAtLeast": "Select at least {count}",

@@ -814,7 +814,7 @@
     "roundOff": "Round off",
     "saveItemChanges": "Save changes — {total}",
     "searchProducts": "Search products...",
-    "noResultsFor": "Brak wyników dla \"{query}\"",
+    "noResultsFor": "Brak wyników dla \"{query}…",
     "clearSearch": "Wyczyść wyszukiwanie",
     "select": "Select",
     "selectAtLeast": "Select at least {count}",

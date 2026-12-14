@@ -814,7 +814,7 @@
     "roundOff": "Round off",
     "saveItemChanges": "Save changes — {total}",
     "searchProducts": "Search products...",
-    "noResultsFor": "Немає результатів для \"{query}\"",
+    "noResultsFor": "Немає результатів для \"{query}…",
     "clearSearch": "Очистити пошук",
     "select": "Select",
     "selectAtLeast": "Select at least {count}",

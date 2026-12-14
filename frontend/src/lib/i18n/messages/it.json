@@ -814,7 +814,7 @@
     "roundOff": "Arrotonda",
     "saveItemChanges": "Salva modifiche - {total}",
     "searchProducts": "Cerca prodotti...",
-    "noResultsFor": "Nessun risultato per \"{query}\"",
+    "noResultsFor": "Nessun risultato per \"{query}…",
     "clearSearch": "Cancella ricerca",
     "select": "Seleziona",
     "selectAtLeast": "Seleziona almeno {count}",
