@@ -156,7 +156,10 @@ function seedTestLicenseDefaults(db: any): void {
     const hw = require('../../main/services/hardware-license');
     hw.autoSeedDevOrTestLicense(db);
     const existing = db.prepare('SELECT id FROM _flo_hardware_license WHERE id = 1').get();
-    if (!existing) {
+    // autoSeed may copy a host anchor license that no longer verifies here
+    // (e.g. expired); a test DB must hold a license that actually validates.
+    const seededValid = existing ? hw.verifyHardwareLicense(db).valid : false;
+    if (!seededValid) {
       const crypto = require('node:crypto');
       const { publicKey, privateKey } = crypto.generateKeyPairSync('ed25519');
       const pubPem = publicKey.export({ type: 'spki', format: 'pem' }).toString();
