@@ -434,6 +434,7 @@ const AR_INTENTIONAL_IDENTICAL: ReadonlySet<string> = new Set([
   'settings.registrationEmailPlaceholder', // example email
   'settings.registrationLastError', // pure placeholder: {error}
   'settings.revflo', // brand
+  'settings.tabOrderflow', // brand name "OrderFlow" (A-3 B1 rewrite)
   'setup.finedineLabel', // brand mode name
   'setup.ownerEmailPlaceholder', // example email
   'setup.qsrLabel', // service mode acronym
