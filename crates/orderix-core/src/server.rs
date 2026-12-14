@@ -540,12 +540,33 @@ async fn idempotency_dedup_middleware(
 
 fn resolve_frontend_out_dir() -> PathBuf {
     if let Ok(dir) = std::env::var("ORDERIX_FRONTEND_DIR") {
-        return PathBuf::from(dir);
+        let candidate = PathBuf::from(&dir);
+        tracing::info!(frontend_dir = %candidate.display(), source = "ORDERIX_FRONTEND_DIR", "frontend dir resolved");
+        return candidate;
+    }
+    // Exe-relative search: walk ancestors of the running binary so packaged
+    // installs work from any cwd (dev builds, systemd units, shortcuts).
+    if let Ok(exe) = std::env::current_exe() {
+        let mut dir = exe.parent().map(|p| p.to_path_buf());
+        while let Some(parent) = dir {
+            for rel in ["frontend/out", "../frontend/out"] {
+                let candidate = parent.join(rel);
+                if candidate.exists() {
+                    tracing::info!(frontend_dir = %candidate.display(), source = "exe-relative", "frontend dir resolved");
+                    return candidate;
+                }
+            }
+            dir = parent.parent().map(|p| p.to_path_buf());
+        }
     }
     let direct = PathBuf::from("frontend/out");
     if direct.exists() {
+        tracing::info!(frontend_dir = %direct.display(), source = "cwd-relative", "frontend dir resolved");
         return direct;
     }
+    tracing::warn!(
+        "frontend/out not found (env ORDERIX_FRONTEND_DIR, exe-relative, cwd all missed); /pos and /dashboard will 404 — set ORDERIX_FRONTEND_DIR or pass --frontend-dir"
+    );
     PathBuf::from("../frontend/out")
 }
 
