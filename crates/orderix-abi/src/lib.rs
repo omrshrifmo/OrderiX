@@ -1,4 +1,5 @@
 use ed25519_dalek::{Signature, Signer, SigningKey, Verifier, VerifyingKey};
+#[cfg(feature = "host")]
 use rusqlite::Connection;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
@@ -23,6 +24,7 @@ pub enum AbiError {
     #[error("invalid ed25519 signature: {0}")]
     InvalidSignature(String),
 
+    #[cfg(feature = "host")]
     #[error("sqlite error: {0}")]
     Sqlite(#[from] rusqlite::Error),
 
@@ -123,6 +125,7 @@ impl OrxModManifest {
     }
 }
 
+#[cfg(feature = "host")]
 pub fn record_module_migration(
     conn: &Connection,
     module_id: &str,
@@ -140,6 +143,7 @@ pub fn record_module_migration(
 }
 
 /// Executes a `.wasm` / `.orxmod` plugin entrypoint inside a fuel-bounded, epoch-guarded wasmtime sandbox.
+#[cfg(feature = "host")]
 pub fn execute_wasm_plugin_i32(
     wasm_or_wat: &[u8],
     export_fn: &str,

@@ -5,15 +5,19 @@ edition.workspace = true
 authors.workspace = true
 license-file.workspace = true
 
+[features]
+default = ["host"]
+host = ["dep:rusqlite", "dep:wasmtime", "dep:chrono"]
+
 [dependencies]
 thiserror.workspace = true
 serde.workspace = true
 ed25519-dalek.workspace = true
 hex.workspace = true
 sha2.workspace = true
-rusqlite.workspace = true
-chrono.workspace = true
-wasmtime = { version = "51", default-features = false, features = ["runtime", "cranelift", "wat"] }
+rusqlite = { workspace = true, optional = true }
+chrono = { workspace = true, optional = true }
+wasmtime = { version = "51", default-features = false, features = ["runtime", "cranelift", "wat"], optional = true }
 
 [dev-dependencies]
 serde_json.workspace = true
