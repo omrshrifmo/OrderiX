@@ -1,6 +1,6 @@
 use axum::Router;
 use axum::extract::{Path as AxumPath, Query, State};
-use axum::http::{HeaderMap, StatusCode};
+use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{IntoResponse, Json};
 use axum::routing::{any, delete, get, patch, post};
 use chrono::Utc;
@@ -1908,6 +1908,153 @@ async fn settle_driver_handler(
 // ---------------------------------------------------------------------------
 // 2. BILLS & SPLIT-CHECK ROUTES
 // ---------------------------------------------------------------------------
+
+// Port of TS buildSimplePdf (main/lib/pdf.ts): zero-dependency PDF 1.4 writer.
+fn escape_pdf_text(input: &str) -> String {
+    let mut out = String::with_capacity(input.len());
+    for c in input.chars() {
+        match c {
+            '\\' => out.push_str("\\\\"),
+            '(' => out.push_str("\\("),
+            ')' => out.push_str("\\)"),
+            c if (' '..='~').contains(&c) => out.push(c),
+            _ => out.push('?'),
+        }
+    }
+    out
+}
+
+fn build_simple_pdf(pages: &[(String, Vec<String>)]) -> Vec<u8> {
+    let empty: Vec<(String, Vec<String>)> = vec![(String::from("Empty Report"), Vec::new())];
+    let pages: &[(String, Vec<String>)] = if pages.is_empty() { &empty } else { pages };
+    let mut objects: Vec<String> = Vec::new();
+    objects.push(String::from("1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n"));
+    let page_ids: Vec<usize> = (0..pages.len()).map(|i| 5 + i * 2).collect();
+    let kids: Vec<String> = page_ids.iter().map(|id| format!("{id} 0 R")).collect();
+    objects.push(format!(
+        "2 0 obj\n<< /Type /Pages /Kids [{}] /Count {} >>\nendobj\n",
+        kids.join(" "),
+        page_ids.len()
+    ));
+    objects.push(String::from("3 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>\nendobj\n"));
+    objects.push(String::from("4 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>\nendobj\n"));
+    for (i, (title, lines)) in pages.iter().enumerate() {
+        let page_id = 5 + i * 2;
+        let content_id = page_id + 1;
+        let mut stream_lines: Vec<String> = vec![
+            String::from("BT"),
+            String::from("/F2 14 Tf"),
+            String::from("50 760 Td"),
+            format!("({}) Tj", escape_pdf_text(title)),
+            String::from("/F1 10 Tf"),
+            String::from("0 -24 Td"),
+        ];
+        for line in lines.iter().take(48) {
+            stream_lines.push(format!("({}) Tj", escape_pdf_text(line)));
+            stream_lines.push(String::from("0 -14 Td"));
+        }
+        stream_lines.push(String::from("ET"));
+        let stream = stream_lines.join("\n");
+        objects.push(format!(
+            "{page_id} 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents {content_id} 0 R >>\nendobj\n"
+        ));
+        objects.push(format!(
+            "{content_id} 0 obj\n<< /Length {} >>\nstream\n{stream}\nendstream\nendobj\n",
+            stream.len()
+        ));
+    }
+    let mut body = String::from("%PDF-1.4\n");
+    let mut offsets: Vec<usize> = vec![0];
+    for obj in &objects {
+        offsets.push(body.len());
+        body.push_str(obj);
+    }
+    let xref_start = body.len();
+    let mut xref = format!("xref\n0 {}\n0000000000 65535 f \n", objects.len() + 1);
+    for i in 1..=objects.len() {
+        xref.push_str(&format!("{:010} 00000 n \n", offsets[i]));
+    }
+    let trailer = format!(
+        "trailer\n<< /Size {} /Root 1 0 R >>\nstartxref\n{xref_start}\n%%EOF\n",
+        objects.len() + 1
+    );
+    let mut out = body.into_bytes();
+    out.extend_from_slice(xref.as_bytes());
+    out.extend_from_slice(trailer.as_bytes());
+    out
+}
+
+#[derive(Deserialize)]
+struct BatchDailyPdfQuery {
+    date: Option<String>,
+}
+
+fn utc_day_bounds(date: &str) -> Option<(String, String)> {
+    let d = chrono::NaiveDate::parse_from_str(date, "%Y-%m-%d").ok()?;
+    let start = d.and_hms_opt(0, 0, 0)?;
+    let end = start + chrono::Duration::days(1);
+    let fmt = "%Y-%m-%d %H:%M:%S";
+    Some((start.format(fmt).to_string(), end.format(fmt).to_string()))
+}
+
+// GET /api/bills/batch-daily-pdf — port of main/routes/bills.ts handler.
+// Registered before /api/bills/{id} so Axum does not treat the literal
+// segment as a bill id.
+async fn batch_daily_pdf_handler(
+    State(st): State<AppState>,
+    Query(q): Query<BatchDailyPdfQuery>,
+) -> impl IntoResponse {
+    let date = match &q.date {
+        Some(d) if chrono::NaiveDate::parse_from_str(d, "%Y-%m-%d").is_ok() => d.clone(),
+        _ => Utc::now().format("%Y-%m-%d").to_string(),
+    };
+    let (day_start, day_end) = utc_day_bounds(&date).unwrap_or_default();
+    let result = st.db.read(|conn| {
+        query_rows_params(
+            conn,
+            "SELECT b.id, b.bill_number, b.order_id, b.total AS total_amount, b.tax_amount, \
+             b.discount_amount, b.payment_status, b.payment_method, b.created_at, \
+             o.order_number, o.type AS order_type \
+             FROM bills b LEFT JOIN orders o ON b.order_id = o.id \
+             WHERE b.created_at >= ?1 AND b.created_at < ?2 ORDER BY b.created_at ASC",
+            &[day_start.clone().into(), day_end.clone().into()],
+        )
+    });
+    match result {
+        Ok(rows) => {
+            let pages: Vec<(String, Vec<String>)> = if rows.is_empty() {
+                vec![(format!("Daily Invoices ({date})"), vec![String::from("No invoices found for this business date.")])]
+            } else {
+                rows.iter()
+                    .map(|row| {
+                        let s = |k: &str| match row.get(k) {
+                            Some(Value::String(v)) => v.clone(),
+                            Some(Value::Number(n)) => n.to_string(),
+                            _ => String::from("-"),
+                        };
+                        let title = format!("Invoice {} ({date})", s("bill_number"));
+                        let lines = vec![
+                            format!("Order: #{}  |  Type: {}", s("order_number"), s("order_type")),
+                            format!("Status: {}  |  Method: {}", s("payment_status"), s("payment_method")),
+                            format!("Discount: {:.2}  |  Tax: {:.2}", row.get("discount_amount").and_then(Value::as_f64).unwrap_or(0.0), row.get("tax_amount").and_then(Value::as_f64).unwrap_or(0.0)),
+                            format!("Total: {:.2}", row.get("total_amount").and_then(Value::as_f64).unwrap_or(0.0)),
+                            format!("Issued: {}", s("created_at")),
+                        ];
+                        (title, lines)
+                    })
+                    .collect()
+            };
+            let pdf = build_simple_pdf(&pages);
+            (
+                StatusCode::OK,
+                [(header::CONTENT_TYPE, "application/pdf")],
+                axum::body::Body::from(pdf),
+            )
+                .into_response()
+        }
+        Err(e) => internal_err(e.to_string()).into_response(),
+    }
+}
 
 async fn list_bills_handler(State(st): State<AppState>) -> impl IntoResponse {
     match st.db.read(|conn| {
@@ -4165,6 +4312,7 @@ pub fn orders_cash_router() -> Router<AppState> {
         )
         // Bills & Payments
         .route("/api/bills", get(list_bills_handler))
+        .route("/api/bills/batch-daily-pdf", get(batch_daily_pdf_handler))
         .route(
             "/api/bills/generate",
             post(generate_bill_handler).get(method_not_allowed_json),
