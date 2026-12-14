@@ -4411,5 +4411,15 @@
   "genui": {
     "voidsToday": "今日已取消订单 {count}",
     "topLeak": "最大泄漏：{amount}"
+  },
+  "sync": {
+    "pendingChanges": "待同步更改：{count, plural, one {# 项更改} other {# 项更改}}",
+    "offlineWaiting": "连接已暂停 — 您的更改已保存在本设备上，将自动同步。",
+    "retryNow": "立即重试",
+    "synced": "已同步",
+    "loadErrorTitle": "无法加载此屏幕",
+    "loadErrorHint": "您的数据安全无虞。请检查服务器是否开启，然后重试。",
+    "emptyTitle": "这里还没有内容",
+    "emptyHint": "有数据可显示时，会出现在这里。"
   }
 }

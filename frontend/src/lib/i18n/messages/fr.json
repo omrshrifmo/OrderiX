@@ -4411,5 +4411,15 @@
   "genui": {
     "voidsToday": "{count} commandes annulées aujourd’hui",
     "topLeak": "Fuite principale : {amount}"
+  },
+  "sync": {
+    "pendingChanges": "Modifications en attente de synchronisation : {count, plural, one {# modification} other {# modifications}}",
+    "offlineWaiting": "Connexion interrompue — vos modifications sont enregistrées sur cet appareil et se synchroniseront automatiquement.",
+    "retryNow": "Réessayer",
+    "synced": "Synchronisé",
+    "loadErrorTitle": "Impossible de charger cet écran",
+    "loadErrorHint": "Vos données sont en sécurité. Vérifiez que le serveur est allumé, puis réessayez.",
+    "emptyTitle": "Rien pour le moment",
+    "emptyHint": "Quand il y aura des données à afficher, elles apparaîtront ici."
   }
 }

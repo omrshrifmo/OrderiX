@@ -6,6 +6,7 @@ import AuthGuard from '@/components/layout/AuthGuard';
 import { SidebarProvider, SidebarInset, SidebarTrigger } from '@/components/ui/sidebar';
 import StatusBar from '@/components/layout/StatusBar';
 import GlobalNotifications from '@/components/layout/GlobalNotifications';
+import SyncStatusBar from '@/components/layout/SyncStatusBar';
 import TitleBar from '@/components/layout/TitleBar';
 import LicenseRenewalBanner from '@/components/layout/LicenseRenewalBanner';
 import { usePrinterStatusSync } from '@/hooks/usePrinter';
@@ -26,6 +27,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
       <SidebarProvider defaultOpen className="flex h-screen min-h-0 flex-col w-full" style={{ minHeight: 0 }}>
         <TitleBar />
         <LicenseRenewalBanner />
+        <SyncStatusBar />
         <div className="flex min-h-0 flex-1 w-full overflow-hidden">
           {!isKds && <AppSidebar />}
           <SidebarInset className="h-full min-h-0 overflow-hidden flex flex-col">

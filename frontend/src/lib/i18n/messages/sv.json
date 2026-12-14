@@ -4411,5 +4411,15 @@
   "genui": {
     "voidsToday": "{count} voided orders today",
     "topLeak": "Top leak: {amount}"
+  },
+  "sync": {
+    "pendingChanges": "Ändringar väntar på synkronisering: {count, plural, one {# ändring} other {# ändringar}}",
+    "offlineWaiting": "Anslutningen pausad — dina ändringar är sparade på den här enheten och synkroniseras automatiskt.",
+    "retryNow": "Försök igen nu",
+    "synced": "Synkroniserat",
+    "loadErrorTitle": "Det gick inte att ladda den här skärmen",
+    "loadErrorHint": "Dina data är säkra. Kontrollera att servern är på och försök igen.",
+    "emptyTitle": "Ingenting här ännu",
+    "emptyHint": "När det finns data att visa visas de här."
   }
 }

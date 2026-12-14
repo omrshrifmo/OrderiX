@@ -6,6 +6,7 @@ import BiCards from '@/components/BiCards';
 import GenUiCards from '@/components/genui/GenUiCards';
 import GuidedTour from '@/components/GuidedTour';
 import { authFetch } from '@/lib/api';
+import StateMessage from '@/components/ui/state-message';
 
 interface SolverRec {
   solver_name: string;
@@ -29,25 +30,40 @@ export default function IntelligencePage() {
   const [cards, setCards] = useState<GenUiCard[]>([]);
   const [whatIfPct, setWhatIfPct] = useState<number>(5);
   const [status, setStatus] = useState<string>('');
+  const [loadError, setLoadError] = useState(false);
 
   const runSolvers = async () => {
-    const res = await authFetch('/api/intel/run', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ branch_id: 'branch-1' }),
-    });
-    if (res.ok) {
-      const data = await res.json();
-      setHealth(data.bizarch?.bar_health_score ?? null);
-      setRecs(data.recommendations ?? []);
+    try {
+      const res = await authFetch('/api/intel/run', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ branch_id: 'branch-1' }),
+      });
+      if (res.ok) {
+        const data = await res.json();
+        setHealth(data.bizarch?.bar_health_score ?? null);
+        setRecs(data.recommendations ?? []);
+        setLoadError(false);
+      } else {
+        setLoadError(true);
+      }
+    } catch {
+      setLoadError(true);
     }
   };
 
   const loadGenui = async () => {
-    const res = await authFetch('/api/intel/genui');
-    if (res.ok) {
-      const data = await res.json();
-      setCards(data.cards ?? []);
+    try {
+      const res = await authFetch('/api/intel/genui');
+      if (res.ok) {
+        const data = await res.json();
+        setCards(data.cards ?? []);
+        setLoadError(false);
+      } else {
+        setLoadError(true);
+      }
+    } catch {
+      setLoadError(true);
     }
   };
 
@@ -89,6 +105,10 @@ export default function IntelligencePage() {
         </header>
 
         {status && <div className="text-sm text-[#10B981]">{status}</div>}
+
+        {loadError && health === null && recs.length === 0 && (
+          <StateMessage onRetry={() => void runSolvers()} />
+        )}
 
         {health !== null && (
           <div className="bg-card p-4 rounded-lg border border-[#10B981]">

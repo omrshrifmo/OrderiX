@@ -4411,5 +4411,15 @@
   "genui": {
     "voidsToday": "{count} voided orders today",
     "topLeak": "Top leak: {amount}"
+  },
+  "sync": {
+    "pendingChanges": "Zmiany oczekujące na synchronizację: {count, plural, one {# zmiana} other {# zmian}}",
+    "offlineWaiting": "Połączenie wstrzymane — zmiany są zapisane na tym urządzeniu i zsynchronizują się automatycznie.",
+    "retryNow": "Ponów teraz",
+    "synced": "Zsynchronizowano",
+    "loadErrorTitle": "Nie można załadować tego ekranu",
+    "loadErrorHint": "Twoje dane są bezpieczne. Sprawdź, czy serwer jest włączony, i spróbuj ponownie.",
+    "emptyTitle": "Tu jeszcze nic nie ma",
+    "emptyHint": "Gdy pojawią się dane, zostaną tu wyświetlone."
   }
 }

@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { useTranslations } from 'use-intl';
 import { authFetch } from '@/lib/api';
+import StateMessage from '@/components/ui/state-message';
 
 interface HumanPulse {
   real_cash_now_minor: number;
@@ -89,6 +90,7 @@ function fmtMinor(v: number): string {
 export default function FinancePulsePage() {
   const t = useTranslations('v6Suite');
   const [pulse, setPulse] = useState<HumanPulse | null>(null);
+  const [pulseLoadError, setPulseLoadError] = useState(false);
   const [vault, setVault] = useState<CpaVault | null>(null);
   const [qrResult, setQrResult] = useState<string>('');
   const [status, setStatus] = useState<string>('');
@@ -118,9 +120,16 @@ export default function FinancePulsePage() {
   const [runwaySim, setRunwaySim] = useState<RunwaySim | null>(null);
 
   const loadPulse = useCallback(async () => {
-    const res = await authFetch('/api/finance/pulse');
-    if (res.ok) {
-      setPulse(await res.json());
+    try {
+      const res = await authFetch('/api/finance/pulse');
+      if (res.ok) {
+        setPulse(await res.json());
+        setPulseLoadError(false);
+      } else {
+        setPulseLoadError(true);
+      }
+    } catch {
+      setPulseLoadError(true);
     }
   }, []);
 
@@ -297,6 +306,8 @@ export default function FinancePulsePage() {
         </header>
 
         {status && <div className="text-sm text-[#10B981]">{status}</div>}
+
+        {pulseLoadError && !pulse && <StateMessage onRetry={() => void loadPulse()} />}
 
         {pulse && (
           <section className="grid grid-cols-1 md:grid-cols-4 gap-4">

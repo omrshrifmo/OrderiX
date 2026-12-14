@@ -4411,5 +4411,15 @@
   "genui": {
     "voidsToday": "{count} ordini annullati oggi",
     "topLeak": "Perdita principale: {amount}"
+  },
+  "sync": {
+    "pendingChanges": "Modifiche in attesa di sincronizzazione: {count, plural, one {# modifica} other {# modifiche}}",
+    "offlineWaiting": "Connessione interrotta — le modifiche sono salvate su questo dispositivo e si sincronizzeranno automaticamente.",
+    "retryNow": "Riprova ora",
+    "synced": "Sincronizzato",
+    "loadErrorTitle": "Impossibile caricare questa schermata",
+    "loadErrorHint": "I tuoi dati sono al sicuro. Controlla che il server sia acceso e riprova.",
+    "emptyTitle": "Niente qui ancora",
+    "emptyHint": "Quando ci saranno dati da mostrare, appariranno qui."
   }
 }

@@ -4411,5 +4411,15 @@
   "genui": {
     "voidsToday": "{count} stornierte Bestellungen heute",
     "topLeak": "Größter Verlust: {amount}"
+  },
+  "sync": {
+    "pendingChanges": "Änderungen warten auf Synchronisierung: {count, plural, one {# Änderung} other {# Änderungen}}",
+    "offlineWaiting": "Verbindung unterbrochen — Ihre Änderungen sind auf diesem Gerät gespeichert und werden automatisch synchronisiert.",
+    "retryNow": "Jetzt erneut versuchen",
+    "synced": "Synchronisiert",
+    "loadErrorTitle": "Dieser Bildschirm konnte nicht geladen werden",
+    "loadErrorHint": "Ihre Daten sind sicher. Prüfen Sie, ob der Server läuft, und versuchen Sie es erneut.",
+    "emptyTitle": "Noch nichts hier",
+    "emptyHint": "Sobald Daten vorhanden sind, erscheinen sie hier."
   }
 }

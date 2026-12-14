@@ -4411,5 +4411,15 @@
   "genui": {
     "voidsToday": "{count} đơn đã hủy hôm nay",
     "topLeak": "Rò rỉ lớn nhất: {amount}"
+  },
+  "sync": {
+    "pendingChanges": "Thay đổi đang chờ đồng bộ: {count, plural, one {# thay đổi} other {# thay đổi}}",
+    "offlineWaiting": "Kết nối bị tạm dừng — thay đổi của bạn đã được lưu trên thiết bị này và sẽ tự động đồng bộ.",
+    "retryNow": "Thử lại ngay",
+    "synced": "Đã đồng bộ",
+    "loadErrorTitle": "Không thể tải màn hình này",
+    "loadErrorHint": "Dữ liệu của bạn an toàn. Hãy kiểm tra máy chủ đã bật chưa rồi thử lại.",
+    "emptyTitle": "Chưa có gì ở đây",
+    "emptyHint": "Khi có dữ liệu để hiển thị, dữ liệu sẽ xuất hiện ở đây."
   }
 }

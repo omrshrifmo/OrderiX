@@ -4411,5 +4411,15 @@
   "genui": {
     "voidsToday": "{count} voided orders today",
     "topLeak": "Top leak: {amount}"
+  },
+  "sync": {
+    "pendingChanges": "Changes waiting to sync: {count, plural, one {# change} other {# changes}}",
+    "offlineWaiting": "Connection paused — your changes are saved on this device and will sync automatically.",
+    "retryNow": "Retry now",
+    "synced": "Synced",
+    "loadErrorTitle": "We couldn't load this screen",
+    "loadErrorHint": "Your data is safe. Check that the server is on, then try again.",
+    "emptyTitle": "Nothing here yet",
+    "emptyHint": "When there is data to show, it will appear here."
   }
 }

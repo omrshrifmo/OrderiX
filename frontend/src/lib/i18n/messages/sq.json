@@ -4411,5 +4411,15 @@
   "genui": {
     "voidsToday": "{count} porosi të anuluara sot",
     "topLeak": "Rrjedhja më e madhe: {amount}"
+  },
+  "sync": {
+    "pendingChanges": "Ndryshime që presin sinkronizimin: {count, plural, one {# ndryshim} other {# ndryshime}}",
+    "offlineWaiting": "Lidhja u ndërpre — ndryshimet tuaja janë ruajtur në këtë pajisje dhe do të sinkronizohen automatikisht.",
+    "retryNow": "Provo përsëri tani",
+    "synced": "Sinkronizuar",
+    "loadErrorTitle": "Kjo ekran nuk mund të ngarkohet",
+    "loadErrorHint": "Të dhënat tuaja janë të sigurta. Kontrolloni nëse serveri është ndezur dhe provoni përsëri.",
+    "emptyTitle": "Ende nuk ka asgjë këtu",
+    "emptyHint": "Kur të ketë të dhëna për t'u shfaqur, ato do të shfaqen këtu."
   }
 }

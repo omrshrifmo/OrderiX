@@ -4411,5 +4411,15 @@
   "genui": {
     "voidsToday": "{count} voided orders today",
     "topLeak": "Top leak: {amount}"
+  },
+  "sync": {
+    "pendingChanges": "שינויים ממתינים לסנכרון: {count, plural, one {# שינוי} other {# שינויים}}",
+    "offlineWaiting": "החיבור מושהה — השינויים שלך שמורים במכשיר זה ויסונכרנו אוטומטית.",
+    "retryNow": "נסה שוב עכשיו",
+    "synced": "סונכרן",
+    "loadErrorTitle": "לא ניתן לטעון מסך זה",
+    "loadErrorHint": "הנתונים שלך בטוחים. בדוק שהשרת מופעל ונסה שוב.",
+    "emptyTitle": "אין כאן עדיין כלום",
+    "emptyHint": "כאשר יהיו נתונים להצגה, הם יופיעו כאן."
   }
 }

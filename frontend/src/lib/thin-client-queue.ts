@@ -57,6 +57,7 @@ export async function enqueueOfflineMutation(
   const db = await openQueueDb();
   if (!db) {
     memoryFallback.set(entry.idempotencyKey, entry);
+    notifyQueueChanged();
     return entry;
   }
 
@@ -67,7 +68,14 @@ export async function enqueueOfflineMutation(
     tx.onerror = () => reject(tx.error);
   });
   db.close();
+  notifyQueueChanged();
   return entry;
+}
+
+function notifyQueueChanged(): void {
+  void import('./sync-status').then((m) =>
+    listOfflineMutations().then((items) => m.setSyncPendingCount(items.length)).catch(() => undefined),
+  ).catch(() => undefined);
 }
 
 export async function listOfflineMutations(): Promise<QueuedMutation[]> {
@@ -120,6 +128,12 @@ export async function drainOfflineQueue(
     }
   }
   const remaining = (await listOfflineMutations()).length;
+  if (replayed > 0) {
+    void import('./sync-status').then((m) => {
+      m.setSyncPendingCount(remaining);
+      if (remaining === 0) m.noteSyncSuccess();
+    }).catch(() => undefined);
+  }
   return { replayed, remaining };
 }
 

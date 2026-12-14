@@ -4411,5 +4411,15 @@
   "genui": {
     "voidsToday": "今日已取消訂單 {count}",
     "topLeak": "最大洩漏：{amount}"
+  },
+  "sync": {
+    "pendingChanges": "待同步變更：{count, plural, one {# 項變更} other {# 項變更}}",
+    "offlineWaiting": "連線已暫停 — 您的變更已儲存在本裝置上，將自動同步。",
+    "retryNow": "立即重試",
+    "synced": "已同步",
+    "loadErrorTitle": "無法載入此畫面",
+    "loadErrorHint": "您的資料安全無虞。請檢查伺服器是否開啟，然後重試。",
+    "emptyTitle": "這裡還沒有內容",
+    "emptyHint": "有資料可顯示時，會出現在這裡。"
   }
 }

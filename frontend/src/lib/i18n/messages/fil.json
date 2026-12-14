@@ -4411,5 +4411,15 @@
   "genui": {
     "voidsToday": "{count} na-void na order ngayon",
     "topLeak": "Pinakamalaking leak: {amount}"
+  },
+  "sync": {
+    "pendingChanges": "Mga pagbabagong naghihintay ng pag-synchronize: {count, plural, one {# pagbabago} other {# mga pagbabago}}",
+    "offlineWaiting": "Nawala ang koneksyon — naka-save ang iyong mga pagbabago sa device na ito at awtomatikong magsa-sync.",
+    "retryNow": "Subukang muli ngayon",
+    "synced": "Na-sync na",
+    "loadErrorTitle": "Hindi ma-load ang screen na ito",
+    "loadErrorHint": "Ligtas ang iyong data. Suriin na naka-on ang server, pagkatapos subukan muli.",
+    "emptyTitle": "Wala pang laman dito",
+    "emptyHint": "Kapag may data nang ipapakita, lalabas ito dito."
   }
 }

@@ -4411,5 +4411,15 @@
   "genui": {
     "voidsToday": "{count} pesanan dibatalkan hari ini",
     "topLeak": "Kebocoran terbesar: {amount}"
+  },
+  "sync": {
+    "pendingChanges": "Perubahan menunggu sinkronisasi: {count, plural, one {# perubahan} other {# perubahan}}",
+    "offlineWaiting": "Koneksi terputus — perubahan Anda tersimpan di perangkat ini dan akan disinkronkan otomatis.",
+    "retryNow": "Coba lagi sekarang",
+    "synced": "Tersinkron",
+    "loadErrorTitle": "Layar ini tidak dapat dimuat",
+    "loadErrorHint": "Data Anda aman. Periksa bahwa server menyala, lalu coba lagi.",
+    "emptyTitle": "Belum ada apa pun di sini",
+    "emptyHint": "Ketika ada data untuk ditampilkan, data itu akan muncul di sini."
   }
 }

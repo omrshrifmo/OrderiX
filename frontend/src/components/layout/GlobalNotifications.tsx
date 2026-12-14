@@ -1,6 +1,7 @@
 import { useCallback, useState } from 'react';
 import { AlertCircle, ChevronRight } from 'lucide-react';
 import Link from 'next/link';
+import { usePathname } from 'next/navigation';
 import { useTranslations } from 'use-intl';
 import api from '@/lib/api';
 import { useVisibilityPolling } from '@/hooks/useVisibilityPolling';
@@ -9,6 +10,11 @@ export default function GlobalNotifications() {
   const tCustomers = useTranslations('customers');
   const tCommon = useTranslations('common');
   const [invalidPhonesCount, setInvalidPhonesCount] = useState(0);
+  // Wave B-1 B2: customer-data hygiene belongs on customer/settings
+  // screens only — never on money/reporting screens (finance, closures,
+  // owner pulse, dashboard). Pathname with trailing slash normalized.
+  const normalizedPath = usePathname()?.replace(/\/$/, '') || '';
+  const inScope = normalizedPath === '/customers' || normalizedPath === '/settings';
 
   const fetchAlerts = useCallback(async (signal: AbortSignal) => {
     try {
@@ -28,7 +34,7 @@ export default function GlobalNotifications() {
     immediate: true,
   });
 
-  if (invalidPhonesCount === 0) return null;
+  if (!inScope || invalidPhonesCount === 0) return null;
 
   const displayMsg = tCustomers('invalidPhoneCount', { count: invalidPhonesCount });
 

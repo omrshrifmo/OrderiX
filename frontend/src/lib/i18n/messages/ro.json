@@ -4411,5 +4411,15 @@
   "genui": {
     "voidsToday": "{count} voided orders today",
     "topLeak": "Top leak: {amount}"
+  },
+  "sync": {
+    "pendingChanges": "Modificări în așteptarea sincronizării: {count, plural, one {# modificare} other {# modificări}}",
+    "offlineWaiting": "Conexiunea este întreruptă — modificările sunt salvate pe acest dispozitiv și se vor sincroniza automat.",
+    "retryNow": "Reîncearcă acum",
+    "synced": "Sincronizat",
+    "loadErrorTitle": "Acest ecran nu a putut fi încărcat",
+    "loadErrorHint": "Datele tale sunt în siguranță. Verifică dacă serverul este pornit, apoi încearcă din nou.",
+    "emptyTitle": "Nimic aici încă",
+    "emptyHint": "Când vor exista date de afișat, acestea vor apărea aici."
   }
 }

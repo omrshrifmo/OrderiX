@@ -4411,5 +4411,15 @@
   "genui": {
     "voidsToday": "{count} geannuleerde bestellingen vandaag",
     "topLeak": "Grootste lek: {amount}"
+  },
+  "sync": {
+    "pendingChanges": "Wijzigingen wachten op synchronisatie: {count, plural, one {# wijziging} other {# wijzigingen}}",
+    "offlineWaiting": "Verbinding onderbroken — je wijzigingen zijn opgeslagen op dit apparaat en worden automatisch gesynchroniseerd.",
+    "retryNow": "Nu opnieuw proberen",
+    "synced": "Gesynchroniseerd",
+    "loadErrorTitle": "Dit scherm kan niet worden geladen",
+    "loadErrorHint": "Je gegevens zijn veilig. Controleer of de server aan staat en probeer het opnieuw.",
+    "emptyTitle": "Nog niets hier",
+    "emptyHint": "Zodra er gegevens zijn om te tonen, verschijnen ze hier."
   }
 }

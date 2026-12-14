@@ -9,6 +9,7 @@ import { Badge } from '@/components/ui/badge';
 import toast from 'react-hot-toast';
 import { useTranslations } from 'use-intl';
 import EgyptStatutoryReports from '@/components/EgyptStatutoryReports';
+import StateMessage from '@/components/ui/state-message';
 import {
   Wallet,
   ArrowUpRight,
@@ -144,6 +145,8 @@ export default function FinancePage() {
     }>;
   }>({ current_balance: 0, drops_today: 0, payouts_today: 0, ledger: [] });
   const [loadingSafeVault, setLoadingSafeVault] = useState(false);
+  const [safeVaultLoadError, setSafeVaultLoadError] = useState(false);
+  const [antiTheftLoadError, setAntiTheftLoadError] = useState(false);
   const [showSafeTxModal, setShowSafeTxModal] = useState(false);
   const [safeTxForm, setSafeTxForm] = useState({
     type: 'deposit' as 'deposit' | 'withdrawal' | 'bank_transfer' | 'supplier_payout',
@@ -196,8 +199,10 @@ export default function FinancePage() {
     try {
       const res = await api.get('/finance/safe-vault');
       setSafeVaultData(res.data);
+      setSafeVaultLoadError(false);
     } catch (err) {
       console.error('Failed to load safe vault', err);
+      setSafeVaultLoadError(true);
     } finally {
       setLoadingSafeVault(false);
     }
@@ -208,8 +213,10 @@ export default function FinancePage() {
     try {
       const res = await api.get('/finance/anti-theft/summary');
       setAntiTheftData(res.data);
+      setAntiTheftLoadError(false);
     } catch (err) {
       console.error('Failed to load anti theft summary', err);
+      setAntiTheftLoadError(true);
     } finally {
       setLoadingAntiTheft(false);
     }
@@ -1685,6 +1692,7 @@ export default function FinancePage() {
       {/* TAB 7: MAIN STORE SAFE VAULT & MID-SHIFT DROPS */}
       {activeTab === 'safe_vault' && (
         <div className="space-y-6">
+          {safeVaultLoadError && <StateMessage onRetry={() => void loadSafeVault()} />}
           <div className="flex flex-col sm:flex-row items-center justify-between gap-4 bg-card p-4 rounded-xl border border-border">
             <div>
               <h2 className="text-lg font-bold text-foreground">
@@ -1806,6 +1814,7 @@ export default function FinancePage() {
       {/* TAB 8: CASHIER ANTI-THEFT & INTEGRITY AUDIT SCORECARD */}
       {activeTab === 'anti_theft' && (
         <div className="space-y-6">
+          {antiTheftLoadError && <StateMessage onRetry={() => void loadAntiTheft()} />}
           <div className="flex flex-col sm:flex-row items-center justify-between gap-4 bg-card p-4 rounded-xl border border-border">
             <div>
               <h2 className="text-lg font-bold text-foreground">

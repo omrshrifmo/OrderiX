@@ -4411,5 +4411,15 @@
   "genui": {
     "voidsToday": "{count} voided orders today",
     "topLeak": "Top leak: {amount}"
+  },
+  "sync": {
+    "pendingChanges": "Perubahan menunggu penyegerakan: {count, plural, one {# perubahan} other {# perubahan}}",
+    "offlineWaiting": "Sambungan terputus — perubahan anda disimpan pada peranti ini dan akan disegerakkan secara automatik.",
+    "retryNow": "Cuba lagi sekarang",
+    "synced": "Disegerakkan",
+    "loadErrorTitle": "Skrin ini tidak dapat dimuatkan",
+    "loadErrorHint": "Data anda selamat. Semak bahawa pelayan dihidupkan, kemudian cuba lagi.",
+    "emptyTitle": "Belum ada apa-apa di sini",
+    "emptyHint": "Apabila terdapat data untuk dipaparkan, ia akan muncul di sini."
   }
 }

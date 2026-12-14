@@ -4411,5 +4411,15 @@
   "genui": {
     "voidsToday": "{count} voided orders today",
     "topLeak": "Top leak: {amount}"
+  },
+  "sync": {
+    "pendingChanges": "Cambios esperando sincronización: {count, plural, one {# cambio} other {# cambios}}",
+    "offlineWaiting": "Conexión detenida — tus cambios están guardados en este dispositivo y se sincronizarán automáticamente.",
+    "retryNow": "Reintentar ahora",
+    "synced": "Sincronizado",
+    "loadErrorTitle": "No se pudo cargar esta pantalla",
+    "loadErrorHint": "Tus datos están a salvo. Comprueba que el servidor esté encendido e inténtalo de nuevo.",
+    "emptyTitle": "Aún no hay nada",
+    "emptyHint": "Cuando haya datos que mostrar, aparecerán aquí."
   }
 }

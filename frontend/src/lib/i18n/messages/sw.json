@@ -4411,5 +4411,15 @@
   "genui": {
     "voidsToday": "{count} voided orders today",
     "topLeak": "Top leak: {amount}"
+  },
+  "sync": {
+    "pendingChanges": "Mabadiliko yanasubiri kusawazishwa: {count, plural, one {# mabadiliko} other {# mabadiliko}}",
+    "offlineWaiting": "Muunganisho umesimamishwa — mabadiliko yako yamehifadhiwa kwenye kifaa hiki na yatasawazishwa kiotomatiki.",
+    "retryNow": "Jaribu tena sasa",
+    "synced": "Imesawazishwa",
+    "loadErrorTitle": "Imeshindwa kupakia skrini hii",
+    "loadErrorHint": "Data yako iko salama. Hakikisha seva imewashwa, kisha jaribu tena.",
+    "emptyTitle": "Hakuna chochote bado hapa",
+    "emptyHint": "Wakati data ya kuonyesha itapatikana, itaonekana hapa."
   }
 }

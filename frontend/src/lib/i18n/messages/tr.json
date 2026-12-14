@@ -4411,5 +4411,15 @@
   "genui": {
     "voidsToday": "Bugün {count} iptal edilen sipariş",
     "topLeak": "En büyük kaçak: {amount}"
+  },
+  "sync": {
+    "pendingChanges": "Senkronizasyon bekleyen değişiklikler: {count, plural, one {# değişiklik} other {# değişiklik}}",
+    "offlineWaiting": "Bağlantı duraklatıldı — değişiklikleriniz bu cihazda kaydedildi ve otomatik olarak senkronize edilecek.",
+    "retryNow": "Şimdi yeniden dene",
+    "synced": "Senkronize edildi",
+    "loadErrorTitle": "Bu ekran yüklenemedi",
+    "loadErrorHint": "Verileriniz güvende. Sunucunun açık olduğunu kontrol edip tekrar deneyin.",
+    "emptyTitle": "Henüz bir şey yok",
+    "emptyHint": "Gösterilecek veriler olduğunda burada görünecek."
   }
 }
