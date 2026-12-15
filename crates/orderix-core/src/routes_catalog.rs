@@ -467,14 +467,17 @@ fn query_products_with_filter(
     if query.get("active").is_some_and(|v| v == "true" || v == "1") {
         sql.push_str(" AND p.is_active = 1 AND (c.id IS NULL OR c.is_active = 1)");
     }
-    if let Some(search) = query.get("search").filter(|s| !s.trim().is_empty()) {
-        sql.push_str(" AND (p.name LIKE ? OR p.sku LIKE ? OR p.name_ar LIKE ?)");
-        let term = format!("%{}%", search.trim());
-        params.push(rusqlite::types::Value::Text(term.clone()));
-        params.push(rusqlite::types::Value::Text(term.clone()));
-        params.push(rusqlite::types::Value::Text(term));
-    }
-    if let Some(barcode) = query.get("barcode") {
+    // Arabic-aware product search: SQL LIKE cannot fold ة/ه (or أ/إ/ا,
+    // tashkeel), so the term filter runs in Rust over the unfiltered rows
+    // using the shared normalize_arabic (same folding as the frontend and
+    // the /api/catalog/search index).
+    let search_term = query
+        .get("search")
+        .filter(|s| !s.trim().is_empty())
+        .map(|s| crate::search::normalize_arabic(s.trim()))
+        .filter(|s| !s.is_empty());
+    let barcode = query.get("barcode");
+    if let Some(barcode) = barcode {
         let trimmed = barcode.trim();
         if trimmed.is_empty() {
             return Ok(Vec::new());
@@ -606,6 +609,25 @@ fn query_products_with_filter(
         let (pid, obj) = r?;
         prod_ids.push(pid);
         items.push(obj);
+    }
+
+    if let Some(term) = &search_term {
+        let mut matched = Vec::with_capacity(items.len());
+        let mut matched_ids = Vec::with_capacity(prod_ids.len());
+        for (pid, obj) in prod_ids.into_iter().zip(items) {
+            let hit = ["name", "name_ar", "sku", "barcode"].iter().any(|f| {
+                obj.get(*f)
+                    .and_then(|v| v.as_str())
+                    .map(|s| crate::search::normalize_arabic(s).contains(term.as_str()))
+                    .unwrap_or(false)
+            });
+            if hit {
+                matched_ids.push(pid);
+                matched.push(obj);
+            }
+        }
+        prod_ids = matched_ids;
+        items = matched;
     }
 
     if !prod_ids.is_empty() {
