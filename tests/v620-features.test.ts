@@ -50,7 +50,7 @@ function main() {
   assertIncludesOrThrow(panel, '/api/v6/demo/activate', 'panel demo calls backend');
 
   const pkg = JSON.parse(read('package.json'));
-  assertEqualOrThrow(pkg.version, '6.3.1', 'package version bumped');
+  assertEqualOrThrow(pkg.version, '6.3.2', 'package version bumped');
 
   const results = getResults();
   assertOrThrow(results.failed === 0, `no failures (failed=${results.failed})`);

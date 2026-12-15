@@ -2,6 +2,15 @@
 
 All notable changes to **OrderiX** are documented in this file.
 
+## [6.3.2] - 2026-12-15
+
+### Fixed
+
+- strengthen license activation and device transfer handling
+- register migrations 605/606 + 607 minor backfill, unify schema version
+- populate *_minor money columns on Rust order/settle; Arabic-normalize products search
+- apply MSA-normalized B6 shortlist (540 keys)
+
 ## [6.3.1] - 2026-12-15
 
 ### Added
