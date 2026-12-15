@@ -308,7 +308,7 @@
     "typescript": "^5.4.5"
   },
   "dependencies": {
-    "@googleapis/drive": "^26.0.0",
+    "@googleapis/drive": "^28.0.0",
     "@point-of-sale/codepage-encoder": "3.0.2",
     "bcryptjs": "^3.0.3",
     "better-sqlite3": "^13.2.0",
