@@ -156,17 +156,35 @@ async fn auth_and_rbac_middleware(
             .map(|s| s.valid)
             .unwrap_or(false);
         if already_licensed {
-            let has_token = crate::routes_auth::extract_bearer_token(req.headers()).is_some();
-            let code = if has_token {
-                StatusCode::CONFLICT
-            } else {
-                StatusCode::FORBIDDEN
-            };
-            return (
-                code,
-                Json(serde_json::json!({ "error": "License already activated" })),
-            )
-                .into_response();
+            // Owner transfer/replacement: ?force=true plus a valid owner JWT
+            // allows replacing the stored activation (e.g. restored DB on new
+            // hardware, or a tier upgrade). Bare re-activation stays blocked.
+            let force = req
+                .uri()
+                .query()
+                .map(|q| q.split('&').any(|p| p == "force=true" || p == "force=1"))
+                .unwrap_or(false);
+            let owner_ok = force
+                && crate::routes_auth::extract_bearer_token(req.headers())
+                    .and_then(|t| verify_session_jwt(&st.jwt_secret, &t).ok())
+                    .is_some_and(|c| {
+                        c.role.trim().eq_ignore_ascii_case("owner")
+                            || c.role.trim().eq_ignore_ascii_case("admin")
+                    });
+            if !owner_ok {
+                let has_token =
+                    crate::routes_auth::extract_bearer_token(req.headers()).is_some();
+                let code = if has_token {
+                    StatusCode::CONFLICT
+                } else {
+                    StatusCode::FORBIDDEN
+                };
+                return (
+                    code,
+                    Json(serde_json::json!({ "error": "License already activated" })),
+                )
+                    .into_response();
+            }
         }
         return next.run(req).await;
     }
