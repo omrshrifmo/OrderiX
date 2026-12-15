@@ -1433,7 +1433,7 @@ const PRINT_LABELS: Record<PrintLabelLanguage, PrintLabelTable> = {
     'pos.orderNumber': "الطلب رقم #{number}",
     'pos.orderTypeDineIn': "صالة",
     'pos.orderTypeDelivery': "توصيل",
-    'pos.orderTypeOnline': "عبر الإنترنت",
+    'pos.orderTypeOnline': "أونلاين",
     'pos.orderTypeTakeaway': "سفري",
     'pos.methodCash': "النقد",
     'pos.methodCard': "بطاقة",
