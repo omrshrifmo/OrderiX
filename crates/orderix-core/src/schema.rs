@@ -1,7 +1,13 @@
 use anyhow::Result;
 use rusqlite::Connection;
 
-pub const LATEST_SCHEMA_VERSION: i32 = 500;
+/// Single source of truth lives in the db crate (migration runner).
+pub use orderix_db::LATEST_SCHEMA_VERSION;
+
+/// Version `init_schema` stamps on pre-v6-shaped databases. The migration
+/// runner owns every version above this (501+); stamping current here would
+/// skip its pre-upgrade snapshot. Preserves the pre-6.3.2 boot semantics.
+pub const PRE_V6_STAMP_VERSION: i64 = 500;
 
 pub fn configure_connection_pragmas(conn: &Connection, read_only: bool) -> Result<()> {
     conn.execute_batch(
@@ -36,9 +42,11 @@ pub fn init_schema(conn: &Connection) -> Result<()> {
     // ensure calls inside read closures, removed 6.3.0).
     crate::routes_integrations::ensure_w2b_tables(conn)?;
     ensure_forward_compatible_columns(conn)?;
+    // Pre-v6 databases are stamped at the legacy marker only; migrate_to_v6
+    // owns upgrades above it and must see the old version to snapshot first.
     let existing_ver: i32 = conn.pragma_query_value(None, "user_version", |r| r.get(0))?;
-    if existing_ver < LATEST_SCHEMA_VERSION {
-        conn.pragma_update(None, "user_version", LATEST_SCHEMA_VERSION)?;
+    if i64::from(existing_ver) < PRE_V6_STAMP_VERSION {
+        conn.pragma_update(None, "user_version", PRE_V6_STAMP_VERSION)?;
     }
     Ok(())
 }
