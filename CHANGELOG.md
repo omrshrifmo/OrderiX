@@ -2,6 +2,84 @@
 
 All notable changes to **OrderiX** are documented in this file.
 
+## [6.3.1] - 2026-12-15
+
+### Added
+
+- immediate add, shift pill, pay CTA lock + saved banner, Arabic search states (F-4.7/F-3.5/F-3.7)
+- calm sync status, no false offline alarms, scoped banner, StateMessage (Wave B-1 B2)
+- products Arabic search, icon aria-labels, POS target sizing (Wave B-1 B3)
+- localize sidebar nav, label KPI periods, plain-Arabic intel cards (Wave B-1 B5)
+- Arabic product display names and plain-language solver labels (Wave C C1)
+
+### Changed
+
+- paginate catalog, window-render product grid, memoize cards, disable sidebar prefetch (F-4.6/F-3.4)
+- exact integer-minor arithmetic in finance_math (F-1B-2)
+
+### Fixed
+
+- correct batch-daily-pdf column to bills.total (F-3.3)
+- split host sqlite/wasmtime behind host feature for wasm32-wasip2 (F-1)
+- match routes before license gate (F-1B-1)
+- exe-relative frontend resolution with startup logging (F-4.5)
+- WCAG AA contrast colors, focus-visible rings/scroll margins, phone POS overlap (F-3.1/F-3.2)
+- sidebar footer flex safety; de-alias OperationsV6 routes per domain (F-4.2/F-4.3)
+- avoid trailing-quote artifact in noResultsFor strings
+- apply scrubbed B1+B2+B5 ship-blocking copy fixes (EG/KSA MSA)
+- apply B4 wrong-language leakage fixes (40 keys)
+- neutralize residual B5/B4 English leakage
+- zero-rate fallback for local-generic pack (Wave B-1 B1)
+- serve /kds page in static export; end-anchor tour overlay (Wave B-1 B4)
+- scrub and apply B3 jargon/error copy rewrites (Wave B-1 B6)
+- drop augurs-changepoint dead call; eliminate lru 0.9.0 unsound chain (F-2/F-3)
+- add Rust batch-daily-pdf route (Wave B-2 B9)
+- match Arabic product names in POS search (Wave B-2 B9b)
+- same-window Owner Pulse margin; normalize cash-session payload (Wave B-2 B9c)
+- EXISTS-based 30-day window for Owner Pulse matrix (Wave B-2 B9d)
+- allow DB-resolved product_name on create (Wave B-2 B9e)
+- clippy-clean B9 code; OperationsV6 calls use authFetch (Wave B-2)
+- modal Esc/focus-trap/restore and BiDi input isolation (Wave C C2)
+- Arabic-safe PDF text, solver-name scrub, legacy upgrade healers (Wave C C3)
+- coerce nullish lines before Arabic transliteration (Wave C C3b)
+- translate solver labels in all maintained locales (Wave C C1b)
+- sync modal refs in effect, not render (Wave C C2b)
+- guard generator key rotation and deprecate orderix-keygen
+- apply 17 pure-MSA high-visibility Arabic fixes
+
+## [6.3.0] - 2026-12-13
+
+### Added
+
+- Phase 2 — release artifacts, native MCP, lite wiring, print split, finance locks, dep hardening
+- Phase 3 — RTL/i18n parity, docs dual-runtime, Store Doctor, palette, fast-queue, GenUI skeleton
+- Phase 4 — MENA .orxmod connectors + version sweep remainder
+
+### Changed
+
+- raise macOS job timeout to 120m (nearly timed out twice in v6.2.0)
+- Merge pull request #16 from omrshrifmo/fix/release-macos-timeout
+- record v6.2.0 release handoff and deb smoke instructions
+- cargo fmt touched Phase 3 files
+- align b9 horizon test with maturity-gated distinct-window contract
+- v6.3.0 post-build handoff — gate results, blockers, human remainders
+- gitignore local scratch/ ledgers
+- record frontend lockfile regen re-verified blocked in sandbox
+- sync package-lock.json with bumped ranges
+- rustfmt import order in b9 polish tests
+- filter status-toast locators by expected text (offline-queue toast also uses role=status)
+- Merge pull request #17 from omrshrifmo/feat/v6.3.0
+
+### Fixed
+
+- mount orders/cash + kds-public routers, live schema drift, authed fetches
+- satisfy react-hooks set-state-in-effect lint in new layout components
+- opening-balance lock check tolerates legacy DBs without period tables
+- update release version pins to 6.3.0, fix MD012 in blockers doc
+- seed WhatsNew seen-version storageState so specs are not blocked by the modal
+- suppress generic axios error toast on order submits (page already reports localized failure)
+- disable LTO for iOS staticlib build (embed-bitcode=no incompatible with lto=thin)
+
 ## [6.2.0] - 2026-12-12
 
 ### Added

@@ -4139,7 +4139,7 @@
     "selectMasterKeyBtn": "Select owner-reactivate-master.flokey (فارسی)",
     "verifyingSignature": "Verifying Offline Signature... (فارسی)",
     "verifyActivateBtn": "Verify & Activate This Hardware (فارسی)",
-    "footerBrandVersion": "OrderiX Offline Cryptographic Hardware-Bound Protection • v6.2.0 (فارسی)",
+    "footerBrandVersion": "OrderiX Offline Cryptographic Hardware-Bound Protection • v6.3.1 (فارسی)",
     "errSelectDurationKey": "Please select a valid OrderiX / legacy FloCafe Duration Key file (.orxkey / .flokey). (فارسی)",
     "activatedMsg": "Hardware successfully activated! (فارسی)",
     "errOverrideRequired": "Owner override required. Enter password and load owner-reactivate-master.flokey. (فارسی)",
