@@ -375,7 +375,7 @@ export default function LicenseBadge() {
                       <input
                         ref={tierFileInputRef}
                         type="file"
-                        accept=".flokey,.json,.pem"
+                        accept=".orxkey,.orxlic,.flokey,.json,.pem"
                         onChange={handleTierKeySelected}
                         className="hidden"
                       />
@@ -407,7 +407,7 @@ export default function LicenseBadge() {
                       <input
                         ref={switchMasterFileInputRef}
                         type="file"
-                        accept=".flokey,.json,.pem"
+                        accept=".orxkey,.orxlic,.flokey,.json,.pem"
                         onChange={handleMasterKeySelected}
                         className="hidden"
                       />
@@ -474,7 +474,7 @@ export default function LicenseBadge() {
                       <input
                         ref={revokeMasterFileInputRef}
                         type="file"
-                        accept=".flokey,.json,.pem"
+                        accept=".orxkey,.orxlic,.flokey,.json,.pem"
                         onChange={handleMasterKeySelected}
                         className="hidden"
                       />

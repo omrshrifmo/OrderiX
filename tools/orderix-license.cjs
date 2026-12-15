@@ -1,6 +1,9 @@
 #!/usr/bin/env node
 /**
- * OrderiX operator CLI — issue and transfer customer .orxlic licenses safely.
+ * OrderiX operator CLI — issue and transfer customer licenses safely.
+ * Customer files MUST use the .orxkey extension: the app's activation
+ * picker filters for it, while the signed JSON envelope format inside
+ * is named "orxlic".
  *
  * Wraps owner-system/license-generator.cjs signLicense() with the EXISTING
  * production key (`.secrets/licenses/orderix-private.orxkey`). This tool can
@@ -10,8 +13,8 @@
  * Commands:
  *   issue     --hwid <32-hex> [--tier forever|24h|3d|1w|1m|3m|6m|1y]
  *             [--edition standard|pro|enterprise] [--store "Name"]
- *             [--days N | --expires <ISO>] --out <file.orxlic> [--force]
- *   verify    --file <file.orxlic>     (offline signature + payload check)
+ *             [--days N | --expires <ISO>] --out <customer.orxkey> [--force]
+ *   verify    --file <customer.orxkey>  (offline signature + payload check)
  *   transfer  --hwid <new-32-hex> ...  (prints the exact activation calls for
  *             the new machine; signing happens only with --issue)
  *
@@ -86,7 +89,7 @@ function issue(opts, { dryRun = false } = {}) {
   if (!g.TIERS.includes(tier)) fail(`--tier must be one of: ${g.TIERS.join(', ')}`);
   if (!g.EDITIONS[edition]) fail(`--edition must be one of: ${Object.keys(g.EDITIONS).join(', ')}`);
   const out = opts.out;
-  if (!out) fail('--out <file.orxlic> is required');
+  if (!out) fail('--out <customer.orxkey> is required');
   if (!dryRun && fs.existsSync(out) && !opts.force) {
     fail(`refusing to overwrite existing file: ${out} (pass --force to replace)`);
   }
@@ -124,7 +127,7 @@ function verifyEnvelope(env, pubPem) {
 
 function verify(opts) {
   const file = opts.file;
-  if (!file || !fs.existsSync(file)) fail('--file <file.orxlic> is required and must exist');
+  if (!file || !fs.existsSync(file)) fail('--file <customer.orxkey> is required and must exist');
   let env;
   try {
     env = JSON.parse(fs.readFileSync(file, 'utf8'));
@@ -159,10 +162,10 @@ function transfer(opts) {
   console.log('Hardware transfer — run on the NEW machine after issuing its replacement key:');
   console.log('');
   console.log('  1. Issue a replacement key bound to the new machine:');
-  console.log(`     node tools/orderix-license.cjs issue --hwid ${newHwid} --tier ${opts.tier || 'forever'} --edition ${opts.edition || 'enterprise'} --out <customer>.orxlic`);
+  console.log(`     node tools/orderix-license.cjs issue --hwid ${newHwid} --tier ${opts.tier || 'forever'} --edition ${opts.edition || 'enterprise'} --out <customer>.orxkey`);
   console.log('');
   console.log('  2. Log in as owner on the new machine, then activate with force:');
-  console.log('     POST /api/license/activate?force=true   (Authorization: Bearer <owner token>, body = .orxlic JSON)');
+  console.log('     POST /api/license/activate?force=true   (Authorization: Bearer <owner token>, body = license file contents)');
   console.log('');
   console.log('  Notes: a key bound to the OLD machine will be rejected here (hardware_mismatch).');
   console.log('  Bare re-activation without ?force=true stays blocked (409) while a valid license is active.');

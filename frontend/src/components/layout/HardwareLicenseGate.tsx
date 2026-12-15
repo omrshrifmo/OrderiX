@@ -276,7 +276,7 @@ export default function HardwareLicenseGate({ children }: { children: React.Reac
               type="file"
               ref={tierFileInputRef}
               onChange={handleTierKeySelected}
-              accept=".flokey,.json,.pem"
+              accept=".orxkey,.orxlic,.flokey,.json,.pem"
               className="hidden"
             />
             <div
@@ -296,7 +296,7 @@ export default function HardwareLicenseGate({ children }: { children: React.Reac
               ) : (
                 <div>
                   <p className="text-xs font-medium text-slate-300">{t('clickChooseKey')}</p>
-                  <p className="text-[11px] text-slate-500">forever.flokey, 1y.flokey, 6m.flokey, 3m.flokey, 1m.flokey, 1w.flokey, 3d.flokey, 24h.flokey</p>
+                  <p className="text-[11px] text-slate-500">forever.orxkey, 1y.orxkey, 6m.orxkey, 3m.orxkey, 1m.orxkey, 1w.orxkey, 3d.orxkey, 24h.orxkey</p>
                 </div>
               )}
             </div>
@@ -347,7 +347,7 @@ export default function HardwareLicenseGate({ children }: { children: React.Reac
                   type="file"
                   ref={masterFileInputRef}
                   onChange={handleMasterKeySelected}
-                  accept=".flokey,.json,.pem"
+                  accept=".orxkey,.orxlic,.flokey,.json,.pem"
                   className="hidden"
                 />
                 <button
