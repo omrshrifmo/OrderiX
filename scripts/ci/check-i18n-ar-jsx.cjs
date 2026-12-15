@@ -54,6 +54,7 @@ const AR_INTENTIONAL_IDENTICAL = new Set([
   'settings.registrationEmailPlaceholder',
   'settings.registrationLastError',
   'settings.revflo',
+  'settings.tabOrderflow',
   'setup.finedineLabel',
   'setup.ownerEmailPlaceholder',
   'setup.qsrLabel',
