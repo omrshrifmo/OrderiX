@@ -54,7 +54,23 @@ function signLicense(privateKeyPem, { tier = 'forever', edition = 'enterprise', 
 }
 
 if (require.main === module) {
-  const outDir = process.argv[2] || path.join(process.cwd(), '.secrets', 'licenses');
+  const args = process.argv.slice(2);
+  const rotate = args.includes('--rotate-keys') && args.includes('--confirm-overwrite');
+  if (!rotate) {
+    console.error([
+      'Refusing to run: bare execution would rotate the production Ed25519 keypair and overwrite',
+      '.secrets/licenses/orderix-private.orxkey, invalidating every issued license.',
+      '',
+      'Safe issuance (existing key, no rotation): require() this module and call signLicense(privateKeyPem, { tier, edition, hwid }).',
+      'See PRE-PUSH-AUDITS.md §1.5 for the issuance runbook.',
+      '',
+      'To intentionally rotate keys (breaks all previously issued licenses):',
+      '  node owner-system/license-generator.cjs --rotate-keys --confirm-overwrite [outDir]',
+    ].join('\n'));
+    process.exit(2);
+  }
+  const positional = args.filter((a) => !a.startsWith('--'));
+  const outDir = positional[0] || path.join(process.cwd(), '.secrets', 'licenses');
   fs.mkdirSync(outDir, { recursive: true, mode: 0o700 });
   const kp = generateKeypair();
   fs.writeFileSync(path.join(outDir, 'orderix-public.pem'), kp.publicKeyPem, { mode: 0o644 });
