@@ -6,7 +6,7 @@ use sha2::{Digest, Sha256};
 
 use crate::error::{DbResult, OrderixDbError};
 
-pub const LATEST_SCHEMA_VERSION: i64 = 604;
+pub const LATEST_SCHEMA_VERSION: i64 = 607;
 
 struct MigrationDef {
     version: i64,
@@ -59,6 +59,21 @@ const MIGRATIONS: &[MigrationDef] = &[
         version: 604,
         name: "604_w2a_catalog_inventory_tax_packs",
         sql: include_str!("../migrations/604_w2a_catalog_inventory_tax_packs.sql"),
+    },
+    MigrationDef {
+        version: 605,
+        name: "605_w2b_finance_hr_integrations",
+        sql: include_str!("../migrations/605_w2b_finance_hr_integrations.sql"),
+    },
+    MigrationDef {
+        version: 606,
+        name: "606_w3_orders_cash_kds_hospitality",
+        sql: include_str!("../migrations/606_w3_orders_cash_kds_hospitality.sql"),
+    },
+    MigrationDef {
+        version: 607,
+        name: "607_minor_money_backfill",
+        sql: include_str!("../migrations/607_minor_money_backfill.sql"),
     },
 ];
 
@@ -1299,7 +1314,7 @@ fn apply_w1_auth_migration(conn: &Connection) -> DbResult<()> {
     Ok(())
 }
 
-fn ensure_legacy_upgrade_columns(conn: &Connection) -> DbResult<()> {
+pub fn ensure_legacy_upgrade_columns(conn: &Connection) -> DbResult<()> {
     if table_exists(conn, "cash_closures")? {
         if !column_exists(conn, "cash_closures", "scope")? {
             conn.execute_batch(
@@ -1341,6 +1356,46 @@ fn ensure_legacy_upgrade_columns(conn: &Connection) -> DbResult<()> {
             "ALTER TABLE recipe_ingredients ADD COLUMN quantity_micro INTEGER NOT NULL DEFAULT 0;
              UPDATE recipe_ingredients SET quantity_micro = CAST(ROUND(COALESCE(quantity, 0.0) * 1000000.0) AS INTEGER);",
         )?;
+    }
+    // Pre-605 delivery_channels lacks commission_bps; the 605 seed INSERT
+    // names it explicitly and would abort the whole boot on old DBs.
+    ensure_column_if_missing(
+        conn,
+        "delivery_channels",
+        "commission_bps",
+        "INTEGER NOT NULL DEFAULT 0",
+    )?;
+    // Older shapes of several 605 tables lack newer columns that 605 indexes
+    // or inserts into (whatsapp_messages.created_at etc.). Heal every gap so
+    // the idempotent 605 batch can run unchanged on any legacy DB.
+    for (table, col, def) in [
+        ("price_override_logs", "original_unit_price_minor", "INTEGER NOT NULL DEFAULT 0"),
+        ("price_override_logs", "override_unit_price_minor", "INTEGER NOT NULL DEFAULT 0"),
+        ("price_override_logs", "quantity_micro", "INTEGER NOT NULL DEFAULT 1000000"),
+        ("price_override_logs", "price_delta_total_minor", "INTEGER NOT NULL DEFAULT 0"),
+        ("loyalty_ledger", "amount_minor", "INTEGER NOT NULL DEFAULT 0"),
+        ("whatsapp_messages", "actor_user_id", "TEXT"),
+        ("whatsapp_messages", "external_id", "TEXT"),
+        ("whatsapp_messages", "error_message", "TEXT"),
+        ("whatsapp_messages", "created_at", "TEXT NOT NULL DEFAULT (datetime('now'))"),
+        ("whatsapp_blocklist", "created_by", "TEXT"),
+        ("whatsapp_blocklist", "created_at", "TEXT NOT NULL DEFAULT (datetime('now'))"),
+        ("support_ticket_outbox", "subject", "TEXT NOT NULL DEFAULT ''"),
+        ("support_ticket_outbox", "message", "TEXT NOT NULL DEFAULT ''"),
+        ("support_ticket_outbox", "category", "TEXT NOT NULL DEFAULT 'general'"),
+        ("support_ticket_outbox", "severity", "TEXT NOT NULL DEFAULT 'normal'"),
+        ("support_ticket_outbox", "event_code", "TEXT"),
+        ("support_ticket_outbox", "correlation_id", "TEXT"),
+        ("support_ticket_outbox", "contact_name", "TEXT"),
+        ("support_ticket_outbox", "contact_email", "TEXT"),
+        ("support_ticket_outbox", "contact_phone", "TEXT"),
+        ("support_ticket_outbox", "diagnostics_json", "TEXT"),
+        ("support_ticket_outbox", "log_tail", "TEXT"),
+        // 607 backfill reads/writes these float columns; legacy bills predate them.
+        ("bills", "tendered_amount", "REAL NOT NULL DEFAULT 0"),
+        ("bills", "tendered_amount_minor", "INTEGER NOT NULL DEFAULT 0"),
+    ] {
+        ensure_column_if_missing(conn, table, col, def)?;
     }
     Ok(())
 }
@@ -1704,7 +1759,13 @@ pub fn migrate_to_v6(conn: &mut Connection, backup_dir: Option<&Path>) -> DbResu
         if m.version == 602 {
             apply_o4_integer_migration(&tx)?;
         }
-        tx.execute_batch(m.sql)?;
+        // 607 backfills rows in orders/order_items/bills, which only exist
+        // after init_schema. Bare migrate_to_v6 callers on an empty file
+        // have no rows to heal; record the version without running its SQL.
+        let skip_backfill_sql = m.version == 607 && !table_exists(&tx, "orders")?;
+        if !skip_backfill_sql {
+            tx.execute_batch(m.sql)?;
+        }
         if m.version == 603 {
             apply_w1_auth_migration(&tx)?;
         }

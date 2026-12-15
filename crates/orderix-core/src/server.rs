@@ -33,7 +33,7 @@ use crate::escpos::{
     PaperWidth, build_center_column_z_lines, render_fast_english_text_escpos, render_raster_escpos,
 };
 use crate::eta::{EgyptianEtaV1Serializer, EtaReceiptInput, EtaReceiptSerializer, EtaTaxLine};
-use crate::finance_math::round2;
+use crate::finance_math::{major_to_minor, round2};
 use crate::license::{
     LicenseFileEnvelope, activate_license_record, get_hardware_fingerprint, verify_stored_license,
 };
@@ -156,17 +156,35 @@ async fn auth_and_rbac_middleware(
             .map(|s| s.valid)
             .unwrap_or(false);
         if already_licensed {
-            let has_token = crate::routes_auth::extract_bearer_token(req.headers()).is_some();
-            let code = if has_token {
-                StatusCode::CONFLICT
-            } else {
-                StatusCode::FORBIDDEN
-            };
-            return (
-                code,
-                Json(serde_json::json!({ "error": "License already activated" })),
-            )
-                .into_response();
+            // Owner transfer/replacement: ?force=true plus a valid owner JWT
+            // allows replacing the stored activation (e.g. restored DB on new
+            // hardware, or a tier upgrade). Bare re-activation stays blocked.
+            let force = req
+                .uri()
+                .query()
+                .map(|q| q.split('&').any(|p| p == "force=true" || p == "force=1"))
+                .unwrap_or(false);
+            let owner_ok = force
+                && crate::routes_auth::extract_bearer_token(req.headers())
+                    .and_then(|t| verify_session_jwt(&st.jwt_secret, &t).ok())
+                    .is_some_and(|c| {
+                        c.role.trim().eq_ignore_ascii_case("owner")
+                            || c.role.trim().eq_ignore_ascii_case("admin")
+                    });
+            if !owner_ok {
+                let has_token =
+                    crate::routes_auth::extract_bearer_token(req.headers()).is_some();
+                let code = if has_token {
+                    StatusCode::CONFLICT
+                } else {
+                    StatusCode::FORBIDDEN
+                };
+                return (
+                    code,
+                    Json(serde_json::json!({ "error": "License already activated" })),
+                )
+                    .into_response();
+            }
         }
         return next.run(req).await;
     }
@@ -1094,18 +1112,18 @@ async fn create_order_handler(
 
             let initial_status = req.status.unwrap_or_else(|| "pending".to_string());
             conn.execute(
-                "INSERT INTO orders (id, order_number, daily_token, type, status, table_id, user_id, shift_id, business_date, subtotal, tax_amount, total)
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)",
-                rusqlite::params![&order_id, &order_number, token, &o_type, &initial_status, &req.table_id, &actor, &req.shift_id, &bdate, subtotal, tax_amount, total],
+                "INSERT INTO orders (id, order_number, daily_token, type, status, table_id, user_id, shift_id, business_date, subtotal, tax_amount, total, subtotal_minor, tax_amount_minor, total_minor)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15)",
+                rusqlite::params![&order_id, &order_number, token, &o_type, &initial_status, &req.table_id, &actor, &req.shift_id, &bdate, subtotal, tax_amount, total, major_to_minor(subtotal), major_to_minor(tax_amount), major_to_minor(total)],
             )?;
 
             let mut item_rows = Vec::with_capacity(resolved_items.len());
             for (product_id, product_name, variant_id, addon_ids, quantity, unit_price) in &resolved_items {
                 let line_total = round2(quantity * unit_price);
                 conn.execute(
-                    "INSERT INTO order_items (order_id, product_id, product_name, variant_id, quantity, unit_price, subtotal, total, status)
-                     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?7, ?8)",
-                    rusqlite::params![&order_id, product_id, product_name, variant_id, quantity, unit_price, line_total, &initial_status],
+                    "INSERT INTO order_items (order_id, product_id, product_name, variant_id, quantity, unit_price, subtotal, total, status, unit_price_minor, subtotal_minor, total_minor)
+                     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?7, ?8, ?9, ?10, ?10)",
+                    rusqlite::params![&order_id, product_id, product_name, variant_id, quantity, unit_price, line_total, &initial_status, major_to_minor(*unit_price), major_to_minor(line_total)],
                 )?;
                 let item_id = conn.last_insert_rowid();
                 item_rows.push(serde_json::json!({
@@ -1300,21 +1318,26 @@ async fn settle_order_handler(
     let res = st
         .db
         .write(move |conn| {
-            let (total, table_id): (f64, Option<String>) = conn.query_row(
-                "SELECT total, table_id FROM orders WHERE id = ?1",
+            let (total, subtotal, table_id): (f64, f64, Option<String>) = conn.query_row(
+                "SELECT total, COALESCE(subtotal, 0.0), table_id FROM orders WHERE id = ?1",
                 [&order_id],
-                |r| Ok((r.get(0)?, r.get(1)?)),
+                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
             )?;
             let paid = req.paid_amount.unwrap_or(total);
             let method = req.payment_method.unwrap_or_else(|| "cash".to_string());
+            let cash_received = if method.eq_ignore_ascii_case("cash") {
+                paid
+            } else {
+                0.0
+            };
             let bid = Uuid::new_v4().to_string();
             conn.execute(
-                "INSERT INTO bills (id, bill_number, order_id, shift_id, total, paid_amount, tendered_amount, balance, payment_status, payment_method, paid_at)
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?6, 0, 'paid', ?7, datetime('now'))",
-                rusqlite::params![&bid, format!("BILL-{}", &bid[..8].to_uppercase()), &order_id, &req.shift_id, total, paid, &method],
+                "INSERT INTO bills (id, bill_number, order_id, shift_id, subtotal, total, paid_amount, tendered_amount, balance, payment_status, payment_method, paid_at, subtotal_minor, total_minor, paid_amount_minor, tendered_amount_minor, cash_received)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?7, 0, 'paid', ?8, datetime('now'), ?9, ?10, ?7, ?7, ?11)",
+                rusqlite::params![&bid, format!("BILL-{}", &bid[..8].to_uppercase()), &order_id, &req.shift_id, subtotal, total, paid, &method, major_to_minor(subtotal), major_to_minor(total), cash_received],
             )?;
             conn.execute(
-                "UPDATE orders SET status = 'completed', payment_method = ?1, updated_at = datetime('now') WHERE id = ?2",
+                "UPDATE orders SET status = 'completed', payment_method = ?1, settled_at = datetime('now'), updated_at = datetime('now') WHERE id = ?2",
                 rusqlite::params![&method, &order_id],
             )?;
             if let Some(tid) = table_id {

@@ -178,6 +178,14 @@ pub fn activate_license_record(
     .context("invalid Ed25519 license signature")?;
 
     let hwid = get_hardware_fingerprint();
+    // A key signed for another machine must never be stored as this machine's
+    // activation; HWID binding is enforced here and in verify_stored_license.
+    if let Some(env_hwid) = env.hwid.as_deref()
+        && !env_hwid.is_empty()
+        && env_hwid != hwid
+    {
+        anyhow::bail!("hardware_mismatch: key is bound to a different machine");
+    }
     let payload_val: serde_json::Value =
         serde_json::from_str(&env.payload).unwrap_or_else(|_| serde_json::json!({}));
     let now_ms = chrono::Utc::now().timestamp_millis();
@@ -346,6 +354,22 @@ pub fn verify_stored_license(
             expires_at,
             remaining_ms: Some(0),
             reason: Some("license_expired".to_string()),
+        });
+    }
+
+    if reg_hwid != hwid {
+        return Ok(HardwareLicenseStatus {
+            valid: false,
+            key_format: fmt.to_string(),
+            edition: "locked".to_string(),
+            tier: Some(tier),
+            features: Vec::new(),
+            hwid,
+            registered_hwid: Some(reg_hwid),
+            activated_at: Some(activated_at),
+            expires_at,
+            remaining_ms,
+            reason: Some("hardware_mismatch".to_string()),
         });
     }
 

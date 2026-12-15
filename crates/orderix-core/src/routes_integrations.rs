@@ -54,12 +54,45 @@ where
 }
 
 pub fn ensure_w2b_tables(conn: &Connection) -> anyhow::Result<()> {
-    let already: i64 = conn.query_row(
-        "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='support_ticket_outbox'",
-        [],
+    // Run the 605 batch unless every 605 table already exists. The previous
+    // single-table check skipped the whole batch when support_ticket_outbox
+    // existed, leaving later 605 tables permanently missing on partial DBs.
+    const W2B_TABLES: &[&str] = &[
+        "payment_methods",
+        "payment_method_merges",
+        "payment_transaction_refs",
+        "delivery_channels",
+        "cash_drawer_movements",
+        "finance_movements",
+        "price_override_logs",
+        "loyalty_ledger",
+        "statutory_payroll_configs",
+        "statutory_payroll_runs",
+        "statutory_tax_brackets",
+        "employee_ibans",
+        "hr_attendance_punches",
+        "support_ticket_outbox",
+        "diagnostic_events_log",
+        "drive_backup_jobs",
+        "mobile_paired_devices",
+        "multibranch_eod_sync_logs",
+        "whatsapp_blocklist",
+        "whatsapp_messages",
+        "whatsapp_winback_settings",
+    ];
+    let placeholders = vec!["?"; W2B_TABLES.len()].join(", ");
+    let sql = format!(
+        "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name IN ({placeholders})"
+    );
+    let present: i64 = conn.query_row(
+        &sql,
+        rusqlite::params_from_iter(W2B_TABLES.iter()),
         |r| r.get(0),
     )?;
-    if already == 0 {
+    if (present as usize) < W2B_TABLES.len() {
+        // Heal pre-605 column shapes before the batch's indexes/inserts run
+        // (shared with the migration runner; idempotent).
+        orderix_db::ensure_legacy_upgrade_columns(conn)?;
         conn.execute_batch(W2B_MIGRATION_SQL)?;
     }
     ensure_statutory_config_tables(conn)?;

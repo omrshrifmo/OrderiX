@@ -74,6 +74,13 @@ pub fn round2(x: f64) -> f64 {
     micro_to_f64(to_micro(x))
 }
 
+/// Exact integer minor units for a major-unit amount (round2 semantics).
+/// Used to keep the `*_minor` columns in sync with the float columns.
+#[inline]
+pub fn major_to_minor(x: f64) -> i64 {
+    div_round_half_up(to_micro(x), 10_000) as i64
+}
+
 /// Round to 4dp (quantities/costs), half-up, computed exactly.
 fn round4_from_micro(micro: i128) -> f64 {
     // micro is 1e-6; 4dp unit = 100 micro.
