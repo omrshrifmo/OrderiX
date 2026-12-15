@@ -127,9 +127,9 @@ export function registerRoutes(app: Express): void {
   app.use('/api/local-order-hub', localOrderHubRoutes);
 app.use('/api/hospitality', hospitalityRoutes);
 
-  // Global hardware license enforcement across /api/*
-  app.use((req, res, next) => {
-    if (!req.path.startsWith('/api')) { return next(); }
+  // Hardware license gate, mounted per protected router below so route
+  // matching happens first: unknown paths fall through to 404 instead of 402.
+  const licenseGate = (req: any, res: any, next: any) => {
     if (
       req.path === '/api/health' ||
       req.path === '/api/license' ||
@@ -139,8 +139,7 @@ app.use('/api/hospitality', hospitalityRoutes);
     ) {
       return next();
     }
-    const db = getDatabase();
-    const licenseStatus = verifyHardwareLicense(db);
+    const licenseStatus = verifyHardwareLicense(getDatabase());
     if (!licenseStatus.valid) {
       return res.status(402).json({
         error: 'HARDWARE_LICENSE_LOCKED',
@@ -148,63 +147,63 @@ app.use('/api/hospitality', hospitalityRoutes);
       });
     }
     next();
-  });
+  };
 
   // Auth routes
-  app.use('/api/auth', authRoutes);
-  app.use('/api/v6/migration', migrationWizardRoutes);
+  app.use('/api/auth', licenseGate, authRoutes);
+  app.use('/api/v6/migration', licenseGate, migrationWizardRoutes);
 
   // Resource routes
-  app.use('/api/categories', categoryRoutes);
-  app.use('/api/products', productRoutes);
-  app.use('/api/addon-groups', addonGroupRoutes);
-  app.use('/api/orders', orderRoutes);
-  app.use('/api/order-items', orderItemRoutes);
-  app.use('/api/kitchen', kitchenRoutes);
-  app.use('/api/bills', billRoutes);
-  app.use('/api/refunds', refundRoutes);
-  app.use('/api/cash-closures', cashClosureRoutes);
-  app.use('/api/cash-sessions', cashSessionRoutes);
-  app.use('/api/inventory', inventoryRoutes);
-  app.use('/api/supplies', supplyRoutes);
-  app.use('/api/tables', tableRoutes);
-  app.use('/api/kitchen-stations', kitchenStationRoutes);
-  app.use('/api/customers', customerRoutes);
-  app.use('/api/staff', staffRoutes);   // users with POS roles
-  app.use('/api/users', staffRoutes);   // same router, dual-mounted
-  app.use('/api/settings', settingsRoutes);
-  app.use('/api/payment-methods', paymentMethodRoutes);
-  app.use('/api/reports', reportRoutes);
-  app.use('/api/kds', kdsRoutes);
-  app.use('/api/kds-info', kdsInfoRoutes);
-  app.use('/api/pos-info', posInfoRoutes);
-  app.use('/api/server-app-info', serverAppInfoRoutes);
-  app.use('/api/more-apps', moreAppsRoutes);
-  app.use('/api/printers', printerRoutes);
-  app.use('/api/db', databaseRoutes);
-  app.use('/api/database', databaseRoutes);
-  app.use('/api/db-tools', databaseToolsRoutes);
-  app.use('/api/menu-csv', menuCsvRoutes);
-  app.use('/api/tax-packs', taxPackRoutes);
-  app.use('/api/held-orders', heldOrderRoutes);
-  app.use('/api/print-templates', printTemplateRoutes);
-  app.use('/api/whatsapp', whatsappRoutes);
-  app.use('/api/support-ticket', supportTicketRoutes);
-  app.use('/api/diagnostics', diagnosticsRoutes);
-  app.use('/api/authorization', authorizationRoutes);
-  app.use('/api/finance', financeRoutes);
-  app.use('/api/stocktakes', stocktakeRoutes);
-  app.use('/api/purchasing', purchasingRoutes);
-  app.use('/api/bom-costing', bomCostingRoutes);
-  app.use('/api/bom', bomRoutes);
-  app.use('/api/hrm', hrmPayrollRoutes);
-  app.use('/api/owner-assist', ownerAssistRoutes);
-  app.use('/api/hr', hrRoutes);
-  app.use('/api/haccp', haccpRoutes);
-  app.use('/api/customer-qr', customerQrRoutes);
-  app.use('/api/loyalty', loyaltyRoutes);
-  app.use('/api/delivery', deliveryRoutes);
-  app.use('/api/tunnel', tunnelRoutes);
+  app.use('/api/categories', licenseGate, categoryRoutes);
+  app.use('/api/products', licenseGate, productRoutes);
+  app.use('/api/addon-groups', licenseGate, addonGroupRoutes);
+  app.use('/api/orders', licenseGate, orderRoutes);
+  app.use('/api/order-items', licenseGate, orderItemRoutes);
+  app.use('/api/kitchen', licenseGate, kitchenRoutes);
+  app.use('/api/bills', licenseGate, billRoutes);
+  app.use('/api/refunds', licenseGate, refundRoutes);
+  app.use('/api/cash-closures', licenseGate, cashClosureRoutes);
+  app.use('/api/cash-sessions', licenseGate, cashSessionRoutes);
+  app.use('/api/inventory', licenseGate, inventoryRoutes);
+  app.use('/api/supplies', licenseGate, supplyRoutes);
+  app.use('/api/tables', licenseGate, tableRoutes);
+  app.use('/api/kitchen-stations', licenseGate, kitchenStationRoutes);
+  app.use('/api/customers', licenseGate, customerRoutes);
+  app.use('/api/staff', licenseGate, staffRoutes);   // users with POS roles
+  app.use('/api/users', licenseGate, staffRoutes);   // same router, dual-mounted
+  app.use('/api/settings', licenseGate, settingsRoutes);
+  app.use('/api/payment-methods', licenseGate, paymentMethodRoutes);
+  app.use('/api/reports', licenseGate, reportRoutes);
+  app.use('/api/kds', licenseGate, kdsRoutes);
+  app.use('/api/kds-info', licenseGate, kdsInfoRoutes);
+  app.use('/api/pos-info', licenseGate, posInfoRoutes);
+  app.use('/api/server-app-info', licenseGate, serverAppInfoRoutes);
+  app.use('/api/more-apps', licenseGate, moreAppsRoutes);
+  app.use('/api/printers', licenseGate, printerRoutes);
+  app.use('/api/db', licenseGate, databaseRoutes);
+  app.use('/api/database', licenseGate, databaseRoutes);
+  app.use('/api/db-tools', licenseGate, databaseToolsRoutes);
+  app.use('/api/menu-csv', licenseGate, menuCsvRoutes);
+  app.use('/api/tax-packs', licenseGate, taxPackRoutes);
+  app.use('/api/held-orders', licenseGate, heldOrderRoutes);
+  app.use('/api/print-templates', licenseGate, printTemplateRoutes);
+  app.use('/api/whatsapp', licenseGate, whatsappRoutes);
+  app.use('/api/support-ticket', licenseGate, supportTicketRoutes);
+  app.use('/api/diagnostics', licenseGate, diagnosticsRoutes);
+  app.use('/api/authorization', licenseGate, authorizationRoutes);
+  app.use('/api/finance', licenseGate, financeRoutes);
+  app.use('/api/stocktakes', licenseGate, stocktakeRoutes);
+  app.use('/api/purchasing', licenseGate, purchasingRoutes);
+  app.use('/api/bom-costing', licenseGate, bomCostingRoutes);
+  app.use('/api/bom', licenseGate, bomRoutes);
+  app.use('/api/hrm', licenseGate, hrmPayrollRoutes);
+  app.use('/api/owner-assist', licenseGate, ownerAssistRoutes);
+  app.use('/api/hr', licenseGate, hrRoutes);
+  app.use('/api/haccp', licenseGate, haccpRoutes);
+  app.use('/api/customer-qr', licenseGate, customerQrRoutes);
+  app.use('/api/loyalty', licenseGate, loyaltyRoutes);
+  app.use('/api/delivery', licenseGate, deliveryRoutes);
+  app.use('/api/tunnel', licenseGate, tunnelRoutes);
 
 
   // Tax preview. Priced on every cart change in the prepaid checkout modal, so it
@@ -212,13 +211,13 @@ app.use('/api/hospitality', hospitalityRoutes);
   // manager) would 403 a cashier mid-checkout, and a 403 makes the API client
   // refresh the whole auth context. Any one of the three sale-facing permissions
   // resolves to the same role set the ungated endpoint had before this migration.
-  app.post('/api/tax/preview', requireAnyPermission('pos.use', 'orders.create', 'kitchen.use'), asyncHandler(async (req, res) => {
+  app.post('/api/tax/preview', licenseGate, requireAnyPermission('pos.use', 'orders.create', 'kitchen.use'), asyncHandler(async (req, res) => {
     const { calculateTaxPreview } = await import('../services/tax');
     calculateTaxPreview(req, res);
   }));
 
   // Returns active tax categories for product configuration.
-  app.get('/api/tax/categories', requirePermission('tax-packs.view-test'), asyncHandler(async (req, res) => {
+  app.get('/api/tax/categories', licenseGate, requirePermission('tax-packs.view-test'), asyncHandler(async (req, res) => {
     try {
       const { getActiveCountryPack, hasConfiguredTaxCategories, previewCategoryRate } = await import('../services/tax');
       const country = getSettingValue('country') || '';
@@ -251,7 +250,7 @@ app.use('/api/hospitality', hospitalityRoutes);
   }));
 
   // Returns cached mobile pairing code or generates fresh code if missing or expired.
-  app.get('/api/mobile/pairing-code', requirePermission('mobile-access.manage'), asyncHandler(async (req, res) => {
+  app.get('/api/mobile/pairing-code', licenseGate, requirePermission('mobile-access.manage'), asyncHandler(async (req, res) => {
     try {
       const cached = getCachedPairingCode();
       if (cached) {
@@ -274,7 +273,7 @@ app.use('/api/hospitality', hospitalityRoutes);
   }));
 
   // Explicit rotate — disconnects every currently-paired RevFlo device.
-  app.post('/api/mobile/rotate-code', requirePermission('mobile-access.manage'), asyncHandler(async (req, res) => {
+  app.post('/api/mobile/rotate-code', licenseGate, requirePermission('mobile-access.manage'), asyncHandler(async (req, res) => {
     try {
       const { code, expires_at } = await cloudSync.generatePairingCode(true);
       setCachedPairingCode(code, expires_at);
@@ -289,7 +288,7 @@ app.use('/api/hospitality', hospitalityRoutes);
   }));
 
   // Paired RevFlo devices for this store — Settings > Mobile App session list.
-  app.get('/api/mobile/devices', requirePermission('mobile-access.manage'), asyncHandler(async (req, res) => {
+  app.get('/api/mobile/devices', licenseGate, requirePermission('mobile-access.manage'), asyncHandler(async (req, res) => {
     try {
       const devices = await cloudSync.listPairedDevices();
       res.json({ devices });
@@ -300,7 +299,7 @@ app.use('/api/hospitality', hospitalityRoutes);
   }));
 
   // Legacy/flat customer search endpoint (frontend uses this)
-  app.get('/api/customers-search', inlineCustomerLookupRateLimit, requirePermission('customers.view'), (req, res) => {
+  app.get('/api/customers-search', licenseGate, inlineCustomerLookupRateLimit, requirePermission('customers.view'), (req, res) => {
     try {
       const { q } = req.query;
       const rawSearch = String(q || '').trim();
@@ -343,7 +342,7 @@ app.use('/api/hospitality', hospitalityRoutes);
   });
 
   // CRM lookup endpoint (frontend uses this)
-  app.get('/api/crm/lookup', inlineCustomerLookupRateLimit, requirePermission('customers.view'), (req, res) => {
+  app.get('/api/crm/lookup', licenseGate, inlineCustomerLookupRateLimit, requirePermission('customers.view'), (req, res) => {
     try {
       const { phone, country_code } = req.query;
       if (!phone) {

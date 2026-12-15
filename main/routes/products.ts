@@ -10,6 +10,7 @@ import * as dns from 'dns';
 import * as https from 'https';
 import * as net from 'net';
 import { asyncHandler } from '../middleware/async-handler';
+import { normalizeSearchText } from '../lib/arabic-search';
 
 const MAX_FETCH_BYTES = 10 * 1024 * 1024;
 
@@ -535,11 +536,22 @@ router.get('/', requirePermission('catalog.view'), (req: Request, res: Response)
     if (req.query.active === 'true' || req.query.active === '1') {
       query += ' AND p.is_active = 1 AND (c.id IS NULL OR c.is_active = 1)';
     }
-    if (req.query.search) {
-      query += ' AND (p.name LIKE ? OR p.sku LIKE ?)';
-      const searchTerm = `%${req.query.search}%`;
-      params.push(searchTerm, searchTerm);
-    }
+    // `search` is filtered in memory below via Arabic-aware normalization:
+    // SQL LIKE cannot fold أ/ة/ى/diacritics, so raw terms like "احمد" would
+    // never match a stored "أحمد". Exact `barcode` lookup stays in SQL.
+    const rawSearch = typeof req.query.search === 'string' ? req.query.search : '';
+    const normalizedSearch = normalizeSearchText(rawSearch);
+    // Optional pagination: omit both params for the legacy full-list response.
+    const limitParam = Number(req.query.limit);
+    const offsetParam = Number(req.query.offset);
+    const hasPagination = req.query.limit !== undefined || req.query.offset !== undefined;
+    const limit = hasPagination
+      ? (Number.isFinite(limitParam) && limitParam > 0 ? Math.min(Math.floor(limitParam), 500) : 500)
+      : null;
+    const offset = hasPagination
+      ? (Number.isFinite(offsetParam) && offsetParam > 0 ? Math.floor(offsetParam) : 0)
+      : 0;
+
     if (req.query.barcode) {
       // Exact match — this is the scan-to-lookup path, not a fuzzy search.
       const barcode = normalizeBarcode(req.query.barcode);
@@ -555,7 +567,20 @@ router.get('/', requirePermission('catalog.view'), (req: Request, res: Response)
 
     query += ' ORDER BY p.sort_order, p.name';
 
-    const products = db.prepare(query).all(...params) as Array<{ id: string; tags?: string | null; [key: string]: unknown }>;
+    let products = db.prepare(query).all(...params) as Array<{ id: string; tags?: string | null; [key: string]: unknown }>;
+
+    if (normalizedSearch) {
+      products = products.filter((p) => (
+        normalizeSearchText(String(p.name ?? '')).includes(normalizedSearch)
+        || normalizeSearchText(String(p.sku ?? '')).includes(normalizedSearch)
+        || normalizeSearchText(String(p.barcode ?? '')).includes(normalizedSearch)
+      ));
+    }
+
+    const total = products.length;
+    if (limit !== null) {
+      products = products.slice(offset, offset + limit);
+    }
 
     // Batch-load relations
     const relations = loadProductRelationsBatch(db, products);
@@ -570,7 +595,17 @@ router.get('/', requirePermission('catalog.view'), (req: Request, res: Response)
       });
     });
 
-    res.json({ products: productsWithRelations });
+    if (limit !== null) {
+      res.json({
+        products: productsWithRelations,
+        total,
+        limit,
+        offset,
+        has_more: offset + productsWithRelations.length < total,
+      });
+    } else {
+      res.json({ products: productsWithRelations });
+    }
   } catch (error: unknown) {
     console.error("[API] Internal error:", error);
     res.status(500).json({ error: "Internal server error" });

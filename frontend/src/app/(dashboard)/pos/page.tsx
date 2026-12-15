@@ -104,7 +104,14 @@ export default function POSPage() {
   const cart = useCartStore();
   const heldOrders = useHeldOrdersStore();
   const { customerMandatory, autoPrintKot, autoPrintBill, billingType, tablesRequired, kotPrintingEnabled, setBillingType, setTablesRequired, setKotPrintingEnabled } = usePosSettingsStore();
-  const { open: leftSidebarOpen } = useSidebar();
+  const { open: leftSidebarOpen, setOpen: setLeftSidebarOpen } = useSidebar();
+
+  // Tablet/narrow POS: collapse the dashboard sidebar so product cards keep
+  // usable width (the menu toggle in the topbar still reopens it).
+  useEffect(() => {
+    if (typeof window !== 'undefined' && window.innerWidth <= 1024) setLeftSidebarOpen(false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const t = useTranslations('pos');
   const locale = useLocale();
   const isArabic = locale.startsWith('ar');
@@ -142,6 +149,9 @@ export default function POSPage() {
   const [pendingOrder, setPendingOrder] = useState<Order | null>(null);
   const [supportError, setSupportError] = useState<{ title: string; subject: string; code: string; message: string; payload: Record<string, unknown> } | null>(null);
   const [sentTicketId, setSentTicketId] = useState<string | null>(null);
+  // Persistent post-sale confirmation (order number + print outcome) shown
+  // until the cashier dismisses it or starts the next sale.
+  const [savedConfirmation, setSavedConfirmation] = useState<{ number: string; printStatus: 'sent' | 'off' } | null>(null);
   const delivery = useSupportTicketStatus(sentTicketId);
   const diagnosticsPreview = useSupportDiagnosticsPreview(
     supportError ? String(supportError.payload.category || 'general') : null,
@@ -377,12 +387,12 @@ export default function POSPage() {
 
   const printKotIfEnabled = async (order: Order) => {
     // Master kot_printing_enabled check gates both manual and automatic prints.
-    if (!kotPrintingEnabled) return;
-    if (!autoPrintKot) return;
+    if (!kotPrintingEnabled || !autoPrintKot) return false;
 
     try {
       const printWarnings = await printKot(order, order.items ? { items: order.items } : undefined);
       showPrintWarningsToast(printWarnings);
+      return true;
     } catch (err) {
       console.error('[POS] KOT print failed:', err);
       const msg = err instanceof Error ? err.message : 'print failed';
@@ -396,6 +406,7 @@ export default function POSPage() {
       });
       toast.error(formatKotErrorToast(msg, t('kotPrintFailed')));
     }
+    return false;
   };
 
   useEffect(() => {
@@ -576,10 +587,11 @@ export default function POSPage() {
           .then((res) => setKotPrintingEnabled(res.data.setting?.value !== 'false'))
           .catch(() => {});
 
-        // 2. Fetch other menu data
+        // 2. Fetch other menu data (paginated catalog; the grid window-renders
+        // the loaded set and search filters client-side with Arabic folding)
         const requests: Promise<{ data: Record<string, unknown> }>[] = [
           api.get('/categories?active=1'),
-          api.get('/products?active=1'),
+          api.get('/products?active=1&limit=500&offset=0'),
         ];
         
         if (isRestaurant && isTablesRequired) {
@@ -649,15 +661,26 @@ export default function POSPage() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isRestaurant, tablesRequired]);
 
-  const handleProductClick = (product: Product) => {
+  const handleProductClick = useCallback((product: Product) => {
     if (!shift.session) {
       toast.error(isArabic ? 'يجب فتح الوردية أولاً قبل إنشاء أو تسجيل أي طلب.' : 'You must open a shift first before making any orders.');
       shift.setOpenModalOpen(true);
       return;
     }
-    // Always open modal so user can add notes and adjust quantity
+    // Fast path: products without any required addon group go straight to
+    // the cart (with a visible confirmation) instead of forcing a modal.
+    const groups = product.addon_groups ?? [];
+    const hasRequiredGroup = groups.some(
+      (g) => Boolean(g.is_required) || (g.min_selection ?? 0) > 0,
+    );
+    if (!hasRequiredGroup) {
+      pendingScaleQuantityRef.current = null;
+      cart.addItem(product, 1);
+      toast.success(t('itemAdded', { name: product.name }), { duration: 1200 });
+      return;
+    }
     setAddonProduct(product);
-  };
+  }, [shift.session, shift.setOpenModalOpen, isArabic, cart, t]);
 
   const handleAddonAdd = (product: Product, quantity: number, addons: Addon[], instructions: string) => {
     const qty = pendingScaleQuantityRef.current ?? quantity;
@@ -698,6 +721,7 @@ export default function POSPage() {
   }, !anyModalOpen);
 
   const handlePlaceOrder = async () => {
+    if (submitting) return; // in-flight lock: rage clicks must not double-place
     if (!shift.session) {
       toast.error(isArabic ? 'يجب فتح الوردية أولاً قبل إنشاء أو تسجيل أي طلب.' : 'You must open a shift first before making any orders.');
       shift.setOpenModalOpen(true);
@@ -841,7 +865,11 @@ export default function POSPage() {
         }
       }
 
-      await printKotIfEnabled(orderForKot);
+      const kotSent = await printKotIfEnabled(orderForKot);
+      setSavedConfirmation({
+        number: String(orderForKot.order_number ?? ''),
+        printStatus: kotSent ? 'sent' : 'off',
+      });
       if (fastQueueMode) {
         const num = (orderForKot as { order_number?: string } | null)?.order_number;
         if (num) {
@@ -1082,7 +1110,11 @@ export default function POSPage() {
       setMobileCartOpen(false);
       await refreshTables();
 
-      await printKotIfEnabled(orderData.order);
+      const kotSent = await printKotIfEnabled(orderData.order);
+      setSavedConfirmation({
+        number: String(orderData.order.order_number ?? ''),
+        printStatus: kotSent ? 'sent' : 'off',
+      });
 
       await printBillForTenant(paidBill, isPrepaidCheckout);
     } catch (error) {
@@ -1251,6 +1283,10 @@ export default function POSPage() {
     refreshTables();
 
     if (bill) {
+      setSavedConfirmation({
+        number: String((bill as { bill_number?: string }).bill_number ?? (bill as { order_number?: string }).order_number ?? ''),
+        printStatus: 'off',
+      });
       try {
         await printBillForTenant(await fetchLatestBill(bill.id));
       } catch {
@@ -1423,6 +1459,8 @@ export default function POSPage() {
           shift.setCloseModalOpen(true);
         }}
         shiftHasOpenSession={!!shift.session}
+        shiftOpenedByName={shift.session?.opened_by_name}
+        shiftFloatFormatted={shift.session ? shift.fmt(shift.session.opening_float_cents / 100) : undefined}
         shiftLoading={shift.loading}
         shiftError={shift.error}
         canUseShift={canUseShift}
@@ -1430,6 +1468,29 @@ export default function POSPage() {
         onToggleFullscreen={toggleFullscreen}
         onToggleFastTouch={() => setFastTouchMode(true)}
       />
+
+      {savedConfirmation && (
+        <div
+          data-testid="pos-saved-confirmation"
+          role="status"
+          className="mx-3 mt-2 flex items-center justify-between gap-3 rounded-xl border border-quantum-green/40 bg-quantum-green/10 px-4 py-2.5 text-sm"
+        >
+          <span className="font-semibold text-foreground">
+            {t('orderSaved', { number: savedConfirmation.number })}
+            {savedConfirmation.printStatus === 'sent' && (
+              <span className="ms-2 font-normal text-muted-foreground">{t('printSentToKitchen')}</span>
+            )}
+          </span>
+          <button
+            type="button"
+            onClick={() => setSavedConfirmation(null)}
+            aria-label={t('close')}
+            className="touch-target shrink-0 rounded-full text-muted-foreground hover:text-foreground"
+          >
+            <X size={16} />
+          </button>
+        </div>
+      )}
 
       {fastTouchMode && (
         <FastTouchMode
@@ -1465,11 +1526,11 @@ export default function POSPage() {
           <div className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
             {t('allCategories')}
           </div>
-          <div className="flex flex-col gap-1 flex-1 overflow-y-auto">
+          <div className="flex flex-col gap-2 flex-1 overflow-y-auto">
             <button
               type="button"
               onClick={() => setSelectedCategory('all')}
-              className={`w-full text-start px-2.5 py-2 rounded-lg text-sm font-medium transition ${
+              className={`w-full text-start px-2.5 py-2 min-h-11 inline-flex items-center rounded-lg text-sm font-medium transition ${
                 selectedCategory === 'all' ? 'bg-brand text-white' : 'hover:bg-muted text-foreground'
               }`}
             >
@@ -1480,44 +1541,13 @@ export default function POSPage() {
                 key={cat.id}
                 type="button"
                 onClick={() => setSelectedCategory(cat.id)}
-                className={`w-full text-start px-2.5 py-2 rounded-lg text-sm font-medium truncate transition ${
+                className={`w-full text-start px-2.5 py-2 min-h-11 inline-flex items-center rounded-lg text-sm font-medium truncate transition ${
                   selectedCategory === cat.id ? 'bg-brand text-white' : 'hover:bg-muted text-foreground'
                 }`}
               >
                 {cat.name}
               </button>
             ))}
-          </div>
-          <div className="border-t pt-2.5">
-            <div className="text-[11px] font-medium text-muted-foreground mb-1.5">{tSettings('themeTitle')}</div>
-            <div className="flex items-center gap-1.5">
-              {[
-                { id: 'default', color: '#3248FF' },
-                { id: 'cyan', color: '#00A8B5' },
-                { id: 'emerald', color: '#10B981' },
-                { id: 'amber', color: '#D97706' },
-                { id: 'rose', color: '#E11D48' },
-                { id: 'violet', color: '#7C3AED' },
-              ].map((accent) => (
-                <button
-                  key={accent.id}
-                  type="button"
-                  title={accent.id}
-                  aria-label={`Accent ${accent.id}`}
-                  onClick={() => {
-                    if (accent.id === 'default') {
-                      delete document.documentElement.dataset.accent;
-                      localStorage.removeItem('orderix_accent');
-                    } else {
-                      document.documentElement.dataset.accent = accent.id;
-                      localStorage.setItem('orderix_accent', accent.id);
-                    }
-                  }}
-                  className="w-4 h-4 rounded-full border border-white/40 shadow-xs hover:scale-110 transition"
-                  style={{ backgroundColor: accent.color }}
-                />
-              ))}
-            </div>
           </div>
         </aside>
 
@@ -1536,8 +1566,8 @@ export default function POSPage() {
           />
         </div>
 
-        {/* Column 3: Desktop Cart — always open, hidden on mobile */}
-        <div className="hidden md:flex md:w-80 md:shrink-0 h-full">
+        {/* Column 3: Desktop Cart — always open at lg+, drawer below */}
+        <div className="hidden lg:flex lg:w-80 lg:shrink-0 h-full">
           <CartPanel {...cartPanelProps} />
         </div>
       </div>
@@ -1545,7 +1575,7 @@ export default function POSPage() {
       {/* Mobile: Floating Cart Button + Bottom Sheet — outside flex container */}
       <Drawer open={mobileCartOpen} onOpenChange={setMobileCartOpen}>
         <DrawerTrigger asChild>
-          <button className="touch-target fixed bottom-5 end-5 z-40 w-14 h-14 bg-brand text-white rounded-full shadow-lg hover:bg-brand-hover active:bg-brand-hover transition-colors md:hidden" aria-label={t('cart')}>
+          <button className="touch-target fixed bottom-5 end-5 z-40 w-14 h-14 bg-brand text-white rounded-full shadow-lg hover:bg-brand-hover active:bg-brand-hover transition-colors lg:hidden" aria-label={t('cart')}>
             <ShoppingCart size={22} />
             {itemCount > 0 && (
               <span className="absolute -top-0.5 -end-0.5 bg-red-500 text-white text-xs w-5 h-5 rounded-full flex items-center justify-center font-bold">
@@ -1554,8 +1584,8 @@ export default function POSPage() {
             )}
           </button>
         </DrawerTrigger>
-        <DrawerContent className="max-h-[85vh]">
-          <div className="overflow-y-auto max-h-[80vh] px-2 pb-2">
+        <DrawerContent className="max-h-[92dvh] md:max-h-[88dvh]">
+          <div className="overflow-y-auto max-h-[86dvh] md:max-h-[82dvh] px-3 pb-3">
             <CartPanel {...cartPanelProps} variant="drawer" />
           </div>
         </DrawerContent>
@@ -1643,7 +1673,7 @@ export default function POSPage() {
         </div>
       )}
 
-      <div className="fixed bottom-4 end-4 z-40 flex flex-col items-end gap-2">
+      <div className="fixed bottom-[5.5rem] end-4 z-40 flex flex-col items-end gap-2 lg:hidden">
         {fastQueueLast && fastQueueMode && (
           <span className="rounded-full bg-primary px-3 py-1 text-sm font-semibold text-primary-foreground shadow">
             {tFastQueue('queueNumber', { number: fastQueueLast })}

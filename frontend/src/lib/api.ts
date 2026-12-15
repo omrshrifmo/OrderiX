@@ -1,5 +1,6 @@
 import axios from 'axios';
-import { enqueueOfflineMutation, registerThinClientReconnectSync } from './thin-client-queue';
+import { noteConnectivity, noteSyncActivity } from './sync-status';
+import { drainOfflineQueue, enqueueOfflineMutation, listOfflineMutations, registerThinClientReconnectSync } from './thin-client-queue';
 
 let authRedirectInProgress = false;
 
@@ -32,7 +33,10 @@ api.interceptors.request.use((config) => {
 
 // Handle 401 responses
 api.interceptors.response.use(
-  (response) => response,
+  (response) => {
+    if (typeof window !== 'undefined') noteSyncActivity();
+    return response;
+  },
   (error) => {
     if (error.response?.status === 401 && typeof window !== 'undefined') {
       // KDS routes render inline login; avoid redirecting away to /auth/login.
@@ -54,17 +58,25 @@ api.interceptors.response.use(
     }
     if (error.config && typeof window !== 'undefined' && !error.config.suppressErrorToast) {
       if (error.response?.status !== 401) {
-        // Localized actionable toast (§3.3.3 registry); callers with their
-        // own handling set `suppressErrorToast` on the request config.
-        void import('./error-toast').then((m) =>
-          m.showRegisteredErrorToast({
-            status: error.response?.status ?? 0,
-            code: error.response?.data?.code ?? error.response?.data?.error,
-          }),
-        ).catch(() => undefined);
+        // Network failures (no response) are handled calmly, not as alarms:
+        // GETs are reads (callers render StateMessage), mutations are queued
+        // below and explained by the SyncStatusBar. A transient LAN blip must
+        // never show a "no server connection" toast mid-sale.
+        const isNetworkFailure = !error.response;
+        if (!isNetworkFailure) {
+          // Localized actionable toast (§3.3.3 registry); callers with their
+          // own handling set `suppressErrorToast` on the request config.
+          void import('./error-toast').then((m) =>
+            m.showRegisteredErrorToast({
+              status: error.response?.status ?? 0,
+              code: error.response?.data?.code ?? error.response?.data?.error,
+            }),
+          ).catch(() => undefined);
+        }
       }
     }
     if (!error.response && error.config && typeof window !== 'undefined') {
+      noteConnectivity(false);
       const method = String(error.config.method || '').toUpperCase();
       if (method === 'POST' || method === 'PUT' || method === 'PATCH' || method === 'DELETE') {
         const existingKey =
@@ -82,21 +94,37 @@ api.interceptors.response.use(
   }
 );
 
+type QueueSender = Parameters<typeof drainOfflineQueue>[0];
+
+async function sendQueuedMutation(entry: Parameters<QueueSender>[0], headers: Record<string, string>) {
+  try {
+    const res = await api.request({
+      method: entry.method,
+      url: entry.url,
+      data: entry.body,
+      headers,
+      suppressErrorToast: true,
+    });
+    return { ok: res.status >= 200 && res.status < 300, status: res.status };
+  } catch (err: unknown) {
+    const status = (err as { response?: { status?: number } })?.response?.status ?? 0;
+    return { ok: false, status };
+  }
+}
+
 if (typeof window !== 'undefined') {
-  registerThinClientReconnectSync(async (entry, headers) => {
-    try {
-      const res = await api.request({
-        method: entry.method,
-        url: entry.url,
-        data: entry.body,
-        headers,
-      });
-      return { ok: res.status >= 200 && res.status < 300, status: res.status };
-    } catch (err: unknown) {
-      const status = (err as { response?: { status?: number } })?.response?.status ?? 0;
-      return { ok: false, status };
-    }
-  });
+  registerThinClientReconnectSync(sendQueuedMutation);
+}
+
+/** Manual "sync now" from the SyncStatusBar retry button. */
+export async function retryPendingSync(): Promise<{ replayed: number; remaining: number }> {
+  if (typeof window === 'undefined') return { replayed: 0, remaining: 0 };
+  const result = await drainOfflineQueue(sendQueuedMutation);
+  if (result.remaining === 0 && (await listOfflineMutations()).length === 0) {
+    const { noteSyncSuccess } = await import('./sync-status');
+    noteSyncSuccess();
+  }
+  return result;
 }
 
 export default api;

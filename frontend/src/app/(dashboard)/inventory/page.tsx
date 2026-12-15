@@ -14,6 +14,7 @@ import { useFormatNumber } from '@/hooks/useFormatNumber';
 import { useFormatCurrency } from '@/hooks/useFormatCurrency';
 import { tenantCan } from '@/lib/permissions';
 import { StocktakeManager } from '@/components/inventory/StocktakeManager';
+import StateMessage from '@/components/ui/state-message';
 import { PurchasingManager } from '@/components/inventory/PurchasingManager';
 import { useAppLanguage } from '@/lib/i18n/bilingual';
 
@@ -102,6 +103,7 @@ export default function InventoryPage() {
 
   const [tab, setTab] = useState('supplies');
   const [supplies, setSupplies] = useState<Supply[]>([]);
+  const [suppliesLoadError, setSuppliesLoadError] = useState(false);
   const [recipes, setRecipes] = useState<Recipe[]>([]);
   const [movements, setMovements] = useState<SupplyMovement[]>([]);
   const [wasteLogs, setWasteLogs] = useState<WasteLog[]>([]);
@@ -137,9 +139,12 @@ export default function InventoryPage() {
     if (lowStockOnly) params.low_stock = 'true';
     if (includeInactive) params.include_inactive = 'true';
     api.get('/supplies', { params, signal: controller.signal })
-      .then(({ data }) => setSupplies(data.supplies || []))
+      .then(({ data }) => { setSupplies(data.supplies || []); setSuppliesLoadError(false); })
       .catch((err: unknown) => {
-        if (!(err instanceof Error && (err.name === 'CanceledError' || err.name === 'AbortError'))) toast.error(t('loadFailed'));
+        if (!(err instanceof Error && (err.name === 'CanceledError' || err.name === 'AbortError'))) {
+          setSuppliesLoadError(true);
+          toast.error(t('loadFailed'));
+        }
       });
     return () => controller.abort();
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -439,7 +444,11 @@ export default function InventoryPage() {
                 ))}
               </tbody>
             </table>
-            {supplies.length === 0 && <p className="text-center text-muted-foreground py-12">{tr('No raw materials or supplies found.', 'لا توجد خامات أو مواد مسجلة.')}</p>}
+            {suppliesLoadError ? (
+              <StateMessage onRetry={refresh} className="m-4" />
+            ) : (
+              supplies.length === 0 && <p className="text-center text-muted-foreground py-12">{tr('No raw materials or supplies found.', 'لا توجد خامات أو مواد مسجلة.')}</p>
+            )}
           </div>
         </TabsContent>
 

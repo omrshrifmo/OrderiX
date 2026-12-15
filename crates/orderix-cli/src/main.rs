@@ -172,6 +172,10 @@ fn cmd_serve(args: &[String]) -> Result<()> {
                 .to_path_buf()
         });
     let e2e_seed = args.iter().any(|a| a == "--e2e-seed");
+    if let Some(dir) = flag_val(args, "--frontend-dir") {
+        // SAFETY: set before runtime/workers spawn; no concurrent env access.
+        unsafe { std::env::set_var("ORDERIX_FRONTEND_DIR", dir) };
+    }
     let rt = tokio::runtime::Builder::new_multi_thread()
         .enable_all()
         .build()?;

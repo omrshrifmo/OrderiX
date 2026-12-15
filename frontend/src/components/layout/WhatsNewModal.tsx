@@ -9,7 +9,7 @@ import { useTranslations } from 'use-intl';
  * the release highlights (mirrors the CHANGELOG section for the version).
  */
 const LS_KEY = 'orderix:lastSeenVersion';
-const HIGHLIGHTS_VERSION = '6.3.0';
+const HIGHLIGHTS_VERSION = '6.3.1';
 
 export function WhatsNewModal() {
   const t = useTranslations('whatsNew');

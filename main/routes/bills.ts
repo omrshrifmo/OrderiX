@@ -531,7 +531,7 @@ router.get('/batch-daily-pdf', requirePermission('bills.read'), (req: Request, r
       : utcTodayDate();
     const [dayStart, dayEnd] = utcDayBounds(date);
     const bills = db.prepare(`
-      SELECT b.id, b.bill_number, b.order_id, b.total_amount, b.tax_amount, b.discount_amount,
+      SELECT b.id, b.bill_number, b.order_id, b.total AS total_amount, b.tax_amount, b.discount_amount,
              b.payment_status, b.payment_method, b.created_at, o.order_number, o.type as order_type
       FROM bills b
       LEFT JOIN orders o ON b.order_id = o.id
@@ -2829,7 +2829,7 @@ router.post('/:id/correct-payment-method', requirePermission('payments.take'), (
     }
 
     const result = withTxn(() => {
-      const bill = db.prepare('SELECT id, order_id, payment_method, total_amount, paid_amount FROM bills WHERE id = ?').get(billId) as { id: string; order_id: string; payment_method?: string | null; total_amount?: number; paid_amount?: number } | undefined;
+      const bill = db.prepare('SELECT id, order_id, payment_method, total AS total_amount, paid_amount FROM bills WHERE id = ?').get(billId) as { id: string; order_id: string; payment_method?: string | null; total_amount?: number; paid_amount?: number } | undefined;
       if (!bill) throw Object.assign(new Error('Bill not found'), { statusCode: 404 });
       const oldMethod = String(bill.payment_method || 'cash').toLowerCase();
       if (oldMethod === newMethod) throw Object.assign(new Error('New payment method matches current method'), { statusCode: 400 });

@@ -74,6 +74,7 @@ export interface Product {
   id: string;
   category_id: string | null;
   name: string;
+  name_ar?: string | null;
   sku: string | null;
   barcode: string | null;
   sale_unit: 'each' | 'kg' | 'g' | 'lb' | 'ml' | 'cl' | 'l' | 'fl oz' | 'oz';

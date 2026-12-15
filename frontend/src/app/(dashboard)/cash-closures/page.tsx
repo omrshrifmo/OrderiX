@@ -14,6 +14,7 @@ import { Printer, Eye, Lock, RefreshCw, Calendar, Layers } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { printCenteredZReportSlip } from '@/lib/printer/printCenteredZReportSlip';
 import { ShiftCloseModal } from '@/components/dashboard/ShiftCloseModal';
+import StateMessage from '@/components/ui/state-message';
 import { useCashSession } from '@/hooks/useCashSession';
 
 interface CashClosureHistoryItem {
@@ -87,6 +88,7 @@ export default function CashClosuresPage() {
 
   const [closures, setClosures] = useState<CashClosureHistoryItem[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
   const [activeTab, setActiveTab] = useState<'all' | 'pre_blind' | 'full_day'>('all');
   const [selectedClosure, setSelectedClosure] = useState<CashClosureHistoryItem | null>(null);
   const [closeModalMode, setCloseModalMode] = useState<'pre_blind_cashier' | 'full_day_close'>('pre_blind_cashier');
@@ -94,9 +96,11 @@ export default function CashClosuresPage() {
   const fetchHistory = useCallback(async () => {
     try {
       setLoading(true);
+      setLoadError(false);
       const res = await api.get('/cash-closures/history');
       setClosures(res.data?.closures || []);
     } catch (err: unknown) {
+      setLoadError(true);
       const msg = err && typeof err === 'object' && 'response' in err
         ? (err as { response?: { data?: { error?: string } } }).response?.data?.error
         : null;
@@ -116,6 +120,7 @@ export default function CashClosuresPage() {
       })
       .catch((err: unknown) => {
         if (!active) return;
+        setLoadError(true);
         const msg = err && typeof err === 'object' && 'response' in err
           ? (err as { response?: { data?: { error?: string } } }).response?.data?.error
           : null;
@@ -202,6 +207,8 @@ export default function CashClosuresPage() {
               <RefreshCw size={24} className="animate-spin mx-auto mb-2 text-brand" />
               {t('loadingHistory')}
             </div>
+          ) : loadError ? (
+            <StateMessage onRetry={() => void fetchHistory()} />
           ) : filteredClosures.length === 0 ? (
             <Card>
               <CardContent className="p-8 text-center text-muted-foreground">

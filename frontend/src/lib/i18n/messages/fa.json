@@ -465,7 +465,14 @@
     "user": "کاربر",
     "whatsapp": "واتساپ",
     "inventory": "موجودی",
-    "haccpSafety": "ایمنی HACCP"
+    "haccpSafety": "ایمنی HACCP",
+    "cashShifts": "نقد و شیفت‌ها",
+    "bomCosting": "هزینه BOM",
+    "financePnl": "مالی و سود و زیان",
+    "financePulse": "نبض مالی",
+    "ownerPulseNav": "نبض مالک",
+    "intelligence": "تحلیل هوشمند",
+    "operations": "عملیات روزانه"
   },
   "orders": {
     "active": "فعال",
@@ -751,6 +758,9 @@
     "orderPaid": "سفارش شماره {number} پرداخت شد!",
     "orderPaidWithPoints": "سفارش شماره {number} پرداخت شد! {points} امتیاز وفاداری افزوده شد.",
     "orderPlaced": "سفارش شماره {number} ثبت شد!",
+    "orderSaved": "سفارش شماره #{number} با موفقیت ذخیره شد",
+    "printSentToKitchen": "به چاپگر آشپزخانه ارسال شد",
+    "itemAdded": "{name} به سبد خرید اضافه شد",
     "orderStorageUnavailable": "سفارش ذخیره نشد زیرا این دستگاه حافظه محلی را مسدود کرده است. فضای دیسک را آزاد کنید یا OrderiX را دوباره اجرا کنید و سپس تلاش کنید.",
     "orderTypeDelivery": "رسانش",
     "orderTypeDineIn": "خوردن در محل",
@@ -811,6 +821,8 @@
     "roundOff": "گرد کردن",
     "saveItemChanges": "ذخیره دگرگونی‌ها — {total}",
     "searchProducts": "جستجوی کالاها",
+    "noResultsFor": "نتیجه‌ای برای \"{query}\" یافت نشد",
+    "clearSearch": "پاک کردن جستجو",
     "select": "گزینش",
     "selectAtLeast": "دست‌کم {count} مورد را برگزینید",
     "selectCustomer": "گزینش مشتری",
@@ -820,7 +832,7 @@
     "selectionComplete": "گزینش کامل شد",
     "sendViaWhatsApp": "فرستادن رسید با واتساپ",
     "specialInstructions": "دستورهای ویژه",
-    "specialInstructionsPlaceholder": "برای نمونه: بدون پیاز، تندتر",
+    "specialInstructionsPlaceholder": "مثال: شکر کمتر، یا آماده تحویل…",
     "splitCheck": "جدا کردن صورت‌حساب",
     "splitCheckFailed": "جدا کردن صورت‌حساب انجام نشد",
     "splitCheckHint": "کالاها یا شمار آن‌ها را میان صورت‌حساب‌های جدا پخش کنید. پرداخت‌ها همچنان به‌گونه دستی ثبت می‌شوند.",
@@ -3279,6 +3291,8 @@
     "tabOwnerDraw": "Draw",
     "searchPlaceholder": "...",
     "colDate": "[fa] Date",
+    "dateFrom": "از تاریخ",
+    "dateTo": "تا تاریخ",
     "colType": "[fa] Type",
     "colCategory": "[fa] Category",
     "colAmount": "[fa] Total Amount",
@@ -3995,7 +4009,24 @@
     "b9CheckBackup": "تأیید پشتیبان رمزگذاری‌شده هنگام بستن شیفت",
     "finReverseJournal": "برگرداندن سند حسابداری",
     "finReverseConfirm": "سند برگشتی برای این دفتر ثبت شود؟ سند اصلی دست‌نخورده می‌ماند.",
-    "finReverseDone": "سند برگشتی ثبت شد."
+    "finReverseDone": "سند برگشتی ثبت شد.",
+    "intelRecommendationsTitle": "پیشنهادهای بهبود فروشگاه شما",
+    "intelWhatColumn": "این پیشنهاد چه می‌گوید",
+    "intelWhyColumn": "چرا اکنون",
+    "intelExpectedImpactColumn": "اثر مورد انتظار",
+    "intelApproveBtn": "تأیید",
+    "intelIgnoreBtn": "نادیده گرفتن",
+    "intelNoAutoApply": "تا تأیید نکنید چیزی اعمال نمی‌شود. تأیید فقط تصمیم شما را ثبت می‌کند؛ تغییر با گام‌های خودتان انجام می‌شود.",
+    "intelRecommendationSaved": "تصمیم ذخیره شد. سپاس — چیزی خودکار تغییر نمی‌کند.",
+    "intelDecisionFailed": "این تصمیم ذخیره نشد. اتصال را بررسی کنید و دوباره تلاش کنید.",
+    "intelServiceNote": "پیشنهادها از سرویس تحلیل پیشرفته می‌آیند. در این نسخه پایه در دسترس نیستند — فروشگاه شما بدون آن‌ها نیز عادی کار می‌کند.",
+    "intelConfidenceLabel": "میزان اطمینان",
+    "solverLabelNEWSVENDOR_EOQ": "تأمین موجودی بر اساس تقاضای مورد انتظار",
+    "solverLabelMILP_ROSTER": "زمان‌بندی شیفت‌های تیم",
+    "solverLabelDYNAMIC_PRICING": "قیمت‌گذاری بهینه بسته‌ها",
+    "solverLabelTRANSFER_LP": "توزیع مجدد موجودی بین شعبه‌ها",
+    "solverLabelVRP_DISPATCH": "تجمیع سفارش‌های تحویل",
+    "solverDetailsLabel": "جزئیات فنی"
   },
   "customerDisplay": {
     "tvBoardSubtitle": "TV Customer Notifier Board (فارسی)",
@@ -4108,7 +4139,7 @@
     "selectMasterKeyBtn": "Select owner-reactivate-master.flokey (فارسی)",
     "verifyingSignature": "Verifying Offline Signature... (فارسی)",
     "verifyActivateBtn": "Verify & Activate This Hardware (فارسی)",
-    "footerBrandVersion": "OrderiX Offline Cryptographic Hardware-Bound Protection • v6.2.0 (فارسی)",
+    "footerBrandVersion": "OrderiX Offline Cryptographic Hardware-Bound Protection • v6.3.1 (فارسی)",
     "errSelectDurationKey": "Please select a valid OrderiX / legacy FloCafe Duration Key file (.orxkey / .flokey). (فارسی)",
     "activatedMsg": "Hardware successfully activated! (فارسی)",
     "errOverrideRequired": "Owner override required. Enter password and load owner-reactivate-master.flokey. (فارسی)",
@@ -4253,7 +4284,14 @@
     "toastPromoteFailed": "Failover promotion failed (فارسی)",
     "toastBackupCreated": "Backup created: {path} (فارسی)",
     "toastBackupFailed": "Backup failed (فارسی)",
-    "toastNoTables": "No active tables configured (فارسی)"
+    "toastNoTables": "No active tables configured (فارسی)",
+    "periodToday": "امروز — از ابتدای روز",
+    "periodLast30Days": "30 روز گذشته",
+    "periodNow": "اکنون — در این لحظه",
+    "grossMarginNote": "برآورد بر اساس فروش امروز و هزینه دستورها در 30 روز گذشته",
+    "refundVoidEntryTitle": "نیاز به بازپرداخت یا ابطال فروش دارید؟",
+    "refundVoidEntryBody": "تاریخچه سفارش‌ها را باز کنید، فروش را بیابید و «بازپرداخت» را انتخاب کنید. ممکن است PIN مدیر لازم باشد. پیش از تأیید شما چیزی اعمال نمی‌شود.",
+    "goToOrders": "رفتن به تاریخچه سفارش‌ها"
   },
   "callCenter": {
     "title": "Call Center & Turnkey Hospitality (فارسی)",
@@ -4406,5 +4444,15 @@
   "genui": {
     "voidsToday": "امروز {count} سفارش لغو شده است",
     "topLeak": "بزرگ‌ترین نشت: {amount}"
+  },
+  "sync": {
+    "pendingChanges": "تغییرات در انتظار همگام‌سازی: {count, plural, one {# تغییر} other {# تغییرات}}",
+    "offlineWaiting": "اتصال متوقف شده است — تغییرات شما روی این دستگاه ذخیره شده و به‌صورت خودکار همگام می‌شوند.",
+    "retryNow": "همین حالا دوباره تلاش کنید",
+    "synced": "همگام شد",
+    "loadErrorTitle": "بارگیری این صفحه ممکن نشد",
+    "loadErrorHint": "داده‌های شما ایمن است. روشن بودن سرور را بررسی کنید و دوباره تلاش کنید.",
+    "emptyTitle": "هنوز چیزی اینجا نیست",
+    "emptyHint": "وقتی داده‌ای برای نمایش باشد، اینجا ظاهر می‌شود."
   }
 }

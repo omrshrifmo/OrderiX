@@ -74,7 +74,17 @@ export function useCashSession() {
   const fetchState = async (): Promise<{ data: CashSession | null; error: string | null }> => {
     try {
       const res = await api.get('/cash-sessions/current');
-      return { data: res.data as CashSession, error: null };
+      const payload = res.data as CashSession & { active?: boolean; session?: CashSession | null };
+      // Rust hybrid returns the open session fields at top level with
+      // active:true; the TS stack returns {active, session}. Normalize so
+      // "no session" never becomes a truthy object with undefined money
+      // fields (which rendered as Float NaN in the POS header).
+      if (payload && payload.active === false) return { data: null, error: null };
+      const session = payload?.session ?? payload;
+      if (!session || typeof session !== 'object' || !('opening_float_cents' in session)) {
+        return { data: null, error: null };
+      }
+      return { data: session as CashSession, error: null };
     } catch (err: unknown) {
       if (axios.isAxiosError(err) && err.response?.status === 404) {
         return { data: null, error: null };

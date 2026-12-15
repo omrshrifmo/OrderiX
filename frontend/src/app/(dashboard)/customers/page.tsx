@@ -230,12 +230,12 @@ export default function CustomersPage() {
                   )}
                 </td>
                 <td className="p-4 text-center">
-                  <Button variant="ghost" size="sm" onClick={() => openEdit(c)}>
+                  <Button variant="ghost" size="sm" onClick={() => openEdit(c)} aria-label={`${tCommon('edit')} ${c.name || c.phone || ''}`.trim()}>
                     <Edit size={14} />
                   </Button>
                 </td>
                 <td className="p-4 text-center">
-                  <Button variant="ghost" size="sm" onClick={() => openLedger(c)} title={tCustomer('viewLedgerTitle')}>
+                  <Button variant="ghost" size="sm" onClick={() => openLedger(c)} title={tCustomer('viewLedgerTitle')} aria-label={`${tCustomer('viewLedgerTitle')} ${c.name || c.phone || ''}`.trim()}>
                     <History size={14} />
                   </Button>
                 </td>
@@ -378,10 +378,10 @@ export default function CustomersPage() {
               <input type="text" placeholder={tCustomer('name')} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })}
                 className="w-full px-3 py-2 border rounded-lg outline-none focus:ring-2 focus:ring-brand" required />
               <div className="flex items-stretch gap-2">
-                <input type="tel" placeholder={dialCode ? `${dialCode} ${tCustomer('phone')}` : tCustomer('phone')} value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })}
+                <input type="tel" dir="ltr" placeholder={dialCode ? `${dialCode} ${tCustomer('phone')}` : tCustomer('phone')} value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })}
                   className="flex-1 px-3 py-2 border rounded-lg outline-none focus:ring-2 focus:ring-brand" required={!editingCustomer} />
               </div>
-              <input type="email" placeholder={`${tCustomer('email')} (${tCommon('optional')})`} value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })}
+              <input type="email" dir="ltr" placeholder={`${tCustomer('email')} (${tCommon('optional')})`} value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })}
                 className="w-full px-3 py-2 border rounded-lg outline-none focus:ring-2 focus:ring-brand" />
               <Button type="submit" className="w-full">{editingCustomer ? tCustomer('update') : tCustomer('add')}</Button>
             </form>

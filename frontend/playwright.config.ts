@@ -20,7 +20,7 @@ const e2eStorageState = {
   origins: [
     {
       origin: 'http://127.0.0.1:3001',
-      localStorage: [{ name: 'orderix:lastSeenVersion', value: '6.3.0' }],
+      localStorage: [{ name: 'orderix:lastSeenVersion', value: '6.3.1' }],
     },
   ],
   cookies: [],

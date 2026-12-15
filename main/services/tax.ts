@@ -288,10 +288,16 @@ export function calculateItemTax(
     }
     const line = calculation.lines[0];
     if (line.taxBehavior !== 'exempt' && line.components.length === 0) {
-      throw Object.assign(
-        new Error(`Tax calculation failed: no tax rules apply to category ${line.categoryId} for business type ${tenant.business_type}`),
-        { statusCode: 400 },
-      );
+      // First-run merchants have no country pack; the bundled local-generic
+      // pack defines zero rules, so a categorized product charges 0 tax
+      // instead of crashing checkout. Real country packs stay strict (400).
+      const isGenericZeroRulePack = pack.publisher === 'local' && (!pack.rules || pack.rules.length === 0);
+      if (!isGenericZeroRulePack) {
+        throw Object.assign(
+          new Error(`Tax calculation failed: no tax rules apply to category ${line.categoryId} for business type ${tenant.business_type}`),
+          { statusCode: 400 },
+        );
+      }
     }
     return {
       tax_amount: Number(line.taxAmount),

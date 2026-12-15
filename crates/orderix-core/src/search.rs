@@ -22,6 +22,42 @@ pub struct CatalogItem {
     pub barcode_lower: String,
 }
 
+/// Arabic-aware normalization, mirroring `normalizeSearchText` in
+/// `main/lib/arabic-search.ts` and `frontend/src/lib/search-normalize.ts`.
+/// Folds أ/إ/آ→ا, ة→ه, ى→ي, strips tashkeel (U+064B–0652, U+0670) and
+/// tatweel (U+0640), maps Arabic-Indic digits to ASCII, lowercases and
+/// collapses whitespace so typo variants ("قهوه" for "قهوة") still match.
+pub fn normalize_arabic(value: &str) -> String {
+    let mut out = String::with_capacity(value.len());
+    let mut last_was_space = true; // also trims leading whitespace
+    for ch in value.chars() {
+        let mapped = match ch {
+            '\u{064B}'..='\u{0652}' | '\u{0670}' | '\u{0640}' => continue,
+            'أ' | 'إ' | 'آ' => 'ا',
+            'ة' => 'ه',
+            'ى' => 'ي',
+            '\u{0660}'..='\u{0669}' => char::from_digit(ch as u32 - 0x0660, 10).unwrap_or(ch),
+            '\u{06F0}'..='\u{06F9}' => char::from_digit(ch as u32 - 0x06F0, 10).unwrap_or(ch),
+            _ => ch,
+        };
+        for lowered in mapped.to_lowercase() {
+            if lowered.is_whitespace() {
+                if !last_was_space {
+                    out.push(' ');
+                    last_was_space = true;
+                }
+            } else {
+                out.push(lowered);
+                last_was_space = false;
+            }
+        }
+    }
+    if out.ends_with(' ') {
+        out.pop();
+    }
+    out
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct SearchHit {
     pub id: String,
@@ -67,8 +103,8 @@ impl CatalogSearchIndex {
             Ok(CatalogItem {
                 id: r.get(0)?,
                 category_id: r.get(1)?,
-                name_lower: name.to_lowercase(),
-                name_ar_lower: name_ar.as_deref().unwrap_or("").to_lowercase(),
+                name_lower: normalize_arabic(&name),
+                name_ar_lower: normalize_arabic(name_ar.as_deref().unwrap_or("")),
                 sku_lower: sku.to_lowercase(),
                 barcode_lower: barcode.to_lowercase(),
                 name,
@@ -125,7 +161,7 @@ impl CatalogSearchIndex {
     }
 
     pub fn search(&self, query: &str, limit: usize) -> Vec<SearchHit> {
-        let q = query.trim().to_lowercase();
+        let q = normalize_arabic(query);
         let cap = limit.clamp(1, 200);
         let Ok(guard) = self.inner.read() else {
             return Vec::new();

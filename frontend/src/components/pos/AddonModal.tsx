@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useRef } from 'react';
 import { X, Plus, Minus } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { Button } from '@/components/ui/button';
@@ -9,6 +9,9 @@ import { useFormatCurrency } from '@/hooks/useFormatCurrency';
 import { formatCurrencyForTenant } from '@/lib/countries';
 import { fractionalQuantityStep, roundToQuantityPrecision } from '@/lib/utils';
 import type { Product, Addon, AddonGroup } from '@/lib/types';
+import { displayProductName } from '@/lib/product-display-name';
+import { usePosSettingsStore } from '@/store/pos-settings';
+import { useModalA11y } from '@/hooks/useModalA11y';
 
 interface Props {
   product: Product;
@@ -38,6 +41,8 @@ export default function AddonModal({
   initialQuantity = 1, initialAddons = [], initialInstructions = '', mode = 'add',
 }: Props) {
   const t = useTranslations('pos');
+  const containerRef = useRef<HTMLDivElement>(null);
+  useModalA11y(containerRef, onClose);
   const tenantFmt = useFormatCurrency();
   const fmt = country ? (n: number) => formatCurrencyForTenant(n, country, currency) : tenantFmt;
   const [selected, setSelected] = useState<Record<string | number, Addon[]>>(() => groupInitialAddons(initialAddons));
@@ -144,10 +149,10 @@ export default function AddonModal({
 
   return (
     <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-      <div className="bg-card rounded-2xl w-full max-w-lg max-h-[92vh] flex flex-col">
+      <div ref={containerRef} tabIndex={-1} role="dialog" aria-modal="true" className="bg-card rounded-2xl w-full max-w-lg max-h-[92vh] flex flex-col outline-none">
         <div className="flex justify-between items-center p-5 border-b border-border">
           <div>
-            <h2 className="text-lg font-bold text-foreground">{product.name}</h2>
+            <h2 className="text-lg font-bold text-foreground">{displayProductName(product, usePosSettingsStore.getState().language)}</h2>
             <p className="text-brand font-semibold">{fmt(Number(product.price))}</p>
           </div>
           <button onClick={onClose} className="touch-target rounded-full text-muted-foreground hover:text-foreground active:bg-muted" aria-label={t('close')}>

@@ -1,3 +1,10 @@
 #!/usr/bin/env bash
+# DEPRECATED: `orderix-cli keygen` mints random-key ORXLIC6: tokens that no server
+# route consumes — they cannot activate any node. Do not use.
+# Merchant issuance uses the v5 Ed25519 envelope flow instead:
+# require owner-system/license-generator.cjs and call signLicense() with the
+# existing production private key. See PRE-PUSH-AUDITS.md section 1.5 (runbook).
 set -euo pipefail
-exec cargo run --quiet --manifest-path "$(dirname "$0")/../Cargo.toml" -p orderix-cli -- keygen "$@"
+echo "orderix-keygen is DEPRECATED and disabled: its ORXLIC6: tokens have no server consumer." >&2
+echo "Issue merchant licenses via the v5 flow: signLicense() in owner-system/license-generator.cjs (see PRE-PUSH-AUDITS.md 1.5)." >&2
+exit 2

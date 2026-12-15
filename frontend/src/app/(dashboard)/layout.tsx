@@ -6,6 +6,7 @@ import AuthGuard from '@/components/layout/AuthGuard';
 import { SidebarProvider, SidebarInset, SidebarTrigger } from '@/components/ui/sidebar';
 import StatusBar from '@/components/layout/StatusBar';
 import GlobalNotifications from '@/components/layout/GlobalNotifications';
+import SyncStatusBar from '@/components/layout/SyncStatusBar';
 import TitleBar from '@/components/layout/TitleBar';
 import LicenseRenewalBanner from '@/components/layout/LicenseRenewalBanner';
 import { usePrinterStatusSync } from '@/hooks/usePrinter';
@@ -14,8 +15,9 @@ import { WhatsNewModal } from '@/components/layout/WhatsNewModal';
 
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
-  const isKds = pathname === '/kds';
-  const isPos = pathname === '/pos' || isKds;
+  const normalizedPath = pathname?.replace(/\/$/, '') || '';
+  const isKds = normalizedPath === '/kds';
+  const isPos = normalizedPath === '/pos' || isKds;
   const isSettings = pathname === '/settings';
   // Sync printer status early so hardware and WebUSB reconnect before first print.
   usePrinterStatusSync();
@@ -25,6 +27,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
       <SidebarProvider defaultOpen className="flex h-screen min-h-0 flex-col w-full" style={{ minHeight: 0 }}>
         <TitleBar />
         <LicenseRenewalBanner />
+        <SyncStatusBar />
         <div className="flex min-h-0 flex-1 w-full overflow-hidden">
           {!isKds && <AppSidebar />}
           <SidebarInset className="h-full min-h-0 overflow-hidden flex flex-col">

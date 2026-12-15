@@ -242,7 +242,7 @@ jobs:
           strip target/x86_64-unknown-linux-musl/release/orderix-cli
           mkdir -p dist-linux
           cp target/x86_64-unknown-linux-musl/release/orderix-cli dist-linux/orderix-cli-linux-x64-musl
-          tar --zstd -cf dist-linux/orderix-6.3.0-1-x86_64.pkg.tar.zst -C dist-linux orderix-cli-linux-x64-musl
+          tar --zstd -cf dist-linux/orderix-6.3.1-1-x86_64.pkg.tar.zst -C dist-linux orderix-cli-linux-x64-musl
           curl -sL https://ziglang.org/download/0.13.0/zig-linux-x86_64-0.13.0.tar.xz | tar -xJ -C /tmp
           cat <<'EOF' > /tmp/aarch64-musl-cc
           #!/usr/bin/env bash
@@ -264,7 +264,7 @@ jobs:
           cargo build --release --target aarch64-unknown-linux-musl -p orderix-cli
           aarch64-linux-gnu-strip target/aarch64-unknown-linux-musl/release/orderix-cli
           cp target/aarch64-unknown-linux-musl/release/orderix-cli dist-linux/orderix-cli-linux-arm64-musl
-          tar --zstd -cf dist-linux/orderix-6.3.0-1-aarch64.pkg.tar.zst -C dist-linux orderix-cli-linux-arm64-musl
+          tar --zstd -cf dist-linux/orderix-6.3.1-1-aarch64.pkg.tar.zst -C dist-linux orderix-cli-linux-arm64-musl
       - name: Package Snap (.snap)
         run: |
           sudo snap install snapcraft --classic
@@ -382,7 +382,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           TAG="${GITHUB_REF_NAME:-${{ inputs.release_tag }}}"
-          TAG="${TAG:-v6.3.0}"
+          TAG="${TAG:-v6.3.1}"
           mkdir -p release-upload
           # NOTE: *.a (liborderix_uniffi.a, 570 MiB) deliberately excluded — workflow
           # artifact only; end users install OrderiX-ios-pos.ipa.
@@ -395,7 +395,7 @@ jobs:
           node -e '
             const fs = require("fs");
             const path = require("path");
-            const tag = process.env.TAG || "v6.3.0";
+            const tag = process.env.TAG || "v6.3.1";
             const version = tag.replace(/^v/, "");
             const dir = "release-upload";
             const files = fs.readdirSync(dir);

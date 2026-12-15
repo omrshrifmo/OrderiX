@@ -420,6 +420,20 @@ test('products without a resolved tax category charge no tax, regardless of lega
   });
 });
 
+test('local-generic zero-rule pack: categorized product charges 0 tax instead of 400 (Wave B-1)', () => {
+  // A first-run merchant has no country pack: getActiveCountryPack falls back
+  // to the bundled local-generic pack (0 rules). Ringing up a product with
+  // tax_category 'standard' must succeed with 0 tax, not HTTP 400.
+  const result = calculateItemTax(
+    { country: 'EG', business_type: 'restaurant', state_code: '', taxes_enabled: true },
+    { tax_type: 'exclusive', tax_rate: 0, tax_category: 'standard' },
+    100,
+    null,
+  );
+  assert.equal(result.tax_amount, 0);
+  assert.deepEqual(result.tax_breakdown, []);
+});
+
 test('previewCategoryRate only counts rules the category actually claims via ruleIds, matching checkout (issue #220 item 2)', () => {
   // A deliberately drifted/malformed pack: 'orphan' declares 'standard' in
   // its own categoryIds, but 'standard' never lists 'orphan' in its ruleIds.

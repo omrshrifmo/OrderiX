@@ -1,5 +1,4 @@
 use anyhow::Result;
-use augurs_changepoint::{DefaultArgpcpDetector, Detector};
 use augurs_core::{Fit as _, Predict as _};
 use augurs_ets::AutoETS;
 use augurs_mstl::MSTLModel;
@@ -351,7 +350,7 @@ pub fn run_all_five_or_solvers(conn: &Connection, branch_id: &str) -> Result<Vec
     let t0 = std::time::Instant::now();
     let now_ms = chrono::Utc::now().timestamp_millis();
 
-    // 1. Newsvendor / EOQ via augurs-ets + augurs-mstl + augurs-changepoint
+    // 1. Newsvendor / EOQ via augurs-ets + augurs-mstl
     let history = load_live_daily_demand_series(conn)?;
     let _mstl_seasonal_detected = if history.len() >= 14 {
         let mstl = MSTLModel::naive(vec![7]);
@@ -359,7 +358,6 @@ pub fn run_all_five_or_solvers(conn: &Connection, branch_id: &str) -> Result<Vec
     } else {
         false
     };
-    let _changepoints = DefaultArgpcpDetector::default().detect_changepoints(&history);
     let ets = AutoETS::new(7, "ZZZ")
         .map_err(|e| anyhow::anyhow!("ets init: {e}"))?
         .fit(&history)
@@ -569,11 +567,11 @@ pub fn run_all_five_or_solvers(conn: &Connection, branch_id: &str) -> Result<Vec
         OrSolverOutput {
             solver_name: "DYNAMIC_PRICING".to_string(),
             summary_en: format!(
-                "Clarabel QP optimal bundle ({}) price: {:.2}",
+                "Optimal bundle ({}) price: {:.2}",
                 bundle_names.join(" + "),
                 bundle_price_minor as f64 / 100.0
             ),
-            summary_ar: "تسعير الباقة الأمثل عبر محرك Clarabel من القائمة الحية".to_string(),
+            summary_ar: "تسعير الباقة الأمثل من القائمة الحية".to_string(),
             projected_impact_minor: (bundle_price_minor / 10).max(5000),
             confidence_bps: 8200,
             solve_ms: t0.elapsed().as_millis(),

@@ -21,6 +21,8 @@ interface Props {
   onShowFullDayClose?: () => void;
   onShowPaymentQueue?: () => void;
   shiftHasOpenSession: boolean;
+  shiftOpenedByName?: string;
+  shiftFloatFormatted?: string;
   shiftLoading: boolean;
   shiftError: string | null;
   canUseShift: boolean;
@@ -29,7 +31,7 @@ interface Props {
   onToggleFastTouch?: () => void;
 }
 
-export default function PosTopbar({ tables, onShowTablePicker, onShowCashMovement, onShowShift, onShowFullDayClose, onShowPaymentQueue, shiftHasOpenSession, shiftLoading, shiftError, canUseShift, fullscreen, onToggleFullscreen, onToggleFastTouch }: Props) {
+export default function PosTopbar({ tables, onShowTablePicker, onShowCashMovement, onShowShift, onShowFullDayClose, onShowPaymentQueue, shiftHasOpenSession, shiftOpenedByName, shiftFloatFormatted, shiftLoading, shiftError, canUseShift, fullscreen, onToggleFullscreen, onToggleFastTouch }: Props) {
   const cart = useCartStore();
   const { currentTenant, user, quickPinSwitch } = useAuthStore();
   const tablesRequired = usePosSettingsStore((s) => s.tablesRequired);
@@ -223,7 +225,22 @@ export default function PosTopbar({ tables, onShowTablePicker, onShowCashMovemen
         </button>
 
         {canUseShift && (
-          <div className="flex items-center gap-1">
+          <div className="flex items-center gap-2">
+            <span
+              data-testid="pos-shift-status"
+              className={`shrink-0 whitespace-nowrap rounded-full px-3 py-1 text-xs font-bold ${
+                shiftHasOpenSession
+                  ? 'bg-quantum-green/15 text-quantum-green ring-1 ring-quantum-green/40'
+                  : 'bg-solar-amber/15 text-solar-amber ring-1 ring-solar-amber/50'
+              }`}
+            >
+              {shiftHasOpenSession
+                ? tr(
+                    `Shift open${shiftOpenedByName ? ` — ${shiftOpenedByName}` : ''}${shiftFloatFormatted ? ` · Float ${shiftFloatFormatted}` : ''}`,
+                    `الوردية مفتوحة${shiftOpenedByName ? ` — ${shiftOpenedByName}` : ''}${shiftFloatFormatted ? ` · رصيد الافتتاح ${shiftFloatFormatted}` : ''}`,
+                  )
+                : tr('Open the shift first', 'افتح الوردية أولاً')}
+            </span>
             <button
               type="button"
               onClick={onShowShift}
