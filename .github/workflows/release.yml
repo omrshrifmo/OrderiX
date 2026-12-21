@@ -241,8 +241,23 @@ jobs:
           cargo build --release --target x86_64-unknown-linux-musl -p orderix-cli
           strip target/x86_64-unknown-linux-musl/release/orderix-cli
           mkdir -p dist-linux
+          PKG_VER="$(node -p "require('./package.json').version")"
           cp target/x86_64-unknown-linux-musl/release/orderix-cli dist-linux/orderix-cli-linux-x64-musl
-          tar --zstd -cf dist-linux/orderix-6.3.2-1-x86_64.pkg.tar.zst -C dist-linux orderix-cli-linux-x64-musl
+          rm -rf /tmp/pkg-x64 && mkdir -p /tmp/pkg-x64/usr/bin
+          install -m 755 target/x86_64-unknown-linux-musl/release/orderix-cli /tmp/pkg-x64/usr/bin/orderix
+          cat <<EOF > /tmp/pkg-x64/.PKGINFO
+          pkgname = orderix-cli
+          pkgbase = orderix-cli
+          pkgver = ${PKG_VER}-1
+          pkgdesc = OrderiX offline-first POS & ERP headless CLI runtime
+          url = https://github.com/omrshrifmo/OrderiX
+          builddate = $(date +%s)
+          packager = OrderiX Release CI <support@orderix.local>
+          size = $(stat -c%s /tmp/pkg-x64/usr/bin/orderix)
+          arch = x86_64
+          license = custom:Proprietary
+          EOF
+          tar --zstd -cf "dist-linux/orderix-cli-${PKG_VER}-1-x86_64.pkg.tar.zst" -C /tmp/pkg-x64 .PKGINFO usr
           curl -sL https://ziglang.org/download/0.13.0/zig-linux-x86_64-0.13.0.tar.xz | tar -xJ -C /tmp
           cat <<'EOF' > /tmp/aarch64-musl-cc
           #!/usr/bin/env bash
@@ -264,7 +279,21 @@ jobs:
           cargo build --release --target aarch64-unknown-linux-musl -p orderix-cli
           aarch64-linux-gnu-strip target/aarch64-unknown-linux-musl/release/orderix-cli
           cp target/aarch64-unknown-linux-musl/release/orderix-cli dist-linux/orderix-cli-linux-arm64-musl
-          tar --zstd -cf dist-linux/orderix-6.3.2-1-aarch64.pkg.tar.zst -C dist-linux orderix-cli-linux-arm64-musl
+          rm -rf /tmp/pkg-arm64 && mkdir -p /tmp/pkg-arm64/usr/bin
+          install -m 755 target/aarch64-unknown-linux-musl/release/orderix-cli /tmp/pkg-arm64/usr/bin/orderix
+          cat <<EOF > /tmp/pkg-arm64/.PKGINFO
+          pkgname = orderix-cli
+          pkgbase = orderix-cli
+          pkgver = ${PKG_VER}-1
+          pkgdesc = OrderiX offline-first POS & ERP headless CLI runtime
+          url = https://github.com/omrshrifmo/OrderiX
+          builddate = $(date +%s)
+          packager = OrderiX Release CI <support@orderix.local>
+          size = $(stat -c%s /tmp/pkg-arm64/usr/bin/orderix)
+          arch = aarch64
+          license = custom:Proprietary
+          EOF
+          tar --zstd -cf "dist-linux/orderix-cli-${PKG_VER}-1-aarch64.pkg.tar.zst" -C /tmp/pkg-arm64 .PKGINFO usr
       - name: Package Snap (.snap)
         run: |
           sudo snap install snapcraft --classic
@@ -274,6 +303,55 @@ jobs:
         env:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
         run: npm run build:frontend && npx tauri build --config src-tauri/tauri.offline.conf.json --bundles appimage
+      - name: Build Arch desktop package (.pkg.tar.zst)
+        run: |
+          PKG_VER="$(node -p "require('./package.json').version")"
+          DESKTOP_BIN="$(ls target/release/orderix-desktop target/release/OrderiX 2>/dev/null | head -n 1 || true)"
+          if [ -z "$DESKTOP_BIN" ]; then
+            echo "ERROR: desktop binary not found after tauri build" >&2
+            exit 1
+          fi
+          rm -rf /tmp/pkg-desktop
+          mkdir -p /tmp/pkg-desktop/usr/bin /tmp/pkg-desktop/usr/share/orderix/frontend /tmp/pkg-desktop/usr/share/applications /tmp/pkg-desktop/usr/share/icons/hicolor/128x128/apps /tmp/pkg-desktop/usr/share/icons/hicolor/512x512/apps
+          install -m 755 "$DESKTOP_BIN" /tmp/pkg-desktop/usr/bin/orderix-desktop
+          cp -a frontend/out /tmp/pkg-desktop/usr/share/orderix/frontend/out
+          install -m 644 src-tauri/icons/128x128.png /tmp/pkg-desktop/usr/share/icons/hicolor/128x128/apps/orderix.png
+          install -m 644 src-tauri/icons/icon.png /tmp/pkg-desktop/usr/share/icons/hicolor/512x512/apps/orderix.png
+          cat <<'EOF' > /tmp/pkg-desktop/usr/share/applications/orderix.desktop
+          [Desktop Entry]
+          Name=OrderiX
+          Comment=Offline-first POS, KDS, and ERP
+          Exec=orderix-desktop
+          Icon=orderix
+          Terminal=false
+          Type=Application
+          Categories=Office;Finance;
+          StartupWMClass=orderix-desktop
+          EOF
+          PKG_SIZE="$(du -sb /tmp/pkg-desktop/usr | awk '{print $1}')"
+          cat <<EOF > /tmp/pkg-desktop/.PKGINFO
+          pkgname = orderix-desktop
+          pkgbase = orderix-desktop
+          pkgver = ${PKG_VER}-1
+          pkgdesc = OrderiX offline-first POS, KDS, and ERP desktop application
+          url = https://github.com/omrshrifmo/OrderiX
+          builddate = $(date +%s)
+          packager = OrderiX Release CI <support@orderix.local>
+          size = ${PKG_SIZE}
+          arch = x86_64
+          license = custom:Proprietary
+          depend = webkit2gtk-4.1
+          depend = gtk3
+          depend = libayatana-appindicator
+          EOF
+          tar --zstd -cf "dist-linux/orderix-desktop-${PKG_VER}-1-x86_64.pkg.tar.zst" -C /tmp/pkg-desktop .PKGINFO usr
+          if command -v pacman >/dev/null 2>&1; then
+            pacman -Qp "dist-linux/orderix-desktop-${PKG_VER}-1-x86_64.pkg.tar.zst"
+            pacman -Qp "dist-linux/orderix-cli-${PKG_VER}-1-x86_64.pkg.tar.zst"
+          else
+            tar --zstd -tf "dist-linux/orderix-desktop-${PKG_VER}-1-x86_64.pkg.tar.zst" | grep -qx '.PKGINFO'
+            tar --zstd -tf "dist-linux/orderix-cli-${PKG_VER}-1-x86_64.pkg.tar.zst" | grep -qx '.PKGINFO'
+          fi
       - uses: actions/upload-artifact@v4
         with:
           name: linux-artifacts
@@ -353,6 +431,11 @@ jobs:
             KEY_PASS="${{ secrets.ANDROID_KEY_PASSWORD }}"
             echo "Signing Split-ABI APKs with permanent production Android release keystore (alias: $KS_ALIAS)."
           else
+            if [ "${GITHUB_REF_TYPE:-}" = "tag" ]; then
+              echo "ERROR: ANDROID_KEYSTORE_BASE64 secret is required for tagged releases (refusing ephemeral signing key)." >&2
+              exit 1
+            fi
+            echo "WARNING: ANDROID_KEYSTORE_BASE64 unset; using ephemeral key for non-tag build." >&2
             KS_PASS="orderix-v6-release"
             KS_ALIAS="orderix"
             KEY_PASS="$KS_PASS"

@@ -10,7 +10,7 @@ import api from '@/lib/api';
 
 export default function HardwareLicenseGate({ children }: { children: React.ReactNode }) {
   const t = useTranslations('license');
-  const { status, loading, fetchStatus, setStatus } = useLicenseStore();
+  const { status, loading, error, failedUrl, fetchStatus, setStatus } = useLicenseStore();
   const [tierKeyContent, setTierKeyContent] = useState<string>('');
   const [tierKeyFileName, setTierKeyFileName] = useState<string>('');
   const [tierKeyFilePath, setTierKeyFilePath] = useState<string | undefined>(undefined);
@@ -181,6 +181,50 @@ export default function HardwareLicenseGate({ children }: { children: React.Reac
         <div className="flex flex-col items-center gap-3">
           <RefreshCw className="w-8 h-8 animate-spin text-blue-500" />
           <p className="text-sm text-slate-400">{t('verifying')}</p>
+        </div>
+      </div>
+    );
+  }
+
+  // Never spin forever when the backend cannot be reached: surface the exact URL + Retry.
+  if (!status && error) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-slate-950 text-slate-200 p-6 relative">
+        <div className="fixed top-4 end-4 z-10">
+          <LanguageQuickSwitch />
+        </div>
+        <div className="max-w-lg w-full rounded-xl border border-red-500/30 bg-slate-900/90 p-6 shadow-2xl space-y-4">
+          <div className="flex items-center gap-3 text-red-400">
+            <AlertTriangle className="w-6 h-6 shrink-0" />
+            <h1 className="text-lg font-semibold">Unable to verify license status</h1>
+          </div>
+          <p className="text-sm text-slate-300">{error}</p>
+          {failedUrl && (
+            <div className="rounded-md bg-slate-950 border border-slate-800 px-3 py-2 text-xs font-mono text-slate-400 break-all">
+              {failedUrl}
+            </div>
+          )}
+          <div className="flex flex-wrap gap-3 pt-2">
+            <button
+              type="button"
+              onClick={() => void fetchStatus()}
+              className="inline-flex items-center gap-2 rounded-lg bg-blue-600 hover:bg-blue-500 px-4 py-2 text-sm font-medium text-white transition"
+            >
+              <RefreshCw className="w-4 h-4" />
+              Retry
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                const diag = `OrderiX License Check Error\nURL: ${failedUrl ?? 'unknown'}\nError: ${error}`;
+                void navigator.clipboard?.writeText(diag).catch(() => undefined);
+              }}
+              className="inline-flex items-center gap-2 rounded-lg border border-slate-700 hover:bg-slate-800 px-4 py-2 text-sm font-medium text-slate-200 transition"
+            >
+              <Copy className="w-4 h-4" />
+              Copy Diagnostics
+            </button>
+          </div>
         </div>
       </div>
     );

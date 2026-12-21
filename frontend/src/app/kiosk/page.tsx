@@ -2,7 +2,7 @@
 
 import React, { useEffect, useMemo, useState } from 'react';
 import { useTranslations } from 'use-intl';
-import { authFetch } from '@/lib/api';
+import { apiFetch, authFetch } from '@/lib/api';
 
 interface KioskCategory {
   id: string;
@@ -37,7 +37,7 @@ export default function KioskPresetPage() {
   const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
-    fetch('/api/public/kiosk/menu')
+    apiFetch('/api/public/kiosk/menu')
       .then((r) => (r.ok ? r.json() : { categories: [], products: [] }))
       .then((d) => {
         setCategories(Array.isArray(d.categories) ? d.categories : []);
@@ -103,7 +103,7 @@ export default function KioskPresetPage() {
     if (cart.length === 0 || submitting) return;
     setSubmitting(true);
     try {
-      const res = await fetch('/api/public/kiosk/orders', {
+      const res = await apiFetch('/api/public/kiosk/orders', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

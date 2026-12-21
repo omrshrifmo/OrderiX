@@ -2,6 +2,7 @@
 
 import React, { useEffect, useMemo, useState } from 'react';
 import { useTranslations } from 'use-intl';
+import { apiFetch } from '@/lib/api';
 
 interface TableBillItem {
   id: number;
@@ -40,7 +41,7 @@ export default function PayAtTablePage() {
   const loadBill = async (tbl: string) => {
     setLoading(true);
     try {
-      const res = await fetch(`/api/public/pay-at-table/bill?table=${encodeURIComponent(tbl)}`);
+      const res = await apiFetch(`/api/public/pay-at-table/bill?table=${encodeURIComponent(tbl)}`);
       if (res.ok) {
         const data = await res.json();
         setBill(data.bill || null);
@@ -57,7 +58,7 @@ export default function PayAtTablePage() {
       typeof window !== 'undefined'
         ? new URLSearchParams(window.location.search).get('table') || 'T1'
         : 'T1';
-    fetch(`/api/public/pay-at-table/bill?table=${encodeURIComponent(initial)}`)
+    apiFetch(`/api/public/pay-at-table/bill?table=${encodeURIComponent(initial)}`)
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
         if (!active || !data) return;
@@ -83,7 +84,7 @@ export default function PayAtTablePage() {
     if (!bill || grandTotal <= 0) return;
     setLoading(true);
     try {
-      const res = await fetch('/api/public/pay-at-table/pay', {
+      const res = await apiFetch('/api/public/pay-at-table/pay', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

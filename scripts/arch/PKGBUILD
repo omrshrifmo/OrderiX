@@ -1,61 +1,47 @@
 # Maintainer: Omar Shrif <https://github.com/omrshrifmo>
-pkgname=orderix-sentinel
+pkgname=orderix-desktop
 pkgver=6.3.2
 pkgrel=1
-pkgdesc="OrderiX Sovereign Offline-First POS & Sentinel OS Daemon"
+pkgdesc="OrderiX offline-first POS, KDS, and ERP desktop application"
 arch=('x86_64')
 url="https://github.com/omrshrifmo/OrderiX"
-license=('MIT')
-depends=('nodejs>=22.12.0')
+license=('custom:Proprietary')
+depends=('webkit2gtk-4.1' 'gtk3' 'libayatana-appindicator')
+makedepends=('cargo' 'nodejs>=22' 'npm')
 optdepends=(
   'cups: Thermal and receipt printing'
   'tailscale: Zero-cost P2P mesh owner remote access'
   'wireguard-tools: WireGuard P2P VPN support'
 )
-source=("https://github.com/omrshrifmo/OrderiX/archive/refs/tags/v${pkgver}.tar.gz")
+source=("${pkgname}-${pkgver}.tar.gz::https://github.com/omrshrifmo/OrderiX/archive/refs/tags/v${pkgver}.tar.gz")
 sha256sums=('SKIP')
 
+build() {
+  cd "OrderiX-${pkgver}"
+  npm ci
+  npm run build:frontend
+  cargo build --release -p orderix-cli
+  npx tauri build --config src-tauri/tauri.offline.conf.json --no-bundle
+}
+
 package() {
-  install -d "${pkgdir}/opt/orderix"
-  install -d "${pkgdir}/usr/bin"
-  install -d "${pkgdir}/usr/lib/systemd/user"
-
-  # Systemd User Unit
-  cat << 'EOF' > "${pkgdir}/usr/lib/systemd/user/orderix-sentinel.service"
-[Unit]
-Description=OrderiX Sentinel Background OS Daemon
-After=network.target
-
-[Service]
-Type=simple
-WorkingDirectory=/opt/orderix
-ExecStart=/usr/bin/node /opt/orderix/scripts/orderix-sentinel.cjs
-Restart=always
-RestartSec=5
-Environment=NODE_ENV=production
-Environment=SENTINEL_PORT=3009
-
-[Install]
-WantedBy=default.target
+  cd "OrderiX-${pkgver}"
+  install -Dm755 target/release/orderix-desktop "${pkgdir}/usr/bin/orderix-desktop"
+  install -Dm755 target/release/orderix-cli "${pkgdir}/usr/bin/orderix"
+  install -d "${pkgdir}/usr/share/orderix/frontend"
+  cp -a frontend/out "${pkgdir}/usr/share/orderix/frontend/out"
+  install -Dm644 src-tauri/icons/128x128.png "${pkgdir}/usr/share/icons/hicolor/128x128/apps/orderix.png"
+  install -Dm644 src-tauri/icons/icon.png "${pkgdir}/usr/share/icons/hicolor/512x512/apps/orderix.png"
+  cat <<'EOF' > "${srcdir}/orderix.desktop"
+[Desktop Entry]
+Name=OrderiX
+Comment=Offline-first POS, KDS, and ERP
+Exec=orderix-desktop
+Icon=orderix
+Terminal=false
+Type=Application
+Categories=Office;Finance;
+StartupWMClass=orderix-desktop
 EOF
-
-  # Binary symlink wrapper
-  cat << 'EOF' > "${pkgdir}/usr/bin/orderix-sentinel"
-#!/usr/bin/env bash
-exec /usr/bin/node /opt/orderix/scripts/orderix-sentinel.cjs "$@"
-EOF
-  chmod +x "${pkgdir}/usr/bin/orderix-sentinel"
-
-  # OrderiX Owner Control binary wrapper
-  cat << 'EOF' > "${pkgdir}/usr/bin/orderix-owner-control"
-#!/usr/bin/env bash
-if command -v orderix >/dev/null 2>&1; then
-  exec orderix --owner-app "$@"
-elif [ -f /opt/orderix/scripts/launch-owner-control.cjs ]; then
-  exec /usr/bin/node /opt/orderix/scripts/launch-owner-control.cjs "$@"
-else
-  xdg-open /opt/orderix/owner-system/orderix-owner-control.html 2>/dev/null || true
-fi
-EOF
-  chmod +x "${pkgdir}/usr/bin/orderix-owner-control"
+  install -Dm644 "${srcdir}/orderix.desktop" "${pkgdir}/usr/share/applications/orderix.desktop"
 }

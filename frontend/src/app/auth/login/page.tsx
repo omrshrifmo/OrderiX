@@ -22,6 +22,7 @@ import { Eye, EyeOff, LifeBuoy, MessageCircle, Ticket } from 'lucide-react';
 import { ROLE_LABEL_KEYS } from '@/lib/i18n-enums';
 import { SupportTicketForm, PRE_LOGIN_SUPPORT_ENDPOINTS } from '@/components/support/SupportTicketForm';
 import { LanguageQuickSwitch } from '@/components/layout/LanguageQuickSwitch';
+import { apiFetch } from '@/lib/api';
 
 const WHATSAPP_COMMUNITY_URL = 'https://chat.whatsapp.com/LxHobzv6d2X81NzrVfMjzo?mode=gi_t';
 
@@ -51,14 +52,14 @@ function LoginContent() {
   const tSupport = useTranslations('support');
 
   useEffect(() => {
-    fetch('/api/auth/setup/status')
+    apiFetch('/api/auth/setup/status')
       .then(r => r.ok ? r.json() : null)
       .then(data => {
         if (data?.needsSetup) router.replace('/setup');
       })
       .catch(() => {});
 
-    fetch('/api/health')
+    apiFetch('/api/health')
       .then(r => r.ok ? r.json() : null)
       .then(data => {
         if (data && data.status !== 'ok') {

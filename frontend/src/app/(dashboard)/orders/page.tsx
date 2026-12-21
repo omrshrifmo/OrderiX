@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect, useRef } from 'react';
-import api from '@/lib/api';
+import api, { resolveWsUrl } from '@/lib/api';
 import { useAuthStore } from '@/store/auth';
 import { Button } from '@/components/ui/button';
 import { Trash2, Printer, Percent, Banknote, Search, Plus, Loader2, Download } from 'lucide-react';
@@ -413,8 +413,7 @@ export default function OrdersPage() {
     let reconnectTimeout: NodeJS.Timeout | null = null;
 
     const connectWS = () => {
-      const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-      const wsUrl = `${protocol}//${window.location.host}/kds`;
+      const wsUrl = resolveWsUrl('/kds');
       
       try {
         ws = new WebSocket(wsUrl);

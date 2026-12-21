@@ -89,6 +89,62 @@ pub struct LicenseFileEnvelope {
     pub signature: String,
 }
 
+fn read_platform_machine_id() -> Option<String> {
+    #[cfg(target_os = "windows")]
+    {
+        if let Ok(out) = std::process::Command::new("reg")
+            .args([
+                "query",
+                r"HKLM\SOFTWARE\Microsoft\Cryptography",
+                "/v",
+                "MachineGuid",
+            ])
+            .output()
+            && out.status.success()
+        {
+            let text = String::from_utf8_lossy(&out.stdout);
+            for line in text.lines() {
+                if let Some(idx) = line.find("MachineGuid") {
+                    let rest = &line[idx + "MachineGuid".len()..];
+                    if let Some(val) = rest.split_whitespace().last()
+                        && !val.is_empty()
+                    {
+                        return Some(val.to_string());
+                    }
+                }
+            }
+        }
+        return None;
+    }
+    #[cfg(target_os = "macos")]
+    {
+        if let Ok(out) = std::process::Command::new("ioreg")
+            .args(["-rd1", "-c", "IOPlatformExpertDevice"])
+            .output()
+            && out.status.success()
+        {
+            let text = String::from_utf8_lossy(&out.stdout);
+            for line in text.lines() {
+                if line.contains("IOPlatformUUID")
+                    && let Some(val) = line.split('"').nth(3)
+                    && !val.is_empty()
+                {
+                    return Some(val.to_string());
+                }
+            }
+        }
+        return None;
+    }
+    #[cfg(not(any(target_os = "windows", target_os = "macos")))]
+    {
+        std::fs::read_to_string("/etc/machine-id")
+            .or_else(|_| std::fs::read_to_string("/var/lib/dbus/machine-id"))
+            .ok()
+            .map(|s| s.trim().to_string())
+            .filter(|s| !s.is_empty())
+    }
+}
+
 pub fn get_hardware_fingerprint() -> String {
     #[cfg(test)]
     if let Some(mock) = TEST_MOCK_HWID.with(|m| m.borrow().clone()) {
@@ -98,8 +154,7 @@ pub fn get_hardware_fingerprint() -> String {
     let hostname = std::env::var("COMPUTERNAME")
         .or_else(|_| std::env::var("HOSTNAME"))
         .unwrap_or_else(|_| "orderix-pos".to_string());
-    let machine_id =
-        std::fs::read_to_string("/etc/machine-id").unwrap_or_else(|_| hostname.clone());
+    let machine_id = read_platform_machine_id().unwrap_or_else(|| hostname.clone());
     let digest = Sha256::digest(
         format!("orderix-hwid-v1|{}|{}", hostname.trim(), machine_id.trim()).as_bytes(),
     );

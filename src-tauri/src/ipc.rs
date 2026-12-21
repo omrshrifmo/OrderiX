@@ -1106,6 +1106,24 @@ pub async fn desktop_check_for_updates(
     app: AppHandle,
     state: tauri::State<'_, DesktopState>,
 ) -> Result<(), String> {
+    #[cfg(target_os = "linux")]
+    if std::env::var_os("APPIMAGE").is_none() {
+        emit_update_snapshot(
+            &app,
+            &state,
+            UpdateStateSnapshot {
+                status: "error".to_string(),
+                reason: Some("unsupported-package-format".to_string()),
+                error: Some(
+                    "In-app auto-update is only supported for AppImage builds on Linux. Please update via your package manager (.deb/.rpm/.pkg.tar.zst) or download the latest release from GitHub."
+                        .to_string(),
+                ),
+                ..Default::default()
+            },
+        );
+        return Ok(());
+    }
+
     let is_beta = state
         .db
         .read(|conn| Ok(read_beta_channel_from_db(conn)))

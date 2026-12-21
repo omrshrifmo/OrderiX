@@ -398,19 +398,15 @@ export function useKdsConnection(options: UseKdsConnectionOptions): UseKdsConnec
       }
 
       const apiBase = api.defaults.baseURL || '';
-      // Derive WS host from axios baseURL so dev proxy reaches correct backend;
-      // falls back to page origin.
-      let wsHost = window.location.host;
+      let wsUrl = '';
       try {
-        if (apiBase) {
-          const u = new URL(apiBase, window.location.origin);
-          if (u.host) wsHost = u.host;
-        }
+        const u = new URL(apiBase || window.location.origin, window.location.origin);
+        const protocol = u.protocol === 'https:' ? 'wss:' : 'ws:';
+        wsUrl = `${protocol}//${u.host}/kds`;
       } catch {
-        // ignore — keep window.location.host fallback
+        const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+        wsUrl = `${protocol}//${window.location.host}/kds`;
       }
-      const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-      const wsUrl = `${protocol}//${wsHost}/kds`;
       const ws = new WebSocket(wsUrl);
       wsRef.current = ws;
       let connectionTimeout: ReturnType<typeof setTimeout> | null = null;

@@ -24,7 +24,7 @@ class _OrderixImpellerPosAppState extends State<OrderixImpellerPosApp> {
   Widget build(BuildContext context) {
     final locale = _isArabic ? const Locale('ar') : const Locale('en');
     return MaterialApp(
-      title: _isArabic ? 'نقطة بيع OrderiX v6.2.0' : 'OrderiX POS v6.2.0',
+      title: _isArabic ? 'نقطة بيع OrderiX v6.3.2' : 'OrderiX POS v6.3.2',
       locale: locale,
       supportedLocales: const [Locale('en'), Locale('ar')],
       theme: ThemeData.dark().copyWith(
@@ -107,10 +107,11 @@ class PosCounterScreen extends StatefulWidget {
 
 class _PosCounterScreenState extends State<PosCounterScreen> {
   static const _channel = MethodChannel('com.orderix.pos/uniffi');
-  static const _apiBase = String.fromEnvironment(
+  static const _defaultApiBase = String.fromEnvironment(
     'ORDERIX_API_BASE',
     defaultValue: 'http://127.0.0.1:3001',
   );
+  late String _apiBase = _defaultApiBase;
 
   List<_MenuItem> _catalog = const [];
   bool _loadingCatalog = true;
@@ -249,7 +250,7 @@ class _PosCounterScreenState extends State<PosCounterScreen> {
 
     final orderBase = 'MOB-${DateTime.now().millisecondsSinceEpoch}';
     final receiptLines = StringBuffer()
-      ..writeln('OrderiX v6.2.0')
+      ..writeln('OrderiX v6.3.2')
       ..writeln('${_tr('Order', 'الطلب')}: $orderBase')
       ..writeln('${_tr('Tender', 'الدفع')}: $_tender');
 
@@ -296,13 +297,53 @@ class _PosCounterScreenState extends State<PosCounterScreen> {
     }
   }
 
+  Future<void> _showHubUrlDialog() async {
+    final controller = TextEditingController(text: _apiBase);
+    final updated = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(_tr('LAN Hub URL', 'عنوان السيرفر المحلي')),
+        content: TextField(
+          controller: controller,
+          keyboardType: TextInputType.url,
+          decoration: InputDecoration(
+            hintText: 'http://192.168.1.10:3001',
+            labelText: _tr('POS Hub Address', 'عنوان جهاز الكاشير الرئيسي'),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: Text(_tr('Cancel', 'إلغاء')),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.of(ctx).pop(controller.text.trim()),
+            child: Text(_tr('Save & Reload', 'حفظ وتحديث')),
+          ),
+        ],
+      ),
+    );
+    controller.dispose();
+    if (updated != null && updated.isNotEmpty) {
+      setState(() {
+        _apiBase = updated.replaceAll(RegExp(r'/+$'), '');
+      });
+      await _loadCatalog();
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final activeStatus = _status ?? _tr('Loading live catalog...', 'جاري تحميل القائمة...');
     return Scaffold(
       appBar: AppBar(
-        title: Text(_tr('OrderiX Impeller POS v6.2.0', 'نقطة بيع OrderiX v6.2.0')),
+        title: Text(_tr('OrderiX Impeller POS v6.3.2', 'نقطة بيع OrderiX v6.3.2')),
         actions: [
+          IconButton(
+            onPressed: _showHubUrlDialog,
+            tooltip: _tr('Configure LAN Hub URL', 'ضبط عنوان السيرفر المحلي'),
+            icon: const Icon(Icons.lan_outlined),
+          ),
           TextButton(
             onPressed: widget.onToggleLanguage,
             child: Text(widget.isArabic ? 'EN' : 'العربية'),

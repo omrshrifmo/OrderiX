@@ -2,9 +2,70 @@ import axios from 'axios';
 import { noteConnectivity, noteSyncActivity } from './sync-status';
 import { drainOfflineQueue, enqueueOfflineMutation, listOfflineMutations, registerThinClientReconnectSync } from './thin-client-queue';
 
-let authRedirectInProgress = false;
+import { isTauriRuntime } from './tauri-ipc';
 
-// Base URL derived from window.location.origin so LAN clients connect to host IP.
+let authRedirectInProgress = false;
+const DEFAULT_TAURI_API_PORT = 3001;
+let cachedTauriApiOrigin: string | null = null;
+
+function isTauriWebviewOrigin(): boolean {
+  if (typeof window === 'undefined') return false;
+  const proto = window.location.protocol;
+  const host = window.location.hostname;
+  return (
+    isTauriRuntime() ||
+    proto === 'tauri:' ||
+    host === 'tauri.localhost'
+  );
+}
+
+/**
+ * Resolves the backend HTTP origin (`http://127.0.0.1:3001` inside Tauri,
+ * `window.location.origin` in normal browsers / LAN clients / kiosk mode).
+ */
+export function getApiOrigin(): string {
+  if (typeof window === 'undefined') return `http://127.0.0.1:${DEFAULT_TAURI_API_PORT}`;
+  if (isTauriWebviewOrigin()) {
+    return cachedTauriApiOrigin ?? `http://127.0.0.1:${DEFAULT_TAURI_API_PORT}`;
+  }
+  return window.location.origin;
+}
+
+/** Resolves an API or root-relative path against `getApiOrigin()`. */
+export function resolveApiUrl(path: string): string {
+  if (/^https?:\/\//i.test(path)) return path;
+  const origin = getApiOrigin().replace(/\/+$/, '');
+  const normalized = path.startsWith('/') ? path : `/${path}`;
+  return `${origin}${normalized}`;
+}
+
+/** Resolves a WebSocket URL (e.g. `/kds`) against the active API origin. */
+export function resolveWsUrl(path: string): string {
+  const origin = getApiOrigin();
+  const u = new URL(origin);
+  const protocol = u.protocol === 'https:' ? 'wss:' : 'ws:';
+  const normalized = path.startsWith('/') ? path : `/${path}`;
+  return `${protocol}//${u.host}${normalized}`;
+}
+
+// Refresh the core API port once from Tauri IPC when available (handles fallback ports).
+if (typeof window !== 'undefined' && isTauriWebviewOrigin()) {
+  const internals = (window as unknown as {
+    __TAURI_INTERNALS__?: { invoke?: <T = unknown>(cmd: string) => Promise<T> };
+  }).__TAURI_INTERNALS__;
+  if (typeof internals?.invoke === 'function') {
+    void internals
+      .invoke<{ api?: number }>('get_core_ports')
+      .then((ports) => {
+        if (ports && typeof ports.api === 'number' && ports.api > 0) {
+          cachedTauriApiOrigin = `http://127.0.0.1:${ports.api}`;
+          api.defaults.baseURL = `${cachedTauriApiOrigin}/api`;
+        }
+      })
+      .catch(() => undefined);
+  }
+}
+
 declare module 'axios' {
   interface AxiosRequestConfig {
     /** Opt out of the global localized error toast (caller reports the error itself). */
@@ -13,7 +74,7 @@ declare module 'axios' {
 }
 
 const api = axios.create({
-  baseURL: typeof window !== 'undefined' ? `${window.location.origin}/api` : '/api',
+  baseURL: typeof window !== 'undefined' ? `${getApiOrigin()}/api` : '/api',
   headers: {
     'Content-Type': 'application/json',
     'Accept': 'application/json',
@@ -145,5 +206,10 @@ export async function authFetch(input: string, init: RequestInit = {}): Promise<
   if (init.body && !headers.has('Content-Type')) {
     headers.set('Content-Type', 'application/json');
   }
-  return fetch(input, { ...init, headers });
+  return fetch(resolveApiUrl(input), { ...init, headers });
+}
+
+/** Public (unauthenticated) fetch routed through `resolveApiUrl` for Tauri compatibility. */
+export async function apiFetch(input: string, init: RequestInit = {}): Promise<Response> {
+  return fetch(resolveApiUrl(input), init);
 }

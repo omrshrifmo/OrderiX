@@ -563,11 +563,17 @@ fn resolve_frontend_out_dir() -> PathBuf {
         return candidate;
     }
     // Exe-relative search: walk ancestors of the running binary so packaged
-    // installs work from any cwd (dev builds, systemd units, shortcuts).
+    // installs work from any cwd (dev builds, systemd units, shortcuts, bundles).
     if let Ok(exe) = std::env::current_exe() {
         let mut dir = exe.parent().map(|p| p.to_path_buf());
         while let Some(parent) = dir {
-            for rel in ["frontend/out", "../frontend/out"] {
+            for rel in [
+                "frontend/out",
+                "../frontend/out",
+                "resources/frontend/out",
+                "../share/orderix/frontend/out",
+                "../lib/OrderiX/frontend/out",
+            ] {
                 let candidate = parent.join(rel);
                 if candidate.exists() {
                     tracing::info!(frontend_dir = %candidate.display(), source = "exe-relative", "frontend dir resolved");
@@ -577,13 +583,19 @@ fn resolve_frontend_out_dir() -> PathBuf {
             dir = parent.parent().map(|p| p.to_path_buf());
         }
     }
-    let direct = PathBuf::from("frontend/out");
-    if direct.exists() {
-        tracing::info!(frontend_dir = %direct.display(), source = "cwd-relative", "frontend dir resolved");
-        return direct;
+    for system_dir in [
+        "/usr/share/orderix/frontend/out",
+        "/usr/lib/OrderiX/frontend/out",
+        "frontend/out",
+    ] {
+        let candidate = PathBuf::from(system_dir);
+        if candidate.exists() {
+            tracing::info!(frontend_dir = %candidate.display(), source = "system-or-cwd", "frontend dir resolved");
+            return candidate;
+        }
     }
     tracing::warn!(
-        "frontend/out not found (env ORDERIX_FRONTEND_DIR, exe-relative, cwd all missed); /pos and /dashboard will 404 — set ORDERIX_FRONTEND_DIR or pass --frontend-dir"
+        "frontend/out not found (env ORDERIX_FRONTEND_DIR, exe-relative, system paths, cwd all missed); /pos and /dashboard will 404 — set ORDERIX_FRONTEND_DIR or pass --frontend-dir"
     );
     PathBuf::from("../frontend/out")
 }
@@ -774,23 +786,55 @@ async fn license_status_handler(State(st): State<AppState>) -> impl IntoResponse
     }
 }
 
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum LicenseActivateRequest {
+    Envelope(LicenseFileEnvelope),
+    UiWrapped {
+        #[serde(rename = "tierKeyContent")]
+        tier_key_content: String,
+    },
+}
+
 async fn license_activate_handler(
     State(st): State<AppState>,
-    Json(env): Json<LicenseFileEnvelope>,
+    Json(req): Json<LicenseActivateRequest>,
 ) -> impl IntoResponse {
+    let env = match req {
+        LicenseActivateRequest::Envelope(env) => env,
+        LicenseActivateRequest::UiWrapped { tier_key_content } => {
+            match serde_json::from_str::<LicenseFileEnvelope>(tier_key_content.trim()) {
+                Ok(parsed) => parsed,
+                Err(e) => {
+                    return (
+                        StatusCode::BAD_REQUEST,
+                        Json(serde_json::json!({
+                            "success": false,
+                            "error": format!("Invalid license file JSON: {e}"),
+                        })),
+                    )
+                        .into_response();
+                }
+            }
+        }
+    };
+    let pubkey = st.custom_license_pubkey_pem.clone();
     match st
         .db
         .write(move |conn| {
-            Ok(serde_json::to_value(activate_license_record(
-                conn, &env, None,
-            )?)?)
+            let status = activate_license_record(conn, &env, pubkey.as_deref())?;
+            let mut value = serde_json::to_value(&status)?;
+            if let Some(obj) = value.as_object_mut() {
+                obj.insert("success".to_string(), serde_json::json!(status.valid));
+            }
+            Ok(value)
         })
         .await
     {
         Ok(v) => (StatusCode::OK, Json(v)).into_response(),
         Err(e) => (
             StatusCode::BAD_REQUEST,
-            Json(serde_json::json!({ "error": e.to_string() })),
+            Json(serde_json::json!({ "success": false, "error": e.to_string() })),
         )
             .into_response(),
     }
@@ -2926,5 +2970,35 @@ async fn scrubbed_bundle_handler(State(st): State<AppState>) -> impl IntoRespons
             Json(serde_json::json!({ "error": e.to_string() })),
         )
             .into_response(),
+    }
+}
+
+#[cfg(test)]
+mod license_activate_tests {
+    use super::LicenseActivateRequest;
+
+    #[test]
+    fn deserializes_raw_envelope_and_ui_wrapped_payloads() {
+        let envelope_json = r#"{
+            "format": "orxlic",
+            "tier": "forever",
+            "edition": "enterprise",
+            "payload": "{}",
+            "signature": "00"
+        }"#;
+        assert!(matches!(
+            serde_json::from_str::<LicenseActivateRequest>(envelope_json),
+            Ok(LicenseActivateRequest::Envelope(_))
+        ));
+
+        let wrapped_json = serde_json::json!({
+            "tierKeyContent": envelope_json,
+            "tierKeyFilePath": "/tmp/enterprise-forever.orxlic"
+        })
+        .to_string();
+        assert!(matches!(
+            serde_json::from_str::<LicenseActivateRequest>(&wrapped_json),
+            Ok(LicenseActivateRequest::UiWrapped { .. })
+        ));
     }
 }

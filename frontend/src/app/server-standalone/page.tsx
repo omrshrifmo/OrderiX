@@ -17,6 +17,7 @@ import { printerService } from '@/lib/printer/PrinterService';
 import { generateCartItemId } from '@/lib/cart-identity';
 import AddonModal from '@/components/pos/AddonModal';
 import type { Order as FullOrder, Product, Addon, CartItem } from '@/lib/types';
+import { getApiOrigin } from '@/lib/api';
 
 type User = { id: string; name: string; email: string; role: string };
 type Category = { id: string; name: string };
@@ -37,7 +38,7 @@ type ServerAppKey = keyof AppConfig['Messages']['serverApp'];
 const TOKEN_KEY = 'orderix:server-app-token';
 
 function createApi(): AxiosInstance {
-  const api = axios.create({ baseURL: window.location.origin, timeout: 10000 });
+  const api = axios.create({ baseURL: getApiOrigin(), timeout: 10000 });
   api.interceptors.request.use((config) => {
     const token = localStorage.getItem(TOKEN_KEY);
     if (token) config.headers.Authorization = `Bearer ${token}`;

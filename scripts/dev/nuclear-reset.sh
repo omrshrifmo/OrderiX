@@ -59,19 +59,23 @@ clear_electron_caches() {
     Linux)
       local config_home="${XDG_CONFIG_HOME:-$HOME/.config}"
       local cache_home="${XDG_CACHE_HOME:-$HOME/.cache}"
-      clear_path "$config_home/orderix-desktop/Cache" "Desktop app cache"
+      clear_path "$config_home/orderix/Cache" "Desktop app cache (orderix)"
+      clear_path "$config_home/orderix-desktop/Cache" "Desktop app cache (legacy)"
       clear_path "$config_home/orderix-desktop/Code Cache" "Desktop code cache"
-      clear_path "$cache_home/orderix-desktop" "Desktop system cache"
+      clear_path "$cache_home/orderix" "Desktop system cache (orderix)"
+      clear_path "$cache_home/orderix-desktop" "Desktop system cache (legacy)"
       ;;
     MINGW*|MSYS*|CYGWIN*|Windows_NT)
       if [ -n "${APPDATA:-}" ]; then
-        clear_path "$APPDATA/orderix-desktop/Cache" "Desktop app cache"
+        clear_path "$APPDATA/OrderiX/Cache" "Desktop app cache (OrderiX)"
+        clear_path "$APPDATA/orderix-desktop/Cache" "Desktop app cache (legacy)"
         clear_path "$APPDATA/orderix-desktop/Code Cache" "Desktop code cache"
       else
         echo -e "${YELLOW}Skipped: Desktop app/code cache unavailable (APPDATA is not set)${NC}"
       fi
       if [ -n "${LOCALAPPDATA:-}" ]; then
-        clear_path "$LOCALAPPDATA/orderix-desktop" "Desktop system cache"
+        clear_path "$LOCALAPPDATA/OrderiX" "Desktop system cache (OrderiX)"
+        clear_path "$LOCALAPPDATA/orderix-desktop" "Desktop system cache (legacy)"
       else
         echo -e "${YELLOW}Skipped: Desktop system cache unavailable (LOCALAPPDATA is not set)${NC}"
       fi

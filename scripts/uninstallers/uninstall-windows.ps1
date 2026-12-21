@@ -561,10 +561,12 @@ function Invoke-OrderiXUninstall {
   $script:ChildUninstallerProcessIds = @()
   $script:ChildProcessInspectionFailed = $false
 
+  $currentUserDataPath = $null
   $userDataPath = $null
   $legacyUserDataPath = $null
   $legacyNamedUserDataPath = $null
   if (-not [string]::IsNullOrWhiteSpace([string]$env:APPDATA)) {
+    $currentUserDataPath = Join-Path $env:APPDATA $script:AppName
     $userDataPath = Join-Path $env:APPDATA 'orderix-desktop'
     $legacyUserDataPath = Join-Path $env:APPDATA 'flo-desktop'
     $legacyNamedUserDataPath = Join-Path $env:APPDATA $script:LegacyAppName
@@ -576,9 +578,10 @@ function Invoke-OrderiXUninstall {
   # Resolve this before any process lookup or termination. Keeping data must be
   # a decision made while the app can still finish its active write.
   Write-Step 'Your business data'
-  if ($userDataPath) {
+  if ($currentUserDataPath) {
     Write-Log 'database, backups, and Master PIN live at:'
-    Write-Log "  $userDataPath"
+    Write-Log "  $currentUserDataPath"
+    Write-Log "  (legacy paths: $userDataPath)"
   } else {
     Write-Warn 'APPDATA is unavailable; the business-data location could not be determined.'
   }
@@ -789,8 +792,11 @@ function Invoke-OrderiXUninstall {
     if ($script:PurgeData) {
       Write-Step 'Removing your business data...'
       Write-Log 'this is irreversible -- there is no undo'
+      if ($currentUserDataPath) {
+        [void](Invoke-Removal $currentUserDataPath 'OrderiX user data')
+      }
       if ($userDataPath) {
-        [void](Invoke-Removal $userDataPath 'user data')
+        [void](Invoke-Removal $userDataPath 'legacy user data (orderix-desktop)')
         [void](Invoke-Removal $legacyUserDataPath 'legacy user data')
         [void](Invoke-Removal $legacyNamedUserDataPath 'legacy named user data')
       } else {

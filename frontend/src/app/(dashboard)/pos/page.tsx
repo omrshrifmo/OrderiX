@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect, useRef, useCallback } from 'react';
-import api from '@/lib/api';
+import api, { resolveWsUrl } from '@/lib/api';
 import { useAuthStore } from '@/store/auth';
 import { useCartStore } from '@/store/cart';
 import { useHeldOrdersStore } from '@/store/held-orders';
@@ -625,8 +625,7 @@ export default function POSPage() {
     let reconnectTimeout: NodeJS.Timeout | null = null;
     const connectWS = () => {
       try {
-        const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-        const wsUrl = `${protocol}//${window.location.host}/kds`;
+        const wsUrl = resolveWsUrl('/kds');
         ws = new WebSocket(wsUrl);
         ws.onopen = () => {
           const token = localStorage.getItem('token');

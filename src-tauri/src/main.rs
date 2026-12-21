@@ -26,10 +26,56 @@ fn resolve_data_dir() -> PathBuf {
             return PathBuf::from(appdata).join("OrderiX");
         }
     }
+    #[cfg(not(any(target_os = "windows", target_os = "macos")))]
+    {
+        if let Ok(xdg) = std::env::var("XDG_CONFIG_HOME")
+            && !xdg.trim().is_empty()
+        {
+            return PathBuf::from(xdg).join("orderix");
+        }
+    }
     if let Ok(home) = std::env::var("HOME") {
         return PathBuf::from(home).join(".config").join("orderix");
     }
     PathBuf::from(".orderix-data")
+}
+
+/// Apply WebKitGTK rendering guards before Tauri/GTK initializes so Wayland
+/// compositors (Hyprland, KDE Plasma, GNOME) and NVIDIA/mixed GPUs do not show
+/// blank or frozen DMA-BUF frames.
+fn apply_linux_graphics_guards() {
+    #[cfg(target_os = "linux")]
+    {
+        let safe_gl = std::env::args().any(|a| a == "--safe-gl");
+        let is_wayland = std::env::var_os("WAYLAND_DISPLAY").is_some()
+            || std::env::var("XDG_SESSION_TYPE")
+                .map(|v| v.eq_ignore_ascii_case("wayland"))
+                .unwrap_or(false);
+        if (is_wayland || safe_gl) && std::env::var_os("WEBKIT_DISABLE_DMABUF_RENDERER").is_none() {
+            // SAFETY: called at the very start of main() before any threads are spawned.
+            unsafe {
+                std::env::set_var("WEBKIT_DISABLE_DMABUF_RENDERER", "1");
+            }
+        }
+        if safe_gl && std::env::var_os("WEBKIT_DISABLE_COMPOSITING_MODE").is_none() {
+            // SAFETY: called at the very start of main() before any threads are spawned.
+            unsafe {
+                std::env::set_var("WEBKIT_DISABLE_COMPOSITING_MODE", "1");
+            }
+        }
+    }
+}
+
+fn resolve_bind_addr() -> [u8; 4] {
+    if std::env::var("ORDERIX_LOCAL_ONLY").as_deref() == Ok("1") {
+        return [127, 0, 0, 1];
+    }
+    if let Ok(raw) = std::env::var("ORDERIX_BIND_HOST") {
+        if let Ok(ip) = raw.trim().parse::<std::net::Ipv4Addr>() {
+            return ip.octets();
+        }
+    }
+    [0, 0, 0, 0]
 }
 
 /// Layer 1 Plan B rescue: if WebView2 / native window fails to initialize, open system browser in --app kiosk mode.
@@ -70,6 +116,8 @@ fn fatal_startup_error(stage: &str, detail: &str, data_dir: &std::path::Path) ->
 }
 
 fn main() {
+    apply_linux_graphics_guards();
+
     tracing_subscriber::fmt()
         .with_env_filter(EnvFilter::from_default_env())
         .init();
@@ -100,8 +148,13 @@ fn main() {
         Err(err) => fatal_startup_error("core_state", &err.to_string(), &data_dir),
     };
 
-    let _mdns = register_mdns_hub("OrderiX-POS-Hub", 3001, "primary").ok();
-    if let Err(err) = rt.block_on(async move { start_unified_servers(state, [0, 0, 0, 0]).await }) {
+    let bind_addr = resolve_bind_addr();
+    let _mdns = if bind_addr == [127, 0, 0, 1] {
+        None
+    } else {
+        register_mdns_hub("OrderiX-POS-Hub", 3001, "primary").ok()
+    };
+    if let Err(err) = rt.block_on(async move { start_unified_servers(state, bind_addr).await }) {
         fatal_startup_error("server_bind", &err.to_string(), &data_dir);
     }
 

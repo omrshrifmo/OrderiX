@@ -8,6 +8,7 @@ import { useServerKdsInfo } from '@/hooks/useServerKdsInfo';
 import { useSyncServerLanguage } from '@/lib/i18n';
 import { useTranslations } from 'use-intl';
 import { useEffect, useMemo, useState } from 'react';
+import { getApiOrigin } from '@/lib/api';
 
 // Check whether KDS is disabled (endpoint returns 404) without locking out network errors.
 function useKdsDisabledCheck(baseUrl: string): boolean {
@@ -27,7 +28,7 @@ function useKdsDisabledCheck(baseUrl: string): boolean {
 // separate from the dashboard's `lib/api` which targets the main backend.
 function createStandaloneApi() {
   const api = axios.create({
-    baseURL: window.location.origin,
+    baseURL: getApiOrigin(),
     timeout: 10000,
   });
   api.interceptors.request.use((config) => {
@@ -62,7 +63,7 @@ export default function KdsStandalonePage() {
     itemStatus: '/api/kds/items/:itemId/status',
   };
   const conn = useKdsConnection(api ? { api, endpoints: standaloneEndpoints } : { api: axios.create() });
-  const origin = typeof window !== 'undefined' ? window.location.origin : '';
+  const origin = typeof window !== 'undefined' ? getApiOrigin() : '';
   const { kdsDefaultView } = useServerKdsInfo(origin);
   const kdsDisabled = useKdsDisabledCheck(origin);
 

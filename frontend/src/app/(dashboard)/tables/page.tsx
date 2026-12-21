@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { useVisibilityPolling } from '@/hooks/useVisibilityPolling';
-import api from '@/lib/api';
+import api, { resolveWsUrl } from '@/lib/api';
 import { Button } from '@/components/ui/button';
 import toast from 'react-hot-toast';
 import { Plus, X, Search, UserPlus, RotateCcw, Pencil, MapPin, MapPinned, List } from 'lucide-react';
@@ -298,8 +298,7 @@ export default function TablesPage() {
     let reconnectTimeout: NodeJS.Timeout | null = null;
     const connectWS = () => {
       try {
-        const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-        const wsUrl = `${protocol}//${window.location.host}/kds`;
+        const wsUrl = resolveWsUrl('/kds');
         ws = new WebSocket(wsUrl);
         ws.onopen = () => {
           const token = localStorage.getItem('token');
