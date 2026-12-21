@@ -10,6 +10,7 @@ import api from '@/lib/api';
 
 export default function HardwareLicenseGate({ children }: { children: React.ReactNode }) {
   const t = useTranslations('license');
+  const tSettings = useTranslations('settings');
   const { status, loading, error, failedUrl, fetchStatus, setStatus } = useLicenseStore();
   const [tierKeyContent, setTierKeyContent] = useState<string>('');
   const [tierKeyFileName, setTierKeyFileName] = useState<string>('');
@@ -196,7 +197,7 @@ export default function HardwareLicenseGate({ children }: { children: React.Reac
         <div className="max-w-lg w-full rounded-xl border border-red-500/30 bg-slate-900/90 p-6 shadow-2xl space-y-4">
           <div className="flex items-center gap-3 text-red-400">
             <AlertTriangle className="w-6 h-6 shrink-0" />
-            <h1 className="text-lg font-semibold">Unable to verify license status</h1>
+            <h1 className="text-lg font-semibold">{t('reasonRequiredTitle')}</h1>
           </div>
           <p className="text-sm text-slate-300">{error}</p>
           {failedUrl && (
@@ -211,7 +212,7 @@ export default function HardwareLicenseGate({ children }: { children: React.Reac
               className="inline-flex items-center gap-2 rounded-lg bg-blue-600 hover:bg-blue-500 px-4 py-2 text-sm font-medium text-white transition"
             >
               <RefreshCw className="w-4 h-4" />
-              Retry
+              {tSettings('retry')}
             </button>
             <button
               type="button"
@@ -222,7 +223,7 @@ export default function HardwareLicenseGate({ children }: { children: React.Reac
               className="inline-flex items-center gap-2 rounded-lg border border-slate-700 hover:bg-slate-800 px-4 py-2 text-sm font-medium text-slate-200 transition"
             >
               <Copy className="w-4 h-4" />
-              Copy Diagnostics
+              {t('copyBtn')}
             </button>
           </div>
         </div>
@@ -340,7 +341,7 @@ export default function HardwareLicenseGate({ children }: { children: React.Reac
               ) : (
                 <div>
                   <p className="text-xs font-medium text-slate-300">{t('clickChooseKey')}</p>
-                  <p className="text-[11px] text-slate-500">forever.orxkey, 1y.orxkey, 6m.orxkey, 3m.orxkey, 1m.orxkey, 1w.orxkey, 3d.orxkey, 24h.orxkey</p>
+                  <p className="text-[11px] text-slate-500">{'forever.orxkey, 1y.orxkey, 6m.orxkey, 3m.orxkey, 1m.orxkey, 1w.orxkey, 3d.orxkey, 24h.orxkey'}</p>
                 </div>
               )}
             </div>

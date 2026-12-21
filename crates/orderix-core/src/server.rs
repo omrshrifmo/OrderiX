@@ -172,8 +172,7 @@ async fn auth_and_rbac_middleware(
                             || c.role.trim().eq_ignore_ascii_case("admin")
                     });
             if !owner_ok {
-                let has_token =
-                    crate::routes_auth::extract_bearer_token(req.headers()).is_some();
+                let has_token = crate::routes_auth::extract_bearer_token(req.headers()).is_some();
                 let code = if has_token {
                     StatusCode::CONFLICT
                 } else {

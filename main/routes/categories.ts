@@ -77,7 +77,7 @@ router.get('/', requirePermission('catalog.view'), (req: Request, res: Response)
   try {
     const db = getDatabase();
     let query = 'SELECT * FROM categories WHERE deleted_at IS NULL';
-    const params: any[] = [];
+    const params: unknown[] = [];
 
     if (req.query.active === 'true' || req.query.active === '1') {
       query += ' AND is_active = 1';

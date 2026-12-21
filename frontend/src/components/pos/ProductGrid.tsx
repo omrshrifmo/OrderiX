@@ -152,7 +152,7 @@ const ProductCard = memo(function ProductCard({
 
 export default function ProductGrid({
   categories, products, selectedCategory, setSelectedCategory,
-  search, setSearch, onProductClick, sidebarOpen = true,
+  search, setSearch, onProductClick,
 }: Props) {
   const cart = useCartStore();
   const { showProductImages, language } = usePosSettingsStore();

@@ -40,11 +40,7 @@ fn to_micro(x: f64) -> i128 {
     if frac.as_bytes()[6] >= b'5' {
         micro += 1;
     }
-    if neg {
-        -micro
-    } else {
-        micro
-    }
+    if neg { -micro } else { micro }
 }
 
 /// Integer division rounded half away from zero (denominator > 0 assumed
@@ -54,11 +50,7 @@ fn div_round_half_up(num: i128, den: i128) -> i128 {
     let (n, d) = if den < 0 { (-num, -den) } else { (num, den) };
     let q = n / d;
     let r = n % d;
-    if r.abs() * 2 >= d {
-        q + n.signum()
-    } else {
-        q
-    }
+    if r.abs() * 2 >= d { q + n.signum() } else { q }
 }
 
 /// micro -> f64 major, via minor rounding (2dp) when caller wants round2.

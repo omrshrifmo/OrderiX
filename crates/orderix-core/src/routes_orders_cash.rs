@@ -1971,7 +1971,9 @@ fn build_simple_pdf(pages: &[(String, Vec<String>)]) -> Vec<u8> {
     let empty: Vec<(String, Vec<String>)> = vec![(String::from("Empty Report"), Vec::new())];
     let pages: &[(String, Vec<String>)] = if pages.is_empty() { &empty } else { pages };
     let mut objects: Vec<String> = Vec::new();
-    objects.push(String::from("1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n"));
+    objects.push(String::from(
+        "1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n",
+    ));
     let page_ids: Vec<usize> = (0..pages.len()).map(|i| 5 + i * 2).collect();
     let kids: Vec<String> = page_ids.iter().map(|id| format!("{id} 0 R")).collect();
     objects.push(format!(
@@ -1979,8 +1981,12 @@ fn build_simple_pdf(pages: &[(String, Vec<String>)]) -> Vec<u8> {
         kids.join(" "),
         page_ids.len()
     ));
-    objects.push(String::from("3 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>\nendobj\n"));
-    objects.push(String::from("4 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>\nendobj\n"));
+    objects.push(String::from(
+        "3 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>\nendobj\n",
+    ));
+    objects.push(String::from(
+        "4 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>\nendobj\n",
+    ));
     for (i, (title, lines)) in pages.iter().enumerate() {
         let page_id = 5 + i * 2;
         let content_id = page_id + 1;
@@ -2066,7 +2072,10 @@ async fn batch_daily_pdf_handler(
     match result {
         Ok(rows) => {
             let pages: Vec<(String, Vec<String>)> = if rows.is_empty() {
-                vec![(format!("Daily Invoices ({date})"), vec![String::from("No invoices found for this business date.")])]
+                vec![(
+                    format!("Daily Invoices ({date})"),
+                    vec![String::from("No invoices found for this business date.")],
+                )]
             } else {
                 rows.iter()
                     .map(|row| {
@@ -2077,10 +2086,29 @@ async fn batch_daily_pdf_handler(
                         };
                         let title = format!("Invoice {} ({date})", s("bill_number"));
                         let lines = vec![
-                            format!("Order: #{}  |  Type: {}", s("order_number"), s("order_type")),
-                            format!("Status: {}  |  Method: {}", s("payment_status"), s("payment_method")),
-                            format!("Discount: {:.2}  |  Tax: {:.2}", row.get("discount_amount").and_then(Value::as_f64).unwrap_or(0.0), row.get("tax_amount").and_then(Value::as_f64).unwrap_or(0.0)),
-                            format!("Total: {:.2}", row.get("total_amount").and_then(Value::as_f64).unwrap_or(0.0)),
+                            format!(
+                                "Order: #{}  |  Type: {}",
+                                s("order_number"),
+                                s("order_type")
+                            ),
+                            format!(
+                                "Status: {}  |  Method: {}",
+                                s("payment_status"),
+                                s("payment_method")
+                            ),
+                            format!(
+                                "Discount: {:.2}  |  Tax: {:.2}",
+                                row.get("discount_amount")
+                                    .and_then(Value::as_f64)
+                                    .unwrap_or(0.0),
+                                row.get("tax_amount").and_then(Value::as_f64).unwrap_or(0.0)
+                            ),
+                            format!(
+                                "Total: {:.2}",
+                                row.get("total_amount")
+                                    .and_then(Value::as_f64)
+                                    .unwrap_or(0.0)
+                            ),
                             format!("Issued: {}", s("created_at")),
                         ];
                         (title, lines)

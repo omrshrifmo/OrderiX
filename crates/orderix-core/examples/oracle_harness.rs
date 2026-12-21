@@ -21,7 +21,13 @@ fn run(cases_path: &str, out_path: &str) -> Result<(), Box<dyn std::error::Error
     let cases: Vec<Case> = serde_json::from_str(&raw)?;
     let mut out_cases = Vec::with_capacity(cases.len());
     for c in &cases {
-        let r = compute_line_tax(c.quantity, c.unit_price, c.discount, c.rate_percent, c.inclusive);
+        let r = compute_line_tax(
+            c.quantity,
+            c.unit_price,
+            c.discount,
+            c.rate_percent,
+            c.inclusive,
+        );
         out_cases.push(serde_json::json!({
             "id": c.id,
             "quantity": c.quantity,

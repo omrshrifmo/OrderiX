@@ -178,7 +178,9 @@ fn ensure_revoked_tokens_shape(conn: &Connection) -> DbResult<()> {
         let expires_text = match (&expires_text, expires_ms) {
             (Some(s), _) => Some(s.clone()),
             (None, Some(ms)) => conn
-                .query_row("SELECT datetime(?1 / 1000, 'unixepoch')", [ms], |r| r.get::<_, String>(0))
+                .query_row("SELECT datetime(?1 / 1000, 'unixepoch')", [ms], |r| {
+                    r.get::<_, String>(0)
+                })
                 .optional()?,
             _ => None,
         };
@@ -213,9 +215,7 @@ fn ensure_payment_reversals_fk(conn: &Connection) -> DbResult<()> {
     // rewriting it to (id) would break foreign_key_check.
     let payment_id_is_pk = {
         let mut stmt = conn.prepare("PRAGMA table_info(payments)")?;
-        let cols = stmt.query_map([], |r| {
-            Ok((r.get::<_, String>(1)?, r.get::<_, i64>(5)?))
-        })?;
+        let cols = stmt.query_map([], |r| Ok((r.get::<_, String>(1)?, r.get::<_, i64>(5)?)))?;
         let mut found = false;
         for c in cols {
             let (name, pk) = c?;
@@ -243,11 +243,7 @@ fn ensure_payment_reversals_fk(conn: &Connection) -> DbResult<()> {
     let cols_csv = col_list.join(", ");
     // Read rows into memory (temp-table snapshot unreliable via execute_batch),
     // rebuild with the corrected FK, re-insert with bound parameters.
-    let placeholders = col_list
-        .iter()
-        .map(|_| "?")
-        .collect::<Vec<_>>()
-        .join(", ");
+    let placeholders = col_list.iter().map(|_| "?").collect::<Vec<_>>().join(", ");
     let legacy_rows: Vec<Vec<rusqlite::types::Value>> = {
         let sql = format!("SELECT {cols_csv} FROM payment_reversals");
         let mut stmt = conn.prepare(&sql)?;
@@ -1369,21 +1365,65 @@ pub fn ensure_legacy_upgrade_columns(conn: &Connection) -> DbResult<()> {
     // or inserts into (whatsapp_messages.created_at etc.). Heal every gap so
     // the idempotent 605 batch can run unchanged on any legacy DB.
     for (table, col, def) in [
-        ("price_override_logs", "original_unit_price_minor", "INTEGER NOT NULL DEFAULT 0"),
-        ("price_override_logs", "override_unit_price_minor", "INTEGER NOT NULL DEFAULT 0"),
-        ("price_override_logs", "quantity_micro", "INTEGER NOT NULL DEFAULT 1000000"),
-        ("price_override_logs", "price_delta_total_minor", "INTEGER NOT NULL DEFAULT 0"),
-        ("loyalty_ledger", "amount_minor", "INTEGER NOT NULL DEFAULT 0"),
+        (
+            "price_override_logs",
+            "original_unit_price_minor",
+            "INTEGER NOT NULL DEFAULT 0",
+        ),
+        (
+            "price_override_logs",
+            "override_unit_price_minor",
+            "INTEGER NOT NULL DEFAULT 0",
+        ),
+        (
+            "price_override_logs",
+            "quantity_micro",
+            "INTEGER NOT NULL DEFAULT 1000000",
+        ),
+        (
+            "price_override_logs",
+            "price_delta_total_minor",
+            "INTEGER NOT NULL DEFAULT 0",
+        ),
+        (
+            "loyalty_ledger",
+            "amount_minor",
+            "INTEGER NOT NULL DEFAULT 0",
+        ),
         ("whatsapp_messages", "actor_user_id", "TEXT"),
         ("whatsapp_messages", "external_id", "TEXT"),
         ("whatsapp_messages", "error_message", "TEXT"),
-        ("whatsapp_messages", "created_at", "TEXT NOT NULL DEFAULT (datetime('now'))"),
+        (
+            "whatsapp_messages",
+            "created_at",
+            "TEXT NOT NULL DEFAULT (datetime('now'))",
+        ),
         ("whatsapp_blocklist", "created_by", "TEXT"),
-        ("whatsapp_blocklist", "created_at", "TEXT NOT NULL DEFAULT (datetime('now'))"),
-        ("support_ticket_outbox", "subject", "TEXT NOT NULL DEFAULT ''"),
-        ("support_ticket_outbox", "message", "TEXT NOT NULL DEFAULT ''"),
-        ("support_ticket_outbox", "category", "TEXT NOT NULL DEFAULT 'general'"),
-        ("support_ticket_outbox", "severity", "TEXT NOT NULL DEFAULT 'normal'"),
+        (
+            "whatsapp_blocklist",
+            "created_at",
+            "TEXT NOT NULL DEFAULT (datetime('now'))",
+        ),
+        (
+            "support_ticket_outbox",
+            "subject",
+            "TEXT NOT NULL DEFAULT ''",
+        ),
+        (
+            "support_ticket_outbox",
+            "message",
+            "TEXT NOT NULL DEFAULT ''",
+        ),
+        (
+            "support_ticket_outbox",
+            "category",
+            "TEXT NOT NULL DEFAULT 'general'",
+        ),
+        (
+            "support_ticket_outbox",
+            "severity",
+            "TEXT NOT NULL DEFAULT 'normal'",
+        ),
         ("support_ticket_outbox", "event_code", "TEXT"),
         ("support_ticket_outbox", "correlation_id", "TEXT"),
         ("support_ticket_outbox", "contact_name", "TEXT"),
@@ -1393,7 +1433,11 @@ pub fn ensure_legacy_upgrade_columns(conn: &Connection) -> DbResult<()> {
         ("support_ticket_outbox", "log_tail", "TEXT"),
         // 607 backfill reads/writes these float columns; legacy bills predate them.
         ("bills", "tendered_amount", "REAL NOT NULL DEFAULT 0"),
-        ("bills", "tendered_amount_minor", "INTEGER NOT NULL DEFAULT 0"),
+        (
+            "bills",
+            "tendered_amount_minor",
+            "INTEGER NOT NULL DEFAULT 0",
+        ),
     ] {
         ensure_column_if_missing(conn, table, col, def)?;
     }

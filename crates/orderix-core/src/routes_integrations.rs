@@ -84,11 +84,10 @@ pub fn ensure_w2b_tables(conn: &Connection) -> anyhow::Result<()> {
     let sql = format!(
         "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name IN ({placeholders})"
     );
-    let present: i64 = conn.query_row(
-        &sql,
-        rusqlite::params_from_iter(W2B_TABLES.iter()),
-        |r| r.get(0),
-    )?;
+    let present: i64 =
+        conn.query_row(&sql, rusqlite::params_from_iter(W2B_TABLES.iter()), |r| {
+            r.get(0)
+        })?;
     if (present as usize) < W2B_TABLES.len() {
         // Heal pre-605 column shapes before the batch's indexes/inserts run
         // (shared with the migration runner; idempotent).
