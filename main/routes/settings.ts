@@ -1,5 +1,5 @@
 import { Router, Request, Response } from 'express';
-import expressRateLimit from 'express-rate-limit';
+import { rateLimit as expressRateLimit } from 'express-rate-limit';
 import { getDatabase, now } from '../db';
 import { cloudSync, DEFAULT_CLOUD_SERVER_URL, normalizeCloudServerUrl } from '../services/cloud-sync';
 import { DRIVE_RESTORE_CONFIRMATION, getGoogleDriveErrorCode, googleDrive } from '../services/google-drive';

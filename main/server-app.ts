@@ -1,6 +1,6 @@
 import express, { Express, Request, Response, NextFunction } from 'express';
 import cors from 'cors';
-import expressRateLimit from 'express-rate-limit';
+import { rateLimit as expressRateLimit } from 'express-rate-limit';
 import jwt from 'jsonwebtoken';
 import * as http from 'http';
 import * as path from 'path';
@@ -173,7 +173,7 @@ export function startServerApp(): Promise<void> {
       res.json({
         status: 'ok',
         service: 'OrderiX Server App',
-        version: process.env.npm_package_version || '6.2.0',
+        version: process.env.npm_package_version || '6.3.3',
         timestamp: new Date().toISOString(),
       });
     });

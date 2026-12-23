@@ -1,5 +1,5 @@
 import { Router, Request, Response } from 'express';
-import expressRateLimit from 'express-rate-limit';
+import { rateLimit as expressRateLimit } from 'express-rate-limit';
 import { getDatabase, now, generateShortId } from '../db';
 import { requirePermission } from '../services/authorization';
 

@@ -1,18 +1,21 @@
 'use client';
 
-import React, { useEffect, useMemo, useState } from 'react';
-import { useTranslations } from 'use-intl';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { useLocale, useTranslations } from 'use-intl';
 import { apiFetch, authFetch } from '@/lib/api';
+import KioskAccessibilityBar from '@/components/kiosk/KioskAccessibilityBar';
 
 interface KioskCategory {
   id: string;
   name: string;
+  name_ar?: string | null;
 }
 
 interface KioskProduct {
   id: string;
   category_id: string | null;
   name: string;
+  name_ar?: string | null;
   price: number;
 }
 
@@ -22,6 +25,8 @@ interface KioskCartItem {
 }
 
 export default function KioskPresetPage() {
+  const locale = useLocale();
+  const isAr = locale.startsWith('ar');
   const t = useTranslations('v6Suite');
   const tCommon = useTranslations('common');
   const tOrders = useTranslations('orders');
@@ -35,6 +40,12 @@ export default function KioskPresetPage() {
   const [cart, setCart] = useState<KioskCartItem[]>([]);
   const [submittedOrderNo, setSubmittedOrderNo] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [largeText, setLargeText] = useState(false);
+  const [highContrast, setHighContrast] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [allergenExclude, setAllergenExclude] = useState('');
+  const [allergensMap, setAllergensMap] = useState<Record<string, string[]>>({});
+  const handleAllergensLoaded = useCallback((map: Record<string, string[]>) => setAllergensMap(map), []);
 
   useEffect(() => {
     apiFetch('/api/public/kiosk/menu')
@@ -72,9 +83,17 @@ export default function KioskPresetPage() {
   };
 
   const visibleProducts = useMemo(() => {
-    if (selectedCat === 'all') return products;
-    return products.filter((p) => p.category_id === selectedCat);
-  }, [products, selectedCat]);
+    const q = searchQuery.trim().toLowerCase();
+    return products.filter((p) => {
+      if (selectedCat !== 'all' && p.category_id !== selectedCat) return false;
+      if (q && !p.name.toLowerCase().includes(q) && !(p.name_ar || '').toLowerCase().includes(q)) return false;
+      if (allergenExclude) {
+        const list = allergensMap[p.id] || [];
+        if (list.some((a) => a.toLowerCase() === allergenExclude)) return false;
+      }
+      return true;
+    });
+  }, [products, selectedCat, searchQuery, allergenExclude, allergensMap]);
 
   const cartTotal = useMemo(
     () => cart.reduce((sum, item) => sum + item.product.price * item.quantity, 0),
@@ -125,18 +144,19 @@ export default function KioskPresetPage() {
   };
 
   return (
-    <main className="min-h-screen bg-[#090A0F] dark:bg-[#090A0F] bg-slate-100 text-[#F0F4FF] dark:text-[#F0F4FF] text-slate-900 p-6">
+    <main className={`min-h-screen p-6 ${highContrast ? 'bg-black text-yellow-200' : 'bg-[#090A0F] text-[#F0F4FF]'} ${largeText ? 'text-lg' : ''}`}>
       <div className="max-w-6xl mx-auto space-y-6">
         <header className="border-b border-[#1E2438] pb-4 flex flex-wrap items-center justify-between gap-4">
           <div>
             <h1 className="text-2xl font-bold text-[#00F0FF]">{t('kioskTitle')}</h1>
             <p className="text-sm text-[#8A93B2]">{t('kioskSubtitle')}</p>
           </div>
-          <label className="flex items-center gap-2 text-xs text-[#8A93B2]">
+          <label className="min-h-[48px] px-3 flex items-center gap-2 text-xs text-[#8A93B2]">
             <input
               type="checkbox"
               checked={locked}
               onChange={(e) => setLocked(e.target.checked)}
+              className="w-5 h-5"
             />
             {t('kioskLockToggle')}
           </label>
@@ -145,7 +165,7 @@ export default function KioskPresetPage() {
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <button
             onClick={() => applyPreset('self_ordering_kiosk')}
-            className={`p-5 rounded-xl border text-start space-y-1 ${
+            className={`min-h-[48px] p-5 rounded-xl border text-start space-y-1 ${
               mode === 'self_ordering_kiosk'
                 ? 'bg-[#121521] border-[#00F0FF]'
                 : 'bg-[#121521] border-[#1E2438]'
@@ -157,7 +177,7 @@ export default function KioskPresetPage() {
 
           <button
             onClick={() => applyPreset('qr_pay_at_table')}
-            className={`p-5 rounded-xl border text-start space-y-1 ${
+            className={`min-h-[48px] p-5 rounded-xl border text-start space-y-1 ${
               mode === 'qr_pay_at_table'
                 ? 'bg-[#121521] border-[#10B981]'
                 : 'bg-[#121521] border-[#1E2438]'
@@ -168,6 +188,18 @@ export default function KioskPresetPage() {
           </button>
         </div>
 
+        <KioskAccessibilityBar
+          largeText={largeText}
+          highContrast={highContrast}
+          searchQuery={searchQuery}
+          selectedAllergenExclude={allergenExclude}
+          onToggleLargeText={() => setLargeText((v) => !v)}
+          onToggleHighContrast={() => setHighContrast((v) => !v)}
+          onSearchChange={setSearchQuery}
+          onAllergenExcludeChange={setAllergenExclude}
+          onAllergensLoaded={handleAllergensLoaded}
+        />
+
         {mode === 'qr_pay_at_table' ? (
           <div className="bg-[#121521] p-4 rounded-lg border border-[#1E2438] flex flex-wrap items-center gap-3">
             <input
@@ -175,14 +207,14 @@ export default function KioskPresetPage() {
               value={tableId}
               onChange={(e) => setTableId(e.target.value)}
               aria-label={t('kioskTableLabel')}
-              className="bg-[#090A0F] border border-[#1E2438] rounded px-3 py-1.5 text-sm w-32"
+              className="min-h-[48px] bg-[#090A0F] border border-[#1E2438] rounded px-3 py-1.5 text-sm w-32"
             />
             <span className="text-xs text-[#8A93B2]">
               QR: orderix://pay-at-table/{tableId}
             </span>
             <a
               href={`/pay-at-table?table=${encodeURIComponent(tableId)}`}
-              className="ms-auto px-3 py-1.5 rounded bg-[#10B981] text-[#090A0F] text-xs font-bold"
+              className="min-h-[48px] inline-flex items-center ms-auto px-4 rounded bg-[#10B981] text-[#090A0F] text-xs font-bold"
             >
               {t('kioskOpenPayAtTable')}
             </a>
@@ -200,7 +232,7 @@ export default function KioskPresetPage() {
                 <button
                   type="button"
                   onClick={() => setSelectedCat('all')}
-                  className={`px-3 py-1.5 rounded-full text-xs font-semibold border ${
+                  className={`min-h-[48px] min-w-[48px] px-4 py-2.5 rounded-full text-xs font-semibold border ${
                     selectedCat === 'all' ? 'border-[#00F0FF] text-[#00F0FF]' : 'border-[#1E2438] text-[#8A93B2]'
                   }`}
                 >
@@ -211,11 +243,11 @@ export default function KioskPresetPage() {
                     key={cat.id}
                     type="button"
                     onClick={() => setSelectedCat(cat.id)}
-                    className={`px-3 py-1.5 rounded-full text-xs font-semibold border ${
+                    className={`min-h-[48px] min-w-[48px] px-4 py-2.5 rounded-full text-xs font-semibold border ${
                       selectedCat === cat.id ? 'border-[#00F0FF] text-[#00F0FF]' : 'border-[#1E2438] text-[#8A93B2]'
                     }`}
                   >
-                    {cat.name}
+                    {isAr && cat.name_ar ? cat.name_ar : cat.name}
                   </button>
                 ))}
               </div>
@@ -226,9 +258,9 @@ export default function KioskPresetPage() {
                     key={product.id}
                     type="button"
                     onClick={() => addToCart(product)}
-                    className="rounded-xl bg-[#121521] border border-[#1E2438] hover:border-[#00F0FF] p-4 text-start space-y-1 transition"
+                    className="min-h-[64px] rounded-xl bg-[#121521] border border-[#1E2438] hover:border-[#00F0FF] p-4 text-start space-y-1 transition text-[#F0F4FF]"
                   >
-                    <div className="font-semibold text-sm truncate">{product.name}</div>
+                    <div className="font-semibold text-sm truncate text-[#F0F4FF]">{isAr && product.name_ar ? product.name_ar : product.name}</div>
                     <div className="text-xs font-mono text-[#00F0FF]">{Number(product.price).toFixed(2)}</div>
                   </button>
                 ))}
@@ -248,11 +280,11 @@ export default function KioskPresetPage() {
                 ) : (
                   cart.map((item) => (
                     <div key={item.product.id} className="flex items-center justify-between gap-2 text-xs border-b border-[#1E2438] pb-2">
-                      <span className="truncate flex-1">{item.product.name}</span>
+                      <span className="truncate flex-1">{isAr && item.product.name_ar ? item.product.name_ar : item.product.name}</span>
                       <div className="flex items-center gap-1">
-                        <button type="button" onClick={() => updateQty(item.product.id, -1)} className="px-2 py-0.5 rounded bg-[#090A0F]">-</button>
-                        <span className="w-5 text-center font-mono">{item.quantity}</span>
-                        <button type="button" onClick={() => updateQty(item.product.id, 1)} className="px-2 py-0.5 rounded bg-[#090A0F]">+</button>
+                        <button type="button" onClick={() => updateQty(item.product.id, -1)} className="min-h-[48px] min-w-[48px] rounded bg-[#090A0F]">-</button>
+                        <span className="w-6 text-center font-mono">{item.quantity}</span>
+                        <button type="button" onClick={() => updateQty(item.product.id, 1)} className="min-h-[48px] min-w-[48px] rounded bg-[#090A0F]">+</button>
                       </div>
                     </div>
                   ))
@@ -266,7 +298,7 @@ export default function KioskPresetPage() {
                 type="button"
                 disabled={cart.length === 0 || submitting}
                 onClick={placeKioskOrder}
-                className="w-full py-3 rounded-xl bg-[#00F0FF] text-[#090A0F] font-bold text-sm disabled:opacity-40"
+                className="min-h-[52px] w-full py-3 rounded-xl bg-[#00F0FF] text-[#090A0F] font-bold text-sm disabled:opacity-40"
               >
                 {submitting ? t('kioskSubmitting') : t('kioskSubmitOrder')}
               </button>

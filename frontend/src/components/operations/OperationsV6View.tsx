@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useTranslations } from 'use-intl';
 import { authFetch } from '@/lib/api';
+import GlobalOpsPanel from './GlobalOpsPanel';
 
 export type OperationsV6Tab =
   | 'all'
@@ -420,6 +421,7 @@ export default function OperationsV6Page({ activeTab }: OperationsV6PageProps) {
               {retailAggCard}
             </div>
             {sharedTools}
+            <GlobalOpsPanel />
           </>
         )}
 

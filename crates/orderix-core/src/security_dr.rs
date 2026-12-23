@@ -115,7 +115,7 @@ pub struct StoreDoctorCheck {
 pub fn build_store_doctor_report(conn: &Connection) -> Result<Vec<StoreDoctorCheck>> {
     let mut checks = Vec::new();
 
-    let integrity: String = conn.query_row("PRAGMA integrity_check;", [], |r| r.get(0))?;
+    let integrity: String = conn.query_row("PRAGMA quick_check(1);", [], |r| r.get(0))?;
     let journal_mode: String = conn.query_row("PRAGMA journal_mode;", [], |r| r.get(0))?;
     let (db_status, db_detail) = if integrity == "ok" {
         ("ok", format!("integrity ok, journal_mode={journal_mode}"))

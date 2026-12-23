@@ -1298,6 +1298,359 @@ pub fn send_tcp_9100(host: &str, port: u16, bytes: &[u8]) -> Result<()> {
     Ok(())
 }
 
+#[derive(Debug, Clone)]
+pub struct A4ShapedTableRow {
+    pub col_item: String,
+    pub col_qty: String,
+    pub col_unit: String,
+    pub col_amount: String,
+    pub bold: bool,
+}
+
+#[derive(Debug, Clone)]
+pub struct A4ShapedDocSpec {
+    pub is_rtl: bool,
+    pub title: String,
+    pub doc_number: String,
+    pub issue_date: String,
+    pub company_name: String,
+    pub company_tax_id: Option<String>,
+    pub counterparty_name: Option<String>,
+    pub bank_details: Option<String>,
+    pub headers: (String, String, String, String),
+    pub rows: Vec<A4ShapedTableRow>,
+    pub totals: Vec<(String, String, bool)>,
+    pub notes: Option<String>,
+    pub qr_modules: Option<(usize, Vec<bool>)>,
+}
+
+/// PDF 1.4 §3.3.4 RunLengthDecode encoder (128 = EOD).
+pub fn pdf_run_length_encode(data: &[u8]) -> Vec<u8> {
+    let mut out = Vec::with_capacity(data.len() / 4 + 16);
+    let n = data.len();
+    let mut i = 0;
+    while i < n {
+        let b = data[i];
+        let mut run = 1usize;
+        while i + run < n && data[i + run] == b && run < 128 {
+            run += 1;
+        }
+        if run >= 3 {
+            out.push((257 - run) as u8);
+            out.push(b);
+            i += run;
+        } else {
+            let start = i;
+            let mut lit_len = 0usize;
+            while i < n && lit_len < 128 {
+                let cur = data[i];
+                let mut ahead = 1usize;
+                while i + ahead < n && data[i + ahead] == cur && ahead < 3 {
+                    ahead += 1;
+                }
+                if ahead >= 3 && lit_len > 0 {
+                    break;
+                }
+                i += 1;
+                lit_len += 1;
+            }
+            out.push((lit_len - 1) as u8);
+            out.extend_from_slice(&data[start..start + lit_len]);
+        }
+    }
+    out.push(128);
+    out
+}
+
+const A4_W: usize = 1190;
+const A4_H: usize = 1684;
+const A4_ROW_BYTES: usize = A4_W.div_ceil(8); // 149 bytes/row; 1 = white, 0 = black ink
+
+fn set_a4_black_px(bitmap: &mut [u8], ink_pixels: &mut usize, x: i32, y: i32) {
+    if x >= 0 && (x as usize) < A4_W && y >= 0 && (y as usize) < A4_H {
+        let ux = x as usize;
+        let uy = y as usize;
+        let idx = uy * A4_ROW_BYTES + (ux / 8);
+        let mask = 1u8 << (7 - (ux % 8));
+        if (bitmap[idx] & mask) != 0 {
+            bitmap[idx] &= !mask;
+            *ink_pixels += 1;
+        }
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn draw_a4_box_text(
+    font_system: &mut FontSystem,
+    swash_cache: &mut SwashCache,
+    bitmap: &mut [u8],
+    ink_pixels: &mut usize,
+    text: &str,
+    box_x: i32,
+    box_y: i32,
+    box_w: u32,
+    font_size: f32,
+    bold: bool,
+    align: cosmic_text::Align,
+) -> i32 {
+    if text.trim().is_empty() {
+        return 0;
+    }
+    let line_h = (font_size * 1.35).ceil();
+    let mut buf = Buffer::new(font_system, Metrics::new(font_size, line_h));
+    buf.set_size(Some(box_w as f32), None);
+    let attrs = Attrs::new()
+        .family(Family::Name("Cairo"))
+        .weight(if bold { Weight::BOLD } else { Weight::NORMAL });
+    buf.set_text(text, &attrs, Shaping::Advanced, Some(align));
+    buf.shape_until_scroll(font_system, false);
+    let runs = buf.layout_runs().count().max(1) as i32;
+    buf.draw(
+        font_system,
+        swash_cache,
+        TextColor::rgb(0, 0, 0),
+        |gx, gy, _gw, _gh, color| {
+            if color.a() >= 88 {
+                set_a4_black_px(bitmap, ink_pixels, box_x + gx, box_y + gy);
+            }
+        },
+    );
+    runs * (line_h as i32)
+}
+
+/// Renders a branded A4 (`595 x 842 pt` at `1190 x 1684 px` 144 DPI) `%PDF-1.4` binary
+/// with HarfBuzz-shaped (`Cairo-Regular.ttf` / `Cairo-Bold.ttf`) connected Arabic RTL & English text,
+/// table borders, and optional scannable fiscal QR matrix.
+pub fn render_a4_shaped_pdf_bytes(spec: &A4ShapedDocSpec) -> (Vec<u8>, usize) {
+    const W: usize = A4_W;
+    const H: usize = A4_H;
+
+    let mut bitmap = vec![0xFFu8; A4_ROW_BYTES * H];
+    let mut ink_pixels = 0usize;
+
+    let mut font_system = FontSystem::new();
+    font_system.db_mut().load_font_data(CAIRO_REGULAR.to_vec());
+    font_system.db_mut().load_font_data(CAIRO_BOLD.to_vec());
+    let mut swash_cache = SwashCache::new();
+
+    let margin = 64i32;
+    let content_w = (W as i32) - margin * 2; // 1062 px
+
+    // Stamp optional QR matrix (4x4 px per module)
+    if let Some((qsize, ref mods)) = spec.qr_modules
+        && qsize > 0
+        && mods.len() >= qsize * qsize
+    {
+        let scale = (140 / qsize).clamp(2, 5);
+        let qr_px = (qsize * scale) as i32;
+        let qx0 = if spec.is_rtl {
+            margin
+        } else {
+            margin + content_w - qr_px
+        };
+        let qy0 = 64i32;
+        for r in 0..qsize {
+            for c in 0..qsize {
+                if mods[r * qsize + c] {
+                    for dy in 0..(scale as i32) {
+                        for dx in 0..(scale as i32) {
+                            set_a4_black_px(
+                                &mut bitmap,
+                                &mut ink_pixels,
+                                qx0 + (c as i32) * (scale as i32) + dx,
+                                qy0 + (r as i32) * (scale as i32) + dy,
+                            );
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    let primary_align = if spec.is_rtl {
+        cosmic_text::Align::Right
+    } else {
+        cosmic_text::Align::Left
+    };
+    let opposite_align = if spec.is_rtl {
+        cosmic_text::Align::Left
+    } else {
+        cosmic_text::Align::Right
+    };
+
+    // Header block
+    let hdr_w = (content_w - 170) as u32;
+    let hdr_x = if spec.is_rtl { margin + 170 } else { margin };
+    let mut y = 60i32;
+    y += draw_a4_box_text(&mut font_system, &mut swash_cache, &mut bitmap, &mut ink_pixels, &spec.title, hdr_x, y, hdr_w, 34.0, true, primary_align) + 4;
+    y += draw_a4_box_text(&mut font_system, &mut swash_cache, &mut bitmap, &mut ink_pixels, &spec.company_name, hdr_x, y, hdr_w, 22.0, true, primary_align) + 2;
+    if let Some(ref tid) = spec.company_tax_id {
+        let lbl = if spec.is_rtl {
+            format!("الرقم الضريبي / RIN: {tid}")
+        } else {
+            format!("Tax ID / RIN: {tid}")
+        };
+        y += draw_a4_box_text(&mut font_system, &mut swash_cache, &mut bitmap, &mut ink_pixels, &lbl, hdr_x, y, hdr_w, 18.0, false, primary_align) + 2;
+    }
+    let meta_line = if spec.is_rtl {
+        format!("رقم المستند: #{}   |   التاريخ: {}", spec.doc_number, spec.issue_date)
+    } else {
+        format!("Document #: {}   |   Date: {}", spec.doc_number, spec.issue_date)
+    };
+    y += draw_a4_box_text(&mut font_system, &mut swash_cache, &mut bitmap, &mut ink_pixels, &meta_line, hdr_x, y, hdr_w, 18.0, false, primary_align) + 4;
+    if let Some(ref cp) = spec.counterparty_name {
+        let cp_lbl = if spec.is_rtl {
+            format!("الطرف الثاني / العميل: {cp}")
+        } else {
+            format!("Counterparty / Client: {cp}")
+        };
+        y += draw_a4_box_text(&mut font_system, &mut swash_cache, &mut bitmap, &mut ink_pixels, &cp_lbl, hdr_x, y, hdr_w, 18.0, false, primary_align) + 4;
+    }
+    if let Some(ref bank) = spec.bank_details {
+        y += draw_a4_box_text(&mut font_system, &mut swash_cache, &mut bitmap, &mut ink_pixels, bank, hdr_x, y, hdr_w, 16.0, false, primary_align) + 4;
+    }
+
+    y = y.max(225) + 12;
+    for thick in 0..3 {
+        for x in margin..(margin + content_w) {
+            set_a4_black_px(&mut bitmap, &mut ink_pixels, x, y + thick);
+        }
+    }
+    y += 16;
+
+    // 4-column table layout (mirrored automatically for RTL)
+    let col_widths = [522u32, 140u32, 190u32, 210u32]; // sum = 1062
+    let col_x: [(i32, u32, cosmic_text::Align); 4] = if spec.is_rtl {
+        // RTL right-to-left: Item on right, then Qty, Unit, Amount on left
+        let x3 = margin;
+        let x2 = x3 + col_widths[3] as i32;
+        let x1 = x2 + col_widths[2] as i32;
+        let x0 = x1 + col_widths[1] as i32;
+        [
+            (x0, col_widths[0], cosmic_text::Align::Right),
+            (x1, col_widths[1], cosmic_text::Align::Center),
+            (x2, col_widths[2], cosmic_text::Align::Left),
+            (x3, col_widths[3], cosmic_text::Align::Left),
+        ]
+    } else {
+        let x0 = margin;
+        let x1 = x0 + col_widths[0] as i32;
+        let x2 = x1 + col_widths[1] as i32;
+        let x3 = x2 + col_widths[2] as i32;
+        [
+            (x0, col_widths[0], cosmic_text::Align::Left),
+            (x1, col_widths[1], cosmic_text::Align::Center),
+            (x2, col_widths[2], cosmic_text::Align::Right),
+            (x3, col_widths[3], cosmic_text::Align::Right),
+        ]
+    };
+
+    // Table header
+    let h0 = draw_a4_box_text(&mut font_system, &mut swash_cache, &mut bitmap, &mut ink_pixels, &spec.headers.0, col_x[0].0, y, col_x[0].1, 19.0, true, col_x[0].2);
+    let _ = draw_a4_box_text(&mut font_system, &mut swash_cache, &mut bitmap, &mut ink_pixels, &spec.headers.1, col_x[1].0, y, col_x[1].1, 19.0, true, col_x[1].2);
+    let _ = draw_a4_box_text(&mut font_system, &mut swash_cache, &mut bitmap, &mut ink_pixels, &spec.headers.2, col_x[2].0, y, col_x[2].1, 19.0, true, col_x[2].2);
+    let _ = draw_a4_box_text(&mut font_system, &mut swash_cache, &mut bitmap, &mut ink_pixels, &spec.headers.3, col_x[3].0, y, col_x[3].1, 19.0, true, col_x[3].2);
+    y += h0.max(28) + 8;
+    for thick in 0..2 {
+        for x in margin..(margin + content_w) {
+            set_a4_black_px(&mut bitmap, &mut ink_pixels, x, y + thick);
+        }
+    }
+    y += 10;
+
+    // Table rows
+    for row in &spec.rows {
+        if y > (H as i32) - 260 {
+            break;
+        }
+        let rh = draw_a4_box_text(&mut font_system, &mut swash_cache, &mut bitmap, &mut ink_pixels, &row.col_item, col_x[0].0, y, col_x[0].1, 18.0, row.bold, col_x[0].2);
+        let _ = draw_a4_box_text(&mut font_system, &mut swash_cache, &mut bitmap, &mut ink_pixels, &row.col_qty, col_x[1].0, y, col_x[1].1, 18.0, row.bold, col_x[1].2);
+        let _ = draw_a4_box_text(&mut font_system, &mut swash_cache, &mut bitmap, &mut ink_pixels, &row.col_unit, col_x[2].0, y, col_x[2].1, 18.0, row.bold, col_x[2].2);
+        let _ = draw_a4_box_text(&mut font_system, &mut swash_cache, &mut bitmap, &mut ink_pixels, &row.col_amount, col_x[3].0, y, col_x[3].1, 18.0, row.bold, col_x[3].2);
+        y += rh.max(26) + 8;
+        for x in (margin..(margin + content_w)).step_by(2) {
+            set_a4_black_px(&mut bitmap, &mut ink_pixels, x, y);
+        }
+        y += 8;
+    }
+
+    y += 14;
+    let tot_w = 430i32;
+    let tot_x = if spec.is_rtl {
+        margin
+    } else {
+        margin + content_w - tot_w
+    };
+    for (lbl, val, is_grand) in &spec.totals {
+        if *is_grand {
+            for thick in 0..2 {
+                for x in tot_x..(tot_x + tot_w) {
+                    set_a4_black_px(&mut bitmap, &mut ink_pixels, x, y + thick);
+                }
+            }
+            y += 8;
+        }
+        let fsz = if *is_grand { 22.0 } else { 18.0 };
+        let (lx, rx) = if spec.is_rtl {
+            (tot_x + 200, tot_x)
+        } else {
+            (tot_x, tot_x + 230)
+        };
+        let th = draw_a4_box_text(&mut font_system, &mut swash_cache, &mut bitmap, &mut ink_pixels, lbl, lx, y, 230, fsz, *is_grand, primary_align);
+        let _ = draw_a4_box_text(&mut font_system, &mut swash_cache, &mut bitmap, &mut ink_pixels, val, rx, y, 200, fsz, *is_grand, opposite_align);
+        y += th.max(26) + 6;
+    }
+
+    if let Some(ref notes) = spec.notes {
+        y += 18;
+        let _ = draw_a4_box_text(&mut font_system, &mut swash_cache, &mut bitmap, &mut ink_pixels, notes, margin, y, content_w as u32, 16.0, false, primary_align);
+    }
+
+    let rle_stream = pdf_run_length_encode(&bitmap);
+    let content_stream = b"q\n595 0 0 842 0 0 cm\n/Im1 Do\nQ\n";
+
+    let mut pdf = Vec::<u8>::with_capacity(rle_stream.len() + 1024);
+    pdf.extend_from_slice(b"%PDF-1.4\n%\xE2\xE3\xCF\xD3\n");
+    let mut offsets = [0usize; 6];
+
+    let obj1 = b"1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n";
+    let obj2 = b"2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n";
+    let obj3 = b"3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /XObject << /Im1 4 0 R >> >> /Contents 5 0 R >>\nendobj\n";
+    let obj4_hdr = format!(
+        "4 0 obj\n<< /Type /XObject /Subtype /Image /Width {W} /Height {H} /ColorSpace /DeviceGray /BitsPerComponent 1 /Filter /RunLengthDecode /Length {} >>\nstream\n",
+        rle_stream.len()
+    );
+    let obj5_hdr = format!(
+        "5 0 obj\n<< /Length {} >>\nstream\n",
+        content_stream.len()
+    );
+
+    offsets[1] = pdf.len();
+    pdf.extend_from_slice(obj1);
+    offsets[2] = pdf.len();
+    pdf.extend_from_slice(obj2);
+    offsets[3] = pdf.len();
+    pdf.extend_from_slice(obj3);
+    offsets[4] = pdf.len();
+    pdf.extend_from_slice(obj4_hdr.as_bytes());
+    pdf.extend_from_slice(&rle_stream);
+    pdf.extend_from_slice(b"\nendstream\nendobj\n");
+    offsets[5] = pdf.len();
+    pdf.extend_from_slice(obj5_hdr.as_bytes());
+    pdf.extend_from_slice(content_stream);
+    pdf.extend_from_slice(b"endstream\nendobj\n");
+
+    let xref_pos = pdf.len();
+    pdf.extend_from_slice(b"xref\n0 6\n0000000000 65535 f \n");
+    for off in &offsets[1..] {
+        pdf.extend_from_slice(format!("{off:010} 00000 n \n").as_bytes());
+    }
+    pdf.extend_from_slice(
+        format!("trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n{xref_pos}\n%%EOF\n").as_bytes(),
+    );
+    (pdf, ink_pixels)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1498,5 +1851,51 @@ mod tests {
         let kot_bytes = rasterize_kot_document_json(&kot_req).unwrap();
         assert!(kot_bytes.starts_with(b"\x1b\x40\x1d\x76\x30"));
         assert!(kot_bytes.len() > 1000);
+    }
+
+    #[test]
+    fn test_render_a4_shaped_arabic_pdf_with_qr() {
+        let size = 21usize;
+        let mut mods = vec![false; size * size];
+        for r in 0..size {
+            for c in 0..size {
+                if (r < 7 && c < 7) || (r < 7 && c >= size - 7) || (r >= size - 7 && c < 7) || (r + c) % 3 == 0 {
+                    mods[r * size + c] = true;
+                }
+            }
+        }
+        let spec = A4ShapedDocSpec {
+            title: "فاتورة ضريبية - مقهى أوردركس".to_string(),
+            company_name: "OrderiX Cairo Flagship".to_string(),
+            company_tax_id: Some("482-910-357".to_string()),
+            counterparty_name: Some("عميل تجريبي".to_string()),
+            doc_number: "INV-2026-0001".to_string(),
+            issue_date: "2026-12-23".to_string(),
+            is_rtl: true,
+            headers: (
+                "الصنف".to_string(),
+                "الكمية".to_string(),
+                "السعر".to_string(),
+                "الإجمالي".to_string(),
+            ),
+            rows: vec![A4ShapedTableRow {
+                col_item: "سبانش لاتيه مثلج".to_string(),
+                col_qty: "2".to_string(),
+                col_unit: "95.00".to_string(),
+                col_amount: "190.00".to_string(),
+                bold: false,
+            }],
+            totals: vec![
+                ("المجموع الفرعي".to_string(), "190.00 EGP".to_string(), false),
+                ("الإجمالي النهائي".to_string(), "242.59 EGP".to_string(), true),
+            ],
+            bank_details: None,
+            notes: Some("شكراً لزيارتكم".to_string()),
+            qr_modules: Some((size, mods)),
+        };
+        let (pdf, ink_pixels) = render_a4_shaped_pdf_bytes(&spec);
+        assert!(pdf.starts_with(b"%PDF-1.4"));
+        assert!(pdf.ends_with(b"%%EOF\n"));
+        assert!(ink_pixels > 5000, "expected >5000 ink pixels, got {ink_pixels}");
     }
 }

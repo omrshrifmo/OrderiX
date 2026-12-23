@@ -9,6 +9,7 @@ import GlobalNotifications from '@/components/layout/GlobalNotifications';
 import SyncStatusBar from '@/components/layout/SyncStatusBar';
 import TitleBar from '@/components/layout/TitleBar';
 import LicenseRenewalBanner from '@/components/layout/LicenseRenewalBanner';
+import LanFailoverBanner from '@/components/layout/LanFailoverBanner';
 import { usePrinterStatusSync } from '@/hooks/usePrinter';
 import CommandPalette from '@/components/layout/CommandPalette';
 import { WhatsNewModal } from '@/components/layout/WhatsNewModal';
@@ -27,6 +28,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
       <SidebarProvider defaultOpen className="flex h-screen min-h-0 flex-col w-full" style={{ minHeight: 0 }}>
         <TitleBar />
         <LicenseRenewalBanner />
+        <LanFailoverBanner />
         <SyncStatusBar />
         <div className="flex min-h-0 flex-1 w-full overflow-hidden">
           {!isKds && <AppSidebar />}

@@ -12,7 +12,7 @@ import { customerPwaRoutes } from './routes/customer-pwa';
 import { getJWTSecret } from './security/jwt-secret';
 import { databaseMaintenanceMiddleware, getDbHealth, isDatabaseMaintenanceActive, isKdsEnabled } from './db';
 import { setupKdsWebSocket } from './services/kds';
-import expressRateLimit from 'express-rate-limit';
+import { rateLimit as expressRateLimit } from 'express-rate-limit';
 import { staticRouteRateLimit, corsOptions, getUserAuthStatus, isAllowedPrivateIp, isTokenRevoked, isTokenStale } from './middleware/security';
 import { initFromDb as initWhatsAppFromDb } from './services/whatsapp';
 import { initWinBackBackgroundJob } from './services/whatsapp-winback';
@@ -216,7 +216,7 @@ export function startServer(): Promise<void> {
         status: db.ok ? 'ok' : 'error',
         db: db.ok ? 'ok' : db.error,
         service: 'OrderiX Local API',
-        version: process.env.npm_package_version || '6.2.0',
+        version: process.env.npm_package_version || '6.3.3',
         timestamp: new Date().toISOString(),
       });
     });

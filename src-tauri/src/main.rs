@@ -70,10 +70,10 @@ fn resolve_bind_addr() -> [u8; 4] {
     if std::env::var("ORDERIX_LOCAL_ONLY").as_deref() == Ok("1") {
         return [127, 0, 0, 1];
     }
-    if let Ok(raw) = std::env::var("ORDERIX_BIND_HOST") {
-        if let Ok(ip) = raw.trim().parse::<std::net::Ipv4Addr>() {
-            return ip.octets();
-        }
+    if let Ok(raw) = std::env::var("ORDERIX_BIND_HOST")
+        && let Ok(ip) = raw.trim().parse::<std::net::Ipv4Addr>()
+    {
+        return ip.octets();
     }
     [0, 0, 0, 0]
 }

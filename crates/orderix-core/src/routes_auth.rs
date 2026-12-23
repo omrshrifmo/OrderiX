@@ -220,9 +220,9 @@ pub fn extract_bearer_token(headers: &HeaderMap) -> Option<String> {
 fn build_local_tenant_json(conn: &rusqlite::Connection, user_id: &str, role: &str) -> Value {
     let mut settings = serde_json::Map::new();
     for (k, v) in [
-        ("country", "TH"),
-        ("currency", "THB"),
-        ("timezone", "Asia/Bangkok"),
+        ("country", ""),
+        ("currency", "USD"),
+        ("timezone", "UTC"),
         ("billing_type", "prepaid"),
         ("business_type", "restaurant"),
         ("tables_required", "false"),
@@ -261,9 +261,9 @@ fn build_local_tenant_json(conn: &rusqlite::Connection, user_id: &str, role: &st
         "status": "active",
         "business_type": get_str("business_type", "restaurant"),
         "language": get_str("language", "en"),
-        "country": get_str("country", "TH"),
-        "currency": get_str("currency", "THB"),
-        "timezone": get_str("timezone", "Asia/Bangkok"),
+        "country": get_str("country", ""),
+        "currency": get_str("currency", "USD"),
+        "timezone": get_str("timezone", "UTC"),
         "billing_type": get_str("billing_type", "prepaid"),
         "permission_ids": perms
     })

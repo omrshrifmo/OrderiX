@@ -20,6 +20,7 @@ import type { Table, Order, OrderItem, CartItem } from '@/lib/types';
 import { useFormatCurrency } from '@/hooks/useFormatCurrency';
 import { fractionalQuantityStep, roundToQuantityPrecision } from '@/lib/utils';
 import { displayProductName } from '@/lib/product-display-name';
+import { PosMultiCurrencyUpsellBar } from '@/components/pos/PosMultiCurrencyUpsellBar';
 
 interface Props {
   tables: Table[];
@@ -496,6 +497,10 @@ export default function CartPanel({ tables, submitting, onPlaceOrder, onEditItem
           </Button>
         </div>
       </div>
+      <PosMultiCurrencyUpsellBar
+        totalMinor={Math.round(cart.subtotal() * 100)}
+        firstProductId={cart.items[0]?.product.id}
+      />
     </div>
   );
 }

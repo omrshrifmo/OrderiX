@@ -39,6 +39,11 @@ const BUNDLED_PACKS: &[BundledPackDef] = &[
         json_str: include_str!("../../../main/tax-packs/community-argentina.json"),
     },
     BundledPackDef {
+        id: "community-egypt",
+        country: "EG",
+        json_str: include_str!("../../../main/tax-packs/community-egypt.json"),
+    },
+    BundledPackDef {
         id: "community-france",
         country: "FR",
         json_str: include_str!("../../../main/tax-packs/community-france.json"),
@@ -158,6 +163,7 @@ fn find_bundled_pack(pack_id_or_country: &str) -> Option<Value> {
     for b in BUNDLED_PACKS {
         if b.id.eq_ignore_ascii_case(needle)
             || b.country.eq_ignore_ascii_case(needle)
+            || (lower == "egypt" && b.country == "EG")
             || (lower == "ksa" && b.country == "SA")
             || (lower == "usa" && b.country == "US")
         {
@@ -1215,7 +1221,7 @@ async fn save_manual_tax_config(
             "country": country,
             "jurisdiction": "*",
             "effectiveFrom": "2026-01-01",
-            "publishedAt": chrono::Utc::now().format("%Y-%m-%d").to_string(),
+            "publishedAt": crate::accounting::business_date_for_store(conn),
             "minFloVersion": "2.4.0",
             "inclusivePricingDefault": inclusive,
             "categories": categories_json,

@@ -422,6 +422,7 @@ export function getDbPath(): string {
     : path.resolve(__dirname, '..');
   const userDataPath = app.isPackaged ? app.getPath('userData') : projectRoot;
   if (process.env.ORDERIX_DB_PATH) return process.env.ORDERIX_DB_PATH;
+  if (process.env.FLO_DEV_USER_DATA) return path.join(process.env.FLO_DEV_USER_DATA, 'flo.db');
   return path.join(userDataPath, 'flo.db');
 }
 

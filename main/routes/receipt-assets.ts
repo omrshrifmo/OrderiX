@@ -1,5 +1,5 @@
 import { Router, Request, Response } from 'express';
-import expressRateLimit from 'express-rate-limit';
+import { rateLimit as expressRateLimit } from 'express-rate-limit';
 import { requirePermission } from '../services/authorization';
 import { asyncHandler } from '../middleware/async-handler';
 import {

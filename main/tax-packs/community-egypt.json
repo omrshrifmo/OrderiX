@@ -1,0 +1,63 @@
+{
+  "schemaVersion": 1,
+  "id": "community-egypt",
+  "publisher": "OrderiX Community",
+  "sourceType": "community",
+  "version": "1.0.0",
+  "country": "EG",
+  "jurisdiction": "*",
+  "currency": "EGP",
+  "effectiveFrom": "2026-01-01",
+  "publishedAt": "2026-12-22",
+  "minFloVersion": "2.4.0",
+  "taxPoint": "finalized_at",
+  "inclusivePricingDefault": false,
+  "registrationNumberLabel": "Tax Registration Number (RIN)",
+  "registrationNumberFormat": {
+    "pattern": "^\\d{9}$",
+    "description": "9-digit Egyptian Tax Authority (ETA) Registration Number (RIN)"
+  },
+  "categories": [
+    { "id": "standard", "label": "Standard (VAT 14%)", "ruleIds": ["vat_14"] },
+    { "id": "packaging", "label": "Packaging (VAT 14%)", "ruleIds": ["vat_14"] },
+    { "id": "delivery", "label": "Delivery (VAT 14%)", "ruleIds": ["vat_14"] },
+    { "id": "service_charge", "label": "Dine-in Service Charge (12% + VAT 14%)", "ruleIds": ["service_12", "vat_14"] },
+    { "id": "addon", "label": "Add-on (VAT 14%)", "ruleIds": ["vat_14"] },
+    { "id": "exempt", "label": "VAT Exempt", "ruleIds": [] },
+    { "id": "unclassified", "label": "Unclassified (VAT 14%)", "ruleIds": ["vat_14"] }
+  ],
+  "defaultCategories": {
+    "product": "standard",
+    "packaging": "packaging",
+    "delivery": "delivery",
+    "service_charge": "service_charge",
+    "addon": "addon"
+  },
+  "unclassifiedCategoryId": "unclassified",
+  "rules": [
+    {
+      "id": "service_12",
+      "label": "Service Charge",
+      "type": "percent",
+      "categoryIds": ["service_charge"],
+      "rate": "12"
+    },
+    {
+      "id": "vat_14",
+      "label": "VAT",
+      "type": "percent",
+      "categoryIds": ["standard", "packaging", "delivery", "service_charge", "addon", "unclassified"],
+      "rate": "14"
+    }
+  ],
+  "taxRounding": {
+    "scope": "document",
+    "method": "half_up",
+    "decimalPlaces": 2,
+    "remainderAllocation": "largest_remainder"
+  },
+  "payableRounding": {
+    "increment": "0.01",
+    "method": "half_up"
+  }
+}

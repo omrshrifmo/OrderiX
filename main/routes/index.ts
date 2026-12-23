@@ -58,7 +58,7 @@ import { cloudSync } from '../services/cloud-sync';
 import { parsePhoneE164, stripPhoneDigits } from '../lib/phone';
 import QRCode from 'qrcode';
 import { asyncHandler } from '../middleware/async-handler';
-import expressRateLimit from 'express-rate-limit';
+import { rateLimit as expressRateLimit } from 'express-rate-limit';
 
 // Distinguish unregistered store error from cloud connectivity failure.
 function isUnregisteredCloudError(error: any): boolean {
@@ -118,7 +118,7 @@ export function registerRoutes(app: Express): void {
   });
   app.get('/owner-app/sw.js', (_req, res) => {
     res.setHeader('Content-Type', 'application/javascript');
-    res.send(`const CACHE_NAME='orderix-owner-cache-v6.2.0';self.addEventListener('install',e=>e.waitUntil(caches.open(CACHE_NAME).then(c=>c.addAll(['/owner-app','/owner-app/manifest.json'])).then(()=>self.skipWaiting())));self.addEventListener('activate',e=>e.waitUntil(self.clients.claim()));self.addEventListener('fetch',e=>e.respondWith(caches.match(e.request).then(r=>r||fetch(e.request))));`);
+    res.send(`const CACHE_NAME='orderix-owner-cache-v6.3.3';self.addEventListener('install',e=>e.waitUntil(caches.open(CACHE_NAME).then(c=>c.addAll(['/owner-app','/owner-app/manifest.json'])).then(()=>self.skipWaiting())));self.addEventListener('activate',e=>e.waitUntil(self.clients.claim()));self.addEventListener('fetch',e=>e.respondWith(caches.match(e.request).then(r=>r||fetch(e.request))));`);
   });
 
   // OrderiX Sovereign Suites (CoreAdmin, Owner Pulse, LocalOrderHub)

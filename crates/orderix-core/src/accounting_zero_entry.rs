@@ -63,9 +63,9 @@ pub fn spawn_overhead_accrual_worker(db: std::sync::Arc<crate::db::OrderixDb>) {
         let mut interval = tokio::time::interval(std::time::Duration::from_secs(3600));
         loop {
             interval.tick().await;
-            let today = chrono::Utc::now().format("%Y-%m-%d").to_string();
             let _ = db
                 .write(move |conn| {
+                    let today = crate::accounting::business_date_for_store(conn);
                     let res = run_daily_overhead_accrual(conn, &today)?;
                     Ok(serde_json::to_value(res)?)
                 })

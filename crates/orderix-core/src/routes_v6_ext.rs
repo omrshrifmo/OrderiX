@@ -16,8 +16,8 @@ use crate::accounting_statutory::{
 use crate::card_replacement::{reconcile_cashless_webhook, settle_closed_loop_wallet_or_tab};
 use crate::importers::{
     ImportKind, ImporterSource, execute_coa_import, execute_competitor_import_auto,
-    execute_customers_import, execute_opening_balances_import, execute_recipes_import,
-    execute_suppliers_import, list_import_batches, rollback_import_batch,
+    execute_customers_import, execute_historical_orders_import, execute_opening_balances_import,
+    execute_recipes_import, execute_suppliers_import, list_import_batches, rollback_import_batch,
 };
 use crate::intelligence::{execute_owner_bi_genui_query, reconcile_di_decision_ledger};
 use crate::messaging_omnichannel::{
@@ -654,7 +654,7 @@ async fn v6_support_bundle_handler(State(st): State<AppState>) -> impl IntoRespo
             })
             .unwrap_or(0);
         Ok(serde_json::json!({
-            "bundle_version": "6.2.0",
+            "bundle_version": env!("CARGO_PKG_VERSION"),
             "redacted": true,
             "pii_included": false,
             "generated_at_ms": chrono::Utc::now().timestamp_millis(),
@@ -808,10 +808,10 @@ async fn v6_list_overheads_handler(State(st): State<AppState>) -> impl IntoRespo
 }
 
 async fn v6_overheads_handler(State(st): State<AppState>) -> impl IntoResponse {
-    let today = chrono::Utc::now().format("%Y-%m-%d").to_string();
     match st
         .db
         .write(move |conn| {
+            let today = crate::accounting::business_date_for_store(conn);
             let res = crate::accounting_zero_entry::run_daily_overhead_accrual(conn, &today)?;
             Ok(serde_json::to_value(res)?)
         })
@@ -1166,11 +1166,10 @@ async fn v6_eas13_handler(
 }
 
 async fn v6_breakeven_handler(State(st): State<AppState>) -> impl IntoResponse {
-    let today = chrono::Utc::now().format("%Y-%m-%d").to_string();
-    match st
-        .db
-        .read(move |conn| crate::intelligence::compute_daily_breakeven_meter(conn, &today))
-    {
+    match st.db.read(move |conn| {
+        let today = crate::accounting::business_date_for_store(conn);
+        crate::intelligence::compute_daily_breakeven_meter(conn, &today)
+    }) {
         Ok(val) => (StatusCode::OK, Json(val)).into_response(),
         Err(e) => err_resp(e),
     }
@@ -1892,6 +1891,11 @@ async fn v6_migration_import_handler(
             ImportKind::OpeningBalances => {
                 let rep =
                     execute_opening_balances_import(conn, req.source, &req.payload, req.dry_run)?;
+                Ok(serde_json::to_value(rep)?)
+            }
+            ImportKind::HistoricalOrders => {
+                let rep =
+                    execute_historical_orders_import(conn, req.source, &req.payload, req.dry_run)?;
                 Ok(serde_json::to_value(rep)?)
             }
         })

@@ -239,6 +239,32 @@ pub fn ensure_forward_compatible_columns(conn: &Connection) -> Result<()> {
             ON stock_logs(created_at DESC);
         CREATE INDEX IF NOT EXISTS idx_products_active_cat
             ON products(is_active, deleted_at, category_id, sort_order);
+        CREATE INDEX IF NOT EXISTS idx_order_items_order_id
+            ON order_items(order_id);
+        CREATE INDEX IF NOT EXISTS idx_order_items_product_id
+            ON order_items(product_id);
+        CREATE INDEX IF NOT EXISTS idx_orders_table_status_created
+            ON orders(table_id, status, created_at DESC);
+        CREATE INDEX IF NOT EXISTS idx_orders_status_created
+            ON orders(status, created_at DESC);
+        CREATE INDEX IF NOT EXISTS idx_orders_customer_id
+            ON orders(customer_id);
+        CREATE INDEX IF NOT EXISTS idx_bills_paid_at_desc
+            ON bills(paid_at DESC);
+        CREATE INDEX IF NOT EXISTS idx_bills_created_at_desc
+            ON bills(created_at DESC);
+        CREATE INDEX IF NOT EXISTS idx_bills_shift_id
+            ON bills(shift_id);
+        CREATE INDEX IF NOT EXISTS idx_refunds_bill_id
+            ON refunds(bill_id);
+        CREATE INDEX IF NOT EXISTS idx_refunds_shift_created
+            ON refunds(shift_id, created_at);
+        CREATE INDEX IF NOT EXISTS idx_cash_sessions_status_opened
+            ON cash_sessions(status, opened_at DESC);
+        CREATE INDEX IF NOT EXISTS idx_cash_closures_created_desc
+            ON cash_closures(created_at DESC);
+        CREATE INDEX IF NOT EXISTS idx_refunds_order_id
+            ON refunds(order_id);
         ",
     )?;
     Ok(())

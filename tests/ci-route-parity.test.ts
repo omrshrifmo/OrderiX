@@ -813,15 +813,22 @@ export function extractFrontendCalls(repoRoot = REPO_ROOT): { httpCalls: Fronten
       const arg = balanced.content.trim();
       let wsExpr = arg;
       if (/^[A-Za-z_$][A-Za-z0-9_$]*$/.test(arg)) {
-        // Look backwards in the file for the closest `const/let <arg> = ...`
+        // Look backwards in the file for the closest assignment to <arg> (preferring non-empty value)
         const before = clean.slice(Math.max(0, match.index - 1200), match.index);
-        const assignMatches = [...before.matchAll(new RegExp(`\\b(?:const|let|var)\\s+${arg}\\s*=\\s*([^;\\n]+)`, 'g'))];
+        const assignMatches = [...before.matchAll(new RegExp(`\\b(?:(?:const|let|var)\\s+)?${arg}\\s*=\\s*([^;=\\n][^;\\n]*)`, 'g'))]
+          .map((m) => m[1].trim())
+          .filter((rhs) => rhs !== "''" && rhs !== '""' && rhs !== '``');
         if (assignMatches.length > 0) {
-          wsExpr = assignMatches[assignMatches.length - 1][1].trim();
+          wsExpr = assignMatches[assignMatches.length - 1];
         }
       }
+      const resolveHelperMatch = wsExpr.match(/\bresolveWsUrl\s*\(\s*(['"`])([^'"`]+)\1/);
       const wsPathMatch = wsExpr.match(/\/\/(?:\$\{[^}]+\}|[^/`'"]+)(\/[^`'"]*)/);
-      const rawWsPath = wsPathMatch ? wsPathMatch[1] : wsExpr;
+      const rawWsPath = resolveHelperMatch
+        ? resolveHelperMatch[2]
+        : wsPathMatch
+          ? wsPathMatch[1]
+          : wsExpr;
       wsCalls.push({
         path: normalizeRoutePath(rawWsPath, false),
         rawPath: rawWsPath,

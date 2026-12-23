@@ -24,7 +24,7 @@ fn main() -> Result<()> {
         "bench" => cmd_bench(&args[2..]),
         _ => {
             println!("orderix-cli v{}", env!("CARGO_PKG_VERSION"));
-            println!("Commands: migrate | rollback | keygen | import | backup | restore | bench");
+            println!("Commands: serve | migrate | rollback | keygen | import | backup | restore | bench");
             Ok(())
         }
     }
@@ -103,7 +103,7 @@ fn cmd_keygen(args: &[String]) -> Result<()> {
 
 fn cmd_import(args: &[String]) -> Result<()> {
     let source_str = flag_val(args, "--source")
-        .context("--source foodics|odoo|quickbooks|zoho|loyverse|daftra|excel required")?;
+        .context("--source foodics|odoo|erpnext|square|toast|quickbooks|zoho|loyverse|daftra|excel required")?;
     let csv_path = PathBuf::from(flag_val(args, "--file").context("--file <csv|json> required")?);
     let db_path = PathBuf::from(flag_val(args, "--db").context("--db <path> required")?);
     let kind = flag_val(args, "--kind").unwrap_or("catalog");
@@ -111,6 +111,9 @@ fn cmd_import(args: &[String]) -> Result<()> {
     let source = match source_str {
         "foodics" => ImporterSource::Foodics,
         "odoo" => ImporterSource::Odoo,
+        "erpnext" => ImporterSource::ErpNext,
+        "square" => ImporterSource::Square,
+        "toast" => ImporterSource::Toast,
         "quickbooks" => ImporterSource::QuickBooks,
         "zoho" => ImporterSource::Zoho,
         "loyverse" => ImporterSource::Loyverse,
@@ -122,6 +125,11 @@ fn cmd_import(args: &[String]) -> Result<()> {
     orderix_core::schema::init_schema(&conn)?;
     if kind.eq_ignore_ascii_case("coa") {
         let report = execute_coa_import(&mut conn, source, &raw, dry_run)?;
+        println!("{}", serde_json::to_string_pretty(&report)?);
+    } else if kind.eq_ignore_ascii_case("historical_orders") || kind.eq_ignore_ascii_case("orders") {
+        let report = orderix_core::importers::execute_historical_orders_import(
+            &mut conn, source, &raw, dry_run,
+        )?;
         println!("{}", serde_json::to_string_pretty(&report)?);
     } else {
         let report = execute_competitor_import_auto(&mut conn, source, &raw, dry_run)?;

@@ -91,8 +91,8 @@ pub fn load_kds_orders_json(
         "SELECT o.id, o.order_number, o.daily_token, o.type, o.status,
                 o.table_id, t.number AS table_number, o.created_at, o.notes
          FROM orders o
-         LEFT JOIN tables t ON CAST(t.id AS TEXT) = CAST(o.table_id AS TEXT)
-         WHERE COALESCE(o.status, 'pending') IN ('pending', 'preparing', 'ready', 'served')
+         LEFT JOIN tables t ON t.id = o.table_id
+         WHERE o.status IN ('pending', 'preparing', 'ready', 'served')
          ORDER BY o.created_at ASC
          LIMIT 200",
     )?;
@@ -141,13 +141,13 @@ pub fn load_kds_orders_json(
             created_at,
             notes,
         ) = row?;
-        let mut items_stmt = conn.prepare(
+        let mut items_stmt = conn.prepare_cached(
             "SELECT oi.id, oi.product_id, oi.product_name, oi.variant_id, oi.quantity,
                     oi.status, oi.special_instructions, oi.station_id, oi.seat_number, oi.course,
                     p.category_id
              FROM order_items oi
-             LEFT JOIN products p ON CAST(p.id AS TEXT) = CAST(oi.product_id AS TEXT)
-             WHERE CAST(oi.order_id AS TEXT) = ?1
+             LEFT JOIN products p ON p.id = oi.product_id
+             WHERE oi.order_id = ?1
                AND COALESCE(oi.status, 'pending') NOT IN ('cancelled', 'voided')
              ORDER BY oi.id ASC",
         )?;
@@ -224,7 +224,7 @@ pub fn load_kds_orders_json(
 
             let addons = query_rows_params(
                 conn,
-                "SELECT * FROM order_item_addons WHERE CAST(order_item_id AS TEXT) = ?1",
+                "SELECT * FROM order_item_addons WHERE order_item_id = ?1",
                 &[item_id.clone().into()],
             )
             .unwrap_or_default();
@@ -274,21 +274,21 @@ fn update_kds_item_status_in_db(
 ) -> anyhow::Result<Value> {
     let order_id: String = conn
         .query_row(
-            "SELECT CAST(order_id AS TEXT) FROM order_items WHERE CAST(id AS TEXT) = ?1 LIMIT 1",
+            "SELECT CAST(order_id AS TEXT) FROM order_items WHERE id = ?1 LIMIT 1",
             [item_id],
             |r| r.get(0),
         )
         .map_err(|_| anyhow::anyhow!("ERR_404:Order item not found"))?;
 
     conn.execute(
-        "UPDATE order_items SET status = ?1 WHERE CAST(id AS TEXT) = ?2",
+        "UPDATE order_items SET status = ?1 WHERE id = ?2",
         rusqlite::params![new_status, item_id],
     )?;
 
     // Derive parent order status from active order_items
     let mut stmt = conn.prepare(
         "SELECT COALESCE(status, 'pending') FROM order_items
-         WHERE CAST(order_id AS TEXT) = ?1 AND COALESCE(status, '') NOT IN ('cancelled', 'voided')",
+         WHERE order_id = ?1 AND COALESCE(status, '') NOT IN ('cancelled', 'voided')",
     )?;
     let statuses: Vec<String> = stmt
         .query_map([&order_id], |r| r.get(0))?
@@ -314,7 +314,7 @@ fn update_kds_item_status_in_db(
     };
 
     conn.execute(
-        "UPDATE orders SET status = ?1, updated_at = datetime('now') WHERE CAST(id AS TEXT) = ?2 AND COALESCE(status, '') != 'completed'",
+        "UPDATE orders SET status = ?1, updated_at = datetime('now') WHERE id = ?2 AND COALESCE(status, '') != 'completed'",
         rusqlite::params![derived_order_status, order_id],
     )?;
 
@@ -1351,19 +1351,14 @@ async fn public_kiosk_order_handler(
                 subtotal += db_price * item.quantity;
                 resolved.push((pid, pname, item.variant_id.clone(), item.quantity, db_price));
             }
-            let taxes_on: bool = tx
-                .query_row(
-                    "SELECT value FROM settings WHERE key = 'taxes_enabled'",
-                    [],
-                    |r| r.get::<_, String>(0),
-                )
-                .map(|v| v == "true")
-                .unwrap_or(false);
             subtotal = round2(subtotal);
-            let tax_amount = if taxes_on { round2(subtotal * 0.07) } else { 0.0 };
-            let total = round2(subtotal + tax_amount);
+            let subtotal_minor = (subtotal * 100.0).round() as i64;
+            let (_svc_minor, tax_minor, total_minor) =
+                crate::accounting::compute_order_charges_minor(&tx, "takeaway", subtotal_minor);
+            let tax_amount = tax_minor as f64 / 100.0;
+            let total = total_minor as f64 / 100.0;
             let oid = Uuid::new_v4().to_string();
-            let bdate = Utc::now().format("%Y-%m-%d").to_string();
+            let bdate = crate::accounting::business_date_for_store(&tx);
             let token_num: i64 = tx
                 .query_row(
                     "SELECT COALESCE(MAX(daily_token), 0) + 1 FROM orders WHERE COALESCE(business_date, substr(created_at, 1, 10)) = ?1",
@@ -1485,7 +1480,7 @@ async fn public_pay_at_table_bill_handler(
         let bill_row: Option<(String, String, f64, f64, String)> = conn
             .query_row(
                 "SELECT CAST(id AS TEXT), bill_number, COALESCE(total, 0), COALESCE(paid_amount, 0), COALESCE(payment_status, 'unpaid')
-                 FROM bills WHERE CAST(order_id AS TEXT) = ?1 ORDER BY rowid DESC LIMIT 1",
+                 FROM bills WHERE order_id = ?1 ORDER BY rowid DESC LIMIT 1",
                 [&oid],
                 |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?)),
             )
@@ -1521,7 +1516,7 @@ async fn public_pay_at_table_bill_handler(
         let items = query_rows_params(
             conn,
             "SELECT CAST(id AS TEXT) AS id, product_name, quantity, unit_price, total AS total_price, total
-             FROM order_items WHERE CAST(order_id AS TEXT) = ?1 AND COALESCE(status, '') NOT IN ('cancelled', 'voided')",
+             FROM order_items WHERE order_id = ?1 AND COALESCE(status, '') NOT IN ('cancelled', 'voided')",
             &[oid.into()],
         )?;
 
@@ -1600,7 +1595,7 @@ async fn public_pay_at_table_pay_handler(
             let bill_info: Option<(String, String, f64, f64)> = tx
                 .query_row(
                     "SELECT CAST(id AS TEXT), CAST(order_id AS TEXT), COALESCE(total, 0), COALESCE(paid_amount, 0)
-                     FROM bills WHERE CAST(id AS TEXT) = ?1 OR CAST(order_id AS TEXT) = ?1 LIMIT 1",
+                     FROM bills WHERE id = ?1 OR order_id = ?1 LIMIT 1",
                     [&bill_or_order_id],
                     |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)),
                 )
@@ -1611,7 +1606,7 @@ async fn public_pay_at_table_pay_handler(
                 None => {
                     let ototal: f64 = tx
                         .query_row(
-                            "SELECT COALESCE(total, 0) FROM orders WHERE CAST(id AS TEXT) = ?1 LIMIT 1",
+                            "SELECT COALESCE(total, 0) FROM orders WHERE id = ?1 LIMIT 1",
                             [&bill_or_order_id],
                             |r| r.get(0),
                         )
@@ -1647,13 +1642,13 @@ async fn public_pay_at_table_pay_handler(
                      payment_status = ?4,
                      payment_method = ?5,
                      paid_at = CASE WHEN ?4 = 'paid' THEN COALESCE(paid_at, datetime('now')) ELSE paid_at END
-                 WHERE CAST(id AS TEXT) = ?6",
+                 WHERE id = ?6",
                 rusqlite::params![new_paid, tip, new_balance, new_status, method, bid],
             )?;
             if fully_paid {
                 tx.execute(
                     "UPDATE orders SET status = 'completed', payment_method = ?1, settled_at = datetime('now'), updated_at = datetime('now')
-                     WHERE CAST(id AS TEXT) = ?2",
+                     WHERE id = ?2",
                     rusqlite::params![method, oid],
                 )?;
             }

@@ -741,7 +741,7 @@ pub fn reconcile_di_decision_ledger(
     let now_ms = chrono::Utc::now().timestamp_millis();
     let decided_date = chrono::DateTime::from_timestamp_millis(decided_at_ms)
         .map(|dt| dt.format("%Y-%m-%d").to_string())
-        .unwrap_or_else(|| chrono::Utc::now().format("%Y-%m-%d").to_string());
+        .unwrap_or_else(|| crate::accounting::business_date_for_store(conn));
     let decided_naive = chrono::NaiveDate::parse_from_str(&decided_date, "%Y-%m-%d")
         .unwrap_or_else(|_| chrono::Utc::now().date_naive());
 
@@ -778,7 +778,7 @@ pub fn execute_owner_bi_genui_query(
     conn: &Connection,
     branch_id: &str,
 ) -> Result<Vec<SafeGenUiCard>> {
-    let today = chrono::Utc::now().format("%Y-%m-%d").to_string();
+    let today = crate::accounting::business_date_for_store(conn);
     let pulse = crate::accounting::compute_human_pulse(conn, &today)?;
     let void_count: i64 = conn.query_row(
         "SELECT COUNT(*) FROM orders WHERE status = 'cancelled'",

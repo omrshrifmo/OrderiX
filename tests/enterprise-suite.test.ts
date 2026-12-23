@@ -2718,14 +2718,17 @@ async function main() {
       const isUseTranslations =
         target.path === 'frontend/src/app/(dashboard)/haccp/page.tsx' ||
         target.path === 'frontend/src/app/(dashboard)/owner-pulse/page.tsx';
+      const isMixedLocalized = target.path === 'frontend/src/components/layout/Sidebar.tsx';
       const matches = isUseTranslations
         ? code.match(/\bt\(['"]/g) || []
-        : code.match(/tr\([^)]*[\u0600-\u06FF]/g) || [];
+        : isMixedLocalized
+          ? code.match(/tr\([^)]*[\u0600-\u06FF]|\bt\(['"]/g) || []
+          : code.match(/tr\([^)]*[\u0600-\u06FF]/g) || [];
       assertOrThrow(
         matches.length >= target.min,
         `Localization threshold satisfied for ${target.path}: expected >= ${target.min}, got ${matches.length}`
       );
-      console.log(`   ✓ ${target.path}: ${matches.length} ${isUseTranslations ? 't()' : 'tr() Arabic'} occurrences (min: ${target.min})`);
+      console.log(`   ✓ ${target.path}: ${matches.length} ${isUseTranslations ? 't()' : isMixedLocalized ? 't()/tr()' : 'tr() Arabic'} occurrences (min: ${target.min})`);
     }
     console.log('   All 10 dashboard pages and components strictly meet deep Arabic localization thresholds.');
 

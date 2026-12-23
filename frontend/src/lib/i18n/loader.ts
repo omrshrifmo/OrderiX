@@ -1,14 +1,16 @@
 import en from './messages/en.json';
+import ar from './messages/ar.json';
 import { LANGUAGES, type Language } from './languages';
 
 export type Messages = Record<string, unknown>;
 
-/** Shared locale message loader and cache with bundled English cold-boot
- * fallback and deduplicated in-flight dynamic chunk fetches. */
+/** Shared locale message loader and cache with bundled English + Arabic cold-boot
+ * support and deduplicated in-flight dynamic chunk fetches for other locales. */
 const messageCache = new Map<Language, Messages>();
 const inFlightPromises = new Map<Language, Promise<Messages>>();
 
 messageCache.set('en', en as Messages);
+messageCache.set('ar', ar as Messages);
 
 /** Synchronously cached messages for a language (undefined until loaded). */
 export function getCachedMessages(lang: Language): Messages | undefined {

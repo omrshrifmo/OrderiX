@@ -552,6 +552,11 @@ pub fn is_o1_auth_exempt(method: &Method, path: &str) -> bool {
     {
         return true;
     }
+    if *method == Method::GET
+        && (path == "/api/openapi.json" || path.starts_with("/api/commercial/legal/"))
+    {
+        return true;
+    }
     false
 }
 

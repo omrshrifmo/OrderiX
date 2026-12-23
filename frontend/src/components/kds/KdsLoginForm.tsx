@@ -3,13 +3,17 @@
 import { ChefHat } from 'lucide-react';
 import { useTranslations } from 'use-intl';
 import type { UseKdsConnectionResult } from '@/hooks/useKdsConnection';
+import { LanguageQuickSwitch } from '@/components/layout/LanguageQuickSwitch';
 
 export function KdsLoginForm({ conn }: { conn: UseKdsConnectionResult }) {
   const t = useTranslations('kds');
   const tAuth = useTranslations('auth');
   return (
     <div className="min-h-screen bg-background flex items-center justify-center p-4">
-      <div className="bg-card rounded-2xl shadow-xl p-8 w-full max-w-md">
+      <div className="bg-card rounded-2xl shadow-xl p-8 w-full max-w-md relative">
+        <div className="flex justify-end mb-4">
+          <LanguageQuickSwitch />
+        </div>
         <div className="text-center mb-8">
           <ChefHat size={48} className="mx-auto text-brand mb-4" />
           <h1 className="text-2xl font-bold text-foreground">{t('title')}</h1>

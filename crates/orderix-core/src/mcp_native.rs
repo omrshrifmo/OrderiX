@@ -217,7 +217,7 @@ pub async fn submit_order(st: &AppState, items: &Value) -> Result<String> {
     st.db
         .write(move |conn| {
             let tx = conn.unchecked_transaction()?;
-            let business_date = chrono::Utc::now().format("%Y-%m-%d").to_string();
+            let business_date = crate::accounting::business_date_for_store(&tx);
             let daily_token: i64 = tx.query_row(
                 "SELECT COALESCE(MAX(daily_token), 0) + 1 FROM orders WHERE business_date = ?1",
                 [&business_date],
@@ -530,10 +530,10 @@ pub async fn call_tool(
             if remote {
                 return forward_node(headers, node_url, "/api/owner-pulse/live", "GET", None).await;
             }
-            let today = chrono::Utc::now().format("%Y-%m-%d").to_string();
-            let pulse = st
-                .db
-                .read(move |conn| crate::accounting::compute_human_pulse(conn, &today))?;
+            let pulse = st.db.read(move |conn| {
+                let today = crate::accounting::business_date_for_store(conn);
+                crate::accounting::compute_human_pulse(conn, &today)
+            })?;
             Ok(serde_json::to_value(pulse).unwrap_or(json!({})))
         }
         "orderix_core_admin_overview" => {

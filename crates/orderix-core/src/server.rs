@@ -67,6 +67,13 @@ pub struct AppState {
 impl AppState {
     pub fn new(db: OrderixDb, data_dir: PathBuf, role: NodeTopologyRole) -> Result<Self> {
         crate::routes_integrations::ensure_w2b_ready(&db)?;
+        if let Ok(init_conn) = rusqlite::Connection::open(db.db_path()) {
+            let _ = init_conn.busy_timeout(Duration::from_secs(5));
+            let _ = crate::routes_commercial_openapi::ensure_commercial_tables(&init_conn);
+            let _ = crate::routes_global_fiscal_psp_ewa::ensure_gl_tables_and_accounts(&init_conn);
+            let _ = crate::routes_business_os::ensure_os_tables(&init_conn);
+            let _ = crate::routes_moats_ops::ensure_moats_tables(&init_conn);
+        }
         let search = CatalogSearchIndex::new();
         db.read(|conn| search.reload_from_db(conn))?;
         let lan_tls = generate_or_load_lan_tls(&data_dir.join("certs"), &[])?;
@@ -369,6 +376,16 @@ pub fn build_api_router(state: AppState) -> Router {
         .route("/api/core-admin/schema-health", post(schema_health_handler))
         .route("/api/failover/status", get(failover_status_handler))
         .route("/api/failover/promote", post(failover_promote_handler))
+        .route("/api/failover/configure", post(failover_configure_handler))
+        .route("/api/failover/heartbeat", post(failover_heartbeat_handler))
+        .route(
+            "/api/failover/check-election",
+            post(failover_check_election_handler),
+        )
+        .route(
+            "/api/failover/reconcile-events",
+            post(failover_reconcile_events_handler),
+        )
         .route("/api/backup/usb-mirror", post(usb_mirror_handler))
         .route("/api/backup/restore", post(usb_restore_handler))
         .route("/api/backup/recovery-qr", get(backup_recovery_qr_handler))
@@ -427,6 +444,12 @@ pub fn build_api_router(state: AppState) -> Router {
         .merge(crate::routes_inventory::build_inventory_router())
         .merge(crate::routes_printers_assets::build_printers_assets_router())
         .merge(crate::routes_tax::build_tax_router())
+        .merge(crate::routes_global_ops::build_global_ops_router())
+        .merge(crate::routes_enterprise_suite::build_enterprise_suite_router())
+        .merge(crate::routes_commercial_openapi::build_commercial_openapi_router())
+        .merge(crate::routes_global_fiscal_psp_ewa::build_global_fiscal_psp_ewa_router())
+        .merge(crate::routes_business_os::build_business_os_router())
+        .merge(crate::routes_moats_ops::build_moats_ops_router())
         .merge(crate::routes_orders_cash::orders_cash_router())
         .merge(crate::routes_kds_public::kds_public_router())
         .fallback_service(
@@ -1085,7 +1108,7 @@ async fn create_order_handler(
             let order_id = Uuid::new_v4().to_string();
             let bdate = req
                 .business_date
-                .unwrap_or_else(|| chrono::Utc::now().format("%Y-%m-%d").to_string());
+                .unwrap_or_else(|| crate::accounting::business_date_for_store(conn));
             let token: i64 = conn
                 .query_row(
                     "SELECT COALESCE(MAX(daily_token), 0) + 1 FROM orders WHERE business_date = ?1",
@@ -1137,28 +1160,22 @@ async fn create_order_handler(
                     price,
                 ));
             }
-            let taxes_on = conn
-                .query_row(
-                    "SELECT value FROM settings WHERE key = 'taxes_enabled'",
-                    [],
-                    |r| r.get::<_, String>(0),
-                )
-                .map(|v| v == "true")
-                .unwrap_or(false);
             let subtotal = round2(subtotal);
-            let tax_amount = if taxes_on {
-                round2(subtotal * 0.07)
-            } else {
-                0.0
-            };
-            let total = round2(subtotal + tax_amount);
+            let subtotal_minor = major_to_minor(subtotal);
+            let (service_charge_minor, tax_minor, total_minor) =
+                crate::accounting::compute_order_charges_minor(conn, &o_type, subtotal_minor);
+            let tax_amount = tax_minor as f64 / 100.0;
+            let service_charge = service_charge_minor as f64 / 100.0;
+            let total = total_minor as f64 / 100.0;
+            let bdate = crate::accounting::business_date_for_store(conn);
 
             let initial_status = req.status.unwrap_or_else(|| "pending".to_string());
             conn.execute(
-                "INSERT INTO orders (id, order_number, daily_token, type, status, table_id, user_id, shift_id, business_date, subtotal, tax_amount, total, subtotal_minor, tax_amount_minor, total_minor)
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15)",
-                rusqlite::params![&order_id, &order_number, token, &o_type, &initial_status, &req.table_id, &actor, &req.shift_id, &bdate, subtotal, tax_amount, total, major_to_minor(subtotal), major_to_minor(tax_amount), major_to_minor(total)],
+                "INSERT INTO orders (id, order_number, daily_token, type, status, table_id, user_id, shift_id, business_date, subtotal, tax_amount, total, subtotal_minor, tax_amount_minor, service_charge_minor, total_minor)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16)",
+                rusqlite::params![&order_id, &order_number, token, &o_type, &initial_status, &req.table_id, &actor, &req.shift_id, &bdate, subtotal, tax_amount, total, subtotal_minor, tax_minor, service_charge_minor, total_minor],
             )?;
+            let _ = service_charge;
 
             let mut item_rows = Vec::with_capacity(resolved_items.len());
             for (product_id, product_name, variant_id, addon_ids, quantity, unit_price) in &resolved_items {
@@ -1685,6 +1702,153 @@ async fn failover_promote_handler(State(st): State<AppState>) -> impl IntoRespon
 }
 
 #[derive(Deserialize)]
+struct FailoverConfigureReq {
+    role: NodeTopologyRole,
+    primary_hub_url: Option<String>,
+    auto_failover_timeout_ms: Option<i64>,
+}
+
+async fn failover_configure_handler(
+    State(st): State<AppState>,
+    Json(req): Json<FailoverConfigureReq>,
+) -> impl IntoResponse {
+    Json(st.topology.configure_node(
+        req.role,
+        req.primary_hub_url,
+        req.auto_failover_timeout_ms,
+    ))
+}
+
+#[derive(Deserialize)]
+struct FailoverHeartbeatReq {
+    node_id: String,
+    epoch: u64,
+    snapshot_sha256: Option<String>,
+}
+
+async fn failover_heartbeat_handler(
+    State(st): State<AppState>,
+    Json(req): Json<FailoverHeartbeatReq>,
+) -> impl IntoResponse {
+    let now_ms = chrono::Utc::now().timestamp_millis();
+    match st
+        .topology
+        .receive_heartbeat(&req.node_id, req.epoch, req.snapshot_sha256, now_ms)
+    {
+        Ok(status) => (StatusCode::OK, Json(serde_json::json!({ "accepted": true, "status": status }))).into_response(),
+        Err(active_epoch) => (
+            StatusCode::CONFLICT,
+            [(
+                HeaderName::from_static("x-orderix-fenced-epoch"),
+                active_epoch.to_string(),
+            )],
+            Json(serde_json::json!({
+                "accepted": false,
+                "fenced": true,
+                "caller_epoch": req.epoch,
+                "active_epoch": active_epoch,
+                "reason": "stale primary epoch fenced to prevent split-brain",
+            })),
+        )
+            .into_response(),
+    }
+}
+
+#[derive(Deserialize)]
+struct FailoverCheckReq {
+    simulated_elapsed_ms: Option<i64>,
+}
+
+async fn failover_check_election_handler(
+    State(st): State<AppState>,
+    body: Option<Json<FailoverCheckReq>>,
+) -> impl IntoResponse {
+    let extra = body.and_then(|b| b.simulated_elapsed_ms).unwrap_or(0).max(0);
+    let now_ms = chrono::Utc::now().timestamp_millis() + extra;
+    let (promoted, status) = st.topology.check_auto_failover(now_ms);
+    Json(serde_json::json!({ "auto_promoted": promoted, "status": status }))
+}
+
+#[derive(Deserialize)]
+struct ReplayEventItem {
+    event_id: String,
+    order_number: Option<String>,
+    order_type: Option<String>,
+    total_minor: Option<i64>,
+}
+
+#[derive(Deserialize)]
+struct ReconcileEventsReq {
+    events: Vec<ReplayEventItem>,
+}
+
+async fn failover_reconcile_events_handler(
+    State(st): State<AppState>,
+    Json(req): Json<ReconcileEventsReq>,
+) -> impl IntoResponse {
+    let topo = st.topology.clone();
+    match st
+        .db
+        .write(move |conn| {
+            conn.execute_batch(
+                "CREATE TABLE IF NOT EXISTS failover_replayed_events (
+                    event_id TEXT PRIMARY KEY,
+                    order_id TEXT,
+                    replayed_at TEXT NOT NULL DEFAULT (datetime('now'))
+                );",
+            )?;
+            let mut replayed = 0u64;
+            let mut duplicates_skipped = 0u64;
+            for ev in req.events {
+                let exists: i64 = conn
+                    .query_row(
+                        "SELECT COUNT(*) FROM failover_replayed_events WHERE event_id = ?1",
+                        [&ev.event_id],
+                        |r| r.get(0),
+                    )
+                    .unwrap_or(0);
+                if exists > 0 {
+                    duplicates_skipped += 1;
+                    continue;
+                }
+                let oid = format!("replay-{}", ev.event_id);
+                let num = ev.order_number.unwrap_or_else(|| format!("RPL-{}", ev.event_id));
+                let otype = ev.order_type.unwrap_or_else(|| "takeaway".into());
+                let tot_minor = ev.total_minor.unwrap_or(0);
+                let bdate = crate::accounting::business_date_for_store(conn);
+                let _ = conn.execute(
+                    "INSERT OR IGNORE INTO orders (id, order_number, type, status, business_date, subtotal, total, subtotal_minor, total_minor)
+                     VALUES (?1, ?2, ?3, 'open', ?4, ?5, ?5, ?6, ?6)",
+                    rusqlite::params![oid, num, otype, bdate, tot_minor as f64 / 100.0, tot_minor],
+                );
+                conn.execute(
+                    "INSERT INTO failover_replayed_events (event_id, order_id) VALUES (?1, ?2)",
+                    rusqlite::params![ev.event_id, oid],
+                )?;
+                replayed += 1;
+            }
+            Ok(serde_json::json!({
+                "replayed": replayed,
+                "duplicates_skipped": duplicates_skipped,
+            }))
+        })
+        .await
+    {
+        Ok(val) => {
+            if let Some(n) = val["replayed"].as_u64() {
+                topo.record_replayed_events(n);
+            }
+            (StatusCode::OK, Json(val)).into_response()
+        }
+        Err(e) => (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(serde_json::json!({ "error": e.to_string() })),
+        )
+            .into_response(),
+    }
+}
+
+#[derive(Deserialize)]
 struct UsbMirrorReq {
     mirror_dir: String,
     passphrase: String,
@@ -2080,6 +2244,22 @@ pub async fn start_unified_servers(state: AppState, bind_host: [u8; 4]) -> Resul
     orderix_print::spawn_print_jobs_worker(db_path.clone());
     crate::messaging_omnichannel::spawn_outbox_drainer_worker(db_path.clone());
     crate::workforce_cctv::spawn_cctv_pdpl_purge_worker(db_path);
+    let watcher_topo = state.topology.clone();
+    tokio::spawn(async move {
+        let mut interval = tokio::time::interval(Duration::from_secs(1));
+        loop {
+            interval.tick().await;
+            let (promoted, status) =
+                watcher_topo.check_auto_failover(chrono::Utc::now().timestamp_millis());
+            if promoted {
+                tracing::warn!(
+                    epoch = status.epoch,
+                    node_id = %status.node_id,
+                    "WarmStandby auto-promoted to PrimaryHub after heartbeat timeout"
+                );
+            }
+        }
+    });
     let api_addr = SocketAddr::from((bind_host, 3001));
     let kds_addr = SocketAddr::from((bind_host, 3002));
     let pwa_addr = SocketAddr::from((bind_host, 3003));
@@ -2185,11 +2365,10 @@ async fn finance_wizard_handler(
 }
 
 async fn finance_pulse_handler(State(st): State<AppState>) -> impl IntoResponse {
-    let today = chrono::Utc::now().format("%Y-%m-%d").to_string();
-    match st
-        .db
-        .read(move |conn| crate::accounting::compute_human_pulse(conn, &today))
-    {
+    match st.db.read(move |conn| {
+        let today = crate::accounting::business_date_for_store(conn);
+        crate::accounting::compute_human_pulse(conn, &today)
+    }) {
         Ok(pulse) => (StatusCode::OK, Json(pulse)).into_response(),
         Err(e) => (
             StatusCode::INTERNAL_SERVER_ERROR,
@@ -2210,12 +2389,12 @@ async fn finance_accrue_handler(
     Json(req): Json<AccrueReq>,
 ) -> impl IntoResponse {
     let branch_id = req.branch_id.unwrap_or_else(|| "branch-1".to_string());
-    let entry_date = req
-        .entry_date
-        .unwrap_or_else(|| chrono::Utc::now().format("%Y-%m-%d").to_string());
+    let req_entry_date = req.entry_date;
     match st
         .db
         .write(move |conn| {
+            let entry_date = req_entry_date
+                .unwrap_or_else(|| crate::accounting::business_date_for_store(conn));
             let accrued = crate::accounting::accrue_daily_overhead(conn, &branch_id, &entry_date)?;
             Ok(serde_json::json!({ "ok": true, "accrued_minor": accrued }))
         })
@@ -2313,7 +2492,7 @@ async fn pos_checkout_v6_handler(
         .write(move |conn| {
             let branch_id = req.branch_id.as_deref().unwrap_or("branch-1");
             let terminal_id = req.terminal_id.as_deref().unwrap_or("term-1");
-            let entry_date = chrono::Utc::now().format("%Y-%m-%d").to_string();
+            let entry_date = crate::accounting::business_date_for_store(conn);
             let now_ms = chrono::Utc::now().timestamp_millis();
 
             let (service_minor, vat_minor, grand_total_minor) =
@@ -2594,7 +2773,7 @@ async fn pos_partial_refund_v6_handler(
                 )?;
             }
 
-            let entry_date = chrono::Utc::now().format("%Y-%m-%d").to_string();
+            let entry_date = crate::accounting::business_date_for_store(conn);
             let mut gl_lines = vec![("4101", req.refund_amount_minor, 0, None)];
             for (tender, amt) in &allocations {
                 let acct = if tender == "CASH" { "1101" } else { "1102" };
@@ -2914,7 +3093,22 @@ async fn break_glass_handler(
     }
 }
 
-async fn store_doctor_handler(State(st): State<AppState>) -> impl IntoResponse {
+async fn store_doctor_handler(
+    State(st): State<AppState>,
+    user_ext: Option<axum::extract::Extension<crate::security::AuthenticatedUser>>,
+) -> impl IntoResponse {
+    if let Some(axum::extract::Extension(user)) = user_ext
+        && !matches!(
+            user.role.to_ascii_lowercase().as_str(),
+            "owner" | "manager" | "admin" | "auditor"
+        )
+    {
+        return (
+            StatusCode::FORBIDDEN,
+            Json(serde_json::json!({ "error": "Insufficient permissions for store diagnostics" })),
+        )
+            .into_response();
+    }
     let pubkey = st.custom_license_pubkey_pem.clone();
     match st.db.read(move |conn| {
         let mut checks = crate::security_dr::build_store_doctor_report(conn)?;

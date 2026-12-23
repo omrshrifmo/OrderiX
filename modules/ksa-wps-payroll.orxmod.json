@@ -8,7 +8,7 @@
   "ram_ceiling_mb": 16,
   "cpu_fuel_limit": 500000,
   "epoch_timeout_ms": 2000,
-  "table_prefix": "hr_",
+  "table_prefix": "mod_ksa_wps_payroll_",
   "subscriptions": [
     "payroll.run.completed",
     "payroll.wps.exported"
@@ -18,7 +18,7 @@
       "hr_employee_profiles",
       "hr_payroll_runs"
     ],
-    "db_write_prefix": "hr_",
+    "db_write_prefix": "mod_ksa_wps_payroll_",
     "network_outbound": false,
     "fs_access": "exports-only"
   },

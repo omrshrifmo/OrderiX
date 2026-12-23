@@ -1,7 +1,7 @@
 /** Merchant print template CRUD and export/import transfer API. */
 
 import { Router, Request, Response } from 'express';
-import expressRateLimit from 'express-rate-limit';
+import { rateLimit as expressRateLimit } from 'express-rate-limit';
 import { requirePermission } from '../services/authorization';
 import {
   MerchantTemplateError,

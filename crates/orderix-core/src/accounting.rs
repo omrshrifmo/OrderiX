@@ -67,6 +67,160 @@ pub fn compute_egypt_compound_tax_minor(
     (service_minor, vat_minor, grand_total_minor)
 }
 
+/// Computes backend-authoritative `(service_charge_minor, tax_minor, total_minor)` from store settings.
+pub fn compute_order_charges_minor(
+    conn: &Connection,
+    order_type: &str,
+    net_subtotal_minor: i64,
+) -> (i64, i64, i64) {
+    let get_setting = |k: &str| -> Option<String> {
+        conn.query_row("SELECT value FROM settings WHERE key = ?1", [k], |r| r.get(0))
+            .ok()
+    };
+    let taxes_on = get_setting("taxes_enabled")
+        .map(|v| v == "true" || v == "1")
+        .unwrap_or(false);
+    let vat_bps: i64 = if taxes_on {
+        get_setting("tax_rate")
+            .and_then(|v| v.trim().parse::<f64>().ok())
+            .filter(|r| *r >= 0.0 && *r <= 100.0)
+            .map(|r| (r * 100.0).round() as i64)
+            .unwrap_or(0)
+    } else {
+        0
+    };
+    let is_dine_in = matches!(order_type, "dine_in" | "dine-in" | "table");
+    let service_on = is_dine_in
+        && get_setting("service_charge_enabled")
+            .map(|v| v == "true" || v == "1")
+            .unwrap_or(false);
+    let service_bps: i64 = if service_on {
+        get_setting("service_charge_rate")
+            .and_then(|v| v.trim().parse::<f64>().ok())
+            .filter(|r| *r >= 0.0 && *r <= 100.0)
+            .map(|r| (r * 100.0).round() as i64)
+            .unwrap_or(0)
+    } else {
+        0
+    };
+    compute_egypt_compound_tax_minor(net_subtotal_minor, service_bps, vat_bps)
+}
+
+/// Returns whether a UTC timestamp falls in Egypt DST (last Friday of Apr 00:00 EET to last Thursday of Oct 24:00 EEST).
+pub fn is_egypt_dst_utc(dt: chrono::DateTime<chrono::Utc>) -> bool {
+    use chrono::{Datelike, NaiveDate, Timelike};
+    let y = dt.year();
+    let m = dt.month();
+    if !(4..=10).contains(&m) {
+        return false;
+    }
+    if m > 4 && m < 10 {
+        return true;
+    }
+    let last_day = if m == 4 {
+        NaiveDate::from_ymd_opt(y, 4, 30)
+    } else {
+        NaiveDate::from_ymd_opt(y, 10, 31)
+    };
+    let Some(last) = last_day else { return false };
+    let dow = last.weekday().num_days_from_monday(); // Mon=0..Fri=4..Thu=3
+    let mins = dt.hour() * 60 + dt.minute();
+    if m == 4 {
+        let back = (dow + 7 - 4) % 7; // last Friday
+        let fri_day = last.day() - back;
+        // Spring forward happens at 00:00 EET = 22:00 UTC on Thursday prior
+        if dt.day() < fri_day - 1 {
+            false
+        } else if dt.day() == fri_day - 1 {
+            mins >= 22 * 60
+        } else {
+            true
+        }
+    } else {
+        let back = (dow + 7 - 3) % 7; // last Thursday
+        let thu_day = last.day() - back;
+        // Fall back happens at 24:00 EEST = 21:00 UTC on last Thursday
+        if dt.day() < thu_day {
+            true
+        } else if dt.day() == thu_day {
+            mins < 21 * 60
+        } else {
+            false
+        }
+    }
+}
+
+/// Computes local business date (`YYYY-MM-DD`) using store timezone setting (supports `Africa/Cairo` DST).
+pub fn business_date_for_tz(tz: &str, dt: chrono::DateTime<chrono::Utc>) -> String {
+    let offset_hours: i64 = match tz.trim() {
+        "Africa/Cairo" => {
+            if is_egypt_dst_utc(dt) { 3 } else { 2 }
+        }
+        "Asia/Riyadh" | "Asia/Kuwait" | "Asia/Qatar" | "Asia/Bahrain" | "Europe/Istanbul" | "Europe/Moscow" => 3,
+        "Asia/Dubai" | "Asia/Muscat" => 4,
+        "Asia/Bangkok" | "Asia/Jakarta" | "Asia/Ho_Chi_Minh" => 7,
+        "Asia/Karachi" | "Asia/Tashkent" => 5,
+        "Asia/Singapore" | "Asia/Manila" | "Asia/Kuala_Lumpur" => 8,
+        "Asia/Tokyo" => 9,
+        _ => 0,
+    };
+    (dt + chrono::Duration::hours(offset_hours))
+        .format("%Y-%m-%d")
+        .to_string()
+}
+
+pub fn business_date_for_store(conn: &Connection) -> String {
+    let tz: String = conn
+        .query_row("SELECT value FROM settings WHERE key = 'timezone'", [], |r| {
+            r.get(0)
+        })
+        .unwrap_or_else(|_| "UTC".to_string());
+    business_date_for_tz(&tz, chrono::Utc::now())
+}
+
+#[cfg(test)]
+mod egypt_tax_dst_tests {
+    use super::*;
+    use chrono::TimeZone;
+
+    #[test]
+    fn egypt_compound_tax_matches_285_egp_dine_in() {
+        let (svc, vat, total) = compute_egypt_compound_tax_minor(28_500, 1_200, 1_400);
+        assert_eq!(svc, 3_420);
+        assert_eq!(vat, 4_469);
+        assert_eq!(total, 36_389);
+    }
+
+    #[test]
+    fn egypt_dst_transitions_2024_2026() {
+        // 2024: last Fri Apr 26 (22:00 UTC Apr 25); last Thu Oct 31 (21:00 UTC)
+        assert!(!is_egypt_dst_utc(chrono::Utc.with_ymd_and_hms(2024, 4, 25, 21, 59, 0).unwrap()));
+        assert!(is_egypt_dst_utc(chrono::Utc.with_ymd_and_hms(2024, 4, 25, 22, 0, 0).unwrap()));
+        assert!(is_egypt_dst_utc(chrono::Utc.with_ymd_and_hms(2024, 10, 31, 20, 59, 0).unwrap()));
+        assert!(!is_egypt_dst_utc(chrono::Utc.with_ymd_and_hms(2024, 10, 31, 21, 0, 0).unwrap()));
+        // 2025: last Fri Apr 25 (22:00 UTC Apr 24); last Thu Oct 30 (21:00 UTC)
+        assert!(!is_egypt_dst_utc(chrono::Utc.with_ymd_and_hms(2025, 4, 24, 21, 59, 0).unwrap()));
+        assert!(is_egypt_dst_utc(chrono::Utc.with_ymd_and_hms(2025, 4, 24, 22, 0, 0).unwrap()));
+        assert!(is_egypt_dst_utc(chrono::Utc.with_ymd_and_hms(2025, 10, 30, 20, 59, 0).unwrap()));
+        assert!(!is_egypt_dst_utc(chrono::Utc.with_ymd_and_hms(2025, 10, 30, 21, 0, 0).unwrap()));
+        // 2026: last Fri Apr 24 (22:00 UTC Apr 23); last Thu Oct 29 (21:00 UTC)
+        assert!(!is_egypt_dst_utc(chrono::Utc.with_ymd_and_hms(2026, 4, 23, 21, 59, 0).unwrap()));
+        assert!(is_egypt_dst_utc(chrono::Utc.with_ymd_and_hms(2026, 4, 23, 22, 0, 0).unwrap()));
+        assert!(is_egypt_dst_utc(chrono::Utc.with_ymd_and_hms(2026, 10, 29, 20, 59, 0).unwrap()));
+        assert!(!is_egypt_dst_utc(chrono::Utc.with_ymd_and_hms(2026, 10, 29, 21, 0, 0).unwrap()));
+    }
+
+    #[test]
+    fn cairo_midnight_suhoor_business_date() {
+        // 22:30 UTC in Ramadan (March 2025, EET UTC+2) = 00:30 next day in Cairo
+        let dt_winter = chrono::Utc.with_ymd_and_hms(2025, 3, 15, 22, 30, 0).unwrap();
+        assert_eq!(business_date_for_tz("Africa/Cairo", dt_winter), "2025-03-16");
+        // 21:30 UTC in July (EEST UTC+3) = 00:30 next day in Cairo
+        let dt_summer = chrono::Utc.with_ymd_and_hms(2025, 7, 15, 21, 30, 0).unwrap();
+        assert_eq!(business_date_for_tz("Africa/Cairo", dt_summer), "2025-07-16");
+    }
+}
+
 /// Seeds the 4-level EAS 1-51 / IFRS Chart of Accounts with plain-language Human View labels.
 pub fn seed_eas_coa(conn: &Connection) -> Result<()> {
     type CoaSeedRow<'a> = (
@@ -352,7 +506,7 @@ pub fn run_onboarding_wizard(conn: &Connection, req: &WizardSetupReq) -> Result<
             lines.push(("1201", req.opening_equipment_minor, 0, None));
         }
         lines.push(("3101", 0, total_open, None));
-        let today = chrono::Utc::now().format("%Y-%m-%d").to_string();
+        let today = business_date_for_store(conn);
         post_balanced_journal(
             conn,
             &JournalPostReq {

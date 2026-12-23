@@ -22,7 +22,7 @@ import { hasPermission, requirePermission } from '../services/authorization';
 import { ROLE_ACCESS, hasRole } from '../../shared/role-permissions';
 import { getCurrencyFractionDigits, getCurrencyMinorUnitFactor } from '../countries';
 import { getTenantCurrency, syncUnpaidBillsForOrder, getOrCreateBillForOrder, applyPaymentBatch } from './bills';
-import expressRateLimit from 'express-rate-limit';
+import { rateLimit as expressRateLimit } from 'express-rate-limit';
 import { randomUUID } from 'crypto';
 import { depleteBomForOrderItem, restoreBomForOrderItem } from '../services/bom-depletion';
 import { isAllowedPrivateIp } from '../middleware/security';

@@ -1,5 +1,5 @@
 import { Request, Response, NextFunction } from 'express';
-import expressRateLimit from 'express-rate-limit';
+import { rateLimit as expressRateLimit } from 'express-rate-limit';
 import { createHash } from 'node:crypto';
 import { getDatabase, isKdsEnabled, now, parseDbTimestamp } from '../db';
 

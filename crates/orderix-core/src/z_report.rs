@@ -422,13 +422,19 @@ pub fn compute_cash_session_expected_cash_cents(
     }
     if cash_sales_cents == 0 {
         let b_cash: i64 = conn.query_row(
-            "SELECT CAST(ROUND(COALESCE(SUM(COALESCE(b.paid_amount, b.total)), 0) * 100.0) AS INTEGER)
-             FROM bills b
-             LEFT JOIN orders o ON CAST(o.id AS TEXT) = CAST(b.order_id AS TEXT)
-             WHERE (CAST(b.shift_id AS TEXT) = ?1 OR CAST(o.shift_id AS TEXT) = ?1 OR (b.paid_at >= ?2 AND b.paid_at <= ?3))
-               AND b.payment_status IN ('paid', 'partially_refunded')
+            "SELECT CAST(ROUND(COALESCE(SUM(COALESCE(paid_amount, total)), 0) * 100.0) AS INTEGER)
+             FROM (
+               SELECT id, order_id, paid_amount, total, payment_status, payment_method
+               FROM bills
+               WHERE shift_id = ?1
+               UNION
+               SELECT id, order_id, paid_amount, total, payment_status, payment_method
+               FROM bills
+               WHERE paid_at >= ?2 AND paid_at <= ?3
+             ) b
+             WHERE b.payment_status IN ('paid', 'partially_refunded')
                AND LOWER(COALESCE(b.payment_method, 'cash')) = 'cash'
-               AND NOT EXISTS (SELECT 1 FROM payments p WHERE CAST(p.order_id AS TEXT) = CAST(b.order_id AS TEXT))",
+               AND NOT EXISTS (SELECT 1 FROM payments p WHERE p.order_id = b.order_id)",
             rusqlite::params![session_id, opened_at, as_of],
             |r| r.get(0),
         )?;
@@ -441,7 +447,7 @@ pub fn compute_cash_session_expected_cash_cents(
             "SELECT COALESCE(SUM(pr.amount_minor), 0)
              FROM payment_reversals pr
              JOIN payments p ON p.payment_id = pr.payment_id
-             WHERE CAST(p.shift_id AS TEXT) = ?1 AND UPPER(pr.refund_tender) = 'CASH'",
+             WHERE p.shift_id = ?1 AND UPPER(pr.refund_tender) = 'CASH'",
             [session_id],
             |r| r.get(0),
         )?;
@@ -450,9 +456,12 @@ pub fn compute_cash_session_expected_cash_cents(
     if cash_refunds_cents == 0 {
         let ref_cash: i64 = conn.query_row(
             "SELECT CAST(ROUND(COALESCE(SUM(amount), 0) * 100.0) AS INTEGER)
-             FROM refunds
-             WHERE (CAST(shift_id AS TEXT) = ?1 OR (created_at >= ?2 AND created_at <= ?3))
-               AND LOWER(COALESCE(method, 'cash')) = 'cash'",
+             FROM (
+               SELECT id, amount, method FROM refunds WHERE shift_id = ?1
+               UNION
+               SELECT id, amount, method FROM refunds WHERE created_at >= ?2 AND created_at <= ?3
+             ) r
+             WHERE LOWER(COALESCE(r.method, 'cash')) = 'cash'",
             rusqlite::params![session_id, opened_at, as_of],
             |r| r.get(0),
         )?;
@@ -466,7 +475,7 @@ pub fn compute_cash_session_expected_cash_cents(
             "SELECT movement_type, amount_cents
              FROM cash_drawer_movements
              WHERE voided_at IS NULL
-               AND (CAST(cash_session_id AS TEXT) = ?1 OR (cash_session_id IS NULL AND created_at >= ?2 AND created_at <= ?3))",
+               AND (cash_session_id = ?1 OR (cash_session_id IS NULL AND created_at >= ?2 AND created_at <= ?3))",
         )?;
         let rows = stmt.query_map(rusqlite::params![session_id, opened_at, as_of], |r| {
             Ok((r.get::<_, String>(0)?, r.get::<_, i64>(1)?))
@@ -486,7 +495,7 @@ pub fn compute_cash_session_expected_cash_cents(
         let mut stmt = conn.prepare(
             "SELECT type, CAST(ROUND(amount * 100.0) AS INTEGER)
              FROM cash_movements
-             WHERE CAST(shift_id AS TEXT) = ?1",
+             WHERE shift_id = ?1",
         )?;
         let rows = stmt.query_map([session_id], |r| {
             Ok((r.get::<_, String>(0)?, r.get::<_, i64>(1)?))
@@ -542,7 +551,7 @@ pub fn compute_detailed_period_aggregates(
             (
                     "SELECT movement_type, amount_cents, COALESCE(reason, '')
                      FROM cash_drawer_movements
-                     WHERE voided_at IS NULL AND (CAST(cash_session_id AS TEXT) = ?1 OR business_date = ?2)
+                     WHERE voided_at IS NULL AND (cash_session_id = ?1 OR business_date = ?2)
                      ORDER BY created_at ASC",
                     vec![sid.to_string(), business_date.to_string()],
                 )

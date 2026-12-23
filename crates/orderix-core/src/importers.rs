@@ -8,6 +8,10 @@ use uuid::Uuid;
 pub enum ImporterSource {
     Foodics,
     Odoo,
+    #[serde(alias = "erpnext")]
+    ErpNext,
+    Square,
+    Toast,
     #[serde(alias = "quickbooks")]
     QuickBooks,
     Zoho,
@@ -27,6 +31,8 @@ pub enum ImportKind {
     Suppliers,
     Coa,
     OpeningBalances,
+    #[serde(alias = "orders")]
+    HistoricalOrders,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -1467,6 +1473,189 @@ pub fn execute_opening_balances_import(
     })
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ImportedHistoricalOrder {
+    pub order_number: String,
+    pub business_date: String,
+    pub order_type: String,
+    pub status: String,
+    pub total_minor: i64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct HistoricalOrdersImportReport {
+    pub source: ImporterSource,
+    pub dry_run: bool,
+    pub total_rows: usize,
+    pub valid_rows: usize,
+    pub skipped_rows: usize,
+    pub errors: Vec<String>,
+    pub preview: Vec<ImportedHistoricalOrder>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub batch_id: Option<String>,
+}
+
+/// Imports historical orders from CSV or JSON with dry-run preview and rollback support.
+pub fn execute_historical_orders_import(
+    conn: &mut Connection,
+    source: ImporterSource,
+    raw_input: &str,
+    dry_run: bool,
+) -> Result<HistoricalOrdersImportReport> {
+    let trimmed = raw_input.trim().strip_prefix('\u{feff}').unwrap_or(raw_input.trim());
+    let mut preview = Vec::new();
+    let mut errors = Vec::new();
+    let mut total_rows = 0usize;
+    let mut skipped_rows = 0usize;
+
+    if trimmed.starts_with('[') || trimmed.starts_with('{') {
+        let val: serde_json::Value = serde_json::from_str(trimmed)?;
+        let arr = if let Some(a) = val.as_array() {
+            a.clone()
+        } else if let Some(a) = val.get("orders").and_then(|v| v.as_array()) {
+            a.clone()
+        } else {
+            vec![val]
+        };
+        for (idx, item) in arr.iter().enumerate() {
+            total_rows += 1;
+            let num = item
+                .get("order_number")
+                .or_else(|| item.get("number"))
+                .or_else(|| item.get("id"))
+                .and_then(|v| v.as_str())
+                .unwrap_or("")
+                .trim()
+                .to_string();
+            if num.is_empty() {
+                skipped_rows += 1;
+                errors.push(format!("row {}: missing order_number", idx + 1));
+                continue;
+            }
+            let bdate = item
+                .get("business_date")
+                .or_else(|| item.get("date"))
+                .and_then(|v| v.as_str())
+                .unwrap_or("2026-01-01")
+                .chars()
+                .take(10)
+                .collect::<String>();
+            let otype = item
+                .get("order_type")
+                .or_else(|| item.get("type"))
+                .and_then(|v| v.as_str())
+                .unwrap_or("dine_in")
+                .to_string();
+            let status = item
+                .get("status")
+                .and_then(|v| v.as_str())
+                .unwrap_or("completed")
+                .to_string();
+            let total_minor = item
+                .get("total_minor")
+                .and_then(|v| v.as_i64())
+                .unwrap_or_else(|| {
+                    (item.get("total").and_then(|v| v.as_f64()).unwrap_or(0.0) * 100.0).round() as i64
+                });
+            preview.push(ImportedHistoricalOrder {
+                order_number: num,
+                business_date: bdate,
+                order_type: otype,
+                status,
+                total_minor,
+            });
+        }
+    } else {
+        let mut lines = trimmed.lines().map(str::trim).filter(|l| !l.is_empty());
+        if let Some(header_line) = lines.next() {
+            let headers = split_csv_line(header_line);
+            let num_col = find_col(&headers, &["order_number", "number", "ref", "رقم"]);
+            let date_col = find_col(&headers, &["business_date", "date", "تاريخ"]);
+            let type_col = find_col(&headers, &["type", "channel", "نوع"]);
+            let status_col = find_col(&headers, &["status", "حالة"]);
+            let tot_col = find_col(&headers, &["total", "amount", "إجمالي"]);
+            for (idx, line) in lines.enumerate() {
+                total_rows += 1;
+                let cols = split_csv_line(line);
+                let get = |c: Option<usize>| c.and_then(|i| cols.get(i)).cloned().unwrap_or_default();
+                let num = get(num_col);
+                if num.is_empty() {
+                    skipped_rows += 1;
+                    errors.push(format!("row {}: missing order_number", idx + 2));
+                    continue;
+                }
+                let total_minor = parse_minor(&get(tot_col)).unwrap_or(0);
+                let bdate = {
+                    let d = get(date_col);
+                    if d.is_empty() { "2026-01-01".to_string() } else { d.chars().take(10).collect() }
+                };
+                let otype = {
+                    let t = get(type_col);
+                    if t.is_empty() { "dine_in".to_string() } else { t }
+                };
+                let status = {
+                    let s = get(status_col);
+                    if s.is_empty() { "completed".to_string() } else { s }
+                };
+                preview.push(ImportedHistoricalOrder {
+                    order_number: num,
+                    business_date: bdate,
+                    order_type: otype,
+                    status,
+                    total_minor,
+                });
+            }
+        }
+    }
+
+    let mut batch_id = None;
+    if !dry_run && !preview.is_empty() {
+        ensure_migration_batch_table(conn)?;
+        let tx = conn.transaction()?;
+        let mut rollback_records = Vec::new();
+        for row in &preview {
+            let oid = format!("imp-ord-{}", Uuid::new_v4());
+            tx.execute(
+                "INSERT INTO orders (id, order_number, type, status, business_date, subtotal, total, subtotal_minor, total_minor)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?6, ?7, ?7)",
+                rusqlite::params![
+                    oid,
+                    row.order_number,
+                    row.order_type,
+                    row.status,
+                    row.business_date,
+                    row.total_minor as f64 / 100.0,
+                    row.total_minor,
+                ],
+            )?;
+            rollback_records.push(RollbackRecord {
+                table: "orders".to_string(),
+                pk_col: "id".to_string(),
+                pk_val: oid,
+            });
+        }
+        batch_id = Some(record_import_batch(
+            &tx,
+            source,
+            ImportKind::HistoricalOrders,
+            &rollback_records,
+            preview.len(),
+        )?);
+        tx.commit()?;
+    }
+
+    Ok(HistoricalOrdersImportReport {
+        source,
+        dry_run,
+        total_rows,
+        valid_rows: preview.len(),
+        skipped_rows,
+        errors,
+        preview,
+        batch_id,
+    })
+}
+
 /// Rolls back a previously committed migration batch atomically.
 pub fn rollback_import_batch(conn: &mut Connection, batch_id: &str) -> Result<RollbackReport> {
     ensure_migration_batch_table(conn)?;
@@ -1496,6 +1685,7 @@ pub fn rollback_import_batch(conn: &mut Connection, batch_id: &str) -> Result<Ro
             ("accounts", "account_id") => "DELETE FROM accounts WHERE account_id = ?1",
             ("journal_lines", "line_id") => "DELETE FROM journal_lines WHERE line_id = ?1",
             ("journal_entries", "je_id") => "DELETE FROM journal_entries WHERE je_id = ?1",
+            ("orders", "id") => "DELETE FROM orders WHERE id = ?1",
             (t, c) => anyhow::bail!("disallowed rollback target {t}.{c}"),
         };
         deleted_records += tx.execute(sql, rusqlite::params![rec.pk_val])?;

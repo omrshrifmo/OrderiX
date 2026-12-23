@@ -485,7 +485,7 @@ fn extract_id_from_order_or_bill(conn: &Connection, id: &str) -> Option<(String,
         return Some((bid, oid));
     }
     if let Ok((bid, oid)) = conn.query_row(
-        "SELECT CAST(id AS TEXT), CAST(order_id AS TEXT) FROM bills WHERE CAST(order_id AS TEXT) = ?1 ORDER BY created_at DESC LIMIT 1",
+        "SELECT CAST(id AS TEXT), CAST(order_id AS TEXT) FROM bills WHERE order_id = ?1 ORDER BY created_at DESC LIMIT 1",
         [id],
         |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?)),
     ) {
@@ -508,12 +508,12 @@ fn enrich_order_json(conn: &Connection, mut order: Value) -> anyhow::Result<Valu
     }
     let items = query_rows_params(
         conn,
-        "SELECT * FROM order_items WHERE CAST(order_id AS TEXT) = ?1 ORDER BY id ASC",
+        "SELECT * FROM order_items WHERE order_id = ?1 ORDER BY id ASC",
         &[oid.clone().into()],
     )?;
     let bills = query_rows_params(
         conn,
-        "SELECT * FROM bills WHERE CAST(order_id AS TEXT) = ?1 ORDER BY rowid ASC",
+        "SELECT * FROM bills WHERE order_id = ?1 ORDER BY rowid ASC",
         &[oid.into()],
     )?;
     if let Some(obj) = order.as_object_mut() {
@@ -535,7 +535,7 @@ fn enrich_table_json(conn: &Connection, mut table: Value) -> Value {
     if !tid.is_empty()
         && let Ok(orders) = query_rows_params(
             conn,
-            "SELECT * FROM orders WHERE CAST(table_id AS TEXT) = ?1 AND COALESCE(status, '') NOT IN ('completed', 'cancelled', 'voided') ORDER BY created_at DESC LIMIT 1",
+            "SELECT * FROM orders WHERE table_id = ?1 AND status NOT IN ('completed', 'cancelled', 'voided') ORDER BY created_at DESC LIMIT 1",
             &[tid.into()],
         )
         && let Some(active_ord) = orders.into_iter().next()
@@ -725,7 +725,7 @@ async fn get_order_handler(
     match st.db.read(|conn| {
         let rows = query_rows_params(
             conn,
-            "SELECT * FROM orders WHERE CAST(id AS TEXT) = ?1 LIMIT 1",
+            "SELECT * FROM orders WHERE id = ?1 LIMIT 1",
             &[order_id.clone().into()],
         )?;
         match rows.into_iter().next() {
@@ -1883,7 +1883,7 @@ async fn settle_driver_handler(
             }
             if total_cents > 0 {
                 let mid = Uuid::new_v4().to_string();
-                let bdate = Utc::now().format("%Y-%m-%d").to_string();
+                let bdate = crate::accounting::business_date_for_store(&tx);
                 tx.execute(
                     "INSERT INTO cash_drawer_movements (id, business_date, movement_type, amount_cents, reason, created_by, cash_session_id)
                      VALUES (?1, ?2, 'cash_in', ?3, 'Driver COD settlement', ?4, ?5)",
@@ -2053,13 +2053,15 @@ async fn batch_daily_pdf_handler(
     State(st): State<AppState>,
     Query(q): Query<BatchDailyPdfQuery>,
 ) -> impl IntoResponse {
-    let date = match &q.date {
-        Some(d) if chrono::NaiveDate::parse_from_str(d, "%Y-%m-%d").is_ok() => d.clone(),
-        _ => Utc::now().format("%Y-%m-%d").to_string(),
+    let explicit_date = match &q.date {
+        Some(d) if chrono::NaiveDate::parse_from_str(d, "%Y-%m-%d").is_ok() => Some(d.clone()),
+        _ => None,
     };
-    let (day_start, day_end) = utc_day_bounds(&date).unwrap_or_default();
-    let result = st.db.read(|conn| {
-        query_rows_params(
+    let result = st.db.read(move |conn| {
+        let date = explicit_date
+            .unwrap_or_else(|| crate::accounting::business_date_for_store(conn));
+        let (day_start, day_end) = utc_day_bounds(&date).unwrap_or_default();
+        let rows = query_rows_params(
             conn,
             "SELECT b.id, b.bill_number, b.order_id, b.total AS total_amount, b.tax_amount, \
              b.discount_amount, b.payment_status, b.payment_method, b.created_at, \
@@ -2067,10 +2069,11 @@ async fn batch_daily_pdf_handler(
              FROM bills b LEFT JOIN orders o ON b.order_id = o.id \
              WHERE b.created_at >= ?1 AND b.created_at < ?2 ORDER BY b.created_at ASC",
             &[day_start.clone().into(), day_end.clone().into()],
-        )
+        )?;
+        Ok((date, rows))
     });
     match result {
-        Ok(rows) => {
+        Ok((date, rows)) => {
             let pages: Vec<(String, Vec<String>)> = if rows.is_empty() {
                 vec![(
                     format!("Daily Invoices ({date})"),
@@ -2127,14 +2130,30 @@ async fn batch_daily_pdf_handler(
     }
 }
 
-async fn list_bills_handler(State(st): State<AppState>) -> impl IntoResponse {
-    match st.db.read(|conn| {
+async fn list_bills_handler(
+    State(st): State<AppState>,
+    Query(q): Query<std::collections::HashMap<String, String>>,
+) -> impl IntoResponse {
+    let limit: i64 = q
+        .get("limit")
+        .and_then(|s| s.parse().ok())
+        .unwrap_or(200)
+        .clamp(1, 500);
+    let offset: i64 = q
+        .get("offset")
+        .and_then(|s| s.parse().ok())
+        .unwrap_or(0)
+        .max(0);
+    match st.db.read(move |conn| {
         let bills = query_rows_params(
             conn,
-            "SELECT * FROM bills ORDER BY COALESCE(paid_at, created_at) DESC LIMIT 200",
-            &[],
+            "SELECT * FROM bills ORDER BY created_at DESC LIMIT ?1 OFFSET ?2",
+            &[limit.into(), offset.into()],
         )?;
-        Ok(json!({ "bills": bills }))
+        Ok(json!({
+            "bills": bills,
+            "pagination": { "limit": limit, "offset": offset }
+        }))
     }) {
         Ok(v) => (StatusCode::OK, Json(v)).into_response(),
         Err(e) => internal_err(e.to_string()).into_response(),
@@ -2163,7 +2182,7 @@ async fn generate_bill_handler(
             let tx = conn.unchecked_transaction()?;
             if let Ok(existing) = query_rows_params(
                 &tx,
-                "SELECT * FROM bills WHERE CAST(order_id AS TEXT) = ?1 AND COALESCE(payment_status, 'unpaid') != 'paid' LIMIT 1",
+                "SELECT * FROM bills WHERE order_id = ?1 AND COALESCE(payment_status, 'unpaid') != 'paid' LIMIT 1",
                 &[order_id.clone().into()],
             ) && let Some(bill) = existing.into_iter().next()
             {
@@ -2173,7 +2192,7 @@ async fn generate_bill_handler(
             let (subtotal, tax_amount, total, shift_id): (f64, f64, f64, Option<String>) = tx
                 .query_row(
                     "SELECT COALESCE(subtotal, 0), COALESCE(tax_amount, 0), COALESCE(total, 0), CAST(shift_id AS TEXT)
-                     FROM orders WHERE CAST(id AS TEXT) = ?1 LIMIT 1",
+                     FROM orders WHERE id = ?1 LIMIT 1",
                     [&order_id],
                     |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)),
                 )
@@ -2190,7 +2209,7 @@ async fn generate_bill_handler(
             )?;
             let bill = query_rows_params(
                 &tx,
-                "SELECT * FROM bills WHERE CAST(id AS TEXT) = ?1 LIMIT 1",
+                "SELECT * FROM bills WHERE id = ?1 LIMIT 1",
                 &[bid.into()],
             )?
             .into_iter()
@@ -2223,7 +2242,7 @@ async fn get_bill_handler(
     match st.db.read(|conn| {
         let bill = query_rows_params(
             conn,
-            "SELECT * FROM bills WHERE CAST(id AS TEXT) = ?1 LIMIT 1",
+            "SELECT * FROM bills WHERE id = ?1 LIMIT 1",
             &[bill_id.clone().into()],
         )?
         .into_iter()
@@ -2245,7 +2264,7 @@ async fn get_bill_by_order_handler(
     match st.db.read(|conn| {
         let bills = query_rows_params(
             conn,
-            "SELECT * FROM bills WHERE CAST(order_id AS TEXT) = ?1 ORDER BY rowid ASC",
+            "SELECT * FROM bills WHERE order_id = ?1 ORDER BY rowid ASC",
             &[order_id.into()],
         )?;
         let first = bills.first().cloned().unwrap_or(Value::Null);
@@ -2274,7 +2293,7 @@ async fn pay_bill_handler(
             let tx = conn.unchecked_transaction()?;
             let order_id: String = tx
                 .query_row(
-                    "SELECT CAST(order_id AS TEXT) FROM bills WHERE CAST(id AS TEXT) = ?1 LIMIT 1",
+                    "SELECT CAST(order_id AS TEXT) FROM bills WHERE id = ?1 LIMIT 1",
                     [&bill_id],
                     |r| r.get(0),
                 )
@@ -2313,7 +2332,7 @@ async fn split_bill_handler(
             let (order_id, total, payment_status): (String, f64, String) = tx
                 .query_row(
                     "SELECT CAST(order_id AS TEXT), COALESCE(total, 0), COALESCE(payment_status, 'unpaid')
-                     FROM bills WHERE CAST(id AS TEXT) = ?1 OR CAST(order_id AS TEXT) = ?1 LIMIT 1",
+                     FROM bills WHERE id = ?1 OR order_id = ?1 LIMIT 1",
                     [&bill_id],
                     |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
                 )
@@ -2347,7 +2366,7 @@ async fn split_bill_handler(
 
             let group_id = Uuid::new_v4().to_string();
             let _ = tx.execute(
-                "DELETE FROM bills WHERE CAST(id AS TEXT) = ?1 AND payment_status = 'unpaid'",
+                "DELETE FROM bills WHERE id = ?1 AND payment_status = 'unpaid'",
                 [&bill_id],
             );
             let mut created = Vec::with_capacity(shares.len());
@@ -2392,7 +2411,7 @@ async fn print_bill_handler(
             let pid = Uuid::new_v4().to_string();
             let order_id: Option<String> = conn
                 .query_row(
-                    "SELECT CAST(order_id AS TEXT) FROM bills WHERE CAST(id AS TEXT) = ?1 LIMIT 1",
+                    "SELECT CAST(order_id AS TEXT) FROM bills WHERE id = ?1 LIMIT 1",
                     [&bill_id],
                     |r| r.get(0),
                 )
@@ -2418,7 +2437,7 @@ async fn bill_print_history_handler(
     match st.db.read(|conn| {
         let logs = query_rows_params(
             conn,
-            "SELECT * FROM print_history WHERE CAST(bill_id AS TEXT) = ?1 ORDER BY printed_at DESC",
+            "SELECT * FROM print_history WHERE bill_id = ?1 ORDER BY printed_at DESC",
             &[bill_id.into()],
         )?;
         Ok(json!({ "history": logs, "logs": logs }))
@@ -2455,13 +2474,13 @@ async fn list_refunds_handler(
         if let Some(ref bid) = q.bill_id
             && !bid.trim().is_empty()
         {
-            sql.push_str(" AND CAST(bill_id AS TEXT) = ?");
+            sql.push_str(" AND bill_id = ?");
             params.push(bid.clone().into());
         }
         if let Some(ref oid) = q.order_id
             && !oid.trim().is_empty()
         {
-            sql.push_str(" AND CAST(order_id AS TEXT) = ?");
+            sql.push_str(" AND order_id = ?");
             params.push(oid.clone().into());
         }
         sql.push_str(" ORDER BY created_at DESC LIMIT ? OFFSET ?");
@@ -2573,7 +2592,7 @@ fn execute_refund_txn(
         let (pid, qty, tot): (String, f64, f64) = conn
             .query_row(
                 "SELECT CAST(product_id AS TEXT), COALESCE(quantity, 1), COALESCE(total, 0)
-                 FROM order_items WHERE CAST(id AS TEXT) = ?1 LIMIT 1",
+                 FROM order_items WHERE id = ?1 LIMIT 1",
                 [iid],
                 |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
             )
@@ -2599,8 +2618,8 @@ fn execute_refund_txn(
     if let Some(ref bid) = bill_id
         && let Ok((paid_or_total, already_refunded)) = conn.query_row(
             "SELECT CASE WHEN COALESCE(b.paid_amount, 0) > 0 THEN b.paid_amount ELSE COALESCE(b.total, 0) END,
-                    COALESCE((SELECT SUM(r.amount) FROM refunds r WHERE CAST(r.bill_id AS TEXT) = CAST(b.id AS TEXT)), 0)
-             FROM bills b WHERE CAST(b.id AS TEXT) = ?1 LIMIT 1",
+                    COALESCE((SELECT SUM(r.amount) FROM refunds r WHERE r.bill_id = b.id), 0)
+             FROM bills b WHERE b.id = ?1 LIMIT 1",
             [bid],
             |r| Ok((r.get::<_, f64>(0)?, r.get::<_, f64>(1)?)),
         )
@@ -2617,7 +2636,7 @@ fn execute_refund_txn(
         }
     } else if let Some(ref oid) = order_id
         && let Ok(order_total) = conn.query_row(
-            "SELECT COALESCE(total, 0) FROM orders WHERE CAST(id AS TEXT) = ?1 LIMIT 1",
+            "SELECT COALESCE(total, 0) FROM orders WHERE id = ?1 LIMIT 1",
             [oid],
             |r| r.get::<_, f64>(0),
         )
@@ -2680,7 +2699,7 @@ fn execute_refund_txn(
     if let Some(ref oid) = order_id
         && let Ok(Some(payment_id)) = conn
             .query_row(
-                "SELECT payment_id FROM payments WHERE CAST(order_id AS TEXT) = ?1 ORDER BY payment_id ASC LIMIT 1",
+                "SELECT payment_id FROM payments WHERE order_id = ?1 ORDER BY payment_id ASC LIMIT 1",
                 [oid],
                 |r| r.get::<_, i64>(0),
             )
@@ -2717,7 +2736,7 @@ fn execute_refund_txn(
         let mut item_stmt = conn
             .prepare(
                 "SELECT CAST(product_id AS TEXT), COALESCE(quantity, 1), CAST(variant_id AS TEXT)
-                 FROM order_items WHERE CAST(order_id AS TEXT) = ?1 AND COALESCE(status, '') != 'cancelled'",
+                 FROM order_items WHERE order_id = ?1 AND COALESCE(status, '') != 'cancelled'",
             )
             .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
         let items: Vec<(String, f64, Option<String>)> = item_stmt
@@ -2739,9 +2758,9 @@ fn execute_refund_txn(
     if let Some(ref bid) = bill_id {
         let _ = conn.execute(
             "UPDATE bills SET payment_status = CASE
-                WHEN COALESCE((SELECT SUM(r.amount) FROM refunds r WHERE CAST(r.bill_id AS TEXT) = CAST(bills.id AS TEXT)), 0) >= COALESCE(paid_amount, total, 0) - 0.005 THEN 'refunded'
+                WHEN COALESCE((SELECT SUM(r.amount) FROM refunds r WHERE r.bill_id = bills.id), 0) >= COALESCE(paid_amount, total, 0) - 0.005 THEN 'refunded'
                 ELSE 'partially_refunded'
-             END WHERE CAST(id AS TEXT) = ?1",
+             END WHERE id = ?1",
             [bid],
         );
     }
@@ -3011,7 +3030,7 @@ async fn open_cash_session_handler(
             }
             let actor_name: String = tx
                 .query_row(
-                    "SELECT name FROM users WHERE CAST(id AS TEXT) = ?1 LIMIT 1",
+                    "SELECT name FROM users WHERE id = ?1 LIMIT 1",
                     [&actor],
                     |r| r.get(0),
                 )
@@ -3025,7 +3044,7 @@ async fn open_cash_session_handler(
             )?;
             let row = query_rows_params(
                 &tx,
-                "SELECT CAST(id AS TEXT) AS id, opened_by, opened_by_name, opened_at, opening_float_cents, status FROM cash_sessions WHERE CAST(id AS TEXT) = ?1 LIMIT 1",
+                "SELECT CAST(id AS TEXT) AS id, opened_by, opened_by_name, opened_at, opening_float_cents, status FROM cash_sessions WHERE id = ?1 LIMIT 1",
                 &[sid.clone().into()],
             )?
             .into_iter()
@@ -3122,7 +3141,7 @@ async fn close_cash_session_handler(
             let (opened_at, opening_float_cents, status): (String, i64, String) = tx
                 .query_row(
                     "SELECT COALESCE(opened_at, datetime('now')), COALESCE(opening_float_cents, 0), COALESCE(status, 'open')
-                     FROM cash_sessions WHERE CAST(id AS TEXT) = ?1 LIMIT 1",
+                     FROM cash_sessions WHERE id = ?1 LIMIT 1",
                     [&session_id],
                     |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
                 )
@@ -3132,7 +3151,7 @@ async fn close_cash_session_handler(
             }
             if !skip_unpaid {
                 let unpaid_cnt: i64 = tx.query_row(
-                    "SELECT COUNT(*) FROM orders WHERE CAST(shift_id AS TEXT) = ?1 AND status NOT IN ('completed','cancelled','voided')",
+                    "SELECT COUNT(*) FROM orders WHERE shift_id = ?1 AND status NOT IN ('completed','cancelled','voided')",
                     [&session_id],
                     |r| r.get(0),
                 )?;
@@ -3141,7 +3160,8 @@ async fn close_cash_session_handler(
                 }
             }
             let closed_at = Utc::now().format("%Y-%m-%d %H:%M:%S").to_string();
-            let business_date = Utc::now().format("%Y-%m-%d").to_string();
+            let business_date = crate::accounting::business_date_for_store(&tx);
+            let closure_scope = format!("session:{session_id}");
             let expected_cents = compute_cash_session_expected_cash_cents(
                 &tx,
                 &session_id,
@@ -3180,7 +3200,7 @@ async fn close_cash_session_handler(
                     sold_items_breakdown, payment_methods_detailed, cash_movements_detailed,
                     closed_at, created_at
                 ) VALUES (
-                    ?1, 'session_close', 'session', ?2, ?3, ?4, ?5,
+                    ?1, 'session_close', ?28, ?2, ?3, ?4, ?5,
                     ?6, ?7, ?8, ?9,
                     ?10, ?8, ?11, ?12,
                     ?13, ?13, ?13,
@@ -3217,13 +3237,14 @@ async fn close_cash_session_handler(
                     role,
                     sold_json,
                     pm_json,
-                    mov_json
+                    mov_json,
+                    closure_scope
                 ],
             )?;
 
             let updated = tx.execute(
                 "UPDATE cash_sessions SET status = 'closed', closed_at = ?1, closed_by = ?2, closure_id = ?3
-                 WHERE CAST(id AS TEXT) = ?4 AND status = 'open'",
+                 WHERE id = ?4 AND status = 'open'",
                 rusqlite::params![closed_at, actor, closure_id, session_id],
             )?;
             if updated == 0 {
@@ -3305,13 +3326,13 @@ async fn create_cash_movement_handler(
     if amt_cents <= 0 {
         return bad_request("Movement amount must be > 0").into_response();
     }
-    let bdate = req
-        .business_date
-        .unwrap_or_else(|| Utc::now().format("%Y-%m-%d").to_string());
+    let req_bdate = req.business_date;
     let actor = actor_from_headers(&headers);
     let res = st
         .db
         .write(move |conn| {
+            let bdate = req_bdate
+                .unwrap_or_else(|| crate::accounting::business_date_for_store(conn));
             let sid = req.cash_session_id.or(req.shift_id).or_else(|| {
                 conn.query_row(
                     "SELECT CAST(id AS TEXT) FROM cash_sessions WHERE status = 'open' ORDER BY opened_at DESC LIMIT 1",
@@ -3448,12 +3469,10 @@ async fn x_report_handler(
     State(st): State<AppState>,
     Query(q): Query<std::collections::HashMap<String, String>>,
 ) -> impl IntoResponse {
-    let bdate = q
-        .get("date")
-        .or_else(|| q.get("business_date"))
-        .cloned()
-        .unwrap_or_else(|| Utc::now().format("%Y-%m-%d").to_string());
-    match st.db.read(|conn| {
+    let req_bdate = q.get("date").or_else(|| q.get("business_date")).cloned();
+    match st.db.read(move |conn| {
+        let bdate =
+            req_bdate.unwrap_or_else(|| crate::accounting::business_date_for_store(conn));
         let xr = build_x_report_json(conn, &bdate)?;
         Ok(json!({ "xReport": xr, "x_report": xr }))
     }) {
@@ -3491,14 +3510,46 @@ async fn z_report_get_handler(
     }
 }
 
-async fn list_cash_closures_handler(State(st): State<AppState>) -> impl IntoResponse {
-    match st.db.read(|conn| {
+async fn list_cash_closures_handler(
+    State(st): State<AppState>,
+    user_ext: Option<axum::extract::Extension<crate::security::AuthenticatedUser>>,
+    Query(q): Query<std::collections::HashMap<String, String>>,
+) -> impl IntoResponse {
+    if let Some(axum::extract::Extension(user)) = user_ext
+        && !matches!(
+            user.role.to_ascii_lowercase().as_str(),
+            "owner" | "manager" | "admin" | "accountant" | "auditor"
+        )
+    {
+        return (
+            StatusCode::FORBIDDEN,
+            Json(json!({ "error": "Insufficient permissions to view cash closures" })),
+        )
+            .into_response();
+    }
+    let limit: i64 = q
+        .get("limit")
+        .and_then(|s| s.parse().ok())
+        .unwrap_or(100)
+        .clamp(1, 500);
+    let offset: i64 = q
+        .get("offset")
+        .and_then(|s| s.parse().ok())
+        .unwrap_or(0)
+        .max(0);
+    match st.db.read(move |conn| {
+        let total: i64 = conn
+            .query_row("SELECT COUNT(*) FROM cash_closures", [], |r| r.get(0))
+            .unwrap_or(0);
         let rows = query_rows_params(
             conn,
-            "SELECT * FROM cash_closures ORDER BY COALESCE(closed_at, created_at) DESC LIMIT 100",
-            &[],
+            "SELECT * FROM cash_closures ORDER BY created_at DESC LIMIT ?1 OFFSET ?2",
+            &[limit.into(), offset.into()],
         )?;
-        Ok(json!({ "closures": rows }))
+        Ok(json!({
+            "closures": rows,
+            "pagination": { "limit": limit, "offset": offset, "total": total }
+        }))
     }) {
         Ok(v) => (StatusCode::OK, Json(v)).into_response(),
         Err(e) => internal_err(e.to_string()).into_response(),
@@ -3510,9 +3561,7 @@ async fn create_cash_closure_handler(
     headers: HeaderMap,
     Json(req): Json<CashClosureCreateReq>,
 ) -> impl IntoResponse {
-    let bdate = req
-        .business_date
-        .unwrap_or_else(|| Utc::now().format("%Y-%m-%d").to_string());
+    let req_bdate = req.business_date;
     let opening_float_cents = match (req.opening_float_cents, req.opening_cash) {
         (Some(c), _) => c,
         (None, Some(f)) if f.is_finite() => (f * 100.0).round() as i64,
@@ -3541,6 +3590,8 @@ async fn create_cash_closure_handler(
     let res = st
         .db
         .write(move |conn| {
+            let bdate =
+                req_bdate.unwrap_or_else(|| crate::accounting::business_date_for_store(conn));
             let tx = conn.unchecked_transaction()?;
             if scope == "day" {
                 let already: Option<String> = tx
@@ -3669,12 +3720,13 @@ async fn cash_closure_preview_handler(
     State(st): State<AppState>,
     Query(q): Query<std::collections::HashMap<String, String>>,
 ) -> impl IntoResponse {
-    let bdate = q
+    let req_bdate = q
         .get("business_date")
         .or_else(|| q.get("date"))
-        .cloned()
-        .unwrap_or_else(|| Utc::now().format("%Y-%m-%d").to_string());
-    match st.db.read(|conn| {
+        .cloned();
+    match st.db.read(move |conn| {
+        let bdate =
+            req_bdate.unwrap_or_else(|| crate::accounting::business_date_for_store(conn));
         let period_start = format!("{bdate} 00:00:00");
         let period_end = format!("{bdate} 23:59:59");
         let agg = compute_detailed_period_aggregates(conn, None, &bdate, &period_start, &period_end, 0, 0)?;
@@ -3891,9 +3943,56 @@ async fn list_tables_handler(
         } else {
             "SELECT * FROM tables WHERE COALESCE(is_active, 1) = 1 ORDER BY number ASC LIMIT 200"
         };
+        let active_rows = query_rows_params(
+            conn,
+            "SELECT * FROM orders WHERE status IN ('open', 'pending', 'preparing', 'ready', 'served', 'occupied', 'billed', 'confirmed', 'in_progress') AND table_id IS NOT NULL ORDER BY created_at DESC LIMIT 500",
+            &[],
+        )
+        .unwrap_or_default();
+        let mut active_by_table: std::collections::HashMap<String, Value> =
+            std::collections::HashMap::new();
+        for ord in active_rows {
+            let tid = ord
+                .get("table_id")
+                .and_then(|v| match v {
+                    Value::String(s) => Some(s.clone()),
+                    Value::Number(n) => Some(n.to_string()),
+                    _ => None,
+                })
+                .unwrap_or_default();
+            if !tid.is_empty() && !active_by_table.contains_key(&tid) {
+                active_by_table.insert(tid, ord);
+            }
+        }
         let tables: Vec<Value> = query_rows_params(conn, sql, &[])?
             .into_iter()
-            .map(|r| enrich_table_json(conn, r))
+            .map(|mut table| {
+                let tid = table
+                    .get("id")
+                    .and_then(|v| match v {
+                        Value::String(s) => Some(s.clone()),
+                        Value::Number(n) => Some(n.to_string()),
+                        _ => None,
+                    })
+                    .unwrap_or_default();
+                if let Some(active_ord) = active_by_table.remove(&tid)
+                    && let Ok(enriched) = enrich_order_json(conn, active_ord)
+                    && let Some(obj) = table.as_object_mut()
+                {
+                    obj.insert("active_order".into(), enriched);
+                }
+                if let Some(obj) = table.as_object_mut() {
+                    if !obj.contains_key("position_x") {
+                        let px = obj.get("pos_x").cloned().unwrap_or(Value::Null);
+                        obj.insert("position_x".into(), px);
+                    }
+                    if !obj.contains_key("position_y") {
+                        let py = obj.get("pos_y").cloned().unwrap_or(Value::Null);
+                        obj.insert("position_y".into(), py);
+                    }
+                }
+                table
+            })
             .collect();
         Ok(json!({ "tables": tables }))
     }) {

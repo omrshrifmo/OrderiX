@@ -62,5 +62,7 @@ expect_used = "deny"
 panic = "deny"
 
 [profile.release]
-lto = "thin"
-strip = "debuginfo"
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+strip = "symbols"

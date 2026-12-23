@@ -1628,7 +1628,7 @@ async fn list_expenses_handler(
             format!("WHERE {}", conds.join(" AND "))
         };
         let sql = format!(
-            "SELECT oe.id, COALESCE(oe.business_date, date(oe.created_at)), oe.category, oe.cost_type,
+            "SELECT COALESCE(CAST(oe.id AS TEXT), ''), COALESCE(oe.business_date, date(oe.created_at)), oe.category, oe.cost_type,
                     CAST(ROUND(COALESCE(oe.amount, 0.0) * 100.0) AS INTEGER),
                     COALESCE(oe.notes, ''), COALESCE(u.name, oe.actor_user_id, 'system'), oe.created_at
              FROM operating_expenses oe
@@ -3004,10 +3004,10 @@ async fn local_order_hub_status_handler(
             "whatsapp_connected": wa_connected,
             "table_qrs": table_qrs,
             "supported_aggregators": [
-                { "provider": "talabat", "webhook_path": "/api/local-order-hub/webhook/talabat", "configured": is_configured("webhook_secret_talabat") },
-                { "provider": "elmenus", "webhook_path": "/api/local-order-hub/webhook/elmenus", "configured": is_configured("webhook_secret_elmenus") },
-                { "provider": "instashop", "webhook_path": "/api/local-order-hub/webhook/instashop", "configured": is_configured("webhook_secret_instashop") },
-                { "provider": "generic", "webhook_path": "/api/local-order-hub/webhook/generic", "configured": is_configured("webhook_secret_generic") },
+                { "provider": "talabat", "webhook_path": "/api/local-order-hub/webhooks/talabat", "configured": is_configured("webhook_secret_talabat") },
+                { "provider": "elmenus", "webhook_path": "/api/local-order-hub/webhooks/elmenus", "configured": is_configured("webhook_secret_elmenus") },
+                { "provider": "instashop", "webhook_path": "/api/local-order-hub/webhooks/instashop", "configured": is_configured("webhook_secret_instashop") },
+                { "provider": "generic", "webhook_path": "/api/local-order-hub/webhooks/generic", "configured": is_configured("webhook_secret_generic") },
             ]
         }))
     })

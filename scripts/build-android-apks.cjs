@@ -13,16 +13,49 @@ const { execFileSync, execSync } = require('child_process');
 
 const rootDir = path.resolve(__dirname, '..');
 const releaseDir = path.join(rootDir, 'release');
-const sdkDir = process.env.ORDERIX_ANDROID_SDK || path.join(os.homedir(), '.local', 'opt', 'android-sdk');
-const ecjJar = path.join(sdkDir, 'ecj.jar');
-const platformJar = path.join(sdkDir, 'platform', 'android.jar');
-const d8Jar = path.join(sdkDir, 'build-tools', 'lib', 'd8.jar');
-const apksignerJar = path.join(sdkDir, 'build-tools', 'lib', 'apksigner.jar');
-const aaptBin = path.join(sdkDir, 'build-tools', 'aapt');
-const zipalignBin = path.join(sdkDir, 'build-tools', 'zipalign');
+function resolveSdkDir() {
+  if (process.env.ORDERIX_ANDROID_SDK) return process.env.ORDERIX_ANDROID_SDK;
+  const legacy = path.join(os.homedir(), '.local', 'opt', 'android-sdk');
+  if (fs.existsSync(legacy)) return legacy;
+  if (fs.existsSync('/opt/android-sdk')) return '/opt/android-sdk';
+  return legacy;
+}
 
-const VERSION_NAME = '6.2.0';
-const VERSION_CODE = '60101';
+function latestChild(dir, matcher) {
+  if (!fs.existsSync(dir)) return null;
+  const entries = fs.readdirSync(dir).filter((name) => matcher(name)).sort().reverse();
+  return entries.length > 0 ? path.join(dir, entries[0]) : null;
+}
+
+const sdkDir = resolveSdkDir();
+const ecjJar = path.join(sdkDir, 'ecj.jar');
+const hasEcj = fs.existsSync(ecjJar);
+const platformJar = fs.existsSync(path.join(sdkDir, 'platform', 'android.jar'))
+  ? path.join(sdkDir, 'platform', 'android.jar')
+  : path.join(latestChild(path.join(sdkDir, 'platforms'), (n) => n.startsWith('android-')) || '', 'android.jar');
+const btDir = fs.existsSync(path.join(sdkDir, 'build-tools', 'aapt'))
+  ? path.join(sdkDir, 'build-tools')
+  : latestChild(path.join(sdkDir, 'build-tools'), (n) => /^\d/.test(n)) || path.join(sdkDir, 'build-tools');
+const d8Jar = path.join(btDir, 'lib', 'd8.jar');
+const apksignerJar = path.join(btDir, 'lib', 'apksigner.jar');
+const aaptBin = path.join(btDir, 'aapt');
+const zipalignBin = path.join(btDir, 'zipalign');
+
+const pkgJson = JSON.parse(fs.readFileSync(path.join(rootDir, 'package.json'), 'utf8'));
+const VERSION_NAME = pkgJson.version || '6.3.3';
+const VERSION_CODE = '60303';
+
+function compileJava(classesDir, sourceFiles) {
+  if (hasEcj) {
+    execFileSync('java', ['-jar', ecjJar, '-source', '1.8', '-target', '1.8', '-cp', platformJar, '-d', classesDir, ...sourceFiles], {
+      stdio: 'inherit',
+    });
+    return;
+  }
+  execFileSync('javac', ['-source', '1.8', '-target', '1.8', '-cp', platformJar, '-d', classesDir, ...sourceFiles], {
+    stdio: 'inherit',
+  });
+}
 
 function loadSigningEnv() {
   const envFile = path.join(rootDir, '.secrets', 'android-signing.env');
@@ -50,7 +83,6 @@ function loadSigningEnv() {
 
 function assertToolchain() {
   for (const [label, filePath] of [
-    ['ecj.jar', ecjJar],
     ['android.jar', platformJar],
     ['d8.jar', d8Jar],
     ['apksigner.jar', apksignerJar],
@@ -60,6 +92,9 @@ function assertToolchain() {
     if (!fs.existsSync(filePath)) {
       throw new Error(`Missing Android toolchain binary (${label}) at ${filePath}`);
     }
+  }
+  if (!hasEcj) {
+    execFileSync('javac', ['-version'], { stdio: 'ignore' });
   }
 }
 
@@ -294,9 +329,7 @@ public class MainActivity extends Activity {
   const manifestPath = path.join(staging, 'AndroidManifest.xml');
   fs.writeFileSync(manifestPath, manifest);
 
-  execFileSync('java', ['-jar', ecjJar, '-source', '1.8', '-target', '1.8', '-cp', platformJar, '-d', classesDir, bridgePath, mainPath], {
-    stdio: 'inherit',
-  });
+  compileJava(classesDir, [bridgePath, mainPath]);
 
   const classFiles = [
     path.join(classesDir, 'com', 'orderix', 'owner', 'IrohBridge.class'),
@@ -648,9 +681,7 @@ public class MainActivity extends Activity {
   const manifestPath = path.join(staging, 'AndroidManifest.xml');
   fs.writeFileSync(manifestPath, manifest);
 
-  execFileSync('java', ['-jar', ecjJar, '-source', '1.8', '-target', '1.8', '-cp', platformJar, '-d', classesDir, rPath, hPath, mPath], {
-    stdio: 'inherit',
-  });
+  compileJava(classesDir, [rPath, hPath, mPath]);
 
   const classFiles = [
     path.join(classesDir, 'com', 'orderix', 'customer', 'GeofenceReceiver.class'),
@@ -684,7 +715,8 @@ function main() {
   assertToolchain();
   const signing = loadSigningEnv();
   fs.mkdirSync(releaseDir, { recursive: true });
-  const target = process.argv[2] || 'all';
+  const rawArg = (process.argv[2] || 'all').replace(/^--/, '').replace(/-only$/, '');
+  const target = rawArg || 'all';
   if (target === 'owner' || target === 'all') buildOwnerApk(signing);
   if (target === 'customer' || target === 'all') buildCustomerApk(signing);
 }

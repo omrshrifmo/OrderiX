@@ -77,7 +77,7 @@ pub fn run_eas10_monthly_depreciation(conn: &Connection, actor_id: &str) -> Resu
             "UPDATE fixed_assets SET accumulated_dep_minor = accumulated_dep_minor + ?1, last_dep_at_ms = ?2 WHERE asset_id = ?3",
             rusqlite::params![monthly, now_ms, asset_id],
         )?;
-        let entry_date = chrono::Utc::now().format("%Y-%m-%d").to_string();
+        let entry_date = crate::accounting::business_date_for_store(conn);
         let _ = crate::accounting::post_balanced_journal(
             conn,
             &crate::accounting::JournalPostReq {
@@ -146,7 +146,7 @@ pub fn register_ifrs16_lease(
         .query_row("SELECT id FROM branches LIMIT 1", [], |r| r.get(0))
         .ok()
         .unwrap_or_else(|| "branch-default".to_string());
-    let entry_date = chrono::Utc::now().format("%Y-%m-%d").to_string();
+    let entry_date = crate::accounting::business_date_for_store(conn);
     crate::accounting::post_balanced_journal(
         conn,
         &crate::accounting::JournalPostReq {
@@ -203,7 +203,7 @@ pub fn run_ifrs16_monthly_schedule(
     let total_cash = interest_minor + principal_minor;
     let amort_minor = (rou_minor / remaining_months).max(0);
 
-    let entry_date = chrono::Utc::now().format("%Y-%m-%d").to_string();
+    let entry_date = crate::accounting::business_date_for_store(conn);
     if total_cash > 0 {
         let mut lines: Vec<(&str, i64, i64, Option<&str>)> = Vec::new();
         if interest_minor > 0 {
@@ -379,7 +379,7 @@ pub fn post_intercompany_elimination(
          VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
         rusqlite::params![elim_id, from_branch, to_branch, amount_minor, memo, now_ms],
     )?;
-    let entry_date = chrono::Utc::now().format("%Y-%m-%d").to_string();
+    let entry_date = crate::accounting::business_date_for_store(conn);
     let _ = crate::accounting::post_balanced_journal(
         conn,
         &crate::accounting::JournalPostReq {
@@ -543,8 +543,8 @@ pub fn post_balanced_journal(
     memo: &str,
     lines: &[(&str, i64, i64)],
 ) -> Result<String> {
-    let today = chrono::Utc::now().format("%Y-%m-%d").to_string();
-    let period = chrono::Utc::now().format("%Y-%m").to_string();
+    let today = crate::accounting::business_date_for_store(conn);
+    let period = today.get(..7).unwrap_or(&today).to_string();
     let period_status: Option<String> = conn
         .query_row(
             "SELECT status FROM fiscal_periods WHERE period_code = ?1",

@@ -432,7 +432,7 @@ pub fn settle_closed_loop_wallet_or_tab(
         )?;
 
         // Post balanced double-entry journal (Dr Wallet/AR Liability, Cr POS Clearing)
-        let entry_date = chrono::Utc::now().format("%Y-%m-%d").to_string();
+        let entry_date = crate::accounting::business_date_for_store(conn);
         let debit_acct = if account_kind == "CORP_TAB" {
             "1102"
         } else {
