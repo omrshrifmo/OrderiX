@@ -264,7 +264,7 @@ jobs:
           args=()
           for a in "$@"; do
             case "$a" in
-              --target=aarch64-unknown-linux-musl|-Wl,--fix-cortex-a53-843419) ;;
+              --target=aarch64-unknown-linux-musl|-Wl,--fix-cortex-a53-843419|-mfix-cortex-a53-843419) ;;
               *) args+=("$a") ;;
             esac
           done
