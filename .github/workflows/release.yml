@@ -396,8 +396,8 @@ jobs:
           export AR_armv7_linux_androideabi="$TOOLCHAIN/llvm-ar"
           export RANLIB_armv7_linux_androideabi="$TOOLCHAIN/llvm-ranlib"
           export CARGO_TARGET_ARMV7_LINUX_ANDROIDEABI_LINKER="$TOOLCHAIN/armv7a-linux-androideabi24-clang"
-          cargo build --release --target aarch64-linux-android -p orderix-uniffi
-          cargo build --release --target armv7-linux-androideabi -p orderix-uniffi
+          CARGO_PROFILE_RELEASE_STRIP=none cargo build --release --target aarch64-linux-android -p orderix-uniffi
+          CARGO_PROFILE_RELEASE_STRIP=none cargo build --release --target armv7-linux-androideabi -p orderix-uniffi
           if [ ! -f mobile/flutter-pos/android/gradlew ]; then
             cp -r mobile/flutter-pos/lib /tmp/flutter-pos-lib
             cp mobile/flutter-pos/pubspec.yaml /tmp/flutter-pos-pubspec.yaml
