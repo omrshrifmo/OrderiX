@@ -90,7 +90,11 @@ pub fn generate_wps_sif(
     for r in rows {
         ensure!(r.net_amount_minor >= 0, "negative salary not allowed");
         total_minor += r.net_amount_minor;
-        let amt = format!("{}.{:02}", r.net_amount_minor / 100, r.net_amount_minor % 100);
+        let amt = format!(
+            "{}.{:02}",
+            r.net_amount_minor / 100,
+            r.net_amount_minor % 100
+        );
         out.push_str(&format!(
             "EDR,{},{},{},{},0,{amt},0.00,0\n",
             r.employee_id, r.bank_bic, r.iban_or_account, pay_month_mmyyyy

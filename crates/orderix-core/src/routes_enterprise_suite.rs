@@ -24,10 +24,7 @@ pub fn build_enterprise_suite_router() -> Router<AppState> {
             "/api/enterprise/postgres-hq/validate-dsn",
             post(validate_pg_dsn_handler),
         )
-        .route(
-            "/api/enterprise/storage/tiers",
-            get(storage_tiers_handler),
-        )
+        .route("/api/enterprise/storage/tiers", get(storage_tiers_handler))
         .route("/api/analytics/olap/summary", get(olap_summary_handler))
         .route("/api/analytics/olap/export", get(olap_export_handler))
         .route("/api/analytics/olap/query", post(olap_query_handler))
@@ -43,7 +40,10 @@ pub fn build_enterprise_suite_router() -> Router<AppState> {
             "/api/enterprise/storage/cold-archives",
             get(cold_archives_handler),
         )
-        .route("/api/backup/restore-drill", post(backup_restore_drill_handler))
+        .route(
+            "/api/backup/restore-drill",
+            post(backup_restore_drill_handler),
+        )
         .route(
             "/api/compliance/accreditation-matrix",
             get(accreditation_matrix_handler),
@@ -164,10 +164,22 @@ pub fn render_a4_html(req: &A4RenderReq) -> Result<String, String> {
     let lbl_qty = if is_ar { "الكمية" } else { "Qty" };
     let lbl_unit = if is_ar { "السعر" } else { "Unit Price" };
     let lbl_amt = if is_ar { "الإجمالي" } else { "Amount" };
-    let lbl_sub = if is_ar { "المجموع الفرعي" } else { "Subtotal" };
-    let lbl_svc = if is_ar { "رسوم الخدمة" } else { "Service Charge" };
+    let lbl_sub = if is_ar {
+        "المجموع الفرعي"
+    } else {
+        "Subtotal"
+    };
+    let lbl_svc = if is_ar {
+        "رسوم الخدمة"
+    } else {
+        "Service Charge"
+    };
     let lbl_tax = if is_ar { "الضريبة" } else { "Tax / VAT" };
-    let lbl_tot = if is_ar { "الإجمالي النهائي" } else { "Total" };
+    let lbl_tot = if is_ar {
+        "الإجمالي النهائي"
+    } else {
+        "Total"
+    };
 
     Ok(format!(
         "<!doctype html><html lang=\"{lang}\" dir=\"{dir}\"><head><meta charset=\"utf-8\">\
@@ -216,7 +228,10 @@ th{{background:#f1f5f9}}.num{{text-align:end;font-variant-numeric:tabular-nums}}
         html_escape(currency),
         req.notes
             .as_deref()
-            .map(|n| format!("<p style=\"margin-top:24px;color:#475569\">{}</p>", html_escape(n)))
+            .map(|n| format!(
+                "<p style=\"margin-top:24px;color:#475569\">{}</p>",
+                html_escape(n)
+            ))
             .unwrap_or_default(),
     ))
 }
@@ -632,7 +647,11 @@ async fn validate_pg_dsn_handler(
     }
     match crate::storage_backend::validate_postgres_hq_dsn(&req.dsn) {
         Ok(v) => (StatusCode::OK, Json(v)).into_response(),
-        Err(e) => (StatusCode::BAD_REQUEST, Json(json!({ "error": e.to_string() }))).into_response(),
+        Err(e) => (
+            StatusCode::BAD_REQUEST,
+            Json(json!({ "error": e.to_string() })),
+        )
+            .into_response(),
     }
 }
 
@@ -687,7 +706,10 @@ async fn olap_export_handler(
             StatusCode::OK,
             [
                 (header::CONTENT_TYPE, ct.to_string()),
-                (header::HeaderName::from_static("x-orderix-row-count"), count.to_string()),
+                (
+                    header::HeaderName::from_static("x-orderix-row-count"),
+                    count.to_string(),
+                ),
             ],
             body,
         )
@@ -718,17 +740,20 @@ async fn olap_query_handler(
     let gran = req.period_granularity.unwrap_or_else(|| "month".into());
     let limit = req.limit.unwrap_or(50);
     let started = std::time::Instant::now();
-    match st
-        .db
-        .read(move |conn| crate::storage_backend::execute_olap_query(conn, &req.report_type, &gran, limit))
-    {
+    match st.db.read(move |conn| {
+        crate::storage_backend::execute_olap_query(conn, &req.report_type, &gran, limit)
+    }) {
         Ok(mut v) => {
             if let Some(obj) = v.as_object_mut() {
                 obj.insert("elapsed_ms".into(), json!(started.elapsed().as_millis()));
             }
             (StatusCode::OK, Json(v)).into_response()
         }
-        Err(e) => (StatusCode::BAD_REQUEST, Json(json!({ "error": e.to_string() }))).into_response(),
+        Err(e) => (
+            StatusCode::BAD_REQUEST,
+            Json(json!({ "error": e.to_string() })),
+        )
+            .into_response(),
     }
 }
 
@@ -843,7 +868,11 @@ async fn backup_restore_drill_handler(
         .unwrap_or_else(|| "orderix-drill-passphrase-2026".to_string());
     let live_orders: i64 = st
         .db
-        .read(|conn| Ok(conn.query_row("SELECT COUNT(*) FROM orders", [], |r| r.get(0)).unwrap_or(0)))
+        .read(|conn| {
+            Ok(conn
+                .query_row("SELECT COUNT(*) FROM orders", [], |r| r.get(0))
+                .unwrap_or(0))
+        })
         .unwrap_or(0);
     let src_db = st.db.db_path().to_path_buf();
     let drill_dir = std::env::temp_dir().join(format!("orderix-drill-{}", uuid::Uuid::new_v4()));
@@ -1215,7 +1244,10 @@ mod tests {
             let as_lossy = String::from_utf8_lossy(&pdf);
             assert!(as_lossy.contains("/Subtype /Image"));
             assert!(as_lossy.contains("/Filter /RunLengthDecode"));
-            assert!(pdf.len() > 2500, "expected shaped glyph + QR stream for {doc_type}");
+            assert!(
+                pdf.len() > 2500,
+                "expected shaped glyph + QR stream for {doc_type}"
+            );
         }
     }
 

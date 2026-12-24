@@ -1399,9 +1399,11 @@ fn draw_a4_box_text(
     let line_h = (font_size * 1.35).ceil();
     let mut buf = Buffer::new(font_system, Metrics::new(font_size, line_h));
     buf.set_size(Some(box_w as f32), None);
-    let attrs = Attrs::new()
-        .family(Family::Name("Cairo"))
-        .weight(if bold { Weight::BOLD } else { Weight::NORMAL });
+    let attrs = Attrs::new().family(Family::Name("Cairo")).weight(if bold {
+        Weight::BOLD
+    } else {
+        Weight::NORMAL
+    });
     buf.set_text(text, &attrs, Shaping::Advanced, Some(align));
     buf.shape_until_scroll(font_system, false);
     let runs = buf.layout_runs().count().max(1) as i32;
@@ -1482,32 +1484,110 @@ pub fn render_a4_shaped_pdf_bytes(spec: &A4ShapedDocSpec) -> (Vec<u8>, usize) {
     let hdr_w = (content_w - 170) as u32;
     let hdr_x = if spec.is_rtl { margin + 170 } else { margin };
     let mut y = 60i32;
-    y += draw_a4_box_text(&mut font_system, &mut swash_cache, &mut bitmap, &mut ink_pixels, &spec.title, hdr_x, y, hdr_w, 34.0, true, primary_align) + 4;
-    y += draw_a4_box_text(&mut font_system, &mut swash_cache, &mut bitmap, &mut ink_pixels, &spec.company_name, hdr_x, y, hdr_w, 22.0, true, primary_align) + 2;
+    y += draw_a4_box_text(
+        &mut font_system,
+        &mut swash_cache,
+        &mut bitmap,
+        &mut ink_pixels,
+        &spec.title,
+        hdr_x,
+        y,
+        hdr_w,
+        34.0,
+        true,
+        primary_align,
+    ) + 4;
+    y += draw_a4_box_text(
+        &mut font_system,
+        &mut swash_cache,
+        &mut bitmap,
+        &mut ink_pixels,
+        &spec.company_name,
+        hdr_x,
+        y,
+        hdr_w,
+        22.0,
+        true,
+        primary_align,
+    ) + 2;
     if let Some(ref tid) = spec.company_tax_id {
         let lbl = if spec.is_rtl {
             format!("الرقم الضريبي / RIN: {tid}")
         } else {
             format!("Tax ID / RIN: {tid}")
         };
-        y += draw_a4_box_text(&mut font_system, &mut swash_cache, &mut bitmap, &mut ink_pixels, &lbl, hdr_x, y, hdr_w, 18.0, false, primary_align) + 2;
+        y += draw_a4_box_text(
+            &mut font_system,
+            &mut swash_cache,
+            &mut bitmap,
+            &mut ink_pixels,
+            &lbl,
+            hdr_x,
+            y,
+            hdr_w,
+            18.0,
+            false,
+            primary_align,
+        ) + 2;
     }
     let meta_line = if spec.is_rtl {
-        format!("رقم المستند: #{}   |   التاريخ: {}", spec.doc_number, spec.issue_date)
+        format!(
+            "رقم المستند: #{}   |   التاريخ: {}",
+            spec.doc_number, spec.issue_date
+        )
     } else {
-        format!("Document #: {}   |   Date: {}", spec.doc_number, spec.issue_date)
+        format!(
+            "Document #: {}   |   Date: {}",
+            spec.doc_number, spec.issue_date
+        )
     };
-    y += draw_a4_box_text(&mut font_system, &mut swash_cache, &mut bitmap, &mut ink_pixels, &meta_line, hdr_x, y, hdr_w, 18.0, false, primary_align) + 4;
+    y += draw_a4_box_text(
+        &mut font_system,
+        &mut swash_cache,
+        &mut bitmap,
+        &mut ink_pixels,
+        &meta_line,
+        hdr_x,
+        y,
+        hdr_w,
+        18.0,
+        false,
+        primary_align,
+    ) + 4;
     if let Some(ref cp) = spec.counterparty_name {
         let cp_lbl = if spec.is_rtl {
             format!("الطرف الثاني / العميل: {cp}")
         } else {
             format!("Counterparty / Client: {cp}")
         };
-        y += draw_a4_box_text(&mut font_system, &mut swash_cache, &mut bitmap, &mut ink_pixels, &cp_lbl, hdr_x, y, hdr_w, 18.0, false, primary_align) + 4;
+        y += draw_a4_box_text(
+            &mut font_system,
+            &mut swash_cache,
+            &mut bitmap,
+            &mut ink_pixels,
+            &cp_lbl,
+            hdr_x,
+            y,
+            hdr_w,
+            18.0,
+            false,
+            primary_align,
+        ) + 4;
     }
     if let Some(ref bank) = spec.bank_details {
-        y += draw_a4_box_text(&mut font_system, &mut swash_cache, &mut bitmap, &mut ink_pixels, bank, hdr_x, y, hdr_w, 16.0, false, primary_align) + 4;
+        y += draw_a4_box_text(
+            &mut font_system,
+            &mut swash_cache,
+            &mut bitmap,
+            &mut ink_pixels,
+            bank,
+            hdr_x,
+            y,
+            hdr_w,
+            16.0,
+            false,
+            primary_align,
+        ) + 4;
     }
 
     y = y.max(225) + 12;
@@ -1546,10 +1626,58 @@ pub fn render_a4_shaped_pdf_bytes(spec: &A4ShapedDocSpec) -> (Vec<u8>, usize) {
     };
 
     // Table header
-    let h0 = draw_a4_box_text(&mut font_system, &mut swash_cache, &mut bitmap, &mut ink_pixels, &spec.headers.0, col_x[0].0, y, col_x[0].1, 19.0, true, col_x[0].2);
-    let _ = draw_a4_box_text(&mut font_system, &mut swash_cache, &mut bitmap, &mut ink_pixels, &spec.headers.1, col_x[1].0, y, col_x[1].1, 19.0, true, col_x[1].2);
-    let _ = draw_a4_box_text(&mut font_system, &mut swash_cache, &mut bitmap, &mut ink_pixels, &spec.headers.2, col_x[2].0, y, col_x[2].1, 19.0, true, col_x[2].2);
-    let _ = draw_a4_box_text(&mut font_system, &mut swash_cache, &mut bitmap, &mut ink_pixels, &spec.headers.3, col_x[3].0, y, col_x[3].1, 19.0, true, col_x[3].2);
+    let h0 = draw_a4_box_text(
+        &mut font_system,
+        &mut swash_cache,
+        &mut bitmap,
+        &mut ink_pixels,
+        &spec.headers.0,
+        col_x[0].0,
+        y,
+        col_x[0].1,
+        19.0,
+        true,
+        col_x[0].2,
+    );
+    let _ = draw_a4_box_text(
+        &mut font_system,
+        &mut swash_cache,
+        &mut bitmap,
+        &mut ink_pixels,
+        &spec.headers.1,
+        col_x[1].0,
+        y,
+        col_x[1].1,
+        19.0,
+        true,
+        col_x[1].2,
+    );
+    let _ = draw_a4_box_text(
+        &mut font_system,
+        &mut swash_cache,
+        &mut bitmap,
+        &mut ink_pixels,
+        &spec.headers.2,
+        col_x[2].0,
+        y,
+        col_x[2].1,
+        19.0,
+        true,
+        col_x[2].2,
+    );
+    let _ = draw_a4_box_text(
+        &mut font_system,
+        &mut swash_cache,
+        &mut bitmap,
+        &mut ink_pixels,
+        &spec.headers.3,
+        col_x[3].0,
+        y,
+        col_x[3].1,
+        19.0,
+        true,
+        col_x[3].2,
+    );
     y += h0.max(28) + 8;
     for thick in 0..2 {
         for x in margin..(margin + content_w) {
@@ -1563,10 +1691,58 @@ pub fn render_a4_shaped_pdf_bytes(spec: &A4ShapedDocSpec) -> (Vec<u8>, usize) {
         if y > (H as i32) - 260 {
             break;
         }
-        let rh = draw_a4_box_text(&mut font_system, &mut swash_cache, &mut bitmap, &mut ink_pixels, &row.col_item, col_x[0].0, y, col_x[0].1, 18.0, row.bold, col_x[0].2);
-        let _ = draw_a4_box_text(&mut font_system, &mut swash_cache, &mut bitmap, &mut ink_pixels, &row.col_qty, col_x[1].0, y, col_x[1].1, 18.0, row.bold, col_x[1].2);
-        let _ = draw_a4_box_text(&mut font_system, &mut swash_cache, &mut bitmap, &mut ink_pixels, &row.col_unit, col_x[2].0, y, col_x[2].1, 18.0, row.bold, col_x[2].2);
-        let _ = draw_a4_box_text(&mut font_system, &mut swash_cache, &mut bitmap, &mut ink_pixels, &row.col_amount, col_x[3].0, y, col_x[3].1, 18.0, row.bold, col_x[3].2);
+        let rh = draw_a4_box_text(
+            &mut font_system,
+            &mut swash_cache,
+            &mut bitmap,
+            &mut ink_pixels,
+            &row.col_item,
+            col_x[0].0,
+            y,
+            col_x[0].1,
+            18.0,
+            row.bold,
+            col_x[0].2,
+        );
+        let _ = draw_a4_box_text(
+            &mut font_system,
+            &mut swash_cache,
+            &mut bitmap,
+            &mut ink_pixels,
+            &row.col_qty,
+            col_x[1].0,
+            y,
+            col_x[1].1,
+            18.0,
+            row.bold,
+            col_x[1].2,
+        );
+        let _ = draw_a4_box_text(
+            &mut font_system,
+            &mut swash_cache,
+            &mut bitmap,
+            &mut ink_pixels,
+            &row.col_unit,
+            col_x[2].0,
+            y,
+            col_x[2].1,
+            18.0,
+            row.bold,
+            col_x[2].2,
+        );
+        let _ = draw_a4_box_text(
+            &mut font_system,
+            &mut swash_cache,
+            &mut bitmap,
+            &mut ink_pixels,
+            &row.col_amount,
+            col_x[3].0,
+            y,
+            col_x[3].1,
+            18.0,
+            row.bold,
+            col_x[3].2,
+        );
         y += rh.max(26) + 8;
         for x in (margin..(margin + content_w)).step_by(2) {
             set_a4_black_px(&mut bitmap, &mut ink_pixels, x, y);
@@ -1596,14 +1772,50 @@ pub fn render_a4_shaped_pdf_bytes(spec: &A4ShapedDocSpec) -> (Vec<u8>, usize) {
         } else {
             (tot_x, tot_x + 230)
         };
-        let th = draw_a4_box_text(&mut font_system, &mut swash_cache, &mut bitmap, &mut ink_pixels, lbl, lx, y, 230, fsz, *is_grand, primary_align);
-        let _ = draw_a4_box_text(&mut font_system, &mut swash_cache, &mut bitmap, &mut ink_pixels, val, rx, y, 200, fsz, *is_grand, opposite_align);
+        let th = draw_a4_box_text(
+            &mut font_system,
+            &mut swash_cache,
+            &mut bitmap,
+            &mut ink_pixels,
+            lbl,
+            lx,
+            y,
+            230,
+            fsz,
+            *is_grand,
+            primary_align,
+        );
+        let _ = draw_a4_box_text(
+            &mut font_system,
+            &mut swash_cache,
+            &mut bitmap,
+            &mut ink_pixels,
+            val,
+            rx,
+            y,
+            200,
+            fsz,
+            *is_grand,
+            opposite_align,
+        );
         y += th.max(26) + 6;
     }
 
     if let Some(ref notes) = spec.notes {
         y += 18;
-        let _ = draw_a4_box_text(&mut font_system, &mut swash_cache, &mut bitmap, &mut ink_pixels, notes, margin, y, content_w as u32, 16.0, false, primary_align);
+        let _ = draw_a4_box_text(
+            &mut font_system,
+            &mut swash_cache,
+            &mut bitmap,
+            &mut ink_pixels,
+            notes,
+            margin,
+            y,
+            content_w as u32,
+            16.0,
+            false,
+            primary_align,
+        );
     }
 
     let rle_stream = pdf_run_length_encode(&bitmap);
@@ -1620,10 +1832,7 @@ pub fn render_a4_shaped_pdf_bytes(spec: &A4ShapedDocSpec) -> (Vec<u8>, usize) {
         "4 0 obj\n<< /Type /XObject /Subtype /Image /Width {W} /Height {H} /ColorSpace /DeviceGray /BitsPerComponent 1 /Filter /RunLengthDecode /Length {} >>\nstream\n",
         rle_stream.len()
     );
-    let obj5_hdr = format!(
-        "5 0 obj\n<< /Length {} >>\nstream\n",
-        content_stream.len()
-    );
+    let obj5_hdr = format!("5 0 obj\n<< /Length {} >>\nstream\n", content_stream.len());
 
     offsets[1] = pdf.len();
     pdf.extend_from_slice(obj1);
@@ -1859,7 +2068,11 @@ mod tests {
         let mut mods = vec![false; size * size];
         for r in 0..size {
             for c in 0..size {
-                if (r < 7 && c < 7) || (r < 7 && c >= size - 7) || (r >= size - 7 && c < 7) || (r + c) % 3 == 0 {
+                if (r < 7 && c < 7)
+                    || (r < 7 && c >= size - 7)
+                    || (r >= size - 7 && c < 7)
+                    || (r + c) % 3 == 0
+                {
                     mods[r * size + c] = true;
                 }
             }
@@ -1886,8 +2099,16 @@ mod tests {
                 bold: false,
             }],
             totals: vec![
-                ("المجموع الفرعي".to_string(), "190.00 EGP".to_string(), false),
-                ("الإجمالي النهائي".to_string(), "242.59 EGP".to_string(), true),
+                (
+                    "المجموع الفرعي".to_string(),
+                    "190.00 EGP".to_string(),
+                    false,
+                ),
+                (
+                    "الإجمالي النهائي".to_string(),
+                    "242.59 EGP".to_string(),
+                    true,
+                ),
             ],
             bank_details: None,
             notes: Some("شكراً لزيارتكم".to_string()),
@@ -1896,6 +2117,9 @@ mod tests {
         let (pdf, ink_pixels) = render_a4_shaped_pdf_bytes(&spec);
         assert!(pdf.starts_with(b"%PDF-1.4"));
         assert!(pdf.ends_with(b"%%EOF\n"));
-        assert!(ink_pixels > 5000, "expected >5000 ink pixels, got {ink_pixels}");
+        assert!(
+            ink_pixels > 5000,
+            "expected >5000 ink pixels, got {ink_pixels}"
+        );
     }
 }

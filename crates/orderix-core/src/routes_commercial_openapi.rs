@@ -104,65 +104,209 @@ pub fn build_openapi_31_spec() -> Value {
     let mut add = |path: &str, val: Value| {
         paths.insert(path.to_string(), val);
     };
-    add("/api/health", json!({ "get": op("Health & WAL readiness probe", "System") }));
-    add("/api/openapi.json", json!({ "get": op("OpenAPI 3.1.0 specification", "Integrations") }));
-    add("/api/integrations/webhooks", json!({
-        "get": op("List outbound n8n/Zapier/BI webhook subscriptions", "Integrations"),
-        "post": op("Register outbound HMAC-signed webhook subscription", "Integrations")
-    }));
-    add("/api/integrations/webhooks/test", json!({
-        "post": op("Dispatch signed test event to webhook endpoint", "Integrations")
-    }));
-    add("/api/orders", json!({
-        "get": op("List orders (open visibility across authorized staff)", "POS"),
-        "post": op("Create order with compound regional tax & store timezone", "POS")
-    }));
-    add("/api/bills", json!({
-        "get": op("Paginated bills ledger", "Billing"),
-        "post": op("Issue bill for order", "Billing")
-    }));
-    add("/api/kds/orders", json!({ "get": op("Active Kitchen Display System tickets", "KDS") }));
-    add("/api/cash-sessions/current", json!({ "get": op("Current shift expected cash & float", "Shifts") }));
-    add("/api/cash-closures", json!({ "get": op("Paginated Z-report shift closures", "Shifts") }));
-    add("/api/currency/catalog", json!({ "get": op("All 162 ISO 4217 currencies with 0/2/3 decimals & RTL symbols", "Currency") }));
-    add("/api/payments/fx/convert", json!({ "post": op("Multi-currency tourist FX conversion & local change", "Currency") }));
-    add("/api/payments/fx/checkout", json!({ "post": op("Multi-currency tender settlement with realized FX GL posting", "Currency") }));
-    add("/api/payments/psps", json!({ "get": op("23 regional & global PSP adapters", "PSPs") }));
-    add("/api/payments/psps/{provider}/charge", json!({ "post": op("Idempotent PSP payment intent / terminal charge", "PSPs") }));
-    add("/api/payments/psps/{provider}/refund", json!({ "post": op("Partial or full PSP refund", "PSPs") }));
-    add("/api/payments/psps/{provider}/provider-payload", json!({ "post": op("Native wire-format PSP request builder", "PSPs") }));
-    add("/api/payments/reconcile-payouts", json!({ "post": op("Auto-reconcile bank/wallet/PSP & Talabat/elmenus aggregator batches", "PSPs") }));
-    add("/api/fiscal/eta/v12/submit", json!({ "post": op("Egypt ETA e-Receipt v1.2 OAuth2 submission + offline retry queue", "Fiscal") }));
-    add("/api/fiscal/global/authorities", json!({ "get": op("Supported global fiscal authorities & schemas", "Fiscal") }));
-    add("/api/fiscal/global/{country}/build", json!({ "post": op("Build & validate global fiscal payload (ZATCA, 54-FZ, NFC-e, CFDI 4.0, GIB, eTIMS, GST, QR-Bill)", "Fiscal") }));
-    add("/api/documents/a4/render", json!({ "post": op("Render 9 branded A4 EN/AR RTL HTML documents", "Documents") }));
-    add("/api/documents/a4/pdf", json!({ "post": op("Generate HarfBuzz Cairo-shaped A4 Arabic/English binary PDF 1.4 with QR", "Documents") }));
-    add("/api/hr/payroll/egypt-nosi", json!({ "post": op("Egypt NOSI social insurance calculator", "Payroll") }));
-    add("/api/hr/payroll/egypt-income-tax", json!({ "post": op("Egypt unified payroll progressive income tax + NOSI slip", "Payroll") }));
-    add("/api/hr/payroll/export/pain001", json!({ "post": op("ISO 20022 pain.001.001.03 bank salary bulk XML", "Payroll") }));
-    add("/api/hr/payroll/export/wps-sif", json!({ "post": op("GCC / KSA Mudad / UAE MOHRE WPS SIF export", "Payroll") }));
-    add("/api/hr/payroll/statutory-export/{country}", json!({ "post": op("Global statutory payroll export generator", "Payroll") }));
-    add("/api/hr/ewa/advance", json!({ "post": op("Khazna / NowPay / Axis / Telda earned-wage-access salary advance sync", "Payroll") }));
-    add("/api/analytics/olap/summary", json!({ "get": op("Multi-year OLAP revenue & channel summary", "Analytics") }));
-    add("/api/analytics/olap/query", json!({ "post": op("Columnar OLAP P&L, cohorts, menu engineering & co-purchase query", "Analytics") }));
-    add("/api/enterprise/storage/compact-cold-tier", json!({ "post": op("10-year cold-tier log archival & SQLite compaction", "Storage") }));
-    add("/api/enterprise/storage/cold-archives", json!({ "get": op("List & search cold-tier archives", "Storage") }));
-    add("/api/enterprise/postgres-hq/sync-batch", json!({ "post": op("Generate PostgreSQL 17 idempotent HQ replication batch", "Storage") }));
-    add("/api/failover/status", json!({ "get": op("LAN Primary/Warm-Standby heartbeat & epoch fencing status", "Failover") }));
-    add("/api/failover/heartbeat", json!({ "post": op("Primary hub heartbeat & split-brain epoch fencing", "Failover") }));
-    add("/api/failover/reconcile-events", json!({ "post": op("Idempotent failover event replay", "Failover") }));
-    add("/api/backup/restore-drill", json!({ "post": op("3-2-1 AES-256-GCM encrypted backup & restore verification drill", "Resilience") }));
-    add("/api/os/blueprints", json!({ "get": op("5 1-click vertical starter blueprints", "BusinessOS") }));
-    add("/api/os/modules", json!({ "get": op("12 pluggable .orxmod WASI/OS business modules", "BusinessOS") }));
-    add("/api/os/nocode/workflows", json!({ "get": op("No-code trigger -> condition -> action automations", "BusinessOS") }));
-    add("/api/ontology/graph", json!({ "get": op("Unified Palantir-grade entity ontology graph", "Ontology") }));
-    add("/api/public/pickup-board", json!({ "get": op("Public EN/AR Pickup TV Queue Board & 86 ticker", "Moats") }));
-    add("/api/security/fraud-alerts", json!({ "get": op("Real-time cashier fraud alerts & staff risk scores", "Security") }));
-    add("/api/catalog/upsell", json!({ "get": op("Margin-aware co-purchase upsell recommendations", "Catalog") }));
-    add("/api/fleet/provision-bundle", json!({ "post": op("Signed zero-touch fleet provisioning bundle", "Fleet") }));
-    add("/api/commercial/licenses/issue", json!({ "post": op("Issue Ed25519 .orxlic license & track reseller commission", "Commercial") }));
-    add("/api/commercial/legal/{doc_id}", json!({ "get": op("EULA, SLA, PDPL/GDPR Privacy Policy & EN/AR Cashier Cheat Sheets", "Commercial") }));
-    add("/api/mcp/2026-07-28", json!({ "post": op("22-tool offline Arabic/English Owner AI MCP JSON-RPC server", "AI") }));
+    add(
+        "/api/health",
+        json!({ "get": op("Health & WAL readiness probe", "System") }),
+    );
+    add(
+        "/api/openapi.json",
+        json!({ "get": op("OpenAPI 3.1.0 specification", "Integrations") }),
+    );
+    add(
+        "/api/integrations/webhooks",
+        json!({
+            "get": op("List outbound n8n/Zapier/BI webhook subscriptions", "Integrations"),
+            "post": op("Register outbound HMAC-signed webhook subscription", "Integrations")
+        }),
+    );
+    add(
+        "/api/integrations/webhooks/test",
+        json!({
+            "post": op("Dispatch signed test event to webhook endpoint", "Integrations")
+        }),
+    );
+    add(
+        "/api/orders",
+        json!({
+            "get": op("List orders (open visibility across authorized staff)", "POS"),
+            "post": op("Create order with compound regional tax & store timezone", "POS")
+        }),
+    );
+    add(
+        "/api/bills",
+        json!({
+            "get": op("Paginated bills ledger", "Billing"),
+            "post": op("Issue bill for order", "Billing")
+        }),
+    );
+    add(
+        "/api/kds/orders",
+        json!({ "get": op("Active Kitchen Display System tickets", "KDS") }),
+    );
+    add(
+        "/api/cash-sessions/current",
+        json!({ "get": op("Current shift expected cash & float", "Shifts") }),
+    );
+    add(
+        "/api/cash-closures",
+        json!({ "get": op("Paginated Z-report shift closures", "Shifts") }),
+    );
+    add(
+        "/api/currency/catalog",
+        json!({ "get": op("All 162 ISO 4217 currencies with 0/2/3 decimals & RTL symbols", "Currency") }),
+    );
+    add(
+        "/api/payments/fx/convert",
+        json!({ "post": op("Multi-currency tourist FX conversion & local change", "Currency") }),
+    );
+    add(
+        "/api/payments/fx/checkout",
+        json!({ "post": op("Multi-currency tender settlement with realized FX GL posting", "Currency") }),
+    );
+    add(
+        "/api/payments/psps",
+        json!({ "get": op("23 regional & global PSP adapters", "PSPs") }),
+    );
+    add(
+        "/api/payments/psps/{provider}/charge",
+        json!({ "post": op("Idempotent PSP payment intent / terminal charge", "PSPs") }),
+    );
+    add(
+        "/api/payments/psps/{provider}/refund",
+        json!({ "post": op("Partial or full PSP refund", "PSPs") }),
+    );
+    add(
+        "/api/payments/psps/{provider}/provider-payload",
+        json!({ "post": op("Native wire-format PSP request builder", "PSPs") }),
+    );
+    add(
+        "/api/payments/reconcile-payouts",
+        json!({ "post": op("Auto-reconcile bank/wallet/PSP & Talabat/elmenus aggregator batches", "PSPs") }),
+    );
+    add(
+        "/api/fiscal/eta/v12/submit",
+        json!({ "post": op("Egypt ETA e-Receipt v1.2 OAuth2 submission + offline retry queue", "Fiscal") }),
+    );
+    add(
+        "/api/fiscal/global/authorities",
+        json!({ "get": op("Supported global fiscal authorities & schemas", "Fiscal") }),
+    );
+    add(
+        "/api/fiscal/global/{country}/build",
+        json!({ "post": op("Build & validate global fiscal payload (ZATCA, 54-FZ, NFC-e, CFDI 4.0, GIB, eTIMS, GST, QR-Bill)", "Fiscal") }),
+    );
+    add(
+        "/api/documents/a4/render",
+        json!({ "post": op("Render 9 branded A4 EN/AR RTL HTML documents", "Documents") }),
+    );
+    add(
+        "/api/documents/a4/pdf",
+        json!({ "post": op("Generate HarfBuzz Cairo-shaped A4 Arabic/English binary PDF 1.4 with QR", "Documents") }),
+    );
+    add(
+        "/api/hr/payroll/egypt-nosi",
+        json!({ "post": op("Egypt NOSI social insurance calculator", "Payroll") }),
+    );
+    add(
+        "/api/hr/payroll/egypt-income-tax",
+        json!({ "post": op("Egypt unified payroll progressive income tax + NOSI slip", "Payroll") }),
+    );
+    add(
+        "/api/hr/payroll/export/pain001",
+        json!({ "post": op("ISO 20022 pain.001.001.03 bank salary bulk XML", "Payroll") }),
+    );
+    add(
+        "/api/hr/payroll/export/wps-sif",
+        json!({ "post": op("GCC / KSA Mudad / UAE MOHRE WPS SIF export", "Payroll") }),
+    );
+    add(
+        "/api/hr/payroll/statutory-export/{country}",
+        json!({ "post": op("Global statutory payroll export generator", "Payroll") }),
+    );
+    add(
+        "/api/hr/ewa/advance",
+        json!({ "post": op("Khazna / NowPay / Axis / Telda earned-wage-access salary advance sync", "Payroll") }),
+    );
+    add(
+        "/api/analytics/olap/summary",
+        json!({ "get": op("Multi-year OLAP revenue & channel summary", "Analytics") }),
+    );
+    add(
+        "/api/analytics/olap/query",
+        json!({ "post": op("Columnar OLAP P&L, cohorts, menu engineering & co-purchase query", "Analytics") }),
+    );
+    add(
+        "/api/enterprise/storage/compact-cold-tier",
+        json!({ "post": op("10-year cold-tier log archival & SQLite compaction", "Storage") }),
+    );
+    add(
+        "/api/enterprise/storage/cold-archives",
+        json!({ "get": op("List & search cold-tier archives", "Storage") }),
+    );
+    add(
+        "/api/enterprise/postgres-hq/sync-batch",
+        json!({ "post": op("Generate PostgreSQL 17 idempotent HQ replication batch", "Storage") }),
+    );
+    add(
+        "/api/failover/status",
+        json!({ "get": op("LAN Primary/Warm-Standby heartbeat & epoch fencing status", "Failover") }),
+    );
+    add(
+        "/api/failover/heartbeat",
+        json!({ "post": op("Primary hub heartbeat & split-brain epoch fencing", "Failover") }),
+    );
+    add(
+        "/api/failover/reconcile-events",
+        json!({ "post": op("Idempotent failover event replay", "Failover") }),
+    );
+    add(
+        "/api/backup/restore-drill",
+        json!({ "post": op("3-2-1 AES-256-GCM encrypted backup & restore verification drill", "Resilience") }),
+    );
+    add(
+        "/api/os/blueprints",
+        json!({ "get": op("5 1-click vertical starter blueprints", "BusinessOS") }),
+    );
+    add(
+        "/api/os/modules",
+        json!({ "get": op("12 pluggable .orxmod WASI/OS business modules", "BusinessOS") }),
+    );
+    add(
+        "/api/os/nocode/workflows",
+        json!({ "get": op("No-code trigger -> condition -> action automations", "BusinessOS") }),
+    );
+    add(
+        "/api/ontology/graph",
+        json!({ "get": op("Unified Palantir-grade entity ontology graph", "Ontology") }),
+    );
+    add(
+        "/api/public/pickup-board",
+        json!({ "get": op("Public EN/AR Pickup TV Queue Board & 86 ticker", "Moats") }),
+    );
+    add(
+        "/api/security/fraud-alerts",
+        json!({ "get": op("Real-time cashier fraud alerts & staff risk scores", "Security") }),
+    );
+    add(
+        "/api/catalog/upsell",
+        json!({ "get": op("Margin-aware co-purchase upsell recommendations", "Catalog") }),
+    );
+    add(
+        "/api/fleet/provision-bundle",
+        json!({ "post": op("Signed zero-touch fleet provisioning bundle", "Fleet") }),
+    );
+    add(
+        "/api/commercial/licenses/issue",
+        json!({ "post": op("Issue Ed25519 .orxlic license & track reseller commission", "Commercial") }),
+    );
+    add(
+        "/api/commercial/legal/{doc_id}",
+        json!({ "get": op("EULA, SLA, PDPL/GDPR Privacy Policy & EN/AR Cashier Cheat Sheets", "Commercial") }),
+    );
+    add(
+        "/api/mcp/2026-07-28",
+        json!({ "post": op("22-tool offline Arabic/English Owner AI MCP JSON-RPC server", "AI") }),
+    );
 
     json!({
         "openapi": "3.1.0",
@@ -244,7 +388,9 @@ async fn register_webhook_handler(
     }
     let url = req.target_url.trim().to_string();
     if req.name.trim().is_empty()
-        || !(url.starts_with("https://") || url.starts_with("http://127.0.0.1") || url.starts_with("http://localhost"))
+        || !(url.starts_with("https://")
+            || url.starts_with("http://127.0.0.1")
+            || url.starts_with("http://localhost"))
     {
         return (
             StatusCode::BAD_REQUEST,
@@ -261,7 +407,12 @@ async fn register_webhook_handler(
     let secret = req
         .signing_secret
         .filter(|s| s.len() >= 12)
-        .unwrap_or_else(|| format!("whsec_{}", uuid::Uuid::new_v4().to_string().replace('-', "")));
+        .unwrap_or_else(|| {
+            format!(
+                "whsec_{}",
+                uuid::Uuid::new_v4().to_string().replace('-', "")
+            )
+        });
     match st
         .db
         .write({
@@ -386,7 +537,9 @@ async fn test_webhook_dispatch_handler(
         .into_response()
 }
 
-fn legal_doc_content(doc_id: &str) -> Option<(&'static str, &'static str, &'static str, &'static str)> {
+fn legal_doc_content(
+    doc_id: &str,
+) -> Option<(&'static str, &'static str, &'static str, &'static str)> {
     match doc_id.trim().to_ascii_lowercase().as_str() {
         "eula" => Some((
             "OrderiX End-User License Agreement (EULA)",
@@ -436,7 +589,9 @@ async fn legal_doc_handler(
         )
             .into_response();
     };
-    if q.get("format").is_some_and(|f| f.eq_ignore_ascii_case("html")) {
+    if q.get("format")
+        .is_some_and(|f| f.eq_ignore_ascii_case("html"))
+    {
         let html = format!(
             "<!doctype html><html><head><meta charset=\"utf-8\"><title>{title_en}</title>\
 <style>@page{{size:A4;margin:15mm}}body{{font-family:system-ui,'Cairo',sans-serif;max-width:900px;margin:24px auto;padding:0 16px;color:#0f172a}}\
@@ -528,7 +683,8 @@ async fn issue_reseller_license_handler(
     });
     let commission_bps = req.commission_bps.unwrap_or(2000).clamp(0, 8000); // default 20% reseller share
     let commission_minor = ((price_minor as i128 * commission_bps as i128) / 10_000) as i64;
-    let expires_at_utc = days_opt.map(|d| (chrono::Utc::now() + chrono::Duration::days(d)).to_rfc3339());
+    let expires_at_utc =
+        days_opt.map(|d| (chrono::Utc::now() + chrono::Duration::days(d)).to_rfc3339());
     let license_id = format!(
         "ORXLIC-{}",
         uuid::Uuid::new_v4().to_string().replace('-', "")[..12].to_ascii_uppercase()

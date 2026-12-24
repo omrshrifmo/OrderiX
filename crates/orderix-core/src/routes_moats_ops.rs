@@ -27,7 +27,10 @@ pub fn build_moats_ops_router() -> Router<AppState> {
             "/api/catalog/products/{id}/allergens",
             get(get_product_allergens_handler).post(set_product_allergens_handler),
         )
-        .route("/api/public/allergens-map", get(public_allergens_map_handler))
+        .route(
+            "/api/public/allergens-map",
+            get(public_allergens_map_handler),
+        )
         .route("/api/public/pickup-board", get(public_pickup_board_handler))
         .route("/api/public/menu-board", get(public_menu_board_handler))
         .route("/api/crm/caller-id", get(caller_id_lookup_handler))
@@ -41,7 +44,10 @@ pub fn build_moats_ops_router() -> Router<AppState> {
         )
         .route("/api/catalog/upsell", get(smart_upsell_handler))
         .route("/api/inventory/auto-86-sweep", post(auto_86_sweep_handler))
-        .route("/api/supply/rfq/generate", post(supply_rfq_generate_handler))
+        .route(
+            "/api/supply/rfq/generate",
+            post(supply_rfq_generate_handler),
+        )
         .route(
             "/api/inventory/commissary-transfers",
             get(list_commissary_transfers_handler).post(create_commissary_transfer_handler),
@@ -70,12 +76,18 @@ pub fn build_moats_ops_router() -> Router<AppState> {
             "/api/operations/compliance-expiries",
             get(list_compliance_expiries_handler).post(create_compliance_expiry_handler),
         )
-        .route("/api/haccp/iot-telemetry", post(haccp_iot_telemetry_handler))
+        .route(
+            "/api/haccp/iot-telemetry",
+            post(haccp_iot_telemetry_handler),
+        )
         .route(
             "/api/fleet/provision-bundle",
             post(fleet_provision_bundle_handler),
         )
-        .route("/api/fleet/pair-terminal", post(fleet_pair_terminal_handler))
+        .route(
+            "/api/fleet/pair-terminal",
+            post(fleet_pair_terminal_handler),
+        )
 }
 
 fn require_manager_or_owner(
@@ -204,7 +216,13 @@ pub fn ensure_moats_tables(conn: &rusqlite::Connection) -> anyhow::Result<()> {
     Ok(())
 }
 
-fn push_owner_alert(conn: &rusqlite::Connection, channel: &str, sender: &str, body: &str, order_id: Option<&str>) {
+fn push_owner_alert(
+    conn: &rusqlite::Connection,
+    channel: &str,
+    sender: &str,
+    body: &str,
+    order_id: Option<&str>,
+) {
     let msg_id = format!("alert-{}", uuid::Uuid::new_v4());
     let now_ms = chrono::Utc::now().timestamp_millis();
     let _ = conn.execute(
@@ -419,7 +437,9 @@ async fn evaluate_promo_rules_handler(
     State(st): State<AppState>,
     Json(req): Json<PromoEvalReq>,
 ) -> impl IntoResponse {
-    let cur = req.current_hhmm.unwrap_or_else(|| chrono::Utc::now().format("%H:%M").to_string());
+    let cur = req
+        .current_hhmm
+        .unwrap_or_else(|| chrono::Utc::now().format("%H:%M").to_string());
     match st.db.read(move |conn| {
         ensure_moats_tables(conn)?;
         let mut stmt = conn.prepare(
@@ -481,7 +501,11 @@ struct PrepStickerReq {
 async fn prep_sticker_handler(Json(req): Json<PrepStickerReq>) -> impl IntoResponse {
     let prep = chrono::Utc::now();
     let expiry = prep + chrono::Duration::hours(req.shelf_life_hours.clamp(1, 8760));
-    let barcode = format!("PREP-{}-{}", req.lot_code.replace(' ', ""), expiry.format("%m%d%H"));
+    let barcode = format!(
+        "PREP-{}-{}",
+        req.lot_code.replace(' ', ""),
+        expiry.format("%m%d%H")
+    );
     let zpl = format!(
         "^XA^FO20,20^A0N,30,30^FD{}^FS^FO20,60^A0N,22,22^FDLOT: {} | BY: {}^FS^FO20,90^A0N,22,22^FDPREP: {}^FS^FO20,120^A0N,22,22^FDEXP:  {}^FS^FO20,155^BCN,60,Y,N,N^FD{barcode}^FS^XZ",
         req.item_name,
@@ -490,15 +514,18 @@ async fn prep_sticker_handler(Json(req): Json<PrepStickerReq>) -> impl IntoRespo
         prep.format("%Y-%m-%d %H:%M"),
         expiry.format("%Y-%m-%d %H:%M"),
     );
-    (StatusCode::OK, Json(json!({
-        "item_name": req.item_name,
-        "lot_code": req.lot_code,
-        "barcode": barcode,
-        "prep_at_utc": prep.to_rfc3339(),
-        "expires_at_utc": expiry.to_rfc3339(),
-        "staff_initials": req.staff_initials,
-        "zpl": zpl,
-    })))
+    (
+        StatusCode::OK,
+        Json(json!({
+            "item_name": req.item_name,
+            "lot_code": req.lot_code,
+            "barcode": barcode,
+            "prep_at_utc": prep.to_rfc3339(),
+            "expires_at_utc": expiry.to_rfc3339(),
+            "staff_initials": req.staff_initials,
+            "zpl": zpl,
+        })),
+    )
 }
 
 async fn get_product_allergens_handler(
@@ -508,13 +535,23 @@ async fn get_product_allergens_handler(
     match st.db.read(move |conn| {
         ensure_moats_tables(conn)?;
         let raw: Option<String> = conn
-            .query_row("SELECT allergens_json FROM product_allergens WHERE product_id = ?1", [&product_id], |r| r.get(0))
+            .query_row(
+                "SELECT allergens_json FROM product_allergens WHERE product_id = ?1",
+                [&product_id],
+                |r| r.get(0),
+            )
             .ok();
-        let list: Value = raw.and_then(|s| serde_json::from_str(&s).ok()).unwrap_or_else(|| json!([]));
+        let list: Value = raw
+            .and_then(|s| serde_json::from_str(&s).ok())
+            .unwrap_or_else(|| json!([]));
         Ok(json!({ "product_id": product_id, "allergens": list }))
     }) {
         Ok(v) => (StatusCode::OK, Json(v)).into_response(),
-        Err(e) => (StatusCode::INTERNAL_SERVER_ERROR, Json(json!({ "error": e.to_string() }))).into_response(),
+        Err(e) => (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(json!({ "error": e.to_string() })),
+        )
+            .into_response(),
     }
 }
 
@@ -551,12 +588,19 @@ async fn public_allergens_map_handler(State(st): State<AppState>) -> impl IntoRe
         let mut map = serde_json::Map::new();
         for r in stmt.query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?)))? {
             let (pid, raw) = r?;
-            map.insert(pid, serde_json::from_str(&raw).unwrap_or_else(|_| json!([])));
+            map.insert(
+                pid,
+                serde_json::from_str(&raw).unwrap_or_else(|_| json!([])),
+            );
         }
         Ok(json!({ "allergens": map }))
     }) {
         Ok(v) => (StatusCode::OK, Json(v)).into_response(),
-        Err(e) => (StatusCode::INTERNAL_SERVER_ERROR, Json(json!({ "error": e.to_string() }))).into_response(),
+        Err(e) => (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(json!({ "error": e.to_string() })),
+        )
+            .into_response(),
     }
 }
 
@@ -645,9 +689,20 @@ async fn caller_id_lookup_handler(
 ) -> impl IntoResponse {
     let raw = q.get("phone").cloned().unwrap_or_default();
     let norm = normalize_eg_phone(&raw);
-    let tail = if norm.len() >= 10 { &norm[norm.len() - 10..] } else { norm.as_str() }.to_string();
+    let tail = if norm.len() >= 10 {
+        &norm[norm.len() - 10..]
+    } else {
+        norm.as_str()
+    }
+    .to_string();
     let pattern = format!("%{tail}");
-    let delivery_zone_fee_minor = if tail.starts_with("10") { 2500 } else if tail.starts_with("11") { 3000 } else { 3500 };
+    let delivery_zone_fee_minor = if tail.starts_with("10") {
+        2500
+    } else if tail.starts_with("11") {
+        3000
+    } else {
+        3500
+    };
     match st.db.read(move |conn| {
         use rusqlite::OptionalExtension as _;
         let cust: Option<(String, String, Option<String>, i64, String)> = conn.query_row(
@@ -845,7 +900,9 @@ async fn supply_rfq_generate_handler(
     Json(req): Json<RfqGenReq>,
 ) -> impl IntoResponse {
     let pct_hike = if req.previous_unit_cost_minor > 0 {
-        ((req.new_unit_cost_minor - req.previous_unit_cost_minor) as f64 / req.previous_unit_cost_minor as f64) * 100.0
+        ((req.new_unit_cost_minor - req.previous_unit_cost_minor) as f64
+            / req.previous_unit_cost_minor as f64)
+            * 100.0
     } else {
         0.0
     };
@@ -966,8 +1023,17 @@ struct ExtractReceiptReq {
 }
 
 async fn petty_cash_extract_handler(Json(req): Json<ExtractReceiptReq>) -> impl IntoResponse {
-    let lines: Vec<&str> = req.raw_text.lines().map(str::trim).filter(|l| !l.is_empty()).collect();
-    let vendor = lines.first().copied().unwrap_or("Unknown Vendor").to_string();
+    let lines: Vec<&str> = req
+        .raw_text
+        .lines()
+        .map(str::trim)
+        .filter(|l| !l.is_empty())
+        .collect();
+    let vendor = lines
+        .first()
+        .copied()
+        .unwrap_or("Unknown Vendor")
+        .to_string();
     let mut tax_rin = None;
     let mut total_minor = 0i64;
     let mut receipt_date = chrono::Utc::now().format("%Y-%m-%d").to_string();
@@ -980,25 +1046,34 @@ async fn petty_cash_extract_handler(Json(req): Json<ExtractReceiptReq>) -> impl 
             }
         }
         if low.contains("total") || low.contains("إجمالي") || low.contains("amount") {
-            let num_str: String = line.chars().filter(|c| c.is_ascii_digit() || *c == '.').collect();
+            let num_str: String = line
+                .chars()
+                .filter(|c| c.is_ascii_digit() || *c == '.')
+                .collect();
             if let Ok(v) = num_str.parse::<f64>() {
                 total_minor = (v * 100.0).round() as i64;
             }
         }
-        if let Some(tok) = line.split_whitespace().find(|t| t.len() == 10 && t.as_bytes().get(4) == Some(&b'-')) {
+        if let Some(tok) = line
+            .split_whitespace()
+            .find(|t| t.len() == 10 && t.as_bytes().get(4) == Some(&b'-'))
+        {
             receipt_date = tok.to_string();
         }
     }
     let subtotal_minor = (total_minor as f64 / 1.14).round() as i64;
     let vat_minor = total_minor - subtotal_minor;
-    (StatusCode::OK, Json(json!({
-        "vendor": vendor,
-        "tax_rin": tax_rin,
-        "receipt_date": receipt_date,
-        "subtotal_minor": subtotal_minor,
-        "vat_14pct_minor": vat_minor,
-        "total_minor": total_minor,
-    })))
+    (
+        StatusCode::OK,
+        Json(json!({
+            "vendor": vendor,
+            "tax_rin": tax_rin,
+            "receipt_date": receipt_date,
+            "subtotal_minor": subtotal_minor,
+            "vat_14pct_minor": vat_minor,
+            "total_minor": total_minor,
+        })),
+    )
 }
 
 async fn list_petty_cash_requests_handler(State(st): State<AppState>) -> impl IntoResponse {
@@ -1046,7 +1121,11 @@ async fn create_petty_cash_request_handler(
     let id = uuid::Uuid::new_v4().to_string();
     let sub = (req.total_minor as f64 / 1.14).round() as i64;
     let vat = req.total_minor - sub;
-    let tier_status = if req.total_minor >= 500_000 { "pending_owner" } else { "pending_supervisor" };
+    let tier_status = if req.total_minor >= 500_000 {
+        "pending_owner"
+    } else {
+        "pending_supervisor"
+    };
     match st.db.write(move |conn| {
         ensure_moats_tables(conn)?;
         conn.execute(
@@ -1069,17 +1148,27 @@ async fn approve_petty_cash_request_handler(
     if let Err(resp) = require_manager_or_owner(user_ext.clone()) {
         return resp.into_response();
     }
-    let actor = user_ext.map(|Extension(u)| u.user_id).unwrap_or_else(|| "owner".into());
-    match st.db.write(move |conn| {
-        ensure_moats_tables(conn)?;
-        conn.execute(
+    let actor = user_ext
+        .map(|Extension(u)| u.user_id)
+        .unwrap_or_else(|| "owner".into());
+    match st
+        .db
+        .write(move |conn| {
+            ensure_moats_tables(conn)?;
+            conn.execute(
             "UPDATE petty_cash_requests SET status = 'approved', approved_by = ?1 WHERE id = ?2",
             rusqlite::params![actor, req_id],
         )?;
-        Ok(json!({ "id": req_id, "status": "approved", "approved_by": actor }))
-    }).await {
+            Ok(json!({ "id": req_id, "status": "approved", "approved_by": actor }))
+        })
+        .await
+    {
         Ok(v) => (StatusCode::OK, Json(v)).into_response(),
-        Err(e) => (StatusCode::INTERNAL_SERVER_ERROR, Json(json!({ "error": e.to_string() }))).into_response(),
+        Err(e) => (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(json!({ "error": e.to_string() })),
+        )
+            .into_response(),
     }
 }
 
@@ -1205,7 +1294,11 @@ async fn haccp_iot_telemetry_handler(
     let max_c = req.max_safe_c.unwrap_or(4.0);
     let min_c = req.min_safe_c.unwrap_or(-22.0);
     let excursion = req.temp_celsius > max_c || req.temp_celsius < min_c;
-    let status = if excursion { "excursion_critical" } else { "ok" };
+    let status = if excursion {
+        "excursion_critical"
+    } else {
+        "ok"
+    };
     let id = uuid::Uuid::new_v4().to_string();
     match st.db.write(move |conn| {
         ensure_moats_tables(conn)?;
@@ -1250,7 +1343,11 @@ async fn fleet_provision_bundle_handler(
     let count = req.terminal_count.unwrap_or(5).clamp(1, 500);
     let pairing_tokens: Vec<Value> = (1..=count)
         .map(|i| {
-            let code = format!("PAIR-{:03}-{}", i, uuid::Uuid::new_v4().to_string()[..6].to_uppercase());
+            let code = format!(
+                "PAIR-{:03}-{}",
+                i,
+                uuid::Uuid::new_v4().to_string()[..6].to_uppercase()
+            );
             json!({
                 "slot": i,
                 "pairing_code": code,
@@ -1267,8 +1364,13 @@ async fn fleet_provision_bundle_handler(
         "generated_at_utc": chrono::Utc::now().to_rfc3339(),
     });
     let payload_str = payload.to_string();
-    let sig = crate::psp_registry::hmac_sha256_hex("orderix-fleet-bundle-key", payload_str.as_bytes());
-    (StatusCode::OK, Json(json!({ "bundle": payload, "signature_hmac_sha256": sig }))).into_response()
+    let sig =
+        crate::psp_registry::hmac_sha256_hex("orderix-fleet-bundle-key", payload_str.as_bytes());
+    (
+        StatusCode::OK,
+        Json(json!({ "bundle": payload, "signature_hmac_sha256": sig })),
+    )
+        .into_response()
 }
 
 #[derive(Deserialize)]

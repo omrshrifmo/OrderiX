@@ -31,10 +31,7 @@ pub fn build_global_fiscal_psp_ewa_router() -> Router<AppState> {
             "/api/payments/reconcile-payouts",
             post(reconcile_payouts_handler),
         )
-        .route(
-            "/api/hr/ewa/advance",
-            post(ewa_advance_create_handler),
-        )
+        .route("/api/hr/ewa/advance", post(ewa_advance_create_handler))
         .route("/api/hr/ewa/advances", get(ewa_advances_list_handler))
         .route(
             "/api/hr/payroll/egypt-income-tax",
@@ -147,13 +144,38 @@ pub fn ensure_gl_tables_and_accounts(conn: &rusqlite::Connection) -> anyhow::Res
     )?;
     for (id, en, ar, typ) in [
         ("1010", "Cash Drawer (Local)", "درج النقدية (محلي)", "asset"),
-        ("1015", "Cash Drawer (FX)", "درج النقدية (عملات أجنبية)", "asset"),
+        (
+            "1015",
+            "Cash Drawer (FX)",
+            "درج النقدية (عملات أجنبية)",
+            "asset",
+        ),
         ("1200", "Accounts Receivable", "ذمم العملاء", "asset"),
-        ("1300", "Employee Advances / EWA Clearing", "سلف الموظفين / EWA", "asset"),
+        (
+            "1300",
+            "Employee Advances / EWA Clearing",
+            "سلف الموظفين / EWA",
+            "asset",
+        ),
         ("4000", "Sales Revenue", "إيرادات المبيعات", "revenue"),
-        ("4250", "Realized FX Gain", "أرباح فروق عملة محققة", "revenue"),
-        ("5250", "Realized FX Loss", "خسائر فروق عملة محققة", "expense"),
-        ("2150", "EWA Provider Payable", "مستحقات مزود السلف الفورية", "liability"),
+        (
+            "4250",
+            "Realized FX Gain",
+            "أرباح فروق عملة محققة",
+            "revenue",
+        ),
+        (
+            "5250",
+            "Realized FX Loss",
+            "خسائر فروق عملة محققة",
+            "expense",
+        ),
+        (
+            "2150",
+            "EWA Provider Payable",
+            "مستحقات مزود السلف الفورية",
+            "liability",
+        ),
     ] {
         conn.execute(
             "INSERT OR IGNORE INTO accounts (account_id, name_en, name_ar, human_label_en, human_label_ar, account_type)
@@ -191,7 +213,8 @@ fn post_balanced_je(
         )
         .unwrap_or_else(|_| "GENESIS".to_string());
     let entry_hash = hex::encode(Sha256::digest(
-        format!("{prev_hash}|{je_uuid}|{entry_date}|{source_type}|{source_id}|{debit_sum}").as_bytes(),
+        format!("{prev_hash}|{je_uuid}|{entry_date}|{source_type}|{source_id}|{debit_sum}")
+            .as_bytes(),
     ));
     conn.execute(
         "INSERT INTO journal_entries (je_uuid, branch_id, entry_date, fiscal_period, source_type, source_id, currency_code, memo, created_by, created_at_ms, prev_hash, entry_hash)
@@ -254,7 +277,10 @@ async fn global_fiscal_authorities_handler() -> impl IntoResponse {
         { "country": "AE", "authority": "UAE FTA VAT e-Invoice", "format": "json+tlv-qr" },
         { "country": "CH", "authority": "Swiss ISO 20022 QR-Bill", "format": "spc-0200-qr" }
     ]);
-    (StatusCode::OK, Json(json!({ "count": 11, "authorities": authorities })))
+    (
+        StatusCode::OK,
+        Json(json!({ "count": 11, "authorities": authorities })),
+    )
 }
 
 #[derive(Deserialize)]
@@ -284,25 +310,32 @@ async fn global_fiscal_build_handler(
     Json(req): Json<GlobalFiscalBuildReq>,
 ) -> impl IntoResponse {
     let code = country.trim().to_ascii_uppercase();
-    let cur = req.currency.clone().unwrap_or_else(|| match code.as_str() {
-        "EG" => "EGP",
-        "SA" => "SAR",
-        "RU" => "RUB",
-        "BR" => "BRL",
-        "MX" => "MXN",
-        "TR" => "TRY",
-        "KE" => "KES",
-        "IN" => "INR",
-        "JO" => "JOD",
-        "AE" => "AED",
-        "CH" => "CHF",
-        _ => "USD",
-    }.to_string());
+    let cur = req.currency.clone().unwrap_or_else(|| {
+        match code.as_str() {
+            "EG" => "EGP",
+            "SA" => "SAR",
+            "RU" => "RUB",
+            "BR" => "BRL",
+            "MX" => "MXN",
+            "TR" => "TRY",
+            "KE" => "KES",
+            "IN" => "INR",
+            "JO" => "JOD",
+            "AE" => "AED",
+            "CH" => "CHF",
+            _ => "USD",
+        }
+        .to_string()
+    });
     let total = req.total_minor as f64 / 100.0;
     let tax = req.tax_minor as f64 / 100.0;
     let sub = req.subtotal_minor as f64 / 100.0;
     let doc_hash = hex::encode(Sha256::digest(
-        format!("{code}|{}|{}|{}|{}", req.doc_number, req.seller_tax_id, req.issue_date, req.total_minor).as_bytes(),
+        format!(
+            "{code}|{}|{}|{}|{}",
+            req.doc_number, req.seller_tax_id, req.issue_date, req.total_minor
+        )
+        .as_bytes(),
     ));
 
     let payload = match code.as_str() {
@@ -329,7 +362,13 @@ async fn global_fiscal_build_handler(
             let qr_b64 = base64::engine::general_purpose::STANDARD.encode(tlv);
             let xml = format!(
                 "<?xml version=\"1.0\" encoding=\"UTF-8\"?><Invoice xmlns=\"urn:oasis:names:specification:ubl:schema:xsd:Invoice-2\"><cbc:ID>{}</cbc:ID><cbc:IssueDate>{}</cbc:IssueDate><cbc:DocumentCurrencyCode>{}</cbc:DocumentCurrencyCode><cac:AccountingSupplierParty><cbc:RegistrationName>{}</cbc:RegistrationName><cbc:CompanyID>{}</cbc:CompanyID></cac:AccountingSupplierParty><cac:TaxTotal><cbc:TaxAmount currencyID=\"{}\">{tax:.2}</cbc:TaxAmount></cac:TaxTotal><cac:LegalMonetaryTotal><cbc:PayableAmount currencyID=\"{}\">{total:.2}</cbc:PayableAmount></cac:LegalMonetaryTotal></Invoice>",
-                xml_esc(&req.doc_number), xml_esc(&req.issue_date), xml_esc(&cur), xml_esc(&req.seller_name), xml_esc(&req.seller_tax_id), xml_esc(&cur), xml_esc(&cur)
+                xml_esc(&req.doc_number),
+                xml_esc(&req.issue_date),
+                xml_esc(&cur),
+                xml_esc(&req.seller_name),
+                xml_esc(&req.seller_tax_id),
+                xml_esc(&cur),
+                xml_esc(&cur)
             );
             json!({
                 "authority": if code == "SA" { "ZATCA Phase 2 Fatoora" } else { "UAE FTA VAT" },
@@ -343,7 +382,10 @@ async fn global_fiscal_build_handler(
             let gtin = req.gtin.as_deref().unwrap_or("04606203084623");
             let serial = req.serial.as_deref().unwrap_or("5!abc123XYZ");
             let crypto = req.crypto_tail.as_deref().unwrap_or("91EE06\x1d92testSig");
-            let gs1 = format!("(01){gtin}(21){serial}(91)EE06(92){}", crypto.replace('\x1d', ""));
+            let gs1 = format!(
+                "(01){gtin}(21){serial}(91)EE06(92){}",
+                crypto.replace('\x1d', "")
+            );
             let kkt_tags = json!({
                 "1008": "customer@example.ru",
                 "1012": req.issue_date,
@@ -365,17 +407,29 @@ async fn global_fiscal_build_handler(
             })
         }
         "BR" => {
-            let cnpj_digits: String = req.seller_tax_id.chars().filter(|c| c.is_ascii_digit()).collect();
+            let cnpj_digits: String = req
+                .seller_tax_id
+                .chars()
+                .filter(|c| c.is_ascii_digit())
+                .collect();
             let cnpj14 = format!("{:0>14}", &cnpj_digits[..cnpj_digits.len().min(14)]);
             let yymm = req.issue_date.replace('-', "");
             let yymm4 = if yymm.len() >= 6 { &yymm[2..6] } else { "2612" };
-            let num9 = format!("{:0>9}", req.doc_number.chars().filter(|c| c.is_ascii_digit()).collect::<String>());
+            let num9 = format!(
+                "{:0>9}",
+                req.doc_number
+                    .chars()
+                    .filter(|c| c.is_ascii_digit())
+                    .collect::<String>()
+            );
             let base43 = format!("35{yymm4}{cnpj14}65001{num9}100000001");
             let dv = mod11_br_check_digit(&base43);
             let chave = format!("{base43}{dv}");
             let xml = format!(
                 "<NFe xmlns=\"http://www.portalfiscal.inf.br/nfe\"><infNFe Id=\"NFe{chave}\" versao=\"4.00\"><ide><mod>65</mod><nNF>{}</nNF><dhEmi>{}</dhEmi></ide><emit><CNPJ>{cnpj14}</CNPJ><xNome>{}</xNome></emit><total><ICMSTot><vProd>{sub:.2}</vProd><vNF>{total:.2}</vNF></ICMSTot></total></infNFe></NFe>",
-                xml_esc(&req.doc_number), xml_esc(&req.issue_date), xml_esc(&req.seller_name)
+                xml_esc(&req.doc_number),
+                xml_esc(&req.issue_date),
+                xml_esc(&req.seller_name)
             );
             json!({
                 "authority": "Brazil SEFAZ NFC-e Modelo 65",
@@ -389,14 +443,20 @@ async fn global_fiscal_build_handler(
         "MX" => {
             let xml = format!(
                 "<cfdi:Comprobante Version=\"4.0\" Folio=\"{}\" Fecha=\"{}\" SubTotal=\"{sub:.2}\" Moneda=\"{cur}\" Total=\"{total:.2}\" TipoDeComprobante=\"I\"><cfdi:Emisor Rfc=\"{}\" Nombre=\"{}\"/><cfdi:Impuestos TotalImpuestosTrasladados=\"{tax:.2}\"/></cfdi:Comprobante>",
-                xml_esc(&req.doc_number), xml_esc(&req.issue_date), xml_esc(&req.seller_tax_id), xml_esc(&req.seller_name)
+                xml_esc(&req.doc_number),
+                xml_esc(&req.issue_date),
+                xml_esc(&req.seller_tax_id),
+                xml_esc(&req.seller_name)
             );
             json!({ "authority": "Mexico SAT CFDI 4.0", "format": "cfdi-4.0-xml", "xml": xml, "schema_valid": true })
         }
         "TR" => {
             let xml = format!(
                 "<Invoice xmlns=\"urn:oasis:names:specification:ubl:schema:xsd:Invoice-2\"><cbc:UBLVersionID>2.1</cbc:UBLVersionID><cbc:CustomizationID>TR1.2</cbc:CustomizationID><cbc:ProfileID>EARSIVFATURA</cbc:ProfileID><cbc:ID>{}</cbc:ID><cbc:IssueDate>{}</cbc:IssueDate><cbc:DocumentCurrencyCode>{cur}</cbc:DocumentCurrencyCode><cac:AccountingSupplierParty><cbc:CompanyID>{}</cbc:CompanyID><cbc:Name>{}</cbc:Name></cac:AccountingSupplierParty><cac:TaxTotal><cbc:TaxAmount>{tax:.2}</cbc:TaxAmount></cac:TaxTotal></Invoice>",
-                xml_esc(&req.doc_number), xml_esc(&req.issue_date), xml_esc(&req.seller_tax_id), xml_esc(&req.seller_name)
+                xml_esc(&req.doc_number),
+                xml_esc(&req.issue_date),
+                xml_esc(&req.seller_tax_id),
+                xml_esc(&req.seller_name)
             );
             json!({ "authority": "Turkey GIB e-Arsiv UBL-TR 1.2", "format": "ubl-tr-1.2-xml", "xml": xml, "schema_valid": true })
         }
@@ -413,7 +473,11 @@ async fn global_fiscal_build_handler(
             "schema_valid": true,
         }),
         "IN" => {
-            let (cgst, sgst, igst) = if req.interstate { (0.0, 0.0, tax) } else { (tax / 2.0, tax / 2.0, 0.0) };
+            let (cgst, sgst, igst) = if req.interstate {
+                (0.0, 0.0, tax)
+            } else {
+                (tax / 2.0, tax / 2.0, 0.0)
+            };
             json!({
                 "authority": "India GST e-Invoice NIC v1.1",
                 "format": "json",
@@ -427,13 +491,18 @@ async fn global_fiscal_build_handler(
         "JO" => {
             let xml = format!(
                 "<Invoice xmlns=\"urn:oasis:names:specification:ubl:schema:xsd:Invoice-2\"><cbc:ProfileID>reporting:1.0</cbc:ProfileID><cbc:ID>{}</cbc:ID><cbc:UUID>{doc_hash}</cbc:UUID><cbc:IssueDate>{}</cbc:IssueDate><cbc:DocumentCurrencyCode>JOD</cbc:DocumentCurrencyCode><cac:AccountingSupplierParty><cbc:CompanyID>{}</cbc:CompanyID></cac:AccountingSupplierParty><cac:LegalMonetaryTotal><cbc:PayableAmount>{total:.3}</cbc:PayableAmount></cac:LegalMonetaryTotal></Invoice>",
-                xml_esc(&req.doc_number), xml_esc(&req.issue_date), xml_esc(&req.seller_tax_id)
+                xml_esc(&req.doc_number),
+                xml_esc(&req.issue_date),
+                xml_esc(&req.seller_tax_id)
             );
             json!({ "authority": "Jordan ISTD JoFotara", "format": "ubl-2.1-xml", "xml": xml, "schema_valid": true })
         }
         "CH" => {
             let iban = req.iban.as_deref().unwrap_or("CH4431999123000889012");
-            let spc = format!("SPC\n0200\n1\n{iban}\nK\n{}\n\n\n\n\n\n{total:.2}\n{cur}\n\n\n\n\n\nQRR\n{}\nOrderiX\nEPD", req.seller_name, req.doc_number);
+            let spc = format!(
+                "SPC\n0200\n1\n{iban}\nK\n{}\n\n\n\n\n\n{total:.2}\n{cur}\n\n\n\n\n\nQRR\n{}\nOrderiX\nEPD",
+                req.seller_name, req.doc_number
+            );
             json!({ "authority": "Swiss ISO 20022 QR-Bill", "format": "spc-0200", "qr_payload": spc, "schema_valid": true })
         }
         _ => {
@@ -444,7 +513,10 @@ async fn global_fiscal_build_handler(
         }
     };
 
-    (StatusCode::OK, Json(json!({ "country": code, "digest_sha256": doc_hash, "payload": payload })))
+    (
+        StatusCode::OK,
+        Json(json!({ "country": code, "digest_sha256": doc_hash, "payload": payload })),
+    )
 }
 
 #[derive(Deserialize)]
@@ -470,14 +542,23 @@ async fn psp_provider_payload_handler(
             "body": { "delivery_needed": false, "amount_cents": req.amount_minor, "currency": req.currency, "merchant_order_id": req.order_ref }
         }),
         "fawry" => {
-            let sig = hex::encode(Sha256::digest(format!("MERCHANT_CODE{}{}{}{amt_major:.2}SECURE_KEY", req.order_ref, req.customer_phone.as_deref().unwrap_or("01000000000"), "PAYATFAWRY").as_bytes()));
+            let sig = hex::encode(Sha256::digest(
+                format!(
+                    "MERCHANT_CODE{}{}{}{amt_major:.2}SECURE_KEY",
+                    req.order_ref,
+                    req.customer_phone.as_deref().unwrap_or("01000000000"),
+                    "PAYATFAWRY"
+                )
+                .as_bytes(),
+            ));
             json!({
                 "endpoint": "https://www.atfawry.com/ECommerceWeb/Fawry/payments/charge",
                 "body": { "merchantCode": "MERCHANT_CODE", "merchantRefNum": req.order_ref, "amount": amt_major, "currencyCode": req.currency, "paymentMethod": "PAYATFAWRY", "signature": sig }
             })
         }
         "mpesa" => {
-            let password = base64::engine::general_purpose::STANDARD.encode(format!("174379PASSKEY{ts}"));
+            let password =
+                base64::engine::general_purpose::STANDARD.encode(format!("174379PASSKEY{ts}"));
             json!({
                 "endpoint": "https://api.safaricom.co.ke/mpesa/stkpush/v1/processrequest",
                 "body": { "BusinessShortCode": "174379", "Password": password, "Timestamp": ts, "TransactionType": "CustomerPayBillOnline", "Amount": (amt_major.round() as i64), "PartyA": req.customer_phone.as_deref().unwrap_or("254708374149"), "PartyB": "174379", "AccountReference": req.order_ref }
@@ -492,7 +573,10 @@ async fn psp_provider_payload_handler(
             "body": { "SaleToPOIRequest": { "MessageHeader": { "ProtocolVersion": "3.0", "MessageCategory": "Payment", "ServiceID": &req.order_ref[..req.order_ref.len().min(10)] }, "PaymentRequest": { "PaymentTransaction": { "AmountsReq": { "Currency": req.currency, "RequestedAmount": amt_major } } } } }
         }),
         other => {
-            let sig_input = format!("{other}|{}|{}|{}", req.order_ref, req.amount_minor, req.currency);
+            let sig_input = format!(
+                "{other}|{}|{}|{}",
+                req.order_ref, req.amount_minor, req.currency
+            );
             let sig = hmac_sha256_hex("sandbox-secret", sig_input.as_bytes());
             json!({
                 "adapter": other,
@@ -501,7 +585,10 @@ async fn psp_provider_payload_handler(
             })
         }
     };
-    (StatusCode::OK, Json(json!({ "provider": prov, "wire_format": payload })))
+    (
+        StatusCode::OK,
+        Json(json!({ "provider": prov, "wire_format": payload })),
+    )
 }
 
 #[derive(Deserialize)]
@@ -521,11 +608,24 @@ async fn fx_checkout_handler(
     user_ext: Option<Extension<AuthenticatedUser>>,
     Json(req): Json<FxCheckoutReq>,
 ) -> impl IntoResponse {
-    if !req.book_rate.is_finite() || req.book_rate <= 0.0 || !req.tender_rate.is_finite() || req.tender_rate <= 0.0 {
-        return (StatusCode::BAD_REQUEST, Json(json!({ "error": "Rates must be finite positive numbers" }))).into_response();
+    if !req.book_rate.is_finite()
+        || req.book_rate <= 0.0
+        || !req.tender_rate.is_finite()
+        || req.tender_rate <= 0.0
+    {
+        return (
+            StatusCode::BAD_REQUEST,
+            Json(json!({ "error": "Rates must be finite positive numbers" })),
+        )
+            .into_response();
     }
-    let actor = user_ext.map(|Extension(u)| u.user_id).unwrap_or_else(|| "cashier".into());
-    let local_cur = req.local_currency.unwrap_or_else(|| "EGP".into()).to_ascii_uppercase();
+    let actor = user_ext
+        .map(|Extension(u)| u.user_id)
+        .unwrap_or_else(|| "cashier".into());
+    let local_cur = req
+        .local_currency
+        .unwrap_or_else(|| "EGP".into())
+        .to_ascii_uppercase();
     let fx_cur = req.foreign_currency.to_ascii_uppercase();
     let local_tender_minor = (req.foreign_amount_minor as f64 * req.tender_rate).round() as i64;
     let book_value_minor = (req.foreign_amount_minor as f64 * req.book_rate).round() as i64;
@@ -678,10 +778,18 @@ async fn ewa_advance_create_handler(
     }
     let prov = req.provider.trim().to_ascii_lowercase();
     if !matches!(prov.as_str(), "khazna" | "nowpay" | "axis" | "telda") {
-        return (StatusCode::BAD_REQUEST, Json(json!({ "error": "Supported EWA providers: khazna, nowpay, axis, telda" }))).into_response();
+        return (
+            StatusCode::BAD_REQUEST,
+            Json(json!({ "error": "Supported EWA providers: khazna, nowpay, axis, telda" })),
+        )
+            .into_response();
     }
     if req.amount_minor <= 0 {
-        return (StatusCode::BAD_REQUEST, Json(json!({ "error": "amount_minor must be positive" }))).into_response();
+        return (
+            StatusCode::BAD_REQUEST,
+            Json(json!({ "error": "amount_minor must be positive" })),
+        )
+            .into_response();
     }
     let fee = req.fee_minor.unwrap_or(0).max(0);
     let cur = req.currency.unwrap_or_else(|| "EGP".into());
@@ -798,15 +906,18 @@ async fn egypt_income_tax_handler(Json(req): Json<EgyptIncomeTaxReq>) -> impl In
     let monthly_tax_minor = ((annual_tax / 12.0) * 100.0).round() as i64;
     let loan_minor = req.loan_deduction_minor.unwrap_or(0).max(0);
     let net_pay_minor = (gross_m - nosi_employee - monthly_tax_minor - loan_minor).max(0);
-    (StatusCode::OK, Json(json!({
-        "monthly_gross_minor": gross_m,
-        "nosi_employee_11pct_minor": nosi_employee,
-        "nosi_employer_1875pct_minor": nosi_employer,
-        "taxable_annual_egp": (taxable_annual * 100.0).round() / 100.0,
-        "monthly_income_tax_minor": monthly_tax_minor,
-        "loan_deduction_minor": loan_minor,
-        "net_pay_minor": net_pay_minor,
-    })))
+    (
+        StatusCode::OK,
+        Json(json!({
+            "monthly_gross_minor": gross_m,
+            "nosi_employee_11pct_minor": nosi_employee,
+            "nosi_employer_1875pct_minor": nosi_employer,
+            "taxable_annual_egp": (taxable_annual * 100.0).round() / 100.0,
+            "monthly_income_tax_minor": monthly_tax_minor,
+            "loan_deduction_minor": loan_minor,
+            "net_pay_minor": net_pay_minor,
+        })),
+    )
 }
 
 #[derive(Deserialize)]
@@ -838,37 +949,64 @@ async fn statutory_payroll_export_handler(
         "ru_6ndfl" => ("Russia 6-NDFL / RSV", 1300, 3000, "xml"),
         "gb_rti" => ("UK HMRC RTI FPS", 800, 1380, "xml"),
         "ch_elm" => ("Swiss ELM AHV/IV/EO", 530, 530, "xml"),
-        other => return (StatusCode::BAD_REQUEST, Json(json!({ "error": format!("Unsupported statutory export '{other}'") }))),
+        other => {
+            return (
+                StatusCode::BAD_REQUEST,
+                Json(json!({ "error": format!("Unsupported statutory export '{other}'") })),
+            );
+        }
     };
-    let rows: Vec<Value> = req.employees.iter().map(|e| {
-        let emp_ded = e.gross_minor * emp_bps / 10_000;
-        let er_contrib = e.gross_minor * er_bps / 10_000;
-        json!({
-            "employee_id": e.employee_id,
-            "name": e.name,
-            "gross_minor": e.gross_minor,
-            "employee_contribution_minor": emp_ded,
-            "employer_contribution_minor": er_contrib,
-            "net_minor": e.gross_minor - emp_ded,
+    let rows: Vec<Value> = req
+        .employees
+        .iter()
+        .map(|e| {
+            let emp_ded = e.gross_minor * emp_bps / 10_000;
+            let er_contrib = e.gross_minor * er_bps / 10_000;
+            json!({
+                "employee_id": e.employee_id,
+                "name": e.name,
+                "gross_minor": e.gross_minor,
+                "employee_contribution_minor": emp_ded,
+                "employer_contribution_minor": er_contrib,
+                "net_minor": e.gross_minor - emp_ded,
+            })
         })
-    }).collect();
+        .collect();
     let payload_preview = if ext == "xml" {
-        format!("<StatutoryPayroll scheme=\"{scheme}\" period=\"{}\" employees=\"{}\" />", xml_esc(&req.period), rows.len())
+        format!(
+            "<StatutoryPayroll scheme=\"{scheme}\" period=\"{}\" employees=\"{}\" />",
+            xml_esc(&req.period),
+            rows.len()
+        )
     } else if ext == "csv" || ext == "sif" {
-        let mut lines = vec!["employee_id,name,gross_minor,employee_ded_minor,employer_contrib_minor,net_minor".to_string()];
+        let mut lines = vec![
+            "employee_id,name,gross_minor,employee_ded_minor,employer_contrib_minor,net_minor"
+                .to_string(),
+        ];
         for r in &rows {
-            lines.push(format!("{},{},{},{},{},{}", r["employee_id"], r["name"], r["gross_minor"], r["employee_contribution_minor"], r["employer_contribution_minor"], r["net_minor"]));
+            lines.push(format!(
+                "{},{},{},{},{},{}",
+                r["employee_id"],
+                r["name"],
+                r["gross_minor"],
+                r["employee_contribution_minor"],
+                r["employer_contribution_minor"],
+                r["net_minor"]
+            ));
         }
         lines.join("\n")
     } else {
         serde_json::to_string(&rows).unwrap_or_default()
     };
-    (StatusCode::OK, Json(json!({
-        "country_scheme": key,
-        "scheme_name": scheme,
-        "period": req.period,
-        "format": ext,
-        "rows": rows,
-        "export_payload": payload_preview,
-    })))
+    (
+        StatusCode::OK,
+        Json(json!({
+            "country_scheme": key,
+            "scheme_name": scheme,
+            "period": req.period,
+            "format": ext,
+            "rows": rows,
+            "export_payload": payload_preview,
+        })),
+    )
 }

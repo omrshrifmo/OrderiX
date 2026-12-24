@@ -549,12 +549,12 @@ pub fn compute_detailed_period_aggregates(
             shift_id.filter(|s| !s.trim().is_empty())
         {
             (
-                    "SELECT movement_type, amount_cents, COALESCE(reason, '')
+                "SELECT movement_type, amount_cents, COALESCE(reason, '')
                      FROM cash_drawer_movements
                      WHERE voided_at IS NULL AND (cash_session_id = ?1 OR business_date = ?2)
                      ORDER BY created_at ASC",
-                    vec![sid.to_string(), business_date.to_string()],
-                )
+                vec![sid.to_string(), business_date.to_string()],
+            )
         } else {
             (
                     "SELECT movement_type, amount_cents, COALESCE(reason, '')

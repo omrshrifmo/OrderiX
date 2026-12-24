@@ -47,9 +47,15 @@ pub fn build_global_ops_router() -> Router<AppState> {
             "/api/hr/payroll/export/pain001",
             post(export_pain001_handler),
         )
-        .route("/api/hr/payroll/export/wps-sif", post(export_wps_sif_handler))
+        .route(
+            "/api/hr/payroll/export/wps-sif",
+            post(export_wps_sif_handler),
+        )
         .route("/api/payments/fx/convert", post(fx_convert_handler))
-        .route("/api/catalog/search-fuzzy", get(arabic_fuzzy_search_handler))
+        .route(
+            "/api/catalog/search-fuzzy",
+            get(arabic_fuzzy_search_handler),
+        )
         .route("/api/hr/payroll/tip-pool", post(tip_pool_handler))
         .route("/api/inventory/uom/convert", post(uom_convert_handler))
         .route("/api/audit/verify-chain", get(verify_bill_chain_handler))
@@ -78,7 +84,9 @@ pub fn build_global_ops_router() -> Router<AppState> {
         .route("/api/crm/nps/summary", get(crm_nps_summary_handler))
 }
 
-fn require_payroll_role(user_ext: Option<Extension<AuthenticatedUser>>) -> Result<(), (StatusCode, Json<Value>)> {
+fn require_payroll_role(
+    user_ext: Option<Extension<AuthenticatedUser>>,
+) -> Result<(), (StatusCode, Json<Value>)> {
     if let Some(Extension(user)) = user_ext
         && !matches!(
             user.role.to_ascii_lowercase().as_str(),
@@ -104,9 +112,11 @@ async fn list_psps_handler(
             .db
             .read(|conn| {
                 Ok(conn
-                    .query_row("SELECT value FROM settings WHERE key = 'country'", [], |r| {
-                        r.get::<_, String>(0)
-                    })
+                    .query_row(
+                        "SELECT value FROM settings WHERE key = 'country'",
+                        [],
+                        |r| r.get::<_, String>(0),
+                    )
                     .unwrap_or_default())
             })
             .unwrap_or_default(),
@@ -145,8 +155,12 @@ async fn verify_psp_webhook_handler(
             Json(json!({ "error": format!("PSP {} does not support HMAC webhooks", spec.id) })),
         );
     }
-    let valid = verify_psp_webhook_hmac_hex(&req.secret, req.payload.as_bytes(), &req.signature_hex);
-    (StatusCode::OK, Json(json!({ "provider": spec.id, "valid": valid })))
+    let valid =
+        verify_psp_webhook_hmac_hex(&req.secret, req.payload.as_bytes(), &req.signature_hex);
+    (
+        StatusCode::OK,
+        Json(json!({ "provider": spec.id, "valid": valid })),
+    )
 }
 
 async fn eta_v12_preview_handler(Json(req): Json<EtaReceiptV12Input>) -> impl IntoResponse {
@@ -332,7 +346,10 @@ async fn eta_v12_submit_handler(
             .and_then(Value::as_str)
             .ok_or_else(|| "ETA OAuth missing access_token".to_string())?;
 
-        let sub_url = format!("{}/api/v1.0/receiptsubmissions", api_base.trim_end_matches('/'));
+        let sub_url = format!(
+            "{}/api/v1.0/receiptsubmissions",
+            api_base.trim_end_matches('/')
+        );
         let sub_res = http
             .post(&sub_url)
             .bearer_auth(access_token)
@@ -341,7 +358,10 @@ async fn eta_v12_submit_handler(
             .await
             .map_err(|e| format!("ETA submission transport error: {e}"))?;
         if !sub_res.status().is_success() {
-            return Err(format!("ETA submission rejected: HTTP {}", sub_res.status()));
+            return Err(format!(
+                "ETA submission rejected: HTTP {}",
+                sub_res.status()
+            ));
         }
         let sub_json: Value = sub_res.json().await.unwrap_or_else(|_| json!({}));
         let sub_uuid = sub_json
@@ -480,7 +500,16 @@ async fn psp_charge_handler(
                         "SELECT id, status, amount_minor, currency, provider_ref, checkout_url
                          FROM psp_transactions WHERE idempotency_key = ?1 LIMIT 1",
                         [&idem],
-                        |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?)),
+                        |r| {
+                            Ok((
+                                r.get(0)?,
+                                r.get(1)?,
+                                r.get(2)?,
+                                r.get(3)?,
+                                r.get(4)?,
+                                r.get(5)?,
+                            ))
+                        },
                     )
                     .ok();
                 Ok(row)
@@ -507,7 +536,9 @@ async fn psp_charge_handler(
 
     let tx_id = uuid::Uuid::new_v4().to_string();
     let cur = req.currency.trim().to_ascii_uppercase();
-    let (status, provider_ref, checkout_url, raw_resp) = if let Some(url) = req.api_url.as_deref().filter(|s| !s.trim().is_empty()) {
+    let (status, provider_ref, checkout_url, raw_resp) = if let Some(url) =
+        req.api_url.as_deref().filter(|s| !s.trim().is_empty())
+    {
         let http = reqwest::Client::builder()
             .timeout(std::time::Duration::from_secs(10))
             .build();
@@ -536,7 +567,10 @@ async fn psp_charge_handler(
                             .and_then(Value::as_str)
                             .map(str::to_string)
                             .or_else(|| Some(format!("{}-{}", spec.id, &tx_id[..8])));
-                        let curl = body.get("checkout_url").and_then(Value::as_str).map(str::to_string);
+                        let curl = body
+                            .get("checkout_url")
+                            .and_then(Value::as_str)
+                            .map(str::to_string);
                         let st_str = body
                             .get("status")
                             .and_then(Value::as_str)
@@ -550,7 +584,12 @@ async fn psp_charge_handler(
                         None,
                         Some(format!("HTTP {}", res.status())),
                     ),
-                    Err(e) => ("offline_queued".to_string(), None, None, Some(e.to_string())),
+                    Err(e) => (
+                        "offline_queued".to_string(),
+                        None,
+                        None,
+                        Some(e.to_string()),
+                    ),
                 }
             }
             Err(e) => ("failed".to_string(), None, None, Some(e.to_string())),
@@ -640,7 +679,9 @@ async fn psp_refund_handler(
             .into_response();
     }
     if let Some(url) = req.api_url.as_deref().filter(|s| !s.trim().is_empty())
-        && let Ok(client) = reqwest::Client::builder().timeout(std::time::Duration::from_secs(10)).build()
+        && let Ok(client) = reqwest::Client::builder()
+            .timeout(std::time::Duration::from_secs(10))
+            .build()
     {
         let mut b = client.post(url).json(&json!({
             "provider": spec.id,
@@ -697,7 +738,11 @@ async fn psp_refund_handler(
         .await
     {
         Ok(v) => (StatusCode::OK, Json(v)).into_response(),
-        Err(e) => (StatusCode::BAD_REQUEST, Json(json!({ "error": e.to_string() }))).into_response(),
+        Err(e) => (
+            StatusCode::BAD_REQUEST,
+            Json(json!({ "error": e.to_string() })),
+        )
+            .into_response(),
     }
 }
 
@@ -849,7 +894,11 @@ async fn export_wps_sif_handler(
             Json(json!({ "format": "wps_sif", "content_type": "text/csv", "sif": sif })),
         )
             .into_response(),
-        Err(e) => (StatusCode::BAD_REQUEST, Json(json!({ "error": e.to_string() }))).into_response(),
+        Err(e) => (
+            StatusCode::BAD_REQUEST,
+            Json(json!({ "error": e.to_string() })),
+        )
+            .into_response(),
     }
 }
 
@@ -870,12 +919,7 @@ fn currency_decimals(code: &str) -> Option<u8> {
         .map(|c| c.decimals)
 }
 
-fn compute_fx_convert_minor(
-    amount_minor: i64,
-    from_dec: u8,
-    to_dec: u8,
-    rate: f64,
-) -> Option<i64> {
+fn compute_fx_convert_minor(amount_minor: i64, from_dec: u8, to_dec: u8, rate: f64) -> Option<i64> {
     if amount_minor < 0 || !rate.is_finite() || rate <= 0.0 {
         return None;
     }
@@ -968,7 +1012,12 @@ async fn arabic_fuzzy_search_handler(
     State(st): State<AppState>,
     Query(q): Query<HashMap<String, String>>,
 ) -> impl IntoResponse {
-    let raw = q.get("q").map(String::as_str).unwrap_or("").trim().to_string();
+    let raw = q
+        .get("q")
+        .map(String::as_str)
+        .unwrap_or("")
+        .trim()
+        .to_string();
     if raw.is_empty() {
         return (
             StatusCode::OK,
@@ -1146,13 +1195,21 @@ fn uom_to_base(unit: &str) -> Option<(&'static str, f64)> {
 }
 
 async fn uom_convert_handler(Json(req): Json<UomConvertReq>) -> impl IntoResponse {
-    if !req.quantity.is_finite() || req.quantity < 0.0 || req.yield_pct <= 0.0 || req.yield_pct > 100.0 {
+    if !req.quantity.is_finite()
+        || req.quantity < 0.0
+        || req.yield_pct <= 0.0
+        || req.yield_pct > 100.0
+    {
         return (
             StatusCode::BAD_REQUEST,
-            Json(json!({ "error": "Invalid quantity or yield_pct (must be 0 < yield_pct <= 100)" })),
+            Json(
+                json!({ "error": "Invalid quantity or yield_pct (must be 0 < yield_pct <= 100)" }),
+            ),
         );
     }
-    let (Some((fdim, ffac)), Some((tdim, tfac))) = (uom_to_base(&req.from_unit), uom_to_base(&req.to_unit)) else {
+    let (Some((fdim, ffac)), Some((tdim, tfac))) =
+        (uom_to_base(&req.from_unit), uom_to_base(&req.to_unit))
+    else {
         return (
             StatusCode::BAD_REQUEST,
             Json(json!({ "error": "Unsupported unit" })),
@@ -1817,9 +1874,18 @@ mod tests {
     #[test]
     fn tip_pool_exact_penny_reconciliation() {
         let parts = vec![
-            TipParticipant { employee_id: "a".into(), weight: 1.0 },
-            TipParticipant { employee_id: "b".into(), weight: 1.0 },
-            TipParticipant { employee_id: "c".into(), weight: 1.0 },
+            TipParticipant {
+                employee_id: "a".into(),
+                weight: 1.0,
+            },
+            TipParticipant {
+                employee_id: "b".into(),
+                weight: 1.0,
+            },
+            TipParticipant {
+                employee_id: "c".into(),
+                weight: 1.0,
+            },
         ];
         let out = distribute_tip_pool(100, "equal", &parts);
         let sum: i64 = out.iter().map(|(_, v)| *v).sum();

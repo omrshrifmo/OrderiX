@@ -31,7 +31,12 @@ pub const PSP_REGISTRY: &[PspProviderSpec] = &[
         display_name: "Paymob (Accept / POS / Payouts)",
         region: "EG/MENA",
         countries: &["EG", "SA", "AE", "OM", "PK"],
-        channels: &[PaymentChannel::Online, PaymentChannel::TerminalEcr, PaymentChannel::QrWallet, PaymentChannel::Payout],
+        channels: &[
+            PaymentChannel::Online,
+            PaymentChannel::TerminalEcr,
+            PaymentChannel::QrWallet,
+            PaymentChannel::Payout,
+        ],
         supports_refunds: true,
         supports_hmac_webhook: true,
     },
@@ -40,7 +45,12 @@ pub const PSP_REGISTRY: &[PspProviderSpec] = &[
         display_name: "Fawry / FawryPay",
         region: "EG",
         countries: &["EG"],
-        channels: &[PaymentChannel::Online, PaymentChannel::KioskRef, PaymentChannel::TerminalEcr, PaymentChannel::Payout],
+        channels: &[
+            PaymentChannel::Online,
+            PaymentChannel::KioskRef,
+            PaymentChannel::TerminalEcr,
+            PaymentChannel::Payout,
+        ],
         supports_refunds: true,
         supports_hmac_webhook: true,
     },
@@ -49,7 +59,11 @@ pub const PSP_REGISTRY: &[PspProviderSpec] = &[
         display_name: "Kashier",
         region: "EG",
         countries: &["EG"],
-        channels: &[PaymentChannel::Online, PaymentChannel::TerminalEcr, PaymentChannel::QrWallet],
+        channels: &[
+            PaymentChannel::Online,
+            PaymentChannel::TerminalEcr,
+            PaymentChannel::QrWallet,
+        ],
         supports_refunds: true,
         supports_hmac_webhook: true,
     },
@@ -58,7 +72,11 @@ pub const PSP_REGISTRY: &[PspProviderSpec] = &[
         display_name: "Geidea",
         region: "EG/GCC",
         countries: &["EG", "SA", "AE"],
-        channels: &[PaymentChannel::Online, PaymentChannel::TerminalEcr, PaymentChannel::SoftPos],
+        channels: &[
+            PaymentChannel::Online,
+            PaymentChannel::TerminalEcr,
+            PaymentChannel::SoftPos,
+        ],
         supports_refunds: true,
         supports_hmac_webhook: true,
     },
@@ -85,7 +103,11 @@ pub const PSP_REGISTRY: &[PspProviderSpec] = &[
         display_name: "Meeza / Meeza Digital",
         region: "EG",
         countries: &["EG"],
-        channels: &[PaymentChannel::TerminalEcr, PaymentChannel::QrWallet, PaymentChannel::Payout],
+        channels: &[
+            PaymentChannel::TerminalEcr,
+            PaymentChannel::QrWallet,
+            PaymentChannel::Payout,
+        ],
         supports_refunds: true,
         supports_hmac_webhook: false,
     },
@@ -103,7 +125,11 @@ pub const PSP_REGISTRY: &[PspProviderSpec] = &[
         display_name: "valU / Sympl / Souhoola (BNPL)",
         region: "EG",
         countries: &["EG"],
-        channels: &[PaymentChannel::Bnpl, PaymentChannel::Online, PaymentChannel::TerminalEcr],
+        channels: &[
+            PaymentChannel::Bnpl,
+            PaymentChannel::Online,
+            PaymentChannel::TerminalEcr,
+        ],
         supports_refunds: true,
         supports_hmac_webhook: true,
     },
@@ -150,7 +176,12 @@ pub const PSP_REGISTRY: &[PspProviderSpec] = &[
         display_name: "Stripe (Online / Terminal / Connect)",
         region: "GLOBAL",
         countries: &["US", "GB", "CA", "AU", "SG", "JP", "MX", "BR"],
-        channels: &[PaymentChannel::Online, PaymentChannel::TerminalEcr, PaymentChannel::SoftPos, PaymentChannel::Payout],
+        channels: &[
+            PaymentChannel::Online,
+            PaymentChannel::TerminalEcr,
+            PaymentChannel::SoftPos,
+            PaymentChannel::Payout,
+        ],
         supports_refunds: true,
         supports_hmac_webhook: true,
     },
@@ -159,7 +190,11 @@ pub const PSP_REGISTRY: &[PspProviderSpec] = &[
         display_name: "Adyen (Online / Terminal API)",
         region: "GLOBAL",
         countries: &["US", "GB", "AE", "SG", "JP", "BR", "MX", "AU"],
-        channels: &[PaymentChannel::Online, PaymentChannel::TerminalEcr, PaymentChannel::SoftPos],
+        channels: &[
+            PaymentChannel::Online,
+            PaymentChannel::TerminalEcr,
+            PaymentChannel::SoftPos,
+        ],
         supports_refunds: true,
         supports_hmac_webhook: true,
     },
@@ -168,7 +203,11 @@ pub const PSP_REGISTRY: &[PspProviderSpec] = &[
         display_name: "Square",
         region: "GLOBAL",
         countries: &["US", "GB", "CA", "AU", "JP"],
-        channels: &[PaymentChannel::Online, PaymentChannel::TerminalEcr, PaymentChannel::SoftPos],
+        channels: &[
+            PaymentChannel::Online,
+            PaymentChannel::TerminalEcr,
+            PaymentChannel::SoftPos,
+        ],
         supports_refunds: true,
         supports_hmac_webhook: true,
     },
@@ -187,7 +226,11 @@ pub const PSP_REGISTRY: &[PspProviderSpec] = &[
         display_name: "Paystack / Flutterwave",
         region: "AFRICA",
         countries: &["NG", "GH", "KE", "ZA", "EG"],
-        channels: &[PaymentChannel::Online, PaymentChannel::QrWallet, PaymentChannel::Payout],
+        channels: &[
+            PaymentChannel::Online,
+            PaymentChannel::QrWallet,
+            PaymentChannel::Payout,
+        ],
         supports_refunds: true,
         supports_hmac_webhook: true,
     },
@@ -205,7 +248,11 @@ pub const PSP_REGISTRY: &[PspProviderSpec] = &[
         display_name: "Razorpay / Paytm / UPI",
         region: "ASIA",
         countries: &["IN"],
-        channels: &[PaymentChannel::Online, PaymentChannel::QrWallet, PaymentChannel::Payout],
+        channels: &[
+            PaymentChannel::Online,
+            PaymentChannel::QrWallet,
+            PaymentChannel::Payout,
+        ],
         supports_refunds: true,
         supports_hmac_webhook: true,
     },
@@ -214,7 +261,11 @@ pub const PSP_REGISTRY: &[PspProviderSpec] = &[
         display_name: "Mercado Pago / Pix / Conekta",
         region: "LATAM",
         countries: &["MX", "BR", "AR", "CL", "CO"],
-        channels: &[PaymentChannel::Online, PaymentChannel::TerminalEcr, PaymentChannel::QrWallet],
+        channels: &[
+            PaymentChannel::Online,
+            PaymentChannel::TerminalEcr,
+            PaymentChannel::QrWallet,
+        ],
         supports_refunds: true,
         supports_hmac_webhook: true,
     },
@@ -232,7 +283,11 @@ pub const PSP_REGISTRY: &[PspProviderSpec] = &[
         display_name: "YooKassa / CloudPayments / SBP",
         region: "RU",
         countries: &["RU"],
-        channels: &[PaymentChannel::Online, PaymentChannel::QrWallet, PaymentChannel::Payout],
+        channels: &[
+            PaymentChannel::Online,
+            PaymentChannel::QrWallet,
+            PaymentChannel::Payout,
+        ],
         supports_refunds: true,
         supports_hmac_webhook: true,
     },
@@ -274,8 +329,21 @@ mod tests {
         let eg = list_psps_for_country("EG");
         let ids: Vec<&str> = eg.iter().map(|p| p.id).collect();
         for required in [
-            "paymob", "fawry", "kashier", "geidea", "paytabs", "instapay", "meeza",
-            "vodafone_cash", "valu", "tap", "telr", "stripe", "adyen", "square", "checkout",
+            "paymob",
+            "fawry",
+            "kashier",
+            "geidea",
+            "paytabs",
+            "instapay",
+            "meeza",
+            "vodafone_cash",
+            "valu",
+            "tap",
+            "telr",
+            "stripe",
+            "adyen",
+            "square",
+            "checkout",
         ] {
             assert!(ids.contains(&required), "missing PSP for EG: {required}");
         }
@@ -288,7 +356,11 @@ mod tests {
         let key = hmac::Key::new(hmac::HMAC_SHA256, secret.as_bytes());
         let valid_hex = hex::encode(hmac::sign(&key, payload).as_ref());
         assert!(verify_psp_webhook_hmac_hex(secret, payload, &valid_hex));
-        assert!(!verify_psp_webhook_hmac_hex(secret, br#"{"tampered":true}"#, &valid_hex));
+        assert!(!verify_psp_webhook_hmac_hex(
+            secret,
+            br#"{"tampered":true}"#,
+            &valid_hex
+        ));
         assert!(!verify_psp_webhook_hmac_hex(secret, payload, "not-hex"));
     }
 }

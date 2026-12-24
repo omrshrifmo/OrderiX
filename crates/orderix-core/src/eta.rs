@@ -162,12 +162,19 @@ pub fn serialize_eta_v12_receipt(input: &EtaReceiptV12Input) -> Result<EtaReceip
             "ETA return receipt ('r') requires reference_uuid"
         );
     }
-    let rin_digits: String = input.issuer_rin.chars().filter(|c| c.is_ascii_digit()).collect();
+    let rin_digits: String = input
+        .issuer_rin
+        .chars()
+        .filter(|c| c.is_ascii_digit())
+        .collect();
     ensure!(
         rin_digits.len() == 9,
         "ETA issuer_rin must contain exactly 9 digits"
     );
-    ensure!(!input.items.is_empty(), "ETA receipt requires at least one line item");
+    ensure!(
+        !input.items.is_empty(),
+        "ETA receipt requires at least one line item"
+    );
 
     let mut total_sales = 0.0_f64;
     let mut total_commercial_discount = 0.0_f64;

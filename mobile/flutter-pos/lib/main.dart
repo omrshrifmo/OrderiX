@@ -24,7 +24,7 @@ class _OrderixImpellerPosAppState extends State<OrderixImpellerPosApp> {
   Widget build(BuildContext context) {
     final locale = _isArabic ? const Locale('ar') : const Locale('en');
     return MaterialApp(
-      title: _isArabic ? 'نقطة بيع OrderiX v6.3.3' : 'OrderiX POS v6.3.3',
+      title: _isArabic ? 'نقطة بيع OrderiX v6.4.0' : 'OrderiX POS v6.4.0',
       locale: locale,
       supportedLocales: const [Locale('en'), Locale('ar')],
       theme: ThemeData.dark().copyWith(
@@ -250,7 +250,7 @@ class _PosCounterScreenState extends State<PosCounterScreen> {
 
     final orderBase = 'MOB-${DateTime.now().millisecondsSinceEpoch}';
     final receiptLines = StringBuffer()
-      ..writeln('OrderiX v6.3.3')
+      ..writeln('OrderiX v6.4.0')
       ..writeln('${_tr('Order', 'الطلب')}: $orderBase')
       ..writeln('${_tr('Tender', 'الدفع')}: $_tender');
 
@@ -337,7 +337,7 @@ class _PosCounterScreenState extends State<PosCounterScreen> {
     final activeStatus = _status ?? _tr('Loading live catalog...', 'جاري تحميل القائمة...');
     return Scaffold(
       appBar: AppBar(
-        title: Text(_tr('OrderiX Impeller POS v6.3.3', 'نقطة بيع OrderiX v6.3.3')),
+        title: Text(_tr('OrderiX Impeller POS v6.4.0', 'نقطة بيع OrderiX v6.4.0')),
         actions: [
           IconButton(
             onPressed: _showHubUrlDialog,

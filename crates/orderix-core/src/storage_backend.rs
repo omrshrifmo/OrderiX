@@ -55,9 +55,15 @@ pub fn validate_postgres_hq_dsn(dsn: &str) -> Result<Value> {
         "PostgreSQL HQ DSN must start with postgres:// or postgresql://"
     );
     let parsed = reqwest::Url::parse(trimmed)?;
-    ensure!(parsed.host_str().is_some(), "PostgreSQL HQ DSN must include a host");
+    ensure!(
+        parsed.host_str().is_some(),
+        "PostgreSQL HQ DSN must include a host"
+    );
     let db_name = parsed.path().trim_start_matches('/');
-    ensure!(!db_name.is_empty(), "PostgreSQL HQ DSN must include a database name");
+    ensure!(
+        !db_name.is_empty(),
+        "PostgreSQL HQ DSN must include a database name"
+    );
     Ok(json!({
         "valid": true,
         "scheme": parsed.scheme(),
@@ -69,7 +75,11 @@ pub fn validate_postgres_hq_dsn(dsn: &str) -> Result<Value> {
 }
 
 /// Exports completed orders as DuckDB/Parquet-ready CSV or NDJSON without holding write locks.
-pub fn export_orders_olap_stream(conn: &Connection, format: &str, limit: i64) -> Result<(String, &'static str, usize)> {
+pub fn export_orders_olap_stream(
+    conn: &Connection,
+    format: &str,
+    limit: i64,
+) -> Result<(String, &'static str, usize)> {
     let mut stmt = conn.prepare(
         "SELECT id, order_number, COALESCE(business_date, substr(created_at, 1, 10)),
                 COALESCE(type, 'dine_in'), COALESCE(status, 'completed'),
@@ -127,7 +137,11 @@ pub fn export_orders_olap_stream(conn: &Connection, format: &str, limit: i64) ->
             out.push('\n');
         }
     }
-    let ct = if is_csv { "text/csv; charset=utf-8" } else { "application/x-ndjson; charset=utf-8" };
+    let ct = if is_csv {
+        "text/csv; charset=utf-8"
+    } else {
+        "application/x-ndjson; charset=utf-8"
+    };
     Ok((out, ct, count))
 }
 
@@ -143,7 +157,9 @@ pub fn execute_olap_query(
         "pnl_by_period" => {
             let expr = match granularity.trim().to_ascii_lowercase().as_str() {
                 "year" => "substr(COALESCE(business_date, created_at), 1, 4)",
-                "quarter" => "substr(COALESCE(business_date, created_at), 1, 4) || '-Q' || ((CAST(substr(COALESCE(business_date, created_at), 6, 2) AS INTEGER) - 1) / 3 + 1)",
+                "quarter" => {
+                    "substr(COALESCE(business_date, created_at), 1, 4) || '-Q' || ((CAST(substr(COALESCE(business_date, created_at), 6, 2) AS INTEGER) - 1) / 3 + 1)"
+                }
                 _ => "substr(COALESCE(business_date, created_at), 1, 7)",
             };
             let sql = format!(
@@ -213,8 +229,16 @@ pub fn execute_olap_query(
             for item in iter {
                 raw.push(item?);
             }
-            let avg_units = if raw.is_empty() { 0.0 } else { raw.iter().map(|x| x.2 as f64).sum::<f64>() / raw.len() as f64 };
-            let avg_margin = if raw.is_empty() { 0.0 } else { raw.iter().map(|x| x.5 as f64).sum::<f64>() / raw.len() as f64 };
+            let avg_units = if raw.is_empty() {
+                0.0
+            } else {
+                raw.iter().map(|x| x.2 as f64).sum::<f64>() / raw.len() as f64
+            };
+            let avg_margin = if raw.is_empty() {
+                0.0
+            } else {
+                raw.iter().map(|x| x.5 as f64).sum::<f64>() / raw.len() as f64
+            };
             let rows: Vec<Value> = raw
                 .into_iter()
                 .map(|(pid, pname, units, price, cost, margin)| {
@@ -350,7 +374,10 @@ pub fn build_postgres_hq_sync_batch(
     limit: i64,
     vault_passphrase: Option<&str>,
 ) -> Result<Value> {
-    use aes_gcm::{Aes256Gcm, Nonce, aead::{Aead, KeyInit}};
+    use aes_gcm::{
+        Aes256Gcm, Nonce,
+        aead::{Aead, KeyInit},
+    };
     use sha2::{Digest, Sha256};
 
     conn.execute_batch(
@@ -487,11 +514,10 @@ pub fn compact_cold_tier(
 
     let days = retention_days.clamp(0, 36500);
     let cutoff_modifier = format!("-{days} days");
-    let cutoff_ts: String = conn.query_row(
-        "SELECT datetime('now', ?1)",
-        [&cutoff_modifier],
-        |r| r.get(0),
-    )?;
+    let cutoff_ts: String =
+        conn.query_row("SELECT datetime('now', ?1)", [&cutoff_modifier], |r| {
+            r.get(0)
+        })?;
 
     let targets: &[(&str, &str)] = &[
         ("stock_logs", "created_at"),
@@ -506,21 +532,21 @@ pub fn compact_cold_tier(
             table_counts.insert((*tbl).to_string(), json!(0));
             continue;
         }
-        let sql = format!("SELECT id, COALESCE({ts_col}, '') FROM {tbl} WHERE COALESCE({ts_col}, '') < ?1 ORDER BY {ts_col} ASC LIMIT 50000");
+        let sql = format!(
+            "SELECT id, COALESCE({ts_col}, '') FROM {tbl} WHERE COALESCE({ts_col}, '') < ?1 ORDER BY {ts_col} ASC LIMIT 50000"
+        );
         let mut stmt = conn.prepare(&sql)?;
         let rows: Vec<(String, String)> = stmt
             .query_map([&cutoff_ts], |r| Ok((r.get(0)?, r.get(1)?)))?
             .collect::<std::result::Result<Vec<_>, _>>()?;
         table_counts.insert((*tbl).to_string(), json!(rows.len()));
         for (id, ts) in rows {
-            archived_lines.push(
-                serde_json::to_string(&json!({
-                    "table": tbl,
-                    "id": id,
-                    "ts": ts,
-                    "archived_at": cutoff_ts,
-                }))?,
-            );
+            archived_lines.push(serde_json::to_string(&json!({
+                "table": tbl,
+                "id": id,
+                "ts": ts,
+                "archived_at": cutoff_ts,
+            }))?);
         }
     }
 
@@ -539,7 +565,10 @@ pub fn compact_cold_tier(
         std::fs::write(&path, ndjson.as_bytes())?;
         let verify_bytes = std::fs::read(&path)?;
         let verify_sha = hex::encode(Sha256::digest(&verify_bytes));
-        anyhow::ensure!(verify_sha == digest, "cold archive SHA-256 verification failed");
+        anyhow::ensure!(
+            verify_sha == digest,
+            "cold archive SHA-256 verification failed"
+        );
 
         let manifest = json!({
             "archive_file": file_name,
@@ -578,17 +607,26 @@ pub fn compact_cold_tier(
     }))
 }
 
-pub fn list_and_search_cold_archives(data_dir: &std::path::Path, query: Option<&str>) -> Result<Value> {
+pub fn list_and_search_cold_archives(
+    data_dir: &std::path::Path,
+    query: Option<&str>,
+) -> Result<Value> {
     let dir = data_dir.join("cold-archives");
     if !dir.exists() {
         return Ok(json!({ "manifests": [], "matches": [] }));
     }
-    let q_lower = query.map(|s| s.trim().to_ascii_lowercase()).filter(|s| !s.is_empty());
+    let q_lower = query
+        .map(|s| s.trim().to_ascii_lowercase())
+        .filter(|s| !s.is_empty());
     let mut manifests = Vec::new();
     let mut matches = Vec::new();
     for entry in std::fs::read_dir(&dir)? {
         let path = entry?.path();
-        let name = path.file_name().unwrap_or_default().to_string_lossy().to_string();
+        let name = path
+            .file_name()
+            .unwrap_or_default()
+            .to_string_lossy()
+            .to_string();
         if name.ends_with(".manifest.json") {
             let raw = std::fs::read_to_string(&path)?;
             if let Ok(val) = serde_json::from_str::<Value>(&raw) {
@@ -600,7 +638,10 @@ pub fn list_and_search_cold_archives(data_dir: &std::path::Path, query: Option<&
             let content = std::fs::read_to_string(&path)?;
             for line in content.lines() {
                 if line.to_ascii_lowercase().contains(needle) && matches.len() < 100 {
-                    matches.push(serde_json::from_str::<Value>(line).unwrap_or_else(|_| json!({ "raw": line })));
+                    matches.push(
+                        serde_json::from_str::<Value>(line)
+                            .unwrap_or_else(|_| json!({ "raw": line })),
+                    );
                 }
             }
         }
@@ -614,7 +655,8 @@ mod tests {
 
     #[test]
     fn postgres_dsn_validator_accepts_pg17_and_rejects_bad_urls() {
-        let ok = validate_postgres_hq_dsn("postgresql://orderix:pass@hq.internal:5432/orderix_hq").unwrap();
+        let ok = validate_postgres_hq_dsn("postgresql://orderix:pass@hq.internal:5432/orderix_hq")
+            .unwrap();
         assert_eq!(ok["valid"], true);
         assert_eq!(ok["database"], "orderix_hq");
         assert!(validate_postgres_hq_dsn("mysql://localhost/db").is_err());

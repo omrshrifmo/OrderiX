@@ -2058,8 +2058,8 @@ async fn batch_daily_pdf_handler(
         _ => None,
     };
     let result = st.db.read(move |conn| {
-        let date = explicit_date
-            .unwrap_or_else(|| crate::accounting::business_date_for_store(conn));
+        let date =
+            explicit_date.unwrap_or_else(|| crate::accounting::business_date_for_store(conn));
         let (day_start, day_end) = utc_day_bounds(&date).unwrap_or_default();
         let rows = query_rows_params(
             conn,
@@ -3471,8 +3471,7 @@ async fn x_report_handler(
 ) -> impl IntoResponse {
     let req_bdate = q.get("date").or_else(|| q.get("business_date")).cloned();
     match st.db.read(move |conn| {
-        let bdate =
-            req_bdate.unwrap_or_else(|| crate::accounting::business_date_for_store(conn));
+        let bdate = req_bdate.unwrap_or_else(|| crate::accounting::business_date_for_store(conn));
         let xr = build_x_report_json(conn, &bdate)?;
         Ok(json!({ "xReport": xr, "x_report": xr }))
     }) {
@@ -3720,10 +3719,7 @@ async fn cash_closure_preview_handler(
     State(st): State<AppState>,
     Query(q): Query<std::collections::HashMap<String, String>>,
 ) -> impl IntoResponse {
-    let req_bdate = q
-        .get("business_date")
-        .or_else(|| q.get("date"))
-        .cloned();
+    let req_bdate = q.get("business_date").or_else(|| q.get("date")).cloned();
     match st.db.read(move |conn| {
         let bdate =
             req_bdate.unwrap_or_else(|| crate::accounting::business_date_for_store(conn));

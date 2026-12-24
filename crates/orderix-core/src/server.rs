@@ -1712,11 +1712,10 @@ async fn failover_configure_handler(
     State(st): State<AppState>,
     Json(req): Json<FailoverConfigureReq>,
 ) -> impl IntoResponse {
-    Json(st.topology.configure_node(
-        req.role,
-        req.primary_hub_url,
-        req.auto_failover_timeout_ms,
-    ))
+    Json(
+        st.topology
+            .configure_node(req.role, req.primary_hub_url, req.auto_failover_timeout_ms),
+    )
 }
 
 #[derive(Deserialize)]
@@ -1735,7 +1734,11 @@ async fn failover_heartbeat_handler(
         .topology
         .receive_heartbeat(&req.node_id, req.epoch, req.snapshot_sha256, now_ms)
     {
-        Ok(status) => (StatusCode::OK, Json(serde_json::json!({ "accepted": true, "status": status }))).into_response(),
+        Ok(status) => (
+            StatusCode::OK,
+            Json(serde_json::json!({ "accepted": true, "status": status })),
+        )
+            .into_response(),
         Err(active_epoch) => (
             StatusCode::CONFLICT,
             [(
@@ -1763,7 +1766,10 @@ async fn failover_check_election_handler(
     State(st): State<AppState>,
     body: Option<Json<FailoverCheckReq>>,
 ) -> impl IntoResponse {
-    let extra = body.and_then(|b| b.simulated_elapsed_ms).unwrap_or(0).max(0);
+    let extra = body
+        .and_then(|b| b.simulated_elapsed_ms)
+        .unwrap_or(0)
+        .max(0);
     let now_ms = chrono::Utc::now().timestamp_millis() + extra;
     let (promoted, status) = st.topology.check_auto_failover(now_ms);
     Json(serde_json::json!({ "auto_promoted": promoted, "status": status }))
@@ -2393,8 +2399,8 @@ async fn finance_accrue_handler(
     match st
         .db
         .write(move |conn| {
-            let entry_date = req_entry_date
-                .unwrap_or_else(|| crate::accounting::business_date_for_store(conn));
+            let entry_date =
+                req_entry_date.unwrap_or_else(|| crate::accounting::business_date_for_store(conn));
             let accrued = crate::accounting::accrue_daily_overhead(conn, &branch_id, &entry_date)?;
             Ok(serde_json::json!({ "ok": true, "accrued_minor": accrued }))
         })

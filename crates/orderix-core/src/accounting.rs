@@ -74,8 +74,10 @@ pub fn compute_order_charges_minor(
     net_subtotal_minor: i64,
 ) -> (i64, i64, i64) {
     let get_setting = |k: &str| -> Option<String> {
-        conn.query_row("SELECT value FROM settings WHERE key = ?1", [k], |r| r.get(0))
-            .ok()
+        conn.query_row("SELECT value FROM settings WHERE key = ?1", [k], |r| {
+            r.get(0)
+        })
+        .ok()
     };
     let taxes_on = get_setting("taxes_enabled")
         .map(|v| v == "true" || v == "1")
@@ -154,9 +156,14 @@ pub fn is_egypt_dst_utc(dt: chrono::DateTime<chrono::Utc>) -> bool {
 pub fn business_date_for_tz(tz: &str, dt: chrono::DateTime<chrono::Utc>) -> String {
     let offset_hours: i64 = match tz.trim() {
         "Africa/Cairo" => {
-            if is_egypt_dst_utc(dt) { 3 } else { 2 }
+            if is_egypt_dst_utc(dt) {
+                3
+            } else {
+                2
+            }
         }
-        "Asia/Riyadh" | "Asia/Kuwait" | "Asia/Qatar" | "Asia/Bahrain" | "Europe/Istanbul" | "Europe/Moscow" => 3,
+        "Asia/Riyadh" | "Asia/Kuwait" | "Asia/Qatar" | "Asia/Bahrain" | "Europe/Istanbul"
+        | "Europe/Moscow" => 3,
         "Asia/Dubai" | "Asia/Muscat" => 4,
         "Asia/Bangkok" | "Asia/Jakarta" | "Asia/Ho_Chi_Minh" => 7,
         "Asia/Karachi" | "Asia/Tashkent" => 5,
@@ -171,9 +178,11 @@ pub fn business_date_for_tz(tz: &str, dt: chrono::DateTime<chrono::Utc>) -> Stri
 
 pub fn business_date_for_store(conn: &Connection) -> String {
     let tz: String = conn
-        .query_row("SELECT value FROM settings WHERE key = 'timezone'", [], |r| {
-            r.get(0)
-        })
+        .query_row(
+            "SELECT value FROM settings WHERE key = 'timezone'",
+            [],
+            |r| r.get(0),
+        )
         .unwrap_or_else(|_| "UTC".to_string());
     business_date_for_tz(&tz, chrono::Utc::now())
 }
@@ -194,30 +203,82 @@ mod egypt_tax_dst_tests {
     #[test]
     fn egypt_dst_transitions_2024_2026() {
         // 2024: last Fri Apr 26 (22:00 UTC Apr 25); last Thu Oct 31 (21:00 UTC)
-        assert!(!is_egypt_dst_utc(chrono::Utc.with_ymd_and_hms(2024, 4, 25, 21, 59, 0).unwrap()));
-        assert!(is_egypt_dst_utc(chrono::Utc.with_ymd_and_hms(2024, 4, 25, 22, 0, 0).unwrap()));
-        assert!(is_egypt_dst_utc(chrono::Utc.with_ymd_and_hms(2024, 10, 31, 20, 59, 0).unwrap()));
-        assert!(!is_egypt_dst_utc(chrono::Utc.with_ymd_and_hms(2024, 10, 31, 21, 0, 0).unwrap()));
+        assert!(!is_egypt_dst_utc(
+            chrono::Utc
+                .with_ymd_and_hms(2024, 4, 25, 21, 59, 0)
+                .unwrap()
+        ));
+        assert!(is_egypt_dst_utc(
+            chrono::Utc.with_ymd_and_hms(2024, 4, 25, 22, 0, 0).unwrap()
+        ));
+        assert!(is_egypt_dst_utc(
+            chrono::Utc
+                .with_ymd_and_hms(2024, 10, 31, 20, 59, 0)
+                .unwrap()
+        ));
+        assert!(!is_egypt_dst_utc(
+            chrono::Utc
+                .with_ymd_and_hms(2024, 10, 31, 21, 0, 0)
+                .unwrap()
+        ));
         // 2025: last Fri Apr 25 (22:00 UTC Apr 24); last Thu Oct 30 (21:00 UTC)
-        assert!(!is_egypt_dst_utc(chrono::Utc.with_ymd_and_hms(2025, 4, 24, 21, 59, 0).unwrap()));
-        assert!(is_egypt_dst_utc(chrono::Utc.with_ymd_and_hms(2025, 4, 24, 22, 0, 0).unwrap()));
-        assert!(is_egypt_dst_utc(chrono::Utc.with_ymd_and_hms(2025, 10, 30, 20, 59, 0).unwrap()));
-        assert!(!is_egypt_dst_utc(chrono::Utc.with_ymd_and_hms(2025, 10, 30, 21, 0, 0).unwrap()));
+        assert!(!is_egypt_dst_utc(
+            chrono::Utc
+                .with_ymd_and_hms(2025, 4, 24, 21, 59, 0)
+                .unwrap()
+        ));
+        assert!(is_egypt_dst_utc(
+            chrono::Utc.with_ymd_and_hms(2025, 4, 24, 22, 0, 0).unwrap()
+        ));
+        assert!(is_egypt_dst_utc(
+            chrono::Utc
+                .with_ymd_and_hms(2025, 10, 30, 20, 59, 0)
+                .unwrap()
+        ));
+        assert!(!is_egypt_dst_utc(
+            chrono::Utc
+                .with_ymd_and_hms(2025, 10, 30, 21, 0, 0)
+                .unwrap()
+        ));
         // 2026: last Fri Apr 24 (22:00 UTC Apr 23); last Thu Oct 29 (21:00 UTC)
-        assert!(!is_egypt_dst_utc(chrono::Utc.with_ymd_and_hms(2026, 4, 23, 21, 59, 0).unwrap()));
-        assert!(is_egypt_dst_utc(chrono::Utc.with_ymd_and_hms(2026, 4, 23, 22, 0, 0).unwrap()));
-        assert!(is_egypt_dst_utc(chrono::Utc.with_ymd_and_hms(2026, 10, 29, 20, 59, 0).unwrap()));
-        assert!(!is_egypt_dst_utc(chrono::Utc.with_ymd_and_hms(2026, 10, 29, 21, 0, 0).unwrap()));
+        assert!(!is_egypt_dst_utc(
+            chrono::Utc
+                .with_ymd_and_hms(2026, 4, 23, 21, 59, 0)
+                .unwrap()
+        ));
+        assert!(is_egypt_dst_utc(
+            chrono::Utc.with_ymd_and_hms(2026, 4, 23, 22, 0, 0).unwrap()
+        ));
+        assert!(is_egypt_dst_utc(
+            chrono::Utc
+                .with_ymd_and_hms(2026, 10, 29, 20, 59, 0)
+                .unwrap()
+        ));
+        assert!(!is_egypt_dst_utc(
+            chrono::Utc
+                .with_ymd_and_hms(2026, 10, 29, 21, 0, 0)
+                .unwrap()
+        ));
     }
 
     #[test]
     fn cairo_midnight_suhoor_business_date() {
         // 22:30 UTC in Ramadan (March 2025, EET UTC+2) = 00:30 next day in Cairo
-        let dt_winter = chrono::Utc.with_ymd_and_hms(2025, 3, 15, 22, 30, 0).unwrap();
-        assert_eq!(business_date_for_tz("Africa/Cairo", dt_winter), "2025-03-16");
+        let dt_winter = chrono::Utc
+            .with_ymd_and_hms(2025, 3, 15, 22, 30, 0)
+            .unwrap();
+        assert_eq!(
+            business_date_for_tz("Africa/Cairo", dt_winter),
+            "2025-03-16"
+        );
         // 21:30 UTC in July (EEST UTC+3) = 00:30 next day in Cairo
-        let dt_summer = chrono::Utc.with_ymd_and_hms(2025, 7, 15, 21, 30, 0).unwrap();
-        assert_eq!(business_date_for_tz("Africa/Cairo", dt_summer), "2025-07-16");
+        let dt_summer = chrono::Utc
+            .with_ymd_and_hms(2025, 7, 15, 21, 30, 0)
+            .unwrap();
+        assert_eq!(
+            business_date_for_tz("Africa/Cairo", dt_summer),
+            "2025-07-16"
+        );
     }
 }
 

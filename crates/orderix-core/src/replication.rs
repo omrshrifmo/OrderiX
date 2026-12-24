@@ -111,7 +111,11 @@ impl TopologyCoordinator {
     ) -> std::result::Result<ReplicationStatus, u64> {
         if let Ok(mut guard) = self.state.write() {
             if primary_epoch < guard.epoch {
-                if !guard.fenced_stale_nodes.iter().any(|n| n == primary_node_id) {
+                if !guard
+                    .fenced_stale_nodes
+                    .iter()
+                    .any(|n| n == primary_node_id)
+                {
                     guard.fenced_stale_nodes.push(primary_node_id.to_string());
                 }
                 return Err(guard.epoch);
@@ -221,8 +225,15 @@ mod tests {
 
     #[test]
     fn auto_failover_promotes_and_fences_stale_epoch() {
-        let coord = TopologyCoordinator::new(NodeTopologyRole::WarmStandby, Some("http://192.168.1.10:3001".into()));
-        let st0 = coord.configure_node(NodeTopologyRole::WarmStandby, Some("http://192.168.1.10:3001".into()), Some(1000));
+        let coord = TopologyCoordinator::new(
+            NodeTopologyRole::WarmStandby,
+            Some("http://192.168.1.10:3001".into()),
+        );
+        let st0 = coord.configure_node(
+            NodeTopologyRole::WarmStandby,
+            Some("http://192.168.1.10:3001".into()),
+            Some(1000),
+        );
         assert_eq!(st0.epoch, 1);
 
         let (promoted_early, _) = coord.check_auto_failover(st0.last_primary_heartbeat_ms + 500);
@@ -234,8 +245,14 @@ mod tests {
         assert_eq!(st1.epoch, 2);
         assert!(st1.auto_promoted);
 
-        let fenced = coord.receive_heartbeat("old-primary", 1, None, st1.last_primary_heartbeat_ms + 100);
+        let fenced =
+            coord.receive_heartbeat("old-primary", 1, None, st1.last_primary_heartbeat_ms + 100);
         assert_eq!(fenced.unwrap_err(), 2);
-        assert!(coord.status().fenced_stale_nodes.contains(&"old-primary".to_string()));
+        assert!(
+            coord
+                .status()
+                .fenced_stale_nodes
+                .contains(&"old-primary".to_string())
+        );
     }
 }

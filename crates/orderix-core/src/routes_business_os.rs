@@ -37,15 +37,30 @@ const BLUEPRINTS: &[BlueprintSpec] = &[
         "المطاعم والمقاهي والوجبات السريعة والمطابخ السحابية",
         "dine_in_pos",
         &["Hot Beverages", "Cold Coffee", "Breakfast", "Desserts"],
-        &["orx-accounting-pro", "orx-crm-loyalty", "orx-psp-pack", "orx-payroll-ewa"],
+        &[
+            "orx-accounting-pro",
+            "orx-crm-loyalty",
+            "orx-psp-pack",
+            "orx-payroll-ewa",
+        ],
     ),
     (
         "fb_manufacturing_commissary",
         "F&B Manufacturing & Central Kitchen",
         "تصنيع الأغذية والمطبخ المركزي",
         "commissary_hub",
-        &["Raw Materials", "Semi-Finished", "Finished Batches", "Packaging"],
-        &["orx-accounting-pro", "orx-manufacturing", "orx-ai-duckdb", "orx-enterprise-hq"],
+        &[
+            "Raw Materials",
+            "Semi-Finished",
+            "Finished Batches",
+            "Packaging",
+        ],
+        &[
+            "orx-accounting-pro",
+            "orx-manufacturing",
+            "orx-ai-duckdb",
+            "orx-enterprise-hq",
+        ],
     ),
     (
         "services_appointments",
@@ -53,15 +68,30 @@ const BLUEPRINTS: &[BlueprintSpec] = &[
         "الخدمات والصالونات والعيادات والصالات الرياضية",
         "services_booking",
         &["Appointments", "Packages", "Memberships", "Retail Care"],
-        &["orx-services", "orx-crm-loyalty", "orx-marketing-auto", "orx-psp-pack"],
+        &[
+            "orx-services",
+            "orx-crm-loyalty",
+            "orx-marketing-auto",
+            "orx-psp-pack",
+        ],
     ),
     (
         "retail_supermarket_electronics",
         "Retail, Supermarket, Fashion & Electronics",
         "التجزئة والسوبر ماركت والأزياء والإلكترونيات",
         "retail_barcode",
-        &["Grocery", "Electronics IMEI", "Apparel Matrix", "Accessories"],
-        &["orx-retail", "orx-accounting-pro", "orx-sales-pipeline", "orx-helpdesk"],
+        &[
+            "Grocery",
+            "Electronics IMEI",
+            "Apparel Matrix",
+            "Accessories",
+        ],
+        &[
+            "orx-retail",
+            "orx-accounting-pro",
+            "orx-sales-pipeline",
+            "orx-helpdesk",
+        ],
     ),
     (
         "kiosk_unattended",
@@ -74,18 +104,78 @@ const BLUEPRINTS: &[BlueprintSpec] = &[
 ];
 
 const ORX_MODULES: &[(&str, &str, &str, &str)] = &[
-    ("orx-accounting-pro", "accounting", "Double-Entry GL, Assets & Consolidation", "المحاسبة المتكاملة والأصول الثابتة"),
-    ("orx-manufacturing", "manufacturing", "MRP, Batch Production, Yield Loss & FEFO", "التصنيع وخطوط الإنتاج والهدر"),
-    ("orx-services", "services", "Appointments, Commissions & Memberships", "الحجوزات والعمولات والعضويات"),
-    ("orx-retail", "retail", "EAN-13 Scale, Variants Matrix, IMEI & Layaway", "التجزئة والمقاسات والسيريال"),
-    ("orx-crm-loyalty", "crm", "Customer 360, Points, Tiers & Wallets", "إدارة العملاء والولاء"),
-    ("orx-sales-pipeline", "sales", "B2B Leads, Deals, Quotes & Pipelines", "مبيعات الشركات والعروض"),
-    ("orx-helpdesk", "support", "Tickets, SLA Timers & Unified Inbox", "الدعم الفني والتذاكر"),
-    ("orx-marketing-auto", "marketing", "Win-Back Campaigns, Coupons & Journeys", "أتمتة التسويق والحملات"),
-    ("orx-ai-duckdb", "intelligence", "Offline OLAP, Forecasting & AI MCP", "الذكاء والتحليلات والتوقعات"),
-    ("orx-enterprise-hq", "enterprise", "Multi-Branch Sync, PG17 HQ & Governance", "إدارة الفروع والمقر الرئيسي"),
-    ("orx-psp-pack", "payments", "23 Local & Global Payment Gateway Adapters", "حزمة بوابات الدفع"),
-    ("orx-payroll-ewa", "hr", "NOSI, WPS, pain.001 & Earned-Wage Access", "الرواتب والتأمينات والسلف"),
+    (
+        "orx-accounting-pro",
+        "accounting",
+        "Double-Entry GL, Assets & Consolidation",
+        "المحاسبة المتكاملة والأصول الثابتة",
+    ),
+    (
+        "orx-manufacturing",
+        "manufacturing",
+        "MRP, Batch Production, Yield Loss & FEFO",
+        "التصنيع وخطوط الإنتاج والهدر",
+    ),
+    (
+        "orx-services",
+        "services",
+        "Appointments, Commissions & Memberships",
+        "الحجوزات والعمولات والعضويات",
+    ),
+    (
+        "orx-retail",
+        "retail",
+        "EAN-13 Scale, Variants Matrix, IMEI & Layaway",
+        "التجزئة والمقاسات والسيريال",
+    ),
+    (
+        "orx-crm-loyalty",
+        "crm",
+        "Customer 360, Points, Tiers & Wallets",
+        "إدارة العملاء والولاء",
+    ),
+    (
+        "orx-sales-pipeline",
+        "sales",
+        "B2B Leads, Deals, Quotes & Pipelines",
+        "مبيعات الشركات والعروض",
+    ),
+    (
+        "orx-helpdesk",
+        "support",
+        "Tickets, SLA Timers & Unified Inbox",
+        "الدعم الفني والتذاكر",
+    ),
+    (
+        "orx-marketing-auto",
+        "marketing",
+        "Win-Back Campaigns, Coupons & Journeys",
+        "أتمتة التسويق والحملات",
+    ),
+    (
+        "orx-ai-duckdb",
+        "intelligence",
+        "Offline OLAP, Forecasting & AI MCP",
+        "الذكاء والتحليلات والتوقعات",
+    ),
+    (
+        "orx-enterprise-hq",
+        "enterprise",
+        "Multi-Branch Sync, PG17 HQ & Governance",
+        "إدارة الفروع والمقر الرئيسي",
+    ),
+    (
+        "orx-psp-pack",
+        "payments",
+        "23 Local & Global Payment Gateway Adapters",
+        "حزمة بوابات الدفع",
+    ),
+    (
+        "orx-payroll-ewa",
+        "hr",
+        "NOSI, WPS, pain.001 & Earned-Wage Access",
+        "الرواتب والتأمينات والسلف",
+    ),
 ];
 
 pub fn build_business_os_router() -> Router<AppState> {
@@ -251,7 +341,10 @@ async fn list_blueprints_handler(State(st): State<AppState>) -> impl IntoRespons
             })
         })
         .collect();
-    (StatusCode::OK, Json(json!({ "count": list.len(), "blueprints": list })))
+    (
+        StatusCode::OK,
+        Json(json!({ "count": list.len(), "blueprints": list })),
+    )
 }
 
 async fn apply_blueprint_handler(
@@ -364,7 +457,10 @@ async fn list_modules_handler(State(st): State<AppState>) -> impl IntoResponse {
             })
         })
         .collect();
-    (StatusCode::OK, Json(json!({ "count": modules.len(), "modules": modules })))
+    (
+        StatusCode::OK,
+        Json(json!({ "count": modules.len(), "modules": modules })),
+    )
 }
 
 #[derive(Deserialize)]
@@ -451,7 +547,9 @@ fn run_sandbox_probe() -> Value {
 async fn list_nocode_schemas_handler(State(st): State<AppState>) -> impl IntoResponse {
     match st.db.read(|conn| {
         ensure_os_tables(conn)?;
-        let mut stmt = conn.prepare("SELECT entity, label, fields_json, created_at FROM nocode_schemas ORDER BY entity ASC")?;
+        let mut stmt = conn.prepare(
+            "SELECT entity, label, fields_json, created_at FROM nocode_schemas ORDER BY entity ASC",
+        )?;
         let rows: Vec<Value> = stmt
             .query_map([], |r| {
                 let fjson: String = r.get(2)?;
@@ -466,7 +564,11 @@ async fn list_nocode_schemas_handler(State(st): State<AppState>) -> impl IntoRes
         Ok(json!({ "schemas": rows }))
     }) {
         Ok(v) => (StatusCode::OK, Json(v)).into_response(),
-        Err(e) => (StatusCode::INTERNAL_SERVER_ERROR, Json(json!({ "error": e.to_string() }))).into_response(),
+        Err(e) => (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(json!({ "error": e.to_string() })),
+        )
+            .into_response(),
     }
 }
 
@@ -489,7 +591,11 @@ async fn create_nocode_schema_handler(
         .filter(|c| c.is_ascii_alphanumeric() || *c == '_')
         .collect::<String>();
     if entity.is_empty() {
-        return (StatusCode::BAD_REQUEST, Json(json!({ "error": "Invalid entity name" }))).into_response();
+        return (
+            StatusCode::BAD_REQUEST,
+            Json(json!({ "error": "Invalid entity name" })),
+        )
+            .into_response();
     }
     let fjson = serde_json::to_string(&req.fields).unwrap_or_else(|_| "[]".into());
     match st
@@ -558,7 +664,11 @@ async fn create_nocode_record_handler(
         .await
     {
         Ok(v) => (StatusCode::CREATED, Json(v)).into_response(),
-        Err(e) => (StatusCode::INTERNAL_SERVER_ERROR, Json(json!({ "error": e.to_string() }))).into_response(),
+        Err(e) => (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(json!({ "error": e.to_string() })),
+        )
+            .into_response(),
     }
 }
 
@@ -612,7 +722,8 @@ async fn create_nocode_workflow_handler(
         Value::String(s) => s.clone(),
         other => other.to_string(),
     };
-    let ap = serde_json::to_string(&req.action_payload.unwrap_or_else(|| json!({}))).unwrap_or_else(|_| "{}".into());
+    let ap = serde_json::to_string(&req.action_payload.unwrap_or_else(|| json!({})))
+        .unwrap_or_else(|_| "{}".into());
     match st
         .db
         .write(move |conn| {
@@ -639,14 +750,19 @@ struct EvalWorkflowReq {
 
 fn eval_op(actual: Option<&Value>, op: &str, expected: &str) -> bool {
     let Some(val) = actual else { return false };
-    let num_actual = val.as_f64().or_else(|| val.as_str().and_then(|s| s.parse().ok()));
+    let num_actual = val
+        .as_f64()
+        .or_else(|| val.as_str().and_then(|s| s.parse().ok()));
     let num_expected = expected.parse::<f64>().ok();
     match op.trim() {
         ">" => matches!((num_actual, num_expected), (Some(a), Some(b)) if a > b),
         ">=" => matches!((num_actual, num_expected), (Some(a), Some(b)) if a >= b),
         "<" => matches!((num_actual, num_expected), (Some(a), Some(b)) if a < b),
         "<=" => matches!((num_actual, num_expected), (Some(a), Some(b)) if a <= b),
-        "contains" => val.as_str().is_some_and(|s| s.to_ascii_lowercase().contains(&expected.to_ascii_lowercase())),
+        "contains" => val.as_str().is_some_and(|s| {
+            s.to_ascii_lowercase()
+                .contains(&expected.to_ascii_lowercase())
+        }),
         _ => val.as_str().is_some_and(|s| s == expected) || val == expected,
     }
 }
@@ -693,7 +809,9 @@ async fn evaluate_nocode_workflows_handler(
 async fn list_nocode_templates_handler(State(st): State<AppState>) -> impl IntoResponse {
     match st.db.read(|conn| {
         ensure_os_tables(conn)?;
-        let mut stmt = conn.prepare("SELECT id, name, doc_kind, layout_json FROM nocode_templates ORDER BY created_at DESC")?;
+        let mut stmt = conn.prepare(
+            "SELECT id, name, doc_kind, layout_json FROM nocode_templates ORDER BY created_at DESC",
+        )?;
         let rows: Vec<Value> = stmt
             .query_map([], |r| {
                 let l: String = r.get(3)?;
@@ -708,7 +826,11 @@ async fn list_nocode_templates_handler(State(st): State<AppState>) -> impl IntoR
         Ok(json!({ "templates": rows }))
     }) {
         Ok(v) => (StatusCode::OK, Json(v)).into_response(),
-        Err(e) => (StatusCode::INTERNAL_SERVER_ERROR, Json(json!({ "error": e.to_string() }))).into_response(),
+        Err(e) => (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(json!({ "error": e.to_string() })),
+        )
+            .into_response(),
     }
 }
 

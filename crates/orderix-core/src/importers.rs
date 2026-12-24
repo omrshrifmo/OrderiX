@@ -1502,7 +1502,10 @@ pub fn execute_historical_orders_import(
     raw_input: &str,
     dry_run: bool,
 ) -> Result<HistoricalOrdersImportReport> {
-    let trimmed = raw_input.trim().strip_prefix('\u{feff}').unwrap_or(raw_input.trim());
+    let trimmed = raw_input
+        .trim()
+        .strip_prefix('\u{feff}')
+        .unwrap_or(raw_input.trim());
     let mut preview = Vec::new();
     let mut errors = Vec::new();
     let mut total_rows = 0usize;
@@ -1555,7 +1558,8 @@ pub fn execute_historical_orders_import(
                 .get("total_minor")
                 .and_then(|v| v.as_i64())
                 .unwrap_or_else(|| {
-                    (item.get("total").and_then(|v| v.as_f64()).unwrap_or(0.0) * 100.0).round() as i64
+                    (item.get("total").and_then(|v| v.as_f64()).unwrap_or(0.0) * 100.0).round()
+                        as i64
                 });
             preview.push(ImportedHistoricalOrder {
                 order_number: num,
@@ -1577,7 +1581,8 @@ pub fn execute_historical_orders_import(
             for (idx, line) in lines.enumerate() {
                 total_rows += 1;
                 let cols = split_csv_line(line);
-                let get = |c: Option<usize>| c.and_then(|i| cols.get(i)).cloned().unwrap_or_default();
+                let get =
+                    |c: Option<usize>| c.and_then(|i| cols.get(i)).cloned().unwrap_or_default();
                 let num = get(num_col);
                 if num.is_empty() {
                     skipped_rows += 1;
@@ -1587,15 +1592,27 @@ pub fn execute_historical_orders_import(
                 let total_minor = parse_minor(&get(tot_col)).unwrap_or(0);
                 let bdate = {
                     let d = get(date_col);
-                    if d.is_empty() { "2026-01-01".to_string() } else { d.chars().take(10).collect() }
+                    if d.is_empty() {
+                        "2026-01-01".to_string()
+                    } else {
+                        d.chars().take(10).collect()
+                    }
                 };
                 let otype = {
                     let t = get(type_col);
-                    if t.is_empty() { "dine_in".to_string() } else { t }
+                    if t.is_empty() {
+                        "dine_in".to_string()
+                    } else {
+                        t
+                    }
                 };
                 let status = {
                     let s = get(status_col);
-                    if s.is_empty() { "completed".to_string() } else { s }
+                    if s.is_empty() {
+                        "completed".to_string()
+                    } else {
+                        s
+                    }
                 };
                 preview.push(ImportedHistoricalOrder {
                     order_number: num,
